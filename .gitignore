@@ -7,6 +7,7 @@ artifacts/
 .DS_Store
 *.log
 .pnpm-debug.log*
+.workbuddy/
 
 # 内部设计与交付文档：只保留在本地，不进入公开仓库
 /docs/
