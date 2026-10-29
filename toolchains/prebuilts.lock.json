@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "baselineId": "openharmony-7.0-release-p0",
+  "host": "darwin-arm64",
+  "repository": "https://repo.huaweicloud.com",
+  "archives": [
+    {
+      "name": "gn",
+      "path": "/openharmony/compiler/gn/2024/darwin/gn-darwin-x86-20230425.tar.gz",
+      "sha256": "b33e54b462e1311838ee8bfe55948c0aa44d03bf2021b8dcfbb34b10ac3f9273",
+      "extractTo": "prebuilts/build-tools/darwin-arm64/bin"
+    },
+    {
+      "name": "ninja",
+      "path": "/openharmony/compiler/ninja/1.11.0/darwin/ninja-darwin-x86-1.11.0.tar.gz",
+      "sha256": "5e5491af9f1c979b55fe4eb0912def8271d549a34827ec59792c8d2cee70f709",
+      "extractTo": "prebuilts/build-tools/darwin-arm64/bin"
+    },
+    {
+      "name": "ark_js_prebuilts",
+      "path": "/openharmony/compiler/llvm_prebuilt_libs/ark_js_prebuilts_darwin_arm64_20230209.tar.gz",
+      "sha256": "313972a6379b4518526e9790c3373dc09fc80412d36db62a02d75756cd4b7492",
+      "extractTo": "prebuilts/ark_tools"
+    },
+    {
+      "name": "llvm",
+      "path": "/openharmony/compiler/clang/15.0.4-ef68e8/darwin_arm64/clang_darwin-arm64-ef68e8-20240229.tar.gz",
+      "sha256": "394f636866b07a6efdd78edfbc5422b81bb050772328fa07a2f395ce8da15f43",
+      "extractTo": "prebuilts/clang/ohos/darwin-arm64",
+      "extractedDirectory": "clang_darwin-arm64-ef68e8-20240229",
+      "finalDirectory": "llvm"
+    },
+    {
+      "name": "libcxx-ndk",
+      "path": "/openharmony/compiler/clang/15.0.4-ef68e8/darwin_arm64/libcxx-ndk_darwin-arm64-ef68e8-20240229.tar.gz",
+      "sha256": "50b2e1a12a004e623f8a84ca99f25fc5d3d788d7f823537d5f4f4d9b61ee50f6",
+      "extractTo": "prebuilts/clang/ohos/darwin-arm64"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "10-finally-return-override",
+  "category": "exceptions",
+  "description": "finally 正常穿越以及 finally 返回覆盖 try/catch 返回。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["try", "catch", "finally", "completion-record", "return-override"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "decompile",
+  "source": "fixtures/corpus/sources/10-finally-return-override.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/10-finally-return-override.abc",
+  "expectedTrace": "fixtures/corpus/traces/10-finally-return-override.json",
+  "exports": ["finallyReturnOverride"],
+  "originalExports": "({ finallyReturnOverride })",
+  "recoveredExports": "({ finallyReturnOverride })",
+  "cases": [{
+    "caseId": "completion-precedence",
+    "steps": [
+      { "stepId": "try-return", "kind": "call", "exportName": "finallyReturnOverride", "args": [2] },
+      { "stepId": "catch-return", "kind": "call", "exportName": "finallyReturnOverride", "args": [0] },
+      { "stepId": "finally-overrides", "kind": "call", "exportName": "finallyReturnOverride", "args": [-3] }
+    ]
+  }]
+}

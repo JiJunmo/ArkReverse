@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "08-loop-closure-cells",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "independent-iteration-cells",
+      "events": [
+        {
+          "stepId": "read-reversed",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Array",
+            "properties": [
+              {
+                "key": "0",
+                "value": {
+                  "kind": "number",
+                  "value": "3"
+                }
+              },
+              {
+                "key": "1",
+                "value": {
+                  "kind": "number",
+                  "value": "2"
+                }
+              },
+              {
+                "key": "2",
+                "value": {
+                  "kind": "number",
+                  "value": "1"
+                }
+              },
+              {
+                "key": "3",
+                "value": {
+                  "kind": "number",
+                  "value": "0"
+                }
+              },
+              {
+                "key": "length",
+                "value": {
+                  "kind": "number",
+                  "value": "4"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:5f80b936461082d3751c1b51a3771052e4826fd47a63546f73bd366596fbff75"
+}

@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "12-generator-resume",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "yield-and-resume",
+      "events": [
+        {
+          "stepId": "resume-sequence",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Array",
+            "properties": [
+              {
+                "key": "0",
+                "value": {
+                  "kind": "number",
+                  "value": "0"
+                }
+              },
+              {
+                "key": "1",
+                "value": {
+                  "kind": "boolean",
+                  "value": false
+                }
+              },
+              {
+                "key": "2",
+                "value": {
+                  "kind": "number",
+                  "value": "2"
+                }
+              },
+              {
+                "key": "3",
+                "value": {
+                  "kind": "boolean",
+                  "value": false
+                }
+              },
+              {
+                "key": "4",
+                "value": {
+                  "kind": "number",
+                  "value": "3"
+                }
+              },
+              {
+                "key": "5",
+                "value": {
+                  "kind": "boolean",
+                  "value": false
+                }
+              },
+              {
+                "key": "length",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:062c87756fd276b4d92cb56d09824f1edcbc2e52de53c4eb263a079084acaac7"
+}

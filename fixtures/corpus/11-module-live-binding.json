@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "11-module-live-binding",
+  "category": "modules",
+  "description": "两个真实 ESM 模块通过导入导出观察实时绑定更新。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["module-import", "module-export", "live-binding"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "multi_abc_context",
+  "source": "fixtures/corpus/sources/11-module-live-binding/entry.js",
+  "sources": [
+    { "path": "fixtures/corpus/sources/11-module-live-binding/counter.js", "recordName": "counter", "pinnedAbc": "artifacts/fixtures/corpus/11-module-live-binding/counter.abc" },
+    { "path": "fixtures/corpus/sources/11-module-live-binding/entry.js", "recordName": "entry", "pinnedAbc": "artifacts/fixtures/corpus/11-module-live-binding/entry.abc", "entry": true }
+  ],
+  "pinnedAbc": "artifacts/fixtures/corpus/11-module-live-binding/entry.abc",
+  "expectedTrace": "fixtures/corpus/traces/11-module-live-binding.json",
+  "exports": ["moduleLiveBinding"],
+  "originalExports": "({ moduleLiveBinding })",
+  "recoveredExports": "({ moduleLiveBinding })",
+  "cases": [{
+    "caseId": "live-binding-update",
+    "steps": [{ "stepId": "read-update-read", "kind": "call", "exportName": "moduleLiveBinding", "args": [] }]
+  }]
+}

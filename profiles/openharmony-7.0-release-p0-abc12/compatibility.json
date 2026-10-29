@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kind": "profile-compatibility",
+  "profileId": "openharmony-7.0-release-p0-abc12",
+  "runtimePolicy": {
+    "minimum": "0.0.0.2",
+    "maximum": "24.0.0.0",
+    "excluded": ["11.0.0.0", "11.0.1.0"],
+    "evidence": "reports/p2/hwwallet-real-sample-review.md"
+  },
+  "analysisPolicy": {
+    "selection": "exact-epoch-only",
+    "abcVersions": ["12.0.6.0"],
+    "apiLevels": [{ "minimum": 12, "maximum": 17, "abcVersion": "12.0.6.0" }],
+    "target": "dynamic",
+    "sharedIsaSource": {
+      "withProfileId": "openharmony-7.0-release-p0",
+      "reason": "The locked official source maps this epoch to the same current dynamic ISA table; format compatibility is independently proven by real ABC12 decoding."
+    }
+  },
+  "testedArtifacts": [
+    {
+      "name": "HwWallet modules.abc",
+      "abcVersion": "12.0.6.0",
+      "sha256": "4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "scope": ["header", "raw-metadata", "raw-instructions", "raw-exceptions", "full-source"],
+      "evidence": "reports/p2/hwwallet-real-sample-review.md"
+    },
+    {
+      "name": "HwWallet widgets.abc",
+      "abcVersion": "12.0.6.0",
+      "sha256": "c4c24641cf3e1a2459f5c8d173ca890289ce0455003090fcc77eabe066c8246e",
+      "scope": ["header", "raw", "graph", "sir", "javascript"],
+      "evidence": "reports/p2/raw-cfg-sir.md"
+    }
+  ],
+  "limitations": [
+    "Runtime acceptance does not imply an analysis profile exists for every version in the runtime range.",
+    "This profile does not claim to be a historical API 12 compiler source snapshot.",
+    "JavaScript output is experimental and can degrade per function."
+  ]
+}

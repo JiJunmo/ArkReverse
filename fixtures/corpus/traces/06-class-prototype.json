@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "06-class-prototype",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "construction-and-prototype",
+      "events": [
+        {
+          "stepId": "construct-derived",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Object",
+            "properties": [
+              {
+                "key": "derived",
+                "value": {
+                  "kind": "boolean",
+                  "value": true
+                }
+              },
+              {
+                "key": "inherited",
+                "value": {
+                  "kind": "boolean",
+                  "value": true
+                }
+              },
+              {
+                "key": "prototype",
+                "value": {
+                  "kind": "boolean",
+                  "value": true
+                }
+              },
+              {
+                "key": "value",
+                "value": {
+                  "kind": "number",
+                  "value": "10"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:81c6eb60f410573b19854576c25cbcbd72e2c606b44598df39f898936cc4aff5"
+}

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "01-values-arithmetic",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "special-and-finite-numbers",
+      "events": [
+        {
+          "stepId": "negative-zero",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "negative-zero"
+          }
+        },
+        {
+          "stepId": "nan",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "nan"
+          }
+        },
+        {
+          "stepId": "positive-infinity",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "positive-infinity"
+          }
+        },
+        {
+          "stepId": "negative-infinity",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "negative-infinity"
+          }
+        },
+        {
+          "stepId": "finite",
+          "kind": "return",
+          "value": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:7682e046bd3060a6da98b6ef5f6fe57912bc5b83105a215cc59fe4399a6db966"
+}

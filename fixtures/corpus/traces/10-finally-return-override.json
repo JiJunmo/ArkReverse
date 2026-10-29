@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "10-finally-return-override",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "completion-precedence",
+      "events": [
+        {
+          "stepId": "try-return",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "try:2"
+          }
+        },
+        {
+          "stepId": "catch-return",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "catch:zero"
+          }
+        },
+        {
+          "stepId": "finally-overrides",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "finally:-3"
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:0f58ad01e205e8579065dce643548751c1dd2b2e5a7946ff4c0e78cca51ca1dd"
+}

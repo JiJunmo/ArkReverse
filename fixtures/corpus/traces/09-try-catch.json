@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "09-try-catch",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "normal",
+      "events": [
+        {
+          "stepId": "positive",
+          "kind": "return",
+          "value": {
+            "kind": "number",
+            "value": "6"
+          }
+        }
+      ]
+    },
+    {
+      "caseId": "caught",
+      "events": [
+        {
+          "stepId": "negative-caught",
+          "kind": "return",
+          "value": {
+            "kind": "string",
+            "value": "caught:negative:-2"
+          }
+        }
+      ]
+    },
+    {
+      "caseId": "rethrown",
+      "events": [
+        {
+          "stepId": "negative-rethrown",
+          "kind": "throw",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Object",
+            "properties": [
+              {
+                "key": "message",
+                "value": {
+                  "kind": "string",
+                  "value": "negative:-2"
+                }
+              },
+              {
+                "key": "name",
+                "value": {
+                  "kind": "string",
+                  "value": "Error"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:0e972c4cf07bf5e9f4edd38eed52d995a735824cbfd05b0c6fd1983f6adbbf7e"
+}

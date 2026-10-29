@@ -1,0 +1,48 @@
+export const DESKTOP_CHANNELS = {
+  getState: "desktop:get-state",
+  openProject: "desktop:open-project",
+  createProject: "desktop:create-project",
+  importApplication: "desktop:import-application",
+  chooseImport: "desktop:choose-import",
+  chooseExportDirectory: "desktop:choose-export-directory",
+  importReady: "desktop:import-ready",
+  takePendingImport: "desktop:take-pending-import",
+} as const;
+
+export interface DesktopState {
+  readonly projectRoot: string | null;
+  readonly serviceUrl: string | null;
+  readonly platform: NodeJS.Platform;
+}
+
+export interface WorkbenchServiceOptions {
+  readonly analysesRoot: string;
+  readonly projectRoot?: string;
+  readonly webRoot: string;
+  readonly createProjectName?: string;
+  readonly analysisRuntime?: AnalysisRuntimeOptions;
+}
+
+export interface AnalysisRuntimeOptions {
+  readonly rootPath: string;
+  readonly stageWorkerPath: string;
+  readonly rawInspectorPath: string;
+  readonly graphInspectorPath: string;
+  readonly disassemblerPath: string;
+}
+
+export type UtilityMessage =
+  | { readonly type: "ready"; readonly url: string }
+  | { readonly type: "stopped" }
+  | { readonly type: "error"; readonly message: string; readonly stack?: string };
+
+export type UtilityCommand = { readonly type: "shutdown" };
+
+export function isUtilityMessage(value: unknown): value is UtilityMessage {
+  if (typeof value !== "object" || value === null || !("type" in value)) return false;
+  const type = (value as { readonly type?: unknown }).type;
+  if (type === "ready") return typeof (value as { readonly url?: unknown }).url === "string";
+  if (type === "stopped") return true;
+  if (type === "error") return typeof (value as { readonly message?: unknown }).message === "string";
+  return false;
+}

@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ArkReverse</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="ArkReverse">
+        <img class="brand-mark" src="/brand-icon.png" alt="">
+        <span class="brand-name">ArkReverse</span>
+      </div>
+      <div class="project-controls" aria-label="当前分析目标">
+        <label class="sr-only" for="project-select">分析项目</label>
+        <select id="project-select" title="切换分析项目"></select>
+        <span class="project-control-separator" aria-hidden="true"></span>
+        <label class="sr-only" for="unit-select">分析单元</label>
+        <select id="unit-select" title="切换分析单元"></select>
+      </div>
+      <div class="topbar-actions">
+        <button id="desktop-import-application-button" class="desktop-only title-action primary-title-action" title="打开 HAP、APP、HSP 或 ABC" hidden>
+          <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4l1.2 1.4h5.8v6.6h-11z"/><path d="M8 7.3v3.8M6.1 9.2H10"/></svg>
+          <span class="action-label">打开 HAP / APP</span>
+        </button>
+        <button id="desktop-new-project-button" class="desktop-only title-action secondary-title-action" title="新建分析项目" hidden>
+          <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3z"/><path d="M10 2.5v3h3M5.5 9h5M8 6.5v5"/></svg>
+          <span class="action-label">新建项目</span>
+        </button>
+        <button id="desktop-open-project-button" class="desktop-only title-action secondary-title-action" title="打开已有分析项目" hidden>
+          <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4l1.2 1.4h5.8v6.6h-11z"/></svg>
+          <span class="action-label">打开项目</span>
+        </button>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <button id="refresh-button" class="icon-button" title="重新扫描分析目录" aria-label="重新扫描分析目录">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 5.2V2.6M12.5 2.6H9.9"/><path d="M12.3 3.8a5.2 5.2 0 1 0 .7 6.9"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="summary" class="summary" aria-label="分析摘要">
+      <div class="summary-primary">
+        <span id="summary-status" class="status-dot"></span>
+        <strong id="summary-title">等待载入</strong>
+        <span id="summary-subtitle" class="muted"></span>
+      </div>
+      <div id="summary-metrics" class="summary-metrics"></div>
+    </section>
+
+    <main class="workspace">
+      <nav class="activitybar" aria-label="主要功能">
+        <button id="tree-mode-button" class="activity-button active" title="源码目录" aria-label="源码目录" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h6l2 2h9v11h-17z"/><path d="M3.5 8.5h17"/></svg>
+        </button>
+        <button id="search-mode-button" class="activity-button" title="全局搜索" aria-label="全局搜索" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+        </button>
+        <button id="tasks-button" class="activity-button" title="导入与分析任务" aria-label="导入与分析任务">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h5M8 16h7"/></svg>
+        </button>
+        <button id="diagnostics-button" class="activity-button" title="诊断与历史" aria-label="诊断与历史">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 20H3z"/><path d="M12 9v5M12 17.5v.5"/></svg>
+        </button>
+        <button id="export-button" class="activity-button" title="导出项目" aria-label="导出项目">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 14v6h16v-6"/></svg>
+        </button>
+        <span class="activity-spacer"></span>
+        <button id="theme-button" class="activity-button" title="切换深浅色" aria-label="切换深浅色">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 5a7 7 0 0 0 0 14z"/></svg>
+        </button>
+      </nav>
+      <aside class="navigator">
+        <div class="sidebar-title"><span id="navigator-heading">源码目录</span><span id="function-count" class="muted">0</span></div>
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input id="function-search" type="search" autocomplete="off" spellcheck="false"
+                 placeholder="搜索文件、类、方法  ⌘K">
+        </div>
+        <div id="function-list" class="function-list source-tree" aria-label="源码目录树"></div>
+      </aside>
+
+      <section class="inspector">
+        <div class="function-header">
+          <div class="function-identity">
+            <h1 id="function-title">选择源码文件或函数</h1>
+            <div id="function-meta" class="function-meta"></div>
+          </div>
+          <div class="function-actions">
+            <button id="xref-button" disabled>详情与引用</button>
+            <button id="copy-button" disabled>复制</button>
+            <button id="download-button" disabled>下载</button>
+          </div>
+        </div>
+
+        <nav id="view-tabs" class="tabs" aria-label="函数视图">
+          <button data-view="source" class="active">反编译源码</button>
+          <button data-view="runtime">底层实现</button>
+          <button data-view="bytecode">字节码</button>
+          <button data-view="cfg">控制流</button>
+          <button data-view="ir">中间表示</button>
+          <button data-view="details">详情</button>
+        </nav>
+
+        <div id="content-area" class="content-area">
+          <section id="mapping-panel" class="mapping-panel" aria-label="源码与字节码定位" hidden>
+            <div class="mapping-summary">
+              <span id="mapping-precision" class="mapping-precision">来源映射</span>
+              <strong id="mapping-status">选择代码开始定位</strong>
+              <span id="mapping-detail" class="muted"></span>
+            </div>
+            <div class="mapping-actions">
+              <span id="mapping-position" class="muted"></span>
+              <button id="mapping-prev-button" class="small-button" title="上一个映射">‹</button>
+              <button id="mapping-next-button" class="small-button" title="下一个映射">›</button>
+              <button id="mapping-source-button" class="small-button">底层源码</button>
+              <button id="mapping-bytecode-button" class="small-button">字节码</button>
+              <button id="mapping-clear-button" class="small-button">清除</button>
+            </div>
+          </section>
+          <div id="empty-state" class="empty-state">
+            <div class="empty-mark">{ }</div>
+            <h2>选择左侧源码文件开始查看</h2>
+            <p>展开目录和类可以继续查看方法、字节码、控制流和中间表示。</p>
+          </div>
+          <div id="loading-state" class="loading-state" hidden><span class="spinner"></span>正在读取分析结果…</div>
+          <div id="graph-panel" class="graph-panel" hidden>
+            <div class="graph-heading">
+              <span class="panel-label">控制流概览</span>
+              <span id="cfg-graph-summary" class="muted"></span>
+              <button id="cfg-fold-button" class="small-button" hidden>展开全部</button>
+            </div>
+            <div class="cfg-graph-shell">
+              <svg id="cfg-graph" role="group" aria-label="函数控制流图"></svg>
+            </div>
+            <div id="cfg-graph-note" class="graph-note"></div>
+          </div>
+          <div id="code-panel" class="code-panel" hidden>
+            <pre id="line-numbers" class="line-numbers" aria-hidden="true"></pre>
+            <pre id="code-content" class="code-content" tabindex="0"></pre>
+          </div>
+          <div id="query-panel" class="query-panel" hidden>
+            <section class="query-card entity-card">
+              <div class="query-card-heading">
+                <span>函数与实体</span>
+                <button id="open-source-button" class="small-button" hidden>打开源码</button>
+              </div>
+              <div id="entity-summary" class="entity-summary"></div>
+              <div id="analysis-summary" class="analysis-summary"></div>
+            </section>
+            <section id="annotation-card" class="query-card annotation-card" hidden>
+              <div class="query-card-heading">
+                <span>用户批注与显示名称</span>
+                <span id="annotation-revision" class="muted">revision 0</span>
+              </div>
+              <div class="annotation-form">
+                <label>显示名称
+                  <input id="annotation-rename" type="text" maxlength="128" spellcheck="false"
+                         placeholder="只使用你明确确认的名称">
+                </label>
+                <div class="annotation-actions">
+                  <button id="annotation-rename-save">保存名称</button>
+                  <button id="annotation-rename-clear" class="secondary-button">清除</button>
+                  <button id="annotation-rename-undo" class="secondary-button">撤销</button>
+                </div>
+                <label class="annotation-comment-field">分析批注
+                  <textarea id="annotation-comment" maxlength="10000" rows="4"
+                            placeholder="记录你的判断、证据或待办；不会写回目标应用"></textarea>
+                </label>
+                <div class="annotation-actions">
+                  <button id="annotation-comment-save">保存批注</button>
+                  <button id="annotation-comment-clear" class="secondary-button">清除</button>
+                  <button id="annotation-comment-undo" class="secondary-button">撤销</button>
+                </div>
+              </div>
+              <div id="annotation-message" class="task-action-message" hidden></div>
+              <div id="annotation-history" class="annotation-history"></div>
+              <div class="task-import-note">重命名按实体身份应用到定义、引用和可读源码，不会对文本做全局替换，也不会修改原始分析产物。</div>
+            </section>
+            <section id="callgraph-card" class="query-card callgraph-card" hidden>
+              <div class="query-card-heading">
+                <span>局部调用图</span>
+                <span id="callgraph-summary" class="muted">0 个函数</span>
+              </div>
+              <div class="callgraph-toolbar">
+                <div id="callgraph-direction" class="segmented" aria-label="调用图方向">
+                  <button data-direction="both" class="active">上下游</button>
+                  <button data-direction="incoming">调用者</button>
+                  <button data-direction="outgoing">被调用</button>
+                </div>
+                <label>深度
+                  <select id="callgraph-depth">
+                    <option value="1">1 层</option>
+                    <option value="2" selected>2 层</option>
+                    <option value="3">3 层</option>
+                  </select>
+                </label>
+                <label>可信度
+                  <select id="callgraph-certainty">
+                    <option value="">全部</option>
+                    <option value="exact">确定</option>
+                    <option value="candidate">候选</option>
+                    <option value="unresolved">未解析</option>
+                  </select>
+                </label>
+              </div>
+              <div class="callgraph-canvas">
+                <svg id="callgraph-svg" role="img" aria-label="函数局部调用图"></svg>
+              </div>
+              <div id="callgraph-note" class="callgraph-note"></div>
+            </section>
+            <section class="query-card xref-card">
+              <div class="query-card-heading">
+                <span>交叉引用</span>
+                <span id="xref-total" class="muted">0</span>
+              </div>
+              <div class="xref-toolbar">
+                <div id="xref-direction" class="segmented" aria-label="引用方向">
+                  <button data-direction="both" class="active">全部</button>
+                  <button data-direction="incoming">引用者</button>
+                  <button data-direction="outgoing">被引用</button>
+                </div>
+                <label>可信度
+                  <select id="xref-certainty">
+                    <option value="">全部</option>
+                    <option value="exact">确定</option>
+                    <option value="candidate">候选</option>
+                    <option value="unresolved">未解析</option>
+                  </select>
+                </label>
+              </div>
+              <div id="xref-list" class="xref-list"></div>
+              <button id="xref-more-button" class="load-more" hidden>加载更多引用</button>
+            </section>
+            <section class="query-card">
+              <div class="query-card-heading">
+                <span>函数诊断</span>
+                <span id="function-diagnostic-count" class="muted">0</span>
+              </div>
+              <div id="function-diagnostic-list" class="diagnostic-list"></div>
+            </section>
+          </div>
+          <div id="diagnostics-panel" class="query-panel" hidden>
+            <section class="query-card diagnostics-card">
+              <div class="diagnostics-heading">
+                <div id="diagnostic-mode" class="segmented" aria-label="诊断或历史">
+                  <button data-mode="diagnostics" class="active">当前诊断</button>
+                  <button data-mode="history">分析历史</button>
+                </div>
+                <button id="diagnostic-refresh-button" class="small-button">刷新</button>
+              </div>
+              <div id="diagnostic-toolbar" class="diagnostic-toolbar">
+                <input id="diagnostic-search" type="search" placeholder="筛选编号或说明">
+                <select id="diagnostic-severity" aria-label="诊断级别">
+                  <option value="">全部级别</option>
+                  <option value="error">错误</option>
+                  <option value="warning">警告</option>
+                  <option value="info">信息</option>
+                </select>
+                <select id="diagnostic-stage" aria-label="分析阶段">
+                  <option value="">全部阶段</option>
+                  <option value="decode">解码</option>
+                  <option value="semantics">语义</option>
+                  <option value="structure">结构</option>
+                  <option value="print">源码输出</option>
+                  <option value="validation">验证</option>
+                  <option value="export">导出</option>
+                </select>
+                <label class="history-check"><input id="diagnostic-history" type="checkbox"> 包含旧批次</label>
+              </div>
+              <div id="diagnostic-summary" class="diagnostic-summary"></div>
+              <div id="diagnostic-list" class="diagnostic-list"></div>
+              <button id="diagnostic-more-button" class="load-more" hidden>加载更多诊断</button>
+              <div id="history-list" class="history-list" hidden></div>
+            </section>
+          </div>
+          <div id="tasks-panel" class="query-panel" hidden>
+            <section class="query-card task-import-card">
+              <div class="query-card-heading"><span>导入新的应用或 ABC</span></div>
+              <div class="task-import-form">
+                <label class="task-path-field">本地文件绝对路径
+                  <span class="path-input-row">
+                    <input id="task-input-path" type="text" spellcheck="false"
+                           placeholder="/Users/name/Documents/sample.hap">
+                    <button id="task-choose-file-button" class="desktop-only secondary-button" type="button" hidden>选择…</button>
+                  </span>
+                </label>
+                <label>执行范围
+                  <select id="task-through-stage">
+                    <option value="">完成全部分析</option>
+                    <option value="inspect">只导入并检查</option>
+                  </select>
+                </label>
+                <label>产物保留
+                  <select id="task-storage-mode">
+                    <option value="source" selected>节省空间</option>
+                    <option value="standard">标准</option>
+                    <option value="debug">完整调试</option>
+                  </select>
+                </label>
+                <button id="task-start-button">导入并开始</button>
+              </div>
+              <div class="task-import-note">支持 .abc、.hap、.app、.hsp 和 .zip。桌面版可使用系统文件选择器，网页入口仍可填写本地绝对路径。</div>
+              <div id="task-action-message" class="task-action-message" hidden></div>
+            </section>
+            <section class="query-card">
+              <div class="query-card-heading">
+                <span>分析任务</span>
+                <button id="task-refresh-button" class="small-button">刷新</button>
+              </div>
+              <div id="task-list" class="task-list"></div>
+            </section>
+          </div>
+          <div id="export-panel" class="query-panel" hidden>
+            <section class="query-card export-card">
+              <div class="query-card-heading"><span>导出项目快照</span></div>
+              <div class="export-form">
+                <label class="export-path-field">目标目录（可留空）
+                  <span class="path-input-row">
+                    <input id="export-output-path" type="text" spellcheck="false"
+                           placeholder="留空则保存到当前项目的 exports 目录">
+                    <button id="export-choose-directory-button" class="desktop-only secondary-button" type="button" hidden>选择…</button>
+                  </span>
+                </label>
+                <label>导出内容
+                  <select id="export-contents">
+                    <option value="mixed">标准可追溯</option>
+                    <option value="source">仅源码</option>
+                    <option value="analysis">完整分析证据</option>
+                  </select>
+                </label>
+                <button id="export-start-button">开始导出</button>
+                <button id="export-verify-button" class="secondary-button">校验目录</button>
+              </div>
+              <div class="task-import-note">标准可追溯导出包含全量源码、函数结果、来源映射和分析清单，不复制体积庞大的全部中间分片。完整分析证据可能接近项目当前占用空间。</div>
+              <div id="export-plan" class="export-plan" aria-live="polite">正在计算预计空间…</div>
+              <div id="export-action-message" class="task-action-message" hidden></div>
+              <div id="export-result" class="export-result" hidden></div>
+            </section>
+          </div>
+          <div id="error-state" class="error-state" hidden>
+            <strong>无法显示这个结果</strong>
+            <p id="error-message"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <span id="connection-status">本地分析结果</span>
+      <span id="view-status"></span>
+    </footer>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

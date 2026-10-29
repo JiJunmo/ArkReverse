@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+
+# Electron Forge needs a hoisted installation in pnpm workspaces so it can trace
+# runtime dependencies into the packaged application.
+nodeLinker: hoisted
+
+# Forge reaches the official @electron/node-gyp Git dependency through
+# @electron/rebuild. Versions remain pinned by pnpm-lock.yaml.
+blockExoticSubdeps: false
+confirmModulesPurge: false
+

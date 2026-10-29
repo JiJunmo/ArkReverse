@@ -1,0 +1,28 @@
+{
+  "name": "@arkreverse/desktop",
+  "productName": "ArkReverse",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/main/main.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js",
+    "dev": "pnpm build && electron .",
+    "icon:mac": "node scripts/build-macos-icon.mjs",
+    "package:mac": "node scripts/package-macos.mjs"
+  },
+  "dependencies": {
+    "@arkreverse/application": "workspace:*",
+    "@arkreverse/workbench": "workspace:*"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "7.11.2",
+    "@electron-forge/core": "7.11.2",
+    "@electron/packager": "20.3.0",
+    "electron": "45.0.0"
+  }
+}

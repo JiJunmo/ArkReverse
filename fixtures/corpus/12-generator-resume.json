@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "12-generator-resume",
+  "category": "generators",
+  "description": "生成器的最小挂起、传值恢复和继续挂起。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["generator", "yield", "resume"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "node_trace",
+  "source": "fixtures/corpus/sources/12-generator-resume.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/12-generator-resume.abc",
+  "expectedTrace": "fixtures/corpus/traces/12-generator-resume.json",
+  "exports": ["generatorResume"],
+  "originalExports": "({ generatorResume })",
+  "recoveredExports": "({ generatorResume })",
+  "cases": [{
+    "caseId": "yield-and-resume",
+    "steps": [{ "stepId": "resume-sequence", "kind": "call", "exportName": "generatorResume", "args": [5] }]
+  }]
+}

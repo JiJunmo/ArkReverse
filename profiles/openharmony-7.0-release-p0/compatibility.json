@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "profile-compatibility",
+  "profileId": "openharmony-7.0-release-p0",
+  "runtimePolicy": {
+    "minimum": "0.0.0.2",
+    "maximum": "24.0.0.0",
+    "excluded": ["11.0.0.0", "11.0.1.0"],
+    "evidence": "reports/p2/hwwallet-real-sample-review.md"
+  },
+  "analysisPolicy": {
+    "selection": "exact-epoch-only",
+    "abcVersions": ["24.0.0.0"],
+    "apiLevels": [{ "minimum": 24, "maximum": 24, "abcVersion": "24.0.0.0" }],
+    "target": "dynamic",
+    "sharedIsaSource": {
+      "withProfileId": "openharmony-7.0-release-p0-abc12",
+      "reason": "Both registered epochs currently use the locked OpenHarmony 7.0 dynamic ISA source, while keeping separate compatibility and evidence records."
+    }
+  },
+  "testedArtifacts": [
+    {
+      "name": "basic-control-flow.abc",
+      "abcVersion": "24.0.0.0",
+      "sha256": "a6da18ae3b8742480d1e0c5fc4f49863f8f386a726bc80b2a196375717fa2f3f",
+      "scope": ["header", "raw", "graph", "sir", "javascript", "runtime-trace"],
+      "evidence": "reports/p1/abc-inventory.md"
+    }
+  ],
+  "limitations": [
+    "Runtime acceptance does not imply an analysis profile exists for every version in the runtime range.",
+    "ABC 13.0.1.0 and older official epochs remain unregistered until independently validated.",
+    "JavaScript output is experimental and can degrade per function."
+  ]
+}

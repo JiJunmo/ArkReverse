@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "01-values-arithmetic",
+  "category": "values",
+  "description": "常量、特殊数值、基本算术与返回。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["constants", "arithmetic", "return"],
+  "expectedRecovery": "verified",
+  "source": "fixtures/corpus/sources/01-values-arithmetic.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/01-values-arithmetic.abc",
+  "expectedTrace": "fixtures/corpus/traces/01-values-arithmetic.json",
+  "exports": ["classifyNumber"],
+  "originalExports": "({ classifyNumber })",
+  "recoveredExports": "({ classifyNumber })",
+  "cases": [{
+    "caseId": "special-and-finite-numbers",
+    "steps": [
+      { "stepId": "negative-zero", "kind": "call", "exportName": "classifyNumber", "args": [{ "kind": "number", "value": "-0" }] },
+      { "stepId": "nan", "kind": "call", "exportName": "classifyNumber", "args": [{ "kind": "number", "value": "NaN" }] },
+      { "stepId": "positive-infinity", "kind": "call", "exportName": "classifyNumber", "args": [{ "kind": "number", "value": "Infinity" }] },
+      { "stepId": "negative-infinity", "kind": "call", "exportName": "classifyNumber", "args": [{ "kind": "number", "value": "-Infinity" }] },
+      { "stepId": "finite", "kind": "call", "exportName": "classifyNumber", "args": [4] }
+    ]
+  }]
+}

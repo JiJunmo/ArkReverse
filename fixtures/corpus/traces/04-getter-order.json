@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "04-getter-order",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "two-observable-reads",
+      "events": [
+        {
+          "stepId": "read-twice",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Object",
+            "properties": [
+              {
+                "key": "events",
+                "value": {
+                  "kind": "object",
+                  "id": "o2",
+                  "tag": "Array",
+                  "properties": [
+                    {
+                      "key": "0",
+                      "value": {
+                        "kind": "number",
+                        "value": "4"
+                      }
+                    },
+                    {
+                      "key": "1",
+                      "value": {
+                        "kind": "number",
+                        "value": "5"
+                      }
+                    },
+                    {
+                      "key": "length",
+                      "value": {
+                        "kind": "number",
+                        "value": "2"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "final",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              },
+              {
+                "key": "first",
+                "value": {
+                  "kind": "number",
+                  "value": "5"
+                }
+              },
+              {
+                "key": "second",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:8dfeb658c8596190cb86cf5fa3df7da0695d47d81fe2d4863fba4b2e62b82717"
+}

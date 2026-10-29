@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "kind": "profile-capabilities",
+  "profileId": "openharmony-7.0-release-p0",
+  "capabilities": {
+    "raw.metadata": { "status": "verified", "evidence": ["reports/p1/raw-backend.md"] },
+    "raw.instructions": { "status": "verified", "evidence": ["reports/p0/t04-controlled-corpus.md"] },
+    "raw.exceptions": { "status": "verified", "evidence": ["reports/p1/raw-backend.md"] },
+    "graph.ssa": { "status": "verified", "evidence": ["reports/p1/graph-snapshot-assembler.md"] },
+    "graph.exceptionEdges": { "status": "experimental", "evidence": ["reports/p1/graph-snapshot-assembler.md"] },
+    "graph.captureInfo": { "status": "experimental", "evidence": ["reports/p2/readable-source-recovery-plan.md"] },
+    "mapping.entity": { "status": "verified", "evidence": ["reports/p1/entity-resolution.md"] },
+    "mapping.instruction": { "status": "verified", "evidence": ["reports/p1/graph-snapshot-assembler.md"] },
+    "index.references": { "status": "verified", "evidence": ["reports/p1/sqlite-global-index.md"] },
+    "source.js": { "status": "experimental", "evidence": ["reports/p0/t04-controlled-corpus.md"] },
+    "source.origin.controlled": { "status": "verified", "evidence": ["reports/p2/function-result-contract.md"] },
+    "source.origin.production": { "status": "experimental", "evidence": ["reports/p2/full-production-source-mapping.md"] },
+    "source.arktsSubset": { "status": "unsupported", "evidence": [] },
+    "framework.arkui.generic": { "status": "unsupported", "evidence": [] }
+  }
+}

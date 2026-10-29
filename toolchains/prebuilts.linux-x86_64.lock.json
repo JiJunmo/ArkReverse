@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "baselineId": "openharmony-7.0-release-p0",
+  "host": "linux-x86_64",
+  "repository": "https://repo.huaweicloud.com",
+  "archives": [
+    {
+      "name": "gn",
+      "path": "/openharmony/compiler/gn/20240219/gn-linux-x86-20240219.tar.gz",
+      "sha256": "1cb30a4422e90b37642ffc229d8e83a68244d390a5d389fd1d1f3f344405a820",
+      "extractTo": "prebuilts/build-tools/linux-x86/bin"
+    },
+    {
+      "name": "ninja",
+      "path": "/openharmony/compiler/ninja/1.11.0/linux/ninja-linux-x86-1.11.0.tar.gz",
+      "sha256": "952b41ea57869b2fa5deee80ece9ed385c3919c1c3efa90800bbf9b5add70a92",
+      "extractTo": "prebuilts/build-tools/linux-x86/bin"
+    },
+    {
+      "name": "ark_js_prebuilts",
+      "path": "/openharmony/compiler/llvm_prebuilt_libs/ark_js_prebuilts_20230713.tar.gz",
+      "sha256": "92f76967dfe5aeb95f07aad30e5a20eb4df884850e87c02b4436d4ebea8857e4",
+      "extractTo": "prebuilts/ark_tools"
+    },
+    {
+      "name": "clang-mingw",
+      "path": "/openharmony/compiler/mingw-w64/11.0.1/clang-mingw-20240510.tar.gz",
+      "sha256": "204999fd1cb6b58ee6e0c9ff959de98d7041c0fb0e1091d9bcf1d1979629b539",
+      "extractTo": "prebuilts/mingw-w64/ohos/linux-x86_64"
+    },
+    {
+      "name": "llvm",
+      "path": "/openharmony/compiler/clang/15.0.4-ef68e8/linux/clang_linux-x86_64-ef68e8-20240229.tar.gz",
+      "sha256": "f3e2f6b56bb51c51079e3ed5f7e65f8f90788bf9c9694e586a6dea8aa7a929e3",
+      "extractTo": "prebuilts/clang/ohos/linux-x86_64",
+      "extractedDirectory": "clang_linux-x86_64-ef68e8-20240229",
+      "finalDirectory": "llvm"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "03-loop-multi-exit",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "normal-and-early-exit",
+      "events": [
+        {
+          "stepId": "complete-loop",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Object",
+            "properties": [
+              {
+                "key": "index",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              },
+              {
+                "key": "total",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "break-loop",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o2",
+            "tag": "Object",
+            "properties": [
+              {
+                "key": "index",
+                "value": {
+                  "kind": "number",
+                  "value": "5"
+                }
+              },
+              {
+                "key": "total",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:dee2a38a5234fc8e8629ec3a58cee2230a33804e45052ebeffe7f2e9b07fd520"
+}

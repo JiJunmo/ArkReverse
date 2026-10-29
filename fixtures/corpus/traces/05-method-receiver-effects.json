@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "05-method-receiver-effects",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "receiver-and-argument-order",
+      "events": [
+        {
+          "stepId": "invoke",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Object",
+            "properties": [
+              {
+                "key": "events",
+                "value": {
+                  "kind": "object",
+                  "id": "o2",
+                  "tag": "Array",
+                  "properties": [
+                    {
+                      "key": "0",
+                      "value": {
+                        "kind": "string",
+                        "value": "argument"
+                      }
+                    },
+                    {
+                      "key": "1",
+                      "value": {
+                        "kind": "string",
+                        "value": "method:7:3"
+                      }
+                    },
+                    {
+                      "key": "length",
+                      "value": {
+                        "kind": "number",
+                        "value": "2"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "result",
+                "value": {
+                  "kind": "number",
+                  "value": "10"
+                }
+              },
+              {
+                "key": "value",
+                "value": {
+                  "kind": "number",
+                  "value": "10"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:0a0aa5a682d35d890bc3f834f79ee0003eab121959afe383197790016465e05e"
+}

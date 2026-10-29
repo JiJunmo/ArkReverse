@@ -1,0 +1,89 @@
+<%
+require 'json'
+
+def operand_kind(op)
+  return 'register' if op.reg?
+  return 'immediate' if op.imm?
+  return 'entity-id' if op.id?
+  'unknown'
+end
+
+def reference_kind(name)
+  {
+    method_id: 'method', type_id: 'type', field_id: 'field',
+    string_id: 'string', literalarray_id: 'literal-array'
+  }[name]
+end
+
+records = Panda.instructions.map do |inst|
+  properties = inst.real_properties
+  exceptions = inst.dig(:exceptions) || []
+  verification = inst.dig(:verification) || []
+  flow = if properties.include?('return')
+           'return'
+         elsif exceptions.include?('x_throw') && inst.prefix&.name == 'throw'
+           'throw'
+         elsif properties.include?('jump') && properties.include?('conditional')
+           'conditional'
+         elsif properties.include?('jump')
+           'branch'
+         else
+           'fallthrough'
+         end
+  counters = Hash.new(0)
+  operands = inst.operands.each_with_index.map do |op, index|
+    kind = operand_kind(op)
+    encoded_index = counters[kind]
+    counters[kind] += 1
+    item = {
+      index: index, encodedIndex: encoded_index, name: op.name.to_s,
+      kind: kind, reads: op.src?, writes: op.dst?, valueType: op.type,
+      bitWidth: op.width, bitOffset: op.offset
+    }
+    ref = reference_kind(op.name)
+    item[:referenceKind] = ref if ref
+    item
+  end
+  relative_indices = flow == 'branch' || flow == 'conditional' ? operands.select { |op| op[:kind] == 'immediate' }.map { |op| op[:encodedIndex] } : []
+  acc = inst.acc.to_s
+  {
+    opcode: inst.opcode_idx,
+    opcodeHex: format('0x%04x', inst.opcode_idx),
+    opcodeName: inst.handler_name,
+    mnemonic: inst.mnemonic,
+    namespace: inst.namespace,
+    prefix: inst.prefix&.name,
+    signature: inst.sig,
+    format: { name: inst.format.name, displayName: inst.format.pretty.upcase, byteSize: inst.format.size },
+    operands: operands,
+    accumulator: {
+      signature: acc,
+      reads: acc.start_with?('in:') || acc.start_with?('inout:'),
+      writes: acc.start_with?('out:') || acc.start_with?('inout:')
+    },
+    properties: properties,
+    exceptions: exceptions,
+    verification: verification,
+    controlFlow: flow,
+    relativePcOperandIndices: relative_indices,
+    mayThrow: exceptions.any? { |exception| exception != 'x_none' },
+    pseudo: inst.dig(:pseudo).to_s.strip,
+    semantics: inst.dig(:semantics).to_s.strip,
+    semanticsStatus: inst.dig(:semantics).to_s.strip.empty? || inst.dig(:semantics).to_s.strip == 'skip' ? 'runtime-required' : 'official'
+  }
+end
+
+catalog = {
+  schemaVersion: 1,
+  kind: 'bytecode-semantics-catalog',
+  profileId: ENV.fetch('ARKR_PROFILE_ID'),
+  isa: 'dynamic',
+  isaVersion: ENV.fetch('ARKR_ISA_VERSION', Panda.version),
+  source: {
+    authority: 'OpenHarmony',
+    path: 'arkcompiler/runtime_core/isa/isa.yaml',
+    sha256: ENV.fetch('ARKR_ISA_SHA256')
+  },
+  instructions: records
+}
+%><%= JSON.pretty_generate(catalog) %>

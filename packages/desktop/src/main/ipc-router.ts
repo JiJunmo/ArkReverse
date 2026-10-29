@@ -1,0 +1,52 @@
+import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { DESKTOP_CHANNELS, type DesktopState } from "../shared/protocol.js";
+import { chooseExportDirectory, chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
+
+export interface DesktopIpcActions {
+  readonly window: () => BrowserWindow | null;
+  readonly state: () => DesktopState;
+  readonly defaultProjectRoot: () => string;
+  readonly openProject: (path: string, createProjectName?: string) => void;
+  readonly importApplication: () => void;
+  readonly takePendingImport: () => string | null;
+}
+
+export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
+  const trusted = (event: IpcMainInvokeEvent) => {
+    const window = actions.window();
+    if (window === null || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame)
+      throw new Error("拒绝来自非工作台页面的桌面请求");
+    const state = actions.state();
+    if (state.serviceUrl === null || new URL(event.senderFrame.url).origin !== new URL(state.serviceUrl).origin)
+      throw new Error("拒绝来自非本地工作台的桌面请求");
+  };
+  ipcMain.handle(DESKTOP_CHANNELS.getState, (event) => { trusted(event); return actions.state(); });
+  ipcMain.handle(DESKTOP_CHANNELS.openProject, async (event) => {
+    trusted(event); const window = actions.window(); if (window === null) return null;
+    const path = await chooseProject(window);
+    if (path !== null) setImmediate(() => actions.openProject(path));
+    return path;
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.createProject, async (event) => {
+    trusted(event); const window = actions.window(); if (window === null) return null;
+    const project = await chooseNewProject(window, actions.defaultProjectRoot());
+    if (project !== null) setImmediate(() => actions.openProject(project.path, project.name));
+    return project?.path ?? null;
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.importApplication, (event) => {
+    trusted(event); actions.importApplication();
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.chooseImport, async (event) => {
+    trusted(event); const window = actions.window(); return window === null ? null : chooseImportFile(window);
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.chooseExportDirectory, async (event) => {
+    trusted(event); const window = actions.window(); return window === null ? null : chooseExportDirectory(window);
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.takePendingImport, (event) => {
+    trusted(event); return actions.takePendingImport();
+  });
+  return () => { for (const channel of [DESKTOP_CHANNELS.getState, DESKTOP_CHANNELS.openProject,
+    DESKTOP_CHANNELS.createProject, DESKTOP_CHANNELS.importApplication, DESKTOP_CHANNELS.chooseImport,
+    DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.takePendingImport])
+    ipcMain.removeHandler(channel); };
+}

@@ -1,0 +1,392 @@
+import type { FunctionSummary } from "./model.js";
+
+export interface SourceDebugInput {
+  readonly functionKey: string;
+  readonly sourceFile: string | null;
+  readonly lineStart: number | null;
+}
+
+export interface RecoveryDefinitionSiteInput {
+  readonly ownerRawEntityKey: string;
+  readonly operationId: string;
+  readonly kind: "function" | "method" | "class-constructor" | "class-method";
+  readonly baseClass?: ClassBaseEvidenceInput;
+}
+
+export interface ClassBaseEvidenceInput {
+  readonly kind: "none" | "null" | "class" | "named" | "unknown";
+  readonly name: string | null;
+  readonly rawFunctionEntityKey: string | null;
+  readonly valueId: string;
+  readonly operationId: string | null;
+  readonly certainty: "exact" | "candidate" | "unresolved";
+}
+
+export interface RecoveryFunctionInput {
+  readonly rawEntityKey: string;
+  readonly entityId: string;
+  readonly functionId: string;
+  readonly moduleName: string;
+  readonly name: string;
+  readonly role: string;
+  readonly parameterCount?: number;
+  readonly definitionSites: readonly RecoveryDefinitionSiteInput[];
+}
+
+export interface RecoveryClassMethodInput {
+  readonly name: string;
+  readonly kind: "method" | "getter" | "setter";
+  readonly rawFunctionEntityKey: string;
+  readonly length: number;
+  readonly static: boolean;
+}
+
+export interface RecoveryClassBufferInput {
+  readonly rawEntityKey: string;
+  readonly status: "decoded" | "unsupported";
+  readonly methods: readonly RecoveryClassMethodInput[];
+}
+
+export interface RecoveryModuleInput {
+  readonly moduleName: string;
+  readonly imports: readonly { readonly localName: string; readonly importedName: string;
+    readonly moduleRequest: string; readonly resolvedModuleName: string | null }[];
+  readonly exports: readonly { readonly exportedName: string; readonly localName: string | null;
+    readonly moduleRequest: string | null; readonly resolvedModuleName: string | null }[];
+}
+
+export interface RecoveryContextInput {
+  readonly functions: readonly RecoveryFunctionInput[];
+  readonly classBuffers: readonly RecoveryClassBufferInput[];
+  readonly modules: readonly RecoveryModuleInput[];
+}
+
+export type SourceMemberKind = "constructor" | "method" | "static-method" | "getter" | "setter" |
+  "top-level" | "anonymous" | "internal";
+
+export interface SourceFunctionSummary extends FunctionSummary {
+  readonly symbolName: string;
+  readonly qualifiedName: string;
+  readonly memberKind: SourceMemberKind;
+  readonly sourcePath: string;
+  readonly sourceLine: number | null;
+  readonly className: string | null;
+  readonly originalSymbolName?: string;
+  readonly userRenamed?: boolean;
+}
+
+export interface SourceClassSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly constructorFunctionId: string;
+  readonly constructor: SourceFunctionSummary;
+  readonly methods: readonly SourceFunctionSummary[];
+  readonly confidence: "exact" | "recovered";
+  readonly baseClass: SourceBaseClassSummary | null;
+  readonly originalName?: string;
+  readonly userRenamed?: boolean;
+}
+
+export interface SourceBaseClassSummary {
+  readonly kind: "null" | "class" | "named" | "unknown";
+  readonly displayName: string | null;
+  readonly targetClassId: string | null;
+  readonly targetFunctionId: string | null;
+  readonly certainty: "exact" | "candidate" | "unresolved";
+  readonly evidenceOperationId: string | null;
+}
+
+export function applySourceTreeNameOverlays(tree: SourceProjectTree,
+                                            names: ReadonlyMap<string, string>): SourceProjectTree {
+  if (names.size === 0) return tree;
+  return { ...tree, files: tree.files.map((file) => applySourceFileNameOverlays(file, names)) };
+}
+
+export function applySourceFileNameOverlays(file: SourceFileSummary,
+                                            names: ReadonlyMap<string, string>): SourceFileSummary {
+  if (names.size === 0) return file;
+  const classes = file.classes.map((sourceClass): SourceClassSummary => {
+    const className = names.get(sourceClass.constructor.id) ?? sourceClass.name;
+    const constructor = { ...sourceClass.constructor, className,
+      qualifiedName: `${className}.${sourceClass.constructor.symbolName}` };
+    const methods = sourceClass.methods.map((fn) => renamedFunction(fn, names.get(fn.id), className));
+    const baseName = sourceClass.baseClass?.targetFunctionId === null ? undefined :
+      names.get(sourceClass.baseClass?.targetFunctionId ?? "");
+    const baseClass = baseName === undefined || sourceClass.baseClass === null ? sourceClass.baseClass :
+      { ...sourceClass.baseClass, displayName: baseName };
+    return { ...sourceClass, name: className, constructor, methods, baseClass,
+      ...(className === sourceClass.name ? {} : { originalName: sourceClass.name, userRenamed: true }) };
+  });
+  const functions = file.functions.map((fn) => renamedFunction(fn, names.get(fn.id), null));
+  const internalFunctions = file.internalFunctions.map((fn) => renamedFunction(fn, names.get(fn.id), null));
+  return { ...file, classes, functions, internalFunctions };
+}
+
+function renamedFunction(fn: SourceFunctionSummary, value: string | undefined,
+                         className: string | null): SourceFunctionSummary {
+  if (value === undefined) {
+    if (className === null || fn.className === className) return fn;
+    return { ...fn, className, qualifiedName: `${className}.${fn.symbolName}` };
+  }
+  return { ...fn, symbolName: value, className,
+    qualifiedName: className === null ? value : `${className}.${value}`,
+    originalSymbolName: fn.symbolName, userRenamed: true };
+}
+
+export interface SourceFileSummary {
+  readonly id: string;
+  readonly path: string;
+  readonly name: string;
+  readonly moduleName: string;
+  readonly pathEvidence: "debug" | "module" | "synthetic";
+  readonly imports: readonly RecoveryModuleInput["imports"][number][];
+  readonly exports: readonly RecoveryModuleInput["exports"][number][];
+  readonly classes: readonly SourceClassSummary[];
+  readonly functions: readonly SourceFunctionSummary[];
+  readonly internalFunctions: readonly SourceFunctionSummary[];
+  readonly functionCount: number;
+  /** Large source projects load class and function details only when this file is opened. */
+  readonly lazy?: boolean;
+}
+
+export interface SourceProjectTree {
+  readonly files: readonly SourceFileSummary[];
+  readonly functionCount: number;
+  readonly classCount: number;
+  readonly unassignedFunctions: number;
+  readonly lazyFiles?: boolean;
+}
+
+export interface SourceProjectBuildInput {
+  readonly functions: readonly FunctionSummary[];
+  readonly debug: readonly SourceDebugInput[];
+  readonly context: RecoveryContextInput | null;
+}
+
+interface MutableClass {
+  readonly id: string;
+  readonly name: string;
+  readonly constructorFunctionId: string;
+  readonly ownerToken: string | null;
+  readonly moduleName: string;
+  readonly definitionSignature: string;
+  readonly baseClassEvidence: ClassBaseEvidenceInput | null;
+  readonly methodMetadata: ReadonlyMap<string, RecoveryClassMethodInput>;
+  readonly methods: SourceFunctionSummary[];
+}
+
+export function buildSourceProjectTree(input: SourceProjectBuildInput): SourceProjectTree {
+  const contextFunctions = new Map((input.context?.functions ?? []).map((item) => [item.rawEntityKey, item]));
+  const debug = new Map(input.debug.map((item) => [item.functionKey, item]));
+  const functionByKey = new Map(input.functions.map((item) => [item.id, item]));
+  const moduleMetadata = new Map((input.context?.modules ?? []).map((item) => [item.moduleName, item]));
+  const classes = recoverClasses(input.context, functionByKey, contextFunctions);
+  const classByConstructor = new Map(classes.map((item) => [item.constructorFunctionId, item]));
+  const classByFunction = new Map<string, MutableClass>();
+  for (const item of classes) classByFunction.set(item.constructorFunctionId, item);
+
+  for (const fn of input.context?.functions ?? []) {
+    const site = fn.definitionSites.find((item) => item.kind === "class-method");
+    if (site === undefined) continue;
+    const owner = classes.find((item) => item.moduleName === fn.moduleName &&
+      item.definitionSignature === siteSignature(site));
+    if (owner !== undefined) classByFunction.set(fn.rawEntityKey, owner);
+  }
+
+  for (const fn of input.functions) {
+    const context = contextFunctions.get(fn.id);
+    const encoded = parseEncodedName(context?.name ?? fn.displayName);
+    if (classByFunction.has(fn.id) || context === undefined || encoded === null ||
+        encoded.ownerToken === null || encoded.kind === "constructor") continue;
+    const owner = classes.find((item) => item.moduleName === context.moduleName && item.ownerToken === encoded.ownerToken);
+    if (owner !== undefined && (encoded.kind === "instance" || encoded.kind === "static")) classByFunction.set(fn.id, owner);
+  }
+
+  const files = new Map<string, { path: string; moduleName: string; evidence: SourceFileSummary["pathEvidence"];
+    functions: SourceFunctionSummary[] }>();
+  for (const fn of input.functions) {
+    const context = contextFunctions.get(fn.id);
+    const source = debug.get(fn.id);
+    const resolved = resolveSourcePath(source?.sourceFile ?? null, context?.moduleName ?? null, fn.entityId ?? fn.id);
+    const owner = classByFunction.get(fn.id) ?? null;
+    const metadata = owner?.methodMetadata.get(fn.id);
+    const encoded = parseEncodedName(context?.name ?? fn.displayName);
+    const memberKind = sourceMemberKind(fn.id === owner?.constructorFunctionId, metadata, encoded, context?.role);
+    const symbolName = fn.id === owner?.constructorFunctionId ? "constructor" :
+      context?.role === "top-level" && context.name === "#*#" ? "模块初始化" :
+      metadata?.name ?? encoded?.symbolName ?? cleanFunctionName(context?.name ?? fn.displayName, fn.emittedName);
+    const summary: SourceFunctionSummary = { ...fn, symbolName,
+      qualifiedName: owner === null ? symbolName : `${owner.name}.${symbolName}`,
+      memberKind, sourcePath: resolved.path, sourceLine: validLine(source?.lineStart), className: owner?.name ?? null };
+    const file = files.get(resolved.path) ?? { path: resolved.path, moduleName: context?.moduleName ?? "<unknown>",
+      evidence: resolved.evidence, functions: [] };
+    file.functions.push(summary); files.set(resolved.path, file);
+    if (owner !== null && memberKind !== "constructor") owner.methods.push(summary);
+  }
+
+  const output: SourceFileSummary[] = [];
+  for (const file of files.values()) {
+    const module = moduleMetadata.get(file.moduleName);
+    const fileClasses = classes.filter((item) => item.moduleName === file.moduleName &&
+      file.functions.some((fn) => fn.id === item.constructorFunctionId)).map((item): SourceClassSummary => {
+        const constructor = file.functions.find((fn) => fn.id === item.constructorFunctionId)!;
+        return { id: item.id, name: item.name, constructorFunctionId: item.constructorFunctionId, constructor,
+          methods: normalizeAccessors(uniqueFunctions(item.methods), contextFunctions).sort(compareSourceFunctions),
+          confidence: item.methodMetadata.size > 0 ? "exact" : "recovered",
+          baseClass: sourceBaseClass(item.baseClassEvidence, classByConstructor) };
+      }).sort((a, b) => a.name.localeCompare(b.name));
+    const classFunctionIds = new Set(fileClasses.flatMap((item) => [item.constructorFunctionId, ...item.methods.map((fn) => fn.id)]));
+    const ordinary = file.functions.filter((fn) => !classFunctionIds.has(fn.id) && fn.memberKind === "top-level")
+      .sort(compareSourceFunctions);
+    const internal = file.functions.filter((fn) => !classFunctionIds.has(fn.id) && fn.memberKind !== "top-level")
+      .sort(compareSourceFunctions).map((fn, index) =>
+        (fn.symbolName.startsWith("__ark_impl_") || /^func_main_[0-9]+$/.test(fn.symbolName)) ?
+        { ...fn, symbolName: `匿名函数 ${index + 1}`, qualifiedName: `匿名函数 ${index + 1}` } : fn);
+    output.push({ id: `source-file:${file.path}`, path: file.path, name: file.path.split("/").at(-1) ?? file.path,
+      moduleName: file.moduleName, pathEvidence: file.evidence, imports: module?.imports ?? [], exports: module?.exports ?? [],
+      classes: fileClasses, functions: ordinary, internalFunctions: internal, functionCount: file.functions.length });
+  }
+  output.sort((a, b) => a.path.localeCompare(b.path));
+  const assigned = output.reduce((count, file) => count + file.functionCount, 0);
+  return { files: output, functionCount: input.functions.length,
+    classCount: output.reduce((count, file) => count + file.classes.length, 0),
+    unassignedFunctions: input.functions.length - assigned };
+}
+
+function recoverClasses(context: RecoveryContextInput | null, functions: ReadonlyMap<string, FunctionSummary>,
+                        contextFunctions: ReadonlyMap<string, RecoveryFunctionInput>): MutableClass[] {
+  if (context === null) return [];
+  const buffers = context.classBuffers.filter((item) => item.status === "decoded");
+  const output: MutableClass[] = [];
+  for (const constructor of context.functions) {
+    for (const site of constructor.definitionSites.filter((item) => item.kind === "class-constructor")) {
+      const signature = siteSignature(site);
+      const methodKeys = new Set(context.functions.filter((fn) => fn.definitionSites.some((candidate) =>
+        candidate.kind === "class-method" && siteSignature(candidate) === signature)).map((fn) => fn.rawEntityKey));
+      const buffer = bestClassBuffer(buffers, methodKeys);
+      const encoded = parseEncodedName(constructor.name);
+      const name = encoded?.kind === "constructor" && encoded.symbolName.length > 0 ? encoded.symbolName :
+        cleanFunctionName(constructor.name, functions.get(constructor.rawEntityKey)?.emittedName ?? `Class_${constructor.entityId}`);
+      output.push({ id: `source-class:${constructor.rawEntityKey}`, name,
+        constructorFunctionId: constructor.rawEntityKey, ownerToken: encoded?.ownerToken ?? null,
+        moduleName: constructor.moduleName, definitionSignature: signature, baseClassEvidence: site.baseClass ?? null,
+        methodMetadata: new Map((buffer?.methods ?? []).map((item) => [item.rawFunctionEntityKey, item])), methods: [] });
+    }
+  }
+  return output;
+}
+
+function sourceBaseClass(evidence: ClassBaseEvidenceInput | null,
+                         classes: ReadonlyMap<string, MutableClass>): SourceBaseClassSummary | null {
+  if (evidence === null || evidence.kind === "none") return null;
+  const target = evidence.rawFunctionEntityKey === null ? undefined : classes.get(evidence.rawFunctionEntityKey);
+  return { kind: evidence.kind, displayName: target?.name ?? evidence.name,
+    targetClassId: target?.id ?? null, targetFunctionId: evidence.rawFunctionEntityKey,
+    certainty: evidence.certainty, evidenceOperationId: evidence.operationId };
+}
+
+function bestClassBuffer(buffers: readonly RecoveryClassBufferInput[], methodKeys: ReadonlySet<string>): RecoveryClassBufferInput | null {
+  let best: RecoveryClassBufferInput | null = null; let bestScore = -1;
+  for (const buffer of buffers) {
+    const keys = new Set(buffer.methods.map((item) => item.rawFunctionEntityKey));
+    let overlap = 0; for (const key of methodKeys) if (keys.has(key)) overlap++;
+    const exact = keys.size === methodKeys.size && overlap === keys.size;
+    const score = exact ? 1_000_000 + overlap : overlap;
+    if (score > bestScore && (overlap > 0 || methodKeys.size === 0 && keys.size === 0)) { best = buffer; bestScore = score; }
+  }
+  return best;
+}
+
+function sourceMemberKind(constructor: boolean, metadata: RecoveryClassMethodInput | undefined,
+                          encoded: ReturnType<typeof parseEncodedName>, role: string | undefined): SourceMemberKind {
+  if (constructor) return "constructor";
+  if (metadata?.kind === "getter") return "getter";
+  if (metadata?.kind === "setter") return "setter";
+  if (metadata?.static === true || encoded?.kind === "static") return "static-method";
+  if (metadata !== undefined || encoded?.kind === "instance") return "method";
+  if (role === "top-level") return "top-level";
+  if (role === "anonymous" || encoded === null) return "anonymous";
+  return "internal";
+}
+
+function parseEncodedName(name: string): { ownerToken: string | null; symbolName: string;
+  kind: "constructor" | "instance" | "static" } | null {
+  const match = /^#~([^=<>]+)([=<>])#([^*^]+)(?:\^[0-9a-z]+)?$/i.exec(name);
+  if (match === null) return null;
+  return { ownerToken: match[1] ?? null, symbolName: match[3] ?? name,
+    kind: match[2] === "=" ? "constructor" : match[2] === "<" ? "static" : "instance" };
+}
+
+export function resolveSourcePath(sourceFile: string | null, moduleName: string | null,
+                                  fallbackId: string): { path: string; evidence: SourceFileSummary["pathEvidence"] } {
+  if (sourceFile !== null && sourceFile.length > 0) {
+    const parts = sourceFile.split("|");
+    const relative = parts.length >= 4 ? parts.slice(3).join("/") : sourceFile;
+    const packageName = parts.length >= 4 ? parts[1]! : "";
+    const prefix = packageName.length > 0 ? packageName : parts[0] ?? "";
+    const path = safePath([prefix, relative].filter(Boolean).join("/"));
+    if (path.length > 0) return { path, evidence: "debug" };
+  }
+  if (moduleName !== null) {
+    const path = modulePath(moduleName);
+    if (path.length > 0) return { path: ensureExtension(path), evidence: "module" };
+  }
+  return { path: `_unassigned/function-${fallbackId}.js`, evidence: "synthetic" };
+}
+
+function modulePath(moduleName: string): string {
+  let value = moduleName.replace(/^L&?/, "").replace(/;$/, "");
+  const version = value.lastIndexOf("&"); if (version >= 0) value = value.slice(0, version);
+  return safePath(value);
+}
+
+function ensureExtension(path: string): string { return /\.[A-Za-z0-9]+$/.test(path) ? path : `${path}.ts`; }
+function safePath(value: string): string {
+  return value.replaceAll("\\", "/").split("/").filter((part) => part.length > 0 && part !== "." && part !== "..")
+    .join("/");
+}
+function validLine(value: number | null | undefined): number | null {
+  return value === undefined || value === null || !Number.isSafeInteger(value) || value <= 0 || value === 0xffffffff ? null : value;
+}
+function cleanFunctionName(value: string, fallback: string): string {
+  if (value.length === 0) return fallback;
+  if (value.startsWith("#")) {
+    const suffix = value.slice(value.lastIndexOf("#") + 1).replace(/\^[0-9a-z]+$/i, "");
+    if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(suffix)) return suffix;
+    return fallback;
+  }
+  return value;
+}
+function siteSignature(site: RecoveryDefinitionSiteInput): string { return `${site.ownerRawEntityKey}\u0000${site.operationId}`; }
+function uniqueFunctions(values: readonly SourceFunctionSummary[]): SourceFunctionSummary[] {
+  return [...new Map(values.map((item) => [item.id, item])).values()];
+}
+function normalizeAccessors(values: readonly SourceFunctionSummary[],
+                            contextFunctions: ReadonlyMap<string, RecoveryFunctionInput>): SourceFunctionSummary[] {
+  const byName = new Map<string, SourceFunctionSummary[]>();
+  for (const value of values) {
+    const group = byName.get(value.symbolName) ?? []; group.push(value); byName.set(value.symbolName, group);
+  }
+  const accessors = new Map<string, "getter" | "setter">();
+  for (const group of byName.values()) {
+    if (group.length !== 2 || group.some((item) => item.memberKind !== "method")) continue;
+    const ordered = [...group].sort((left, right) =>
+      (contextFunctions.get(left.id)?.parameterCount ?? Number.MAX_SAFE_INTEGER) -
+      (contextFunctions.get(right.id)?.parameterCount ?? Number.MAX_SAFE_INTEGER));
+    const first = contextFunctions.get(ordered[0]!.id); const second = contextFunctions.get(ordered[1]!.id);
+    if (first?.parameterCount === undefined || second?.parameterCount !== first.parameterCount + 1 ||
+        (!/\^[0-9a-z]+$/i.test(first.name) && !/\^[0-9a-z]+$/i.test(second.name))) continue;
+    accessors.set(ordered[0]!.id, "getter"); accessors.set(ordered[1]!.id, "setter");
+  }
+  return values.map((item) => {
+    const kind = accessors.get(item.id); return kind === undefined ? item : { ...item, memberKind: kind };
+  });
+}
+function compareSourceFunctions(left: SourceFunctionSummary, right: SourceFunctionSummary): number {
+  if (left.sourceLine !== null && right.sourceLine !== null && left.sourceLine !== right.sourceLine)
+    return left.sourceLine - right.sourceLine;
+  if (left.sourceLine !== null) return -1;
+  if (right.sourceLine !== null) return 1;
+  const a = Number(left.entityId); const b = Number(right.entityId);
+  return (Number.isFinite(a) && Number.isFinite(b) ? a - b : 0) || left.symbolName.localeCompare(right.symbolName);
+}

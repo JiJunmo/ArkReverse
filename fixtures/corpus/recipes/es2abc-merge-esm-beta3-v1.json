@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "es2abc-merge-esm-beta3-v1",
+  "profileId": "openharmony-7.0-release-p0",
+  "executable": "artifacts/toolchains/openharmony-7.0-release-p0/src/out/mac_arm64.release/arkcompiler/ets_frontend/es2abc",
+  "argv": [
+    "--module",
+    "--merge-abc",
+    "--target-api-sub-version=beta3",
+    "--output=<output.abc>",
+    "@<merge-input.txt>"
+  ],
+  "mergeInputFormat": "<absolute-source>;<record-name>;esm;<source-file>;entry;false;js",
+  "cwd": ".",
+  "environmentWhitelist": ["PATH", "LANG"],
+  "availablePlatforms": ["darwin-arm64"]
+}

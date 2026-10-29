@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "05-method-receiver-effects",
+  "category": "effects",
+  "description": "带 this 的方法调用以及有副作用的参数求值。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["receiver-call", "this", "argument-effects", "call-order"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "decompile",
+  "source": "fixtures/corpus/sources/05-method-receiver-effects.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/05-method-receiver-effects.abc",
+  "expectedTrace": "fixtures/corpus/traces/05-method-receiver-effects.json",
+  "exports": ["methodReceiverEffects"],
+  "originalExports": "({ methodReceiverEffects })",
+  "recoveredExports": "({ methodReceiverEffects })",
+  "cases": [{
+    "caseId": "receiver-and-argument-order",
+    "steps": [{ "stepId": "invoke", "kind": "call", "exportName": "methodReceiverEffects", "args": [7] }]
+  }]
+}

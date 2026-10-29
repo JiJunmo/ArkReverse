@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "06-class-prototype",
+  "category": "classes",
+  "description": "类、构造、继承、super 和原型关系。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["class", "constructor", "prototype", "inheritance", "super"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "node_trace",
+  "source": "fixtures/corpus/sources/06-class-prototype.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/06-class-prototype.abc",
+  "expectedTrace": "fixtures/corpus/traces/06-class-prototype.json",
+  "exports": ["classPrototype"],
+  "originalExports": "({ classPrototype })",
+  "recoveredExports": "({ classPrototype })",
+  "cases": [{
+    "caseId": "construction-and-prototype",
+    "steps": [{ "stepId": "construct-derived", "kind": "call", "exportName": "classPrototype", "args": [4] }]
+  }]
+}

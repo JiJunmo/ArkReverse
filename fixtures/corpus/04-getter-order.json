@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "04-getter-order",
+  "category": "effects",
+  "description": "同一 getter 连续读取两次，保留调用次数和顺序。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["object-literal", "getter", "property-effects", "call-order"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "decompile",
+  "source": "fixtures/corpus/sources/04-getter-order.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/04-getter-order.abc",
+  "expectedTrace": "fixtures/corpus/traces/04-getter-order.json",
+  "exports": ["getterOrder"],
+  "originalExports": "({ getterOrder })",
+  "recoveredExports": "({ getterOrder })",
+  "cases": [{
+    "caseId": "two-observable-reads",
+    "steps": [{ "stepId": "read-twice", "kind": "call", "exportName": "getterOrder", "args": [4] }]
+  }]
+}

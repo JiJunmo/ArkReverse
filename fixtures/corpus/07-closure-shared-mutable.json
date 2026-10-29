@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "07-closure-shared-mutable",
+  "category": "closures",
+  "description": "两个嵌套函数共享并修改同一个捕获变量。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["closure", "lexical-environment", "mutable-cell"],
+  "expectedRecovery": "verified",
+  "source": "fixtures/corpus/sources/07-closure-shared-mutable.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/07-closure-shared-mutable.abc",
+  "expectedTrace": "fixtures/corpus/traces/07-closure-shared-mutable.json",
+  "exports": ["closureSharedMutable"],
+  "originalExports": "({ closureSharedMutable })",
+  "recoveredExports": "({ closureSharedMutable })",
+  "cases": [{
+    "caseId": "shared-mutable-cell",
+    "steps": [{ "stepId": "mutate-and-read", "kind": "call", "exportName": "closureSharedMutable", "args": [5] }]
+  }]
+}

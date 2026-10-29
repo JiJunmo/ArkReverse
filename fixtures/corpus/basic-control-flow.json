@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "basic-control-flow",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "source": "fixtures/p1/basic-control-flow.js",
+  "pinnedAbc": "artifacts/fixtures/p1/basic-control-flow.abc",
+  "originalExports": "({ Counter, sum, increment: Counter.prototype.increment })",
+  "recoveredExports": "({ Counter, sum, increment })",
+  "cases": [
+    {
+      "caseId": "sum-boundaries",
+      "steps": [
+        { "stepId": "sum-negative-zero", "kind": "call", "exportName": "sum", "args": [{ "kind": "number", "value": "-0" }] },
+        { "stepId": "sum-zero", "kind": "call", "exportName": "sum", "args": [0] },
+        { "stepId": "sum-one", "kind": "call", "exportName": "sum", "args": [1] },
+        { "stepId": "sum-five", "kind": "call", "exportName": "sum", "args": [5] },
+        { "stepId": "sum-eight", "kind": "call", "exportName": "sum", "args": [8] }
+      ]
+    },
+    {
+      "caseId": "counter-state-and-identity",
+      "steps": [
+        { "stepId": "construct", "kind": "construct", "exportName": "Counter", "args": [7], "saveAs": "counter" },
+        { "stepId": "identity", "kind": "same-identity", "left": "counter", "right": "counter" },
+        { "stepId": "increment-positive", "kind": "call", "exportName": "increment", "receiver": "counter", "args": [2], "saveAs": "positiveResult" },
+        { "stepId": "observe-positive", "kind": "observe", "binding": "counter" },
+        { "stepId": "increment-negative", "kind": "call", "exportName": "increment", "receiver": "counter", "args": [-1], "saveAs": "negativeResult" },
+        { "stepId": "observe-negative", "kind": "observe", "binding": "counter" }
+      ]
+    }
+  ]
+}

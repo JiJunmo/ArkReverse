@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "02-branch-phi",
+  "category": "control-flow",
+  "description": "if/else 两条定义在合流点形成 phi。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["if-else", "phi", "return"],
+  "expectedRecovery": "verified",
+  "source": "fixtures/corpus/sources/02-branch-phi.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/02-branch-phi.abc",
+  "expectedTrace": "fixtures/corpus/traces/02-branch-phi.json",
+  "exports": ["branchPhi"],
+  "originalExports": "({ branchPhi })",
+  "recoveredExports": "({ branchPhi })",
+  "cases": [{
+    "caseId": "both-branches",
+    "steps": [
+      { "stepId": "true-branch", "kind": "call", "exportName": "branchPhi", "args": [true, 4, 20] },
+      { "stepId": "false-branch", "kind": "call", "exportName": "branchPhi", "args": [false, 4, 20] }
+    ]
+  }]
+}

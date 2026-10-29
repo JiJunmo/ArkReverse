@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "07-closure-shared-mutable",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "shared-mutable-cell",
+      "events": [
+        {
+          "stepId": "mutate-and-read",
+          "kind": "return",
+          "value": {
+            "kind": "object",
+            "id": "o1",
+            "tag": "Array",
+            "properties": [
+              {
+                "key": "0",
+                "value": {
+                  "kind": "number",
+                  "value": "5"
+                }
+              },
+              {
+                "key": "1",
+                "value": {
+                  "kind": "number",
+                  "value": "7"
+                }
+              },
+              {
+                "key": "2",
+                "value": {
+                  "kind": "number",
+                  "value": "7"
+                }
+              },
+              {
+                "key": "3",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              },
+              {
+                "key": "4",
+                "value": {
+                  "kind": "number",
+                  "value": "6"
+                }
+              },
+              {
+                "key": "length",
+                "value": {
+                  "kind": "number",
+                  "value": "5"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:4b4af8fbb6735e1fb5c3ddc6f7aad49f144c14928827fa602d49e5b3740bff9f"
+}

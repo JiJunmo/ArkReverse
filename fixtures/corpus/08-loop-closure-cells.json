@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "08-loop-closure-cells",
+  "category": "closures",
+  "description": "循环每轮创建独立捕获单元，逆序调用闭包。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["closure", "loop-lexical-environment", "per-iteration-cell"],
+  "expectedRecovery": "known-gap",
+  "expectedFailureStage": "node_trace",
+  "source": "fixtures/corpus/sources/08-loop-closure-cells.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/08-loop-closure-cells.abc",
+  "expectedTrace": "fixtures/corpus/traces/08-loop-closure-cells.json",
+  "exports": ["loopClosureCells"],
+  "originalExports": "({ loopClosureCells })",
+  "recoveredExports": "({ loopClosureCells })",
+  "cases": [{
+    "caseId": "independent-iteration-cells",
+    "steps": [{ "stepId": "read-reversed", "kind": "call", "exportName": "loopClosureCells", "args": [4] }]
+  }]
+}

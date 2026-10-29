@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "09-try-catch",
+  "category": "exceptions",
+  "description": "正常返回、捕获和 catch 内重新抛出。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["try", "catch", "throw", "rethrow"],
+  "expectedRecovery": "verified",
+  "source": "fixtures/corpus/sources/09-try-catch.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/09-try-catch.abc",
+  "expectedTrace": "fixtures/corpus/traces/09-try-catch.json",
+  "exports": ["tryCatch"],
+  "originalExports": "({ tryCatch })",
+  "recoveredExports": "({ tryCatch })",
+  "cases": [
+    { "caseId": "normal", "steps": [{ "stepId": "positive", "kind": "call", "exportName": "tryCatch", "args": [3, false] }] },
+    { "caseId": "caught", "steps": [{ "stepId": "negative-caught", "kind": "call", "exportName": "tryCatch", "args": [-2, false] }] },
+    { "caseId": "rethrown", "steps": [{ "stepId": "negative-rethrown", "kind": "call", "exportName": "tryCatch", "args": [-2, true] }] }
+  ]
+}

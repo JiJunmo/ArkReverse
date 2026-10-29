@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { EffectSummary, SirOperation } from "@arkreverse/sir";
+import { buildRecoveryContextV1, recoverClassBaseEvidenceV1, recoverOperationExpressionV1,
+  resolveClassBaseEvidenceV1, validateRecoveryContextV1,
+  type RecoveredExpressionV1 } from "../src/index.js";
+
+const key = `sha256:${"a".repeat(64)}`;
+const effects: EffectSummary = { reads: ["heap"], writes: [], mayInvokeUserCode: false, mayThrow: true,
+  maySuspend: false, allocatesIdentity: true, orderBarrier: true };
+const reference = (id: string): RecoveredExpressionV1 => ({ kind: "identifier", name: id });
+
+test("builds a canonical primitive literal context and reports unsupported literal tags", () => {
+  const context = buildRecoveryContextV1(`sha256:${"b".repeat(64)}`, [
+    { rawEntityKey: key, status: "decoded", values: [
+      { tag: "STRING", unsignedValue: "1", stringValue: "field" },
+      { tag: "INTEGER", unsignedValue: "42", signedValue: "42" },
+      { tag: "BOOL", unsignedValue: "0" },
+      { tag: "NULLVALUE", unsignedValue: "0" },
+      { tag: "DOUBLE", unsignedValue: "0", numberText: "1.5" },
+    ] },
+    { rawEntityKey: `sha256:${"c".repeat(64)}`, status: "decoded",
+      values: [{ tag: "METHOD", unsignedValue: "7" }] },
+  ]);
+  assert.deepEqual(validateRecoveryContextV1(context), []);
+  assert.equal(context.literalArrays[0]?.status, "decoded");
+  assert.deepEqual(context.literalArrays[0]?.values, [
+    { kind: "string-literal", value: "field" }, { kind: "numeric-literal", text: "42" },
+    { kind: "boolean-literal", value: false }, { kind: "null-literal" },
+    { kind: "numeric-literal", text: "1.5" },
+  ]);
+  assert.equal(context.literalArrays[1]?.status, "unsupported");
+  assert.match(context.literalArrays[1]?.reason ?? "", /METHOD/);
+});
+
+test("recovers array and object buffers through the shared context", () => {
+  const artifactId = `sha256:${"b".repeat(64)}`;
+  const arrayContext = buildRecoveryContextV1(artifactId, [{ rawEntityKey: key, status: "decoded", values: [
+    { tag: "STRING", unsignedValue: "1", stringValue: "field" },
+    { tag: "INTEGER", unsignedValue: "42", signedValue: "42" },
+  ] }]);
+  assert.deepEqual(recoverOperationExpressionV1(operation("Definition.ArrayFromBuffer"), reference, arrayContext),
+    { kind: "array-literal", elements: [
+      { kind: "string-literal", value: "field" }, { kind: "numeric-literal", text: "42" }] });
+  assert.deepEqual(recoverOperationExpressionV1(operation("Definition.ObjectFromBuffer"), reference, arrayContext),
+    { kind: "object-literal", properties: [{ key: { kind: "string-literal", value: "field" },
+      value: { kind: "numeric-literal", text: "42" } }] });
+  assert.throws(() => recoverOperationExpressionV1(operation("Definition.ObjectFromBuffer"), reference),
+    /requires recovery context/);
+});
+
+test("decodes class method buffers with instance and static boundaries", () => {
+  const artifactId = `sha256:${"b".repeat(64)}`;
+  const constructor = `sha256:${"d".repeat(64)}`; const method = `sha256:${"e".repeat(64)}`;
+  const context = buildRecoveryContextV1(artifactId, [{ rawEntityKey: key, status: "decoded", classBuffer: true,
+    values: [
+      { tag: "STRING", unsignedValue: "1", stringValue: "answer", referenceKind: "string", referenceEntityId: "1" },
+      { tag: "METHOD", unsignedValue: "20", referenceKind: "method", referenceEntityId: "20" },
+      { tag: "METHODAFFILIATE", unsignedValue: "0" },
+      { tag: "INTEGER", unsignedValue: "1", signedValue: "1" },
+    ] }], [
+    { rawEntityKey: constructor, entityId: "10", functionId: "constructor", moduleName: "entry", name: "Example",
+      role: "method", target: "dynamic", parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
+    { rawEntityKey: method, entityId: "20", functionId: "method", moduleName: "entry", name: "answer",
+      role: "method", target: "dynamic", parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
+  ]);
+  assert.deepEqual(context.classBuffers, [{ rawEntityKey: key, status: "decoded", instanceMethodCount: 1,
+    methods: [{ name: "answer", kind: "method", rawFunctionEntityKey: method, length: 0, static: false }], reason: null }]);
+  assert.deepEqual(validateRecoveryContextV1(context), []);
+});
+
+test("builds canonical cross-function summaries without inventing a unique parent", () => {
+  const artifactId = `sha256:${"b".repeat(64)}`;
+  const parent = `sha256:${"d".repeat(64)}`; const child = `sha256:${"e".repeat(64)}`;
+  const context = buildRecoveryContextV1(artifactId, [], [
+    { rawEntityKey: child, entityId: "20", functionId: "child", moduleName: "entry", name: "nested", role: "nested", target: "dynamic",
+      parameterCount: 4,
+      definitionSites: [{ ownerRawEntityKey: parent, operationId: "parent@pc:4:op", kind: "function" }],
+      lexicalAccesses: [{ operationId: "child@pc:0:op", kind: "load", environmentLevel: 0, slot: 1 }],
+      environmentEvents: [] },
+    { rawEntityKey: parent, entityId: "3", functionId: "parent", moduleName: "entry", name: "outer", role: "top-level", target: "dynamic",
+      parameterCount: 3, definitionSites: [], lexicalAccesses: [],
+      environmentEvents: [{ operationId: "parent@pc:0:op", blockId: "parent@block:0", order: 3,
+        kind: "push", slotCount: 2 }] },
+  ]);
+  assert.deepEqual(validateRecoveryContextV1(context), []);
+  assert.deepEqual(context.functions.map((item) => item.entityId), ["3", "20"]);
+  assert.equal(context.functions[1]?.definitionSites[0]?.ownerRawEntityKey, parent);
+  const malformed = structuredClone(context);
+  (malformed.functions[1]!.lexicalAccesses[0] as { slot: number }).slot = -1;
+  assert.match(validateRecoveryContextV1(malformed).join("; "), /invalid lexical access/);
+});
+
+test("keeps exact module table indexes and local live-cell indexes", () => {
+  const artifactId = `sha256:${"b".repeat(64)}`;
+  const context = buildRecoveryContextV1(artifactId, [], [], [{
+    moduleName: "owner", moduleRecordEntityId: "42",
+    imports: [{ kind: "regular", recordIndex: 1, localName: "value", importedName: "answer",
+      moduleRequest: "target", resolvedModuleName: "target" },
+      { kind: "regular", recordIndex: 0, localName: "other", importedName: "other",
+        moduleRequest: "target", resolvedModuleName: "target" }],
+    exports: [{ kind: "local", recordIndex: 0, localCellIndex: 0, localName: "local",
+      exportedName: "answer", importedName: null, moduleRequest: null, resolvedModuleName: "owner" }],
+  }]);
+  assert.deepEqual(validateRecoveryContextV1(context), []);
+  assert.deepEqual(context.modules[0]?.imports.map((item) => item.recordIndex), [0, 1]);
+  assert.equal(context.modules[0]?.exports[0]?.localCellIndex, 0);
+});
+
+test("recovers class inheritance from SIR definitions without guessing names", () => {
+  const baseKey = `sha256:${"f".repeat(64)}`;
+  const base = inheritanceOperation("Definition.Class", "base-op", [], [], ["base-value"], {
+    values: [{ kind: "function", rawEntityKey: baseKey, backendRawName: "Base" }],
+  });
+  const child = inheritanceOperation("Definition.Class", "child-op", ["base-value"], ["baseClass"], ["child-value"]);
+  assert.deepEqual(recoverClassBaseEvidenceV1({ operations: [base, child] }, child), {
+    kind: "class", name: "Base", rawFunctionEntityKey: baseKey, valueId: "base-value",
+    operationId: "base-op", certainty: "exact",
+  });
+
+  const external = inheritanceOperation("Binding.ExternalModuleLoad", "load-op", [], [], ["external-value"],
+    { values: [] }, [{ value: "2" }]);
+  const externalChild = inheritanceOperation("Definition.Class", "external-child-op", ["external-value"],
+    ["baseClass"], ["external-child-value"]);
+  const pending = recoverClassBaseEvidenceV1({ operations: [external, externalChild] }, externalChild);
+  const resolved = resolveClassBaseEvidenceV1(pending, { moduleName: "owner", moduleRecordEntityId: "1",
+    imports: [{ kind: "regular", recordIndex: 2, localName: "UIAbility", importedName: "default",
+      moduleRequest: "@ohos.app.ability.UIAbility", resolvedModuleName: null }], exports: [] });
+  assert.deepEqual(resolved, { kind: "named", name: "UIAbility", rawFunctionEntityKey: null,
+    valueId: "external-value", operationId: "load-op", certainty: "candidate" });
+});
+
+function operation(kind: string): SirOperation {
+  return { operationId: "literal", sourceNodeId: "literal", blockId: "block", order: 0, kind,
+    opcode: { isa: "dynamic", value: 0, name: kind.toUpperCase() }, conditionCode: null,
+    operandValueIds: [], operandRoles: [], resultValueIds: ["result"], immediates: [],
+    payload: { status: "complete", values: [{ kind: "literal-array", rawEntityKey: key,
+      evidence: "raw-operand" }], unavailableReason: null }, phiOperands: [], semanticStatus: "lowered", effects,
+    lowering: { ruleId: "test", catalogOpcodeName: kind, catalogSemanticsStatus: "official", reason: "fixture" },
+    originSetIds: [] };
+}
+
+function inheritanceOperation(kind: string, operationId: string, operandValueIds: readonly string[],
+                              operandRoles: readonly string[], resultValueIds: readonly string[],
+                              payload: unknown = { values: [] }, immediates: readonly unknown[] = []): SirOperation {
+  return { ...operation(kind), operationId, kind, operandValueIds, operandRoles, resultValueIds,
+    payload, immediates } as unknown as SirOperation;
+}

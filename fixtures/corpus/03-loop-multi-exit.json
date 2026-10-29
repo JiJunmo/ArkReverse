@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "03-loop-multi-exit",
+  "category": "control-flow",
+  "description": "循环携带值、条件跳过和提前退出。",
+  "trust": "repository-controlled",
+  "profileId": "openharmony-7.0-release-p0",
+  "compilerRecipe": "es2abc-merge-esm-beta3-v1",
+  "requiredCapabilities": ["loop", "loop-phi", "break", "object-literal"],
+  "expectedRecovery": "verified",
+  "source": "fixtures/corpus/sources/03-loop-multi-exit.js",
+  "pinnedAbc": "artifacts/fixtures/corpus/03-loop-multi-exit.abc",
+  "expectedTrace": "fixtures/corpus/traces/03-loop-multi-exit.json",
+  "exports": ["loopMultiExit"],
+  "originalExports": "({ loopMultiExit })",
+  "recoveredExports": "({ loopMultiExit })",
+  "cases": [{
+    "caseId": "normal-and-early-exit",
+    "steps": [
+      { "stepId": "complete-loop", "kind": "call", "exportName": "loopMultiExit", "args": [6, 99] },
+      { "stepId": "break-loop", "kind": "call", "exportName": "loopMultiExit", "args": [8, 5] }
+    ]
+  }]
+}

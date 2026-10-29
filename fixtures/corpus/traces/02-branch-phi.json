@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "corpus-expected-trace",
+  "fixtureId": "02-branch-phi",
+  "profileId": "openharmony-7.0-release-p0",
+  "cases": [
+    {
+      "caseId": "both-branches",
+      "events": [
+        {
+          "stepId": "true-branch",
+          "kind": "return",
+          "value": {
+            "kind": "number",
+            "value": "10"
+          }
+        },
+        {
+          "stepId": "false-branch",
+          "kind": "return",
+          "value": {
+            "kind": "number",
+            "value": "38"
+          }
+        }
+      ]
+    }
+  ],
+  "traceId": "sha256:412ffde772a3f953516cc155344b8533d505f6f5f985dea4c4fafe9ee8b6acd5"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@arkreverse/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "arkreverse": "./dist/src/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@arkreverse/abckit": "workspace:*",
+    "@arkreverse/application": "workspace:*",
+    "@arkreverse/corpus": "workspace:*",
+    "@arkreverse/ingest": "workspace:*",
+    "@arkreverse/printer": "workspace:*",
+    "@arkreverse/protocol": "workspace:*",
+    "@arkreverse/sir": "workspace:*"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "baselineId": "openharmony-7.0-release-p0",
+  "status": "macos-arm64-current-scope-verified",
+  "resolvedAt": "2026-09-10T16:41:23+08:00",
+  "sourceManifest": {
+    "url": "https://gitee.com/ark-standalone-build/manifest.git",
+    "branch": "OpenHarmony-7.0-Release",
+    "commit": "89a248786055a4219e473f701b678717c0b2de88",
+    "files": {
+      "default.xml": "e12c58735cf2d29b4c833d86e2b18fa76dfe7a0d5e0673329db2aef3c2195833",
+      "arkcompiler.xml": "ced9e427796f801d7c260db243fc37986ef08684625ab992fa5881b5570a0c69",
+      "openharmony.xml": "4541903c1f1b49c735af35ad82dc51a65aa5be42be7e84ada1d58b3fdad5c026"
+    }
+  },
+  "keyProjects": {
+    "arkcompiler_runtime_core": "3e147bb76e0b622cc2e4399ef954b030c0639691",
+    "arkcompiler_ets_runtime": "8435c34f27dc77fdead2c7974ed6950fe9b81208",
+    "arkcompiler_ets_frontend": "c754cf6300873cdd8cdb71c7340a98abfd885389",
+    "arkcompiler_toolchain": "82671745a88cc0cce78ba1e6f6266a9ef5cea045"
+  },
+  "intendedBuilds": [
+    {
+      "host": "linux-x86_64",
+      "target": "x64.release",
+      "gnArgs": "is_standard_system=true abckit_enable=true enable_cmc_gc=false",
+      "status": "deferred-outside-current-scope"
+    },
+    {
+      "host": "macos-arm64",
+      "target": "mac_arm64.release",
+      "gnArgs": "is_standard_system=true abckit_enable=true enable_cmc_gc=false host_cpu=\"arm64\"",
+      "status": "verified-2026-09-10",
+      "sdkManifest": "artifacts/sdk/openharmony-7.0-release-p0/darwin-arm64/manifest.json"
+    }
+  ],
+  "prebuiltLocks": [
+    "toolchains/prebuilts.lock.json",
+    "toolchains/prebuilts.linux-x86_64.lock.json"
+  ],
+  "verifiedBuilds": [
+    {
+      "host": "macos-arm64",
+      "target": "mac_arm64.release",
+      "targetName": "abckit_packages",
+      "result": "success-1131-of-1131",
+      "apiVersion": "ABCKIT_VERSION_RELEASE_1_0_0",
+      "runtimeLibraryCount": 10,
+      "isolatedLoaderProbe": "passed",
+      "report": "reports/p0/t03-backend-build.md"
+    }
+  ],
+  "localObservation": {
+    "host": "macOS 26.6.2 arm64",
+    "node": "26.4.0",
+    "pnpm": "11.9.0",
+    "cmake": "4.3.4",
+    "compiler": "AppleClang 21.0.0.21000101",
+    "note": "These are T01 host observations, not the verified OpenHarmony build toolchain."
+  },
+  "remainingT03": [
+    "Linux x86_64 AbcKit native build and isolated loader result when Linux distribution enters scope",
+    "minimum supported macOS deployment version and clean-machine validation",
+    "kernel_linux_patches contains case-colliding header names and cannot be represented cleanly on the default macOS filesystem; it is not an AbcKit macOS build input"
+  ]
+}
