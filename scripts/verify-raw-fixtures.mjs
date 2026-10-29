@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -15,6 +16,15 @@ const expectations = new Map([
   ["try-catch", { modules: 1, fields: 6, methods: 2, instructions: 27, tries: 1, references: 3, strings: 11, literalArrays: 2, literalValues: 3, debugPositions: 9, entities: 25, codeBytes: "73", graphStatus: "partial", graphBlocks: 11, graphEdges: 12, graphNodes: 26, graphInstructionOrigins: 13, graphPayloads: 8, graphBoundPayloads: 3, graphConstants: 5, graphPhiNodes: 0, graphPhiInputs: 0 }],
   ["literal-arrays", { modules: 1, fields: 6, methods: 1, instructions: 26, tries: 0, references: 5, strings: 15, literalArrays: 6, literalValues: 17, debugPositions: 3, entities: 32, codeBytes: "93", graphStatus: "complete", graphBlocks: 3, graphEdges: 2, graphNodes: 25, graphInstructionOrigins: 19, graphPayloads: 8, graphBoundPayloads: 5, graphConstants: 3, graphPhiNodes: 0, graphPhiInputs: 0 }],
 ]);
+
+const missing = [...expectations.keys()]
+  .map((name) => resolve(workspace, `artifacts/fixtures/p1/${name}.abc`))
+  .filter((path) => !existsSync(path));
+if (missing.length > 0) {
+  process.stdout.write("Raw fixture verification skipped: pinned ABC are absent; " +
+    "rebuild them with pnpm fixture:build:p1 in a toolchain environment.\n");
+  process.exit(0);
+}
 
 for (const [name, expected] of expectations) {
   const path = resolve(workspace, `artifacts/fixtures/p1/${name}.abc`);
