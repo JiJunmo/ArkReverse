@@ -11,6 +11,8 @@ import type { SourceUnit, SourceUnitCatalogV1 } from "@arkreverse/source";
 import { DecompilerCodeCacheService, type CachedDecompiledSourceUnit,
   type DecompilerCacheIdentity } from "./decompiler-code-cache-service.js";
 import type { DecompilerSessionProgress, DecompiledSourceUnitV1 } from "./decompiler-session-service.js";
+import { SourceViewService, SOURCE_VIEW_BUILD, type ViewedSource } from "./source-view-service.js";
+import { createSourceViewId, type SourceViewIdentityV1, type SourceOutputMode, type SourceResultV1 } from "@arkreverse/protocol";
 
 const brotliCompress = promisify(brotliCompressCallback);
 const CHECKPOINT_SCHEMA = 1 as const;
@@ -30,6 +32,9 @@ export interface StreamingExportArtifactInput {
 }
 
 export interface StreamingSourceExportInput {
+  readonly onSourceView?: (view: SourceResultV1) => Promise<void>;
+  readonly mode?: SourceOutputMode;
+  readonly overlayRevision?: number;
   readonly destination: string;
   readonly artifacts: readonly StreamingExportArtifactInput[];
   readonly concurrency?: number;
@@ -106,6 +111,7 @@ interface WorkerInitialization {
 }
 
 interface CompletedUnit {
+  readonly viewIdentity?: SourceViewIdentityV1;
   readonly sourceUnitKey: string;
   readonly logicalPath: string;
   readonly sourcePath: string;
@@ -189,7 +195,7 @@ export class StreamingSourceExportService {
             ...(input.nameOverlaysBySourceUnit?.[plan.unit.sourceUnitKey] === undefined ? {} :
               { nameOverlays: input.nameOverlaysBySourceUnit[plan.unit.sourceUnitKey] }),
           };
-          const generated = parallelDecompiler.supports(plan.artifact)
+          const core = parallelDecompiler.supports(plan.artifact)
             ? await this.decompiler.getSourceWithGenerator(sourceInput, () => parallelDecompiler.decompile(
               plan.artifact, plan.unit,
               input.nameOverlaysBySourceUnit?.[plan.unit.sourceUnitKey]))
@@ -198,7 +204,10 @@ export class StreamingSourceExportService {
               (item) => onProgress?.(sessionProgress(exportId, completed.size, plans.length,
                 plan, resumedUnits, item)));
           throwIfAborted(input.signal);
+          const generated = await new SourceViewService(this.decompiler.cacheStore).fromCore(core, { ...sourceInput,
+            mode: input.mode ?? "readable-js", overlayRevision: input.overlayRevision ?? 0 });
           const receipt = await commitUnit(destination, plan, generated);
+          await input.onSourceView?.(generated.view);
           completed.set(plan.unit.sourceUnitKey, receipt);
           await writeCheckpoint();
           onProgress?.(progress(exportId, "commit", completed.size, plans.length,
@@ -261,8 +270,8 @@ export async function verifyStreamingSourceExport(directory: string): Promise<St
           checkedFiles += 1; checkedBytes += bytes.byteLength;
           if (bytes.byteLength !== byteSize) errors.push(`${relativePath}: byte size differs`);
           if (sha256(bytes) !== hash) errors.push(`${relativePath}: SHA-256 differs`);
-          if (kind === "source" && canonicalHash({ kind: "decompiled-source-unit-text", version: 1,
-            text: bytes.toString("utf8") }) !== entry.sourceId) errors.push(`${relativePath}: source identity differs`);
+          if (kind === "source" && exportedSourceId(bytes.toString("utf8"), entry.viewIdentity as SourceViewIdentityV1 | undefined)
+              !== entry.sourceId) errors.push(`${relativePath}: source identity differs`);
         } catch (error) { errors.push(`${relativePath}: ${error instanceof Error ? error.message : String(error)}`); }
       }
     }
@@ -360,14 +369,16 @@ function buildPlans(destination: string, artifacts: readonly StreamingExportArti
 }
 
 async function commitUnit(destination: string, plan: UnitPlan,
-                          generated: CachedDecompiledSourceUnit): Promise<CompletedUnit> {
+                          generated: ViewedSource): Promise<CompletedUnit> {
   const source = Buffer.from(generated.result.text, "utf8");
   const { text: _text, ...metadataValue } = generated.result;
-  const metadata = await brotliCompress(Buffer.from(JSON.stringify(metadataValue), "utf8"));
+  const { text: _viewText, ...viewMetadata } = generated.view;
+  const metadata = await brotliCompress(Buffer.from(JSON.stringify({ ...metadataValue, view: viewMetadata }), "utf8"));
   await atomicWriteBytes(join(destination, plan.sourcePath), source);
   await atomicWriteBytes(join(destination, plan.metadataPath), metadata);
   return { sourceUnitKey: plan.unit.sourceUnitKey, logicalPath: plan.unit.logicalPath,
     sourcePath: plan.sourcePath, metadataPath: plan.metadataPath, sourceId: generated.result.sourceId,
+    viewIdentity: generated.view.identity,
     sourceBytes: source.byteLength, sourceSha256: sha256(source), metadataBytes: metadata.byteLength,
     metadataSha256: sha256(metadata), cacheStatus: generated.cacheStatus, coverage: generated.result.coverage };
 }
@@ -407,11 +418,16 @@ async function verifyCompleted(destination: string, values: Map<string, Complete
         readFile(join(destination, value.metadataPath))]);
       if (source.byteLength !== value.sourceBytes || metadata.byteLength !== value.metadataBytes ||
           sha256(source) !== value.sourceSha256 || sha256(metadata) !== value.metadataSha256 ||
-          canonicalHash({ kind: "decompiled-source-unit-text", version: 1, text: source.toString("utf8") }) !== value.sourceId) {
+          exportedSourceId(source.toString("utf8"), value.viewIdentity) !== value.sourceId) {
         values.delete(key);
       }
     } catch { values.delete(key); }
   }
+}
+
+function exportedSourceId(text: string, identity?: SourceViewIdentityV1): string {
+  return identity === undefined ? canonicalHash({ kind: "decompiled-source-unit-text", version: 1, text })
+    : createSourceViewId(identity, text);
 }
 
 function checkpointValue(exportId: string, totalUnits: number, completed: ReadonlyMap<string, CompletedUnit>,
@@ -703,7 +719,8 @@ function exportIdentity(input: StreamingSourceExportInput): string {
   return canonicalHash({ kind: "streaming-source-export", version: 1,
     artifacts: input.artifacts.map((item) => ({ artifactId: item.catalog.artifactId,
       catalogId: item.catalog.catalogId, cacheIdentity: item.cacheIdentity })),
-    overlays: input.nameOverlaysBySourceUnit ?? {} });
+    overlays: input.nameOverlaysBySourceUnit ?? {}, mode: input.mode ?? "readable-js",
+    overlayRevision: input.overlayRevision ?? 0, viewBuildId: SOURCE_VIEW_BUILD });
 }
 
 function sourceOutputPath(logicalPath: string): string {

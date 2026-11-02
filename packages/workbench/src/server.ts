@@ -192,17 +192,17 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           const kind = optionalParameter(url, "kind"); const cursor = optionalParameter(url, "cursor");
           if (headless !== null && openHeadless !== null &&
               (pipelineId === undefined || headless.hasProject(pipelineId))) {
-            if (cursor !== undefined) throw new ProjectQueryError("INVALID_CURSOR", "按需索引结果当前已完整返回");
-            const session = await openHeadless(); const result = session.searchIndex(text,
-              { limit: queryLimit(url), ...(kind === undefined ? {} : { kind }) });
+            const session = await openHeadless(); const result = session.searchPage(text,
+              { mode, limit: Math.min(500, queryLimit(url)), ...(cursor === undefined ? {} : { cursor }), ...(kind === undefined ? {} : { kind }) });
             const names = annotations?.renameMap() ?? new Map<string, string>();
             return json(response, 200, { schemaVersion: 1, kind: "project-search-page", query: text,
               searchMode: mode, entityKind: kind ?? null, scope: headlessScope(session),
               items: result.items.map(item => ({ documentKey: `${item.baselineKey}:${item.localId}`,
                 entityKey: item.entityKey, kind: item.kind,
                 text: names.get(item.entityKey) ?? item.displayName ?? item.stringValue ?? item.entityKey,
-                sourcePath: item.sourcePath })), snapshotRevision: headlessRevision(session),
-              nextCursor: null, enumerationComplete: !result.truncated });
+                sourcePath: item.sourcePath })), snapshotRevision: result.snapshotRevision,
+              total: result.total, returned: result.returned, hasMore: result.hasMore, truncated: result.truncated,
+              scopeComplete: result.scopeComplete, nextCursor: result.nextCursor, enumerationComplete: result.scopeComplete });
           }
           return json(response, 200, await queries.search({ text, mode, limit: queryLimit(url),
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(kind === undefined ? {} : { kind }),
@@ -214,14 +214,12 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               (pipelineId === undefined || headless.hasProject(pipelineId))) {
             const session = await openHeadless(); const entity = presentHeadlessEntity(
               headless.queryEntity(parts[3]!), annotations?.renameMap() ?? new Map());
-            const references = entity === null ? [] : session.findReferences(entity.entityKey, "both", 500).items;
             return json(response, 200, { schemaVersion: 1, kind: "project-function",
               identifier: parts[3]!, scope: headlessScope(session), snapshotRevision: headlessRevision(session),
               resolution: entity?.kind === "function" ? "found" : "not-found",
               candidates: entity === null ? [] : [entity], candidatesTruncated: false,
-              function: entity?.kind !== "function" ? null : { entity, analyses: [], references: {
-                incoming: references.filter(item => item.targetKey === entity.entityKey).length,
-                outgoing: references.filter(item => item.sourceKey === entity.entityKey).length } } });
+              function: entity?.kind !== "function" ? null : { entity, analyses: [],
+                references: session.referenceCounts(entity.entityKey) } });
           }
           return json(response, 200, await queries.function({ identifier: parts[3]!,
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(runKey === undefined ? {} : { runKey }) }));
@@ -232,14 +230,15 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           const certainty = referenceCertainty(url.searchParams.get("certainty"));
           if (headless !== null && openHeadless !== null &&
               (pipelineId === undefined || headless.hasProject(pipelineId))) {
-            if (cursor !== undefined) throw new ProjectQueryError("INVALID_CURSOR", "按需引用结果当前已完整返回");
             const session = await openHeadless(); const names = annotations?.renameMap() ?? new Map<string, string>();
             const entity = presentHeadlessEntity(headless.queryEntity(parts[3]!), names);
-            const found = entity === null ? [] : session.findReferences(parts[3]!, direction, queryLimit(url)).items
-              .filter(item => relation === undefined || item.relation === relation)
-              .filter(item => certainty === undefined || item.certainty === certainty);
-            const items = found.flatMap((item, referenceIndex) => item.sites.map((site, siteIndex) => ({
-              referenceId: `${item.baselineKey}:${referenceIndex}:${siteIndex}`, revisionKey: item.baselineKey,
+            const page = session.referencePage(parts[3]!, { direction, limit: Math.min(500, queryLimit(url)),
+              ...(cursor === undefined ? {} : { cursor }), ...(relation === undefined ? {} : { relation }),
+              ...(certainty === undefined ? {} : { certainty }) });
+            const found = page.items;
+            const items = found.flatMap(item => item.sites.map(site => ({
+              referenceId: JSON.stringify([item.baselineKey, item.sourceKey, item.targetKey, item.targetText,
+                item.relation, item.certainty, site.pc, site.operandIndex]), revisionKey: item.baselineKey,
               sourceKey: item.sourceKey, sourceName: names.get(item.sourceKey) ?? item.sourceName,
               targetKey: item.targetKey, targetName: item.targetKey === null ? item.targetName :
                 names.get(item.targetKey) ?? item.targetName, targetText: item.targetText,
@@ -250,8 +249,9 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             return json(response, 200, { schemaVersion: 1, kind: "project-xref-page", identifier: parts[3]!,
               scope: headlessScope(session), resolution: entity === null ? "not-found" : "found", entity,
               candidates: entity === null ? [] : [entity], candidatesTruncated: false, direction,
-              relation: relation ?? null, certainty: certainty ?? null, total: items.length, items,
-              nextCursor: null, snapshotRevision: headlessRevision(session), enumerationComplete: true });
+              relation: relation ?? null, certainty: certainty ?? null, total: null, items,
+              returned: items.length, hasMore: page.hasMore, truncated: page.truncated, scopeComplete: page.scopeComplete,
+              nextCursor: page.nextCursor, snapshotRevision: page.snapshotRevision, enumerationComplete: page.scopeComplete });
           }
           return json(response, 200, await queries.xrefs({ identifier: parts[3]!, direction,
             limit: queryLimit(url), ...(pipelineId === undefined ? {} : { pipelineId }),
@@ -300,9 +300,16 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           if (headless !== null && openHeadless !== null &&
               (pipelineId === undefined || headless.hasProject(pipelineId))) {
             const session = await openHeadless();
+            const page = await session.diagnostics({ limit: queryLimit(url),
+              ...(cursor === undefined ? {} : { cursor }), ...(functionKey === undefined ? {} : { functionKey }),
+              ...(stage === undefined ? {} : { stage }), ...(severity === undefined ? {} : { severity }),
+              ...(code === undefined ? {} : { code }), ...(text === undefined ? {} : { text }) });
             return json(response, 200, { schemaVersion: 1, kind: "project-diagnostic-page",
-              scope: headlessScope(session), currentOnly: true, total: 0, items: [], nextCursor: null,
-              snapshotRevision: headlessRevision(session), enumerationComplete: true, pipelineDiagnostics: [] });
+              scope: headlessScope(session), currentOnly: true, total: page.total,
+              items: page.items.map(item => ({ ...item, diagnosticId: JSON.stringify([item.sourceUnitKey, item.functionEntityKey, item.code, item.message]),
+                functionKey: item.functionEntityKey, pc: item.location?.startPc ?? null })),
+              nextCursor: page.nextCursor, hasMore: page.hasMore, scopeComplete: page.scopeComplete,
+              snapshotRevision: page.snapshotRevision, enumerationComplete: page.scopeComplete, pipelineDiagnostics: [] });
           }
           return json(response, 200, await queries.diagnostics({ limit: queryLimit(url),
             includeHistory: booleanParameter(url, "history"),

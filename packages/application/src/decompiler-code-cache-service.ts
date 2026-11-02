@@ -41,6 +41,7 @@ type PackedSpan = readonly [string, string, number, number, readonly string[]];
 
 /** Cache-aware facade shared by future GUI, CLI and MCP adapters. */
 export class DecompilerCodeCacheService {
+  get cacheStore(): CodeCacheStore { return this.cache; }
   private readonly inFlight = new Map<string, Promise<CachedDecompiledSourceUnit>>();
 
   constructor(private readonly cache: CodeCacheStore,
@@ -105,7 +106,7 @@ export class DecompilerCodeCacheService {
 
 export function createDecompilerCodeCacheKey(sourceUnitKey: string,
                                              identity: DecompilerCacheIdentity): CodeCacheKey {
-  return createCodeCacheKey({ sourceUnitKey, ...identity });
+  return createCodeCacheKey({ sourceUnitKey, ...identity, coreBuildId: `${identity.coreBuildId}/m1-context-v1` });
 }
 
 export function createNameOverlayId(overlays?: Readonly<Record<string, string>>): string | null {

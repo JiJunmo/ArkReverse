@@ -22,7 +22,8 @@ export function readableClosureReferences(file: SourceFileSummary,
 }
 
 export function renderReadableSourceFile(file: SourceFileSummary, runtimeSource: string,
-                                         overrides: ReadableNameOverrides = new Map()): string {
+                                         overrides: ReadableNameOverrides = new Map(),
+                                         onFunction?: (entityKey: string, start: number, end: number) => void): string {
   const lines = [
     `// ArkReverse 可读源码视图`,
     `// 原始模块：${file.moduleName}`,
@@ -31,6 +32,12 @@ export function renderReadableSourceFile(file: SourceFileSummary, runtimeSource:
     "",
   ];
   const names = readableNames(file, overrides);
+  const appendFunction = (fn: SourceFunctionSummary, content: string) => {
+    const start = lines.join("\n").length + 1;
+    lines.push(content);
+    if (extractFunctionSource(runtimeSource, fn.emittedName) !== null)
+      onFunction?.(fn.id, start, start + content.length);
+  };
   appendBindings(lines, file);
   for (const sourceClass of file.classes) {
     const className = names.classNames.get(sourceClass.constructor.id)!;
@@ -38,25 +45,26 @@ export function renderReadableSourceFile(file: SourceFileSummary, runtimeSource:
     const inheritance = readableInheritance(sourceClass, names);
     if (inheritance.note !== null) lines.push(inheritance.note);
     lines.push(`class ${className}${inheritance.clause} {`);
-    lines.push(indent(renderReadableMember(sourceClass.constructor, runtimeSource, className,
+    appendFunction(sourceClass.constructor, indent(renderReadableMember(sourceClass.constructor, runtimeSource, className,
       names.closureReferences, names.memberNames.get(sourceClass.constructor.id))));
-    for (const method of sourceClass.methods)
-      lines.push("", indent(renderReadableMember(method, runtimeSource, className,
+    for (const method of sourceClass.methods) {
+      lines.push(""); appendFunction(method, indent(renderReadableMember(method, runtimeSource, className,
         names.closureReferences, names.memberNames.get(method.id))));
+    }
     lines.push("}", "");
   }
   if (file.functions.length > 0) {
     lines.push("// 顶层函数");
     for (const fn of file.functions) {
       const name = names.functionNames.get(fn.id)!;
-      lines.push(renderReadableFunction(fn, runtimeSource, 1, name, names.closureReferences), "");
+      appendFunction(fn, renderReadableFunction(fn, runtimeSource, 1, name, names.closureReferences)); lines.push("");
     }
   }
   if (file.internalFunctions.length > 0) {
     lines.push("// 内部与匿名函数");
     for (const [index, fn] of file.internalFunctions.entries()) {
       const name = names.functionNames.get(fn.id)!;
-      lines.push(renderReadableFunction(fn, runtimeSource, index + 1, name, names.closureReferences), "");
+      appendFunction(fn, renderReadableFunction(fn, runtimeSource, index + 1, name, names.closureReferences)); lines.push("");
     }
   }
   return `${lines.join("\n").trimEnd()}\n`;

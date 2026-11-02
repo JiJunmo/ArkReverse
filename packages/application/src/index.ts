@@ -17,3 +17,6 @@ export * from "./headless-application-service.js";
 export * from "./lightweight-catalog-service.js";
 export * from "./lightweight-project-preparation-service.js";
 export * from "./legacy-project-migration-service.js";
+export * from "./source-view-service.js";
+export * from "./diagnostic-service.js";
+export * from "./recovery-gap-report.js";

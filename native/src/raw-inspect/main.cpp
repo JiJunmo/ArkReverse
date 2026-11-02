@@ -7,6 +7,7 @@
 #include "libpandafile/line_number_program.h"
 #include "libpandafile/literal_data_accessor-inl.h"
 #include "libpandafile/method_data_accessor-inl.h"
+#include "libpandafile/module_data_accessor-inl.h"
 #include "libpandabase/utils/utf.h"
 
 #include <nlohmann/json.hpp>
@@ -765,19 +766,55 @@ Json ReadCatalogRecord(const File &file, File::EntityId classId)
     panda::panda_file::ClassDataAccessor klass(file, classId);
     bool hasModuleRecord = false;
     bool hasScopeNames = false;
+    std::optional<std::uint32_t> moduleOffset;
     klass.EnumerateFields([&](panda::panda_file::FieldDataAccessor &field) {
         const auto name = ReadMutf8(file.GetStringData(field.GetNameId()));
         hasModuleRecord = hasModuleRecord || name == "moduleRecordIdx";
         hasScopeNames = hasScopeNames || name == "scopeNames";
+        if (name == "moduleRecordIdx" && !field.IsExternal()) moduleOffset = field.GetValue<std::uint32_t>();
     });
     Json methods = Json::array();
     const auto sourceFileId = klass.GetSourceFileId();
     klass.EnumerateMethods([&](panda::panda_file::MethodDataAccessor &method) {
         methods.push_back(ReadCatalogMethod(file, method, sourceFileId));
     });
+    Json bindings = nullptr;
+    const auto &version = file.GetHeader()->version;
+    if (moduleOffset.has_value() && (version == std::array<std::uint8_t, File::VERSION_SIZE> {12U, 0U, 6U, 0U} ||
+                                    version == std::array<std::uint8_t, File::VERSION_SIZE> {13U, 0U, 1U, 0U} ||
+                                    version == std::array<std::uint8_t, File::VERSION_SIZE> {24U, 0U, 0U, 0U})) {
+        panda::panda_file::ModuleDataAccessor accessor(file, File::EntityId(*moduleOffset));
+        const auto &requests = accessor.getRequestModules();
+        Json imports = Json::array(); Json exports = Json::array();
+        std::array<std::size_t, 5> counters {};
+        std::string previousLocal; int localCell = -1;
+        accessor.EnumerateModuleRecord([&](panda::panda_file::ModuleTag tag, std::uint32_t exported,
+            std::uint32_t request, std::uint32_t imported, std::uint32_t local) {
+            using Tag = panda::panda_file::ModuleTag;
+            const auto index = counters[static_cast<std::size_t>(tag)]++;
+            auto stringAt = [&](std::uint32_t id) { return ReadMutf8(file.GetStringData(File::EntityId(id))); };
+            const auto requestName = tag == Tag::LOCAL_EXPORT ? std::string {} : stringAt(requests.at(request));
+            if (tag == Tag::REGULAR_IMPORT || tag == Tag::NAMESPACE_IMPORT) {
+                imports.push_back({{"kind", tag == Tag::REGULAR_IMPORT ? "regular" : "namespace"},
+                    {"recordIndex", index}, {"localName", stringAt(local)},
+                    {"importedName", tag == Tag::REGULAR_IMPORT ? stringAt(imported) : "*"}, {"moduleRequest", requestName}});
+            } else if (tag == Tag::LOCAL_EXPORT) {
+                const auto localName = stringAt(local);
+                if (localCell < 0 || localName != previousLocal) { ++localCell; previousLocal = localName; }
+                exports.push_back({{"kind", "local"}, {"recordIndex", index}, {"localCellIndex", localCell},
+                    {"localName", localName}, {"exportedName", stringAt(exported)}, {"importedName", nullptr}, {"moduleRequest", nullptr}});
+            } else {
+                exports.push_back({{"kind", tag == Tag::INDIRECT_EXPORT ? "indirect" : "star"},
+                    {"recordIndex", index}, {"localCellIndex", nullptr}, {"localName", nullptr},
+                    {"exportedName", tag == Tag::INDIRECT_EXPORT ? stringAt(exported) : "*"},
+                    {"importedName", tag == Tag::INDIRECT_EXPORT ? stringAt(imported) : "*"}, {"moduleRequest", requestName}});
+            }
+        });
+        bindings = {{"moduleRecordEntityId", Decimal(*moduleOffset)}, {"imports", std::move(imports)}, {"exports", std::move(exports)}};
+    }
     return {{"entityId", Decimal(classId.GetOffset())}, {"name", ReadMutf8(klass.GetName())},
             {"external", file.IsExternal(classId)}, {"module", hasModuleRecord && hasScopeNames},
-            {"methods", std::move(methods)}};
+            {"methods", std::move(methods)}, {"moduleBindings", std::move(bindings)}};
 }
 
 std::string TypeName(const panda::panda_file::Type &type)

@@ -1,9 +1,8 @@
 import { basename } from "node:path";
-import type { DecompiledSourceUnitV1, HeadlessProjectSession } from "@arkreverse/application";
+import type { HeadlessProjectSession } from "@arkreverse/application";
 import type { EntityKind, EntityQueryResult } from "@arkreverse/index";
 import type { SourceUnit, SourceUnitFunction } from "@arkreverse/source";
-import { applySourceFileNameOverlays, applySourceTreeNameOverlays, readableClosureReferences,
-  renderReadableFunction, renderReadableSourceFile } from "@arkreverse/source";
+import { applySourceFileNameOverlays, applySourceTreeNameOverlays, sourceUnitFile } from "@arkreverse/source";
 import { CatalogError } from "./catalog.js";
 import { formatCfgFunction, formatDetails, formatRawFunctionWithLocations } from "./format.js";
 import type { FunctionPage, FunctionSummary, FunctionView, ProjectSummary, SourceFileSummary,
@@ -14,12 +13,13 @@ const UNIT_ID = "on-demand";
 /** Adapts the compact catalog/on-demand core to the existing desktop navigation contract. */
 export class HeadlessWorkbenchCatalog {
   private session: HeadlessProjectSession | null = null;
+  private coverage: Awaited<ReturnType<HeadlessProjectSession["sourceCoverage"]>> | null = null;
 
   constructor(private readonly openSession: () => Promise<HeadlessProjectSession>) {}
 
   async refresh(): Promise<void> {
     await this.session?.close();
-    try { this.session = await this.openSession(); }
+    try { this.session = await this.openSession(); this.coverage = await this.session.sourceCoverage(); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT" ||
           (error instanceof Error && error.message.includes("headless context is missing"))) {
@@ -105,10 +105,11 @@ export class HeadlessWorkbenchCatalog {
                           overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
     const session = this.requireUnit(projectId, unitId); const unit = this.sourceUnit(session, fileId);
     const generated = await session.getSource({ sourceUnitKey: unit.sourceUnitKey,
-      nameOverlays: Object.fromEntries(overlayNames) });
-    const content = view === "runtime" ? generated.result.text : explainUnavailableBodies(
-      renderReadableSourceFile(sourceFile(unit), generated.result.text, overlayNames), sourceFile(unit), generated.result);
-    return { view, language: view === "runtime" ? "javascript" : sourceLanguage(unit.logicalPath), content,
+      mode: view === "runtime" ? "low-level-js" : "readable-js", nameOverlays: unitOverlays(unit, overlayNames) });
+    this.coverage = await session.sourceCoverage();
+    const content = generated.result.text;
+    return { view, language: "javascript", content, sourceId: generated.view.sourceId,
+      sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: generated.view.diagnostics,
       filename: view === "runtime" ? `${basename(unit.logicalPath)}.runtime.js` : basename(unit.logicalPath),
       mapping: { source: { fileId, contentOffset: 0, exact: view === "runtime" } } };
   }
@@ -118,19 +119,20 @@ export class HeadlessWorkbenchCatalog {
     const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionId);
     if (view === "source") {
       const generated = await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey,
-        nameOverlays: Object.fromEntries(overlayNames) });
-      const file = sourceFile(target.unit);
-      const summary = functionsInFile(file).find(item => item.id === functionId);
-      if (summary === undefined) throw new CatalogError(404, "SOURCE_NOT_FOUND", "该函数没有可定位的反编译源码");
-      const content = explainUnavailableBodies(renderReadableFunction(summary, generated.result.text, 1,
-        overlayNames.get(functionId), readableClosureReferences(file, overlayNames)), file, generated.result);
-      return { view, language: "javascript", content: `${content.trimEnd()}\n`,
+        nameOverlays: unitOverlays(target.unit, overlayNames) });
+      this.coverage = await session.sourceCoverage();
+      const fn = generated.view.functions.find(item => item.entityKey === functionId);
+      const range = fn?.bodyRange;
+      const content = range == null ? `// ${fn?.displayName ?? target.fn.displayName}: ${fn?.diagnostics.map(value => value.message).join("; ") || fn?.state}` :
+        generated.result.text.slice(range.start, range.end);
+      return { view, language: "javascript", content: `${content.trimEnd()}\n`, sourceId: generated.view.sourceId,
+        sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: fn?.diagnostics ?? [],
         filename: `${overlayNames.get(functionId) ?? target.fn.displayName}.js`,
-        mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: 0, exact: false } } };
+        mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: range?.start ?? null, exact: false } } };
     }
     if (view === "runtime") {
       const generated = await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey,
-        nameOverlays: Object.fromEntries(overlayNames) });
+        mode: "low-level-js", nameOverlays: unitOverlays(target.unit, overlayNames) });
       const result = generated.result.functions.find(item => item.rawFunctionEntityKey === functionId);
       if (result?.functionSpan === null || result === undefined)
         throw new CatalogError(404, "SOURCE_NOT_FOUND", "该函数没有可定位的底层实现");
@@ -168,15 +170,23 @@ export class HeadlessWorkbenchCatalog {
   }
 
   async getFunctionDiagnostics(projectId: string, unitId: string,
-                               functionKey: string): Promise<readonly never[]> {
-    this.function(this.requireUnit(projectId, unitId), functionKey); return [];
+                               functionKey: string) {
+    const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionKey);
+    await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey });
+    const result = await session.diagnostics({ functionKey });
+    return result.items.map(item => ({ ...item, functionKey,
+      ...(item.location === null ? {} : { originalPc: item.location.startPc }),
+      recoveryAction: "保留字节码证据，按诊断分类继续补充恢复规则" }));
   }
 
   private projectSummary(session: HeadlessProjectSession): ProjectSummary {
     const summary = session.summary;
-    return { id: summary.projectId, name: summary.name, path: session.project.root, units: [{
+    return { id: summary.projectId, name: summary.name, path: session.project.root,
+      recoveryEvidence: session.recoveryEvidence(), units: [{
       id: UNIT_ID, name: "按需源码目录", status: "complete", syntaxStatus: "按需检查",
-      coverage: { functions: summary.functions, emittedFunctions: 0, unsupportedFunctions: 0,
+      sourceCoverage: this.coverage,
+      coverage: { functions: summary.functions, emittedFunctions: this.coverage?.counts.generated ?? 0,
+        unsupportedFunctions: this.coverage?.counts.unsupported ?? 0,
         operations: 0, representedOperations: 0 },
       availableViews: ["source", "runtime", "bytecode", "cfg", "details"],
     }] };
@@ -213,49 +223,13 @@ export class HeadlessWorkbenchCatalog {
   }
 }
 
-function explainUnavailableBodies(text: string, file: SourceFileSummary, result: DecompiledSourceUnitV1): string {
-  let output = text;
-  for (const fn of functionsInFile(file)) {
-    const printed = result.functions.find(item => item.rawFunctionEntityKey === fn.id);
-    const failure = result.failures.find(item => item.rawFunctionEntityKey === fn.id);
-    const reasons = failure === undefined ? printed?.reasons ?? [] : [failure.message];
-    const explanations = new Set(reasons.map(reason => {
-      if (reason.includes("exception handler")) return "异常处理结构暂未支持";
-      if (reason.includes("Dyn.BitOr")) return "位运算暂未支持";
-      if (reason.includes("OpaqueOp") || reason.includes("reviewed semantics")) return "含有尚未支持的字节码操作";
-      if (reason.includes("requires class buffer")) return "缺少类定义所需的信息";
-      if (reason.includes("Control.If")) return "条件分支暂未还原";
-      return failure === undefined ? "当前还原规则尚未覆盖该函数" : `生成失败（${failure.stage}）`;
-    }));
-    const detail = explanations.size === 0 ? "当前没有可输出的函数体" : [...explanations].join("；");
-    output = output.replace(`// 未找到 ${fn.qualifiedName} 的底层函数体。`,
-      `// ${fn.qualifiedName} 未能生成伪代码：${detail}。可选择该函数查看字节码。`);
-  }
-  return output;
-}
-
 function sourceFile(unit: SourceUnit): SourceFileSummary {
-  const classes = unit.classes.map(sourceClass => {
-    const constructor = sourceFunction(unit, sourceClass.constructor, sourceClass.displayName);
-    return { id: sourceClass.classUnitKey, name: sourceClass.displayName,
-      constructorFunctionId: sourceClass.constructor.entityKey, constructor,
-      methods: sourceClass.methods.map(fn => sourceFunction(unit, fn, sourceClass.displayName)),
-      confidence: sourceClass.confidence,
-      baseClass: sourceClass.baseClass === null ? null : { kind: sourceClass.baseClass.kind,
-        displayName: sourceClass.baseClass.displayName, targetClassId: sourceClass.baseClass.targetClassUnitKey,
-        targetFunctionId: sourceClass.baseClass.targetConstructorKey, certainty: sourceClass.baseClass.certainty,
-        evidenceOperationId: sourceClass.baseClass.evidenceOperationId } };
-  });
-  return { id: unit.sourceUnitKey, path: unit.logicalPath, name: basename(unit.logicalPath),
-    moduleName: unit.moduleName, pathEvidence: unit.pathEvidence, imports: unit.imports, exports: unit.exports,
-    classes, functions: unit.functions.map(fn => sourceFunction(unit, fn, null)),
-    internalFunctions: unit.internalFunctions.map(fn => sourceFunction(unit, fn, null)),
-    functionCount: unit.functionCount, lazy: false };
+  return { ...sourceUnitFile(unit), lazy: false };
 }
 
-function sourceFunction(unit: SourceUnit, fn: SourceUnitFunction, className: string | null): SourceFunctionSummary {
-  return { ...functionSummary(unit, fn), symbolName: fn.displayName, qualifiedName: fn.qualifiedName,
-    memberKind: fn.memberKind, sourcePath: unit.logicalPath, sourceLine: fn.sourceLine, className };
+function unitOverlays(unit: SourceUnit, overlays: ReadonlyMap<string, string>): Readonly<Record<string, string>> {
+  const keys = new Set([...functionsInUnit(unit).map(fn => fn.entityKey), ...unit.classes.map(cls => cls.classUnitKey)]);
+  return Object.fromEntries([...overlays].filter(([key]) => keys.has(key)));
 }
 
 function functionSummary(unit: SourceUnit, fn: SourceUnitFunction): FunctionSummary {
@@ -273,10 +247,6 @@ function functionsInUnit(unit: SourceUnit): readonly SourceUnitFunction[] {
 function functionsInFile(file: SourceFileSummary): readonly SourceFunctionSummary[] {
   return [...file.classes.flatMap(sourceClass => [sourceClass.constructor, ...sourceClass.methods]),
     ...file.functions, ...file.internalFunctions];
-}
-
-function sourceLanguage(path: string): string {
-  return /\.(?:ts|ets)$/i.test(path) ? "typescript" : "javascript";
 }
 
 function entityKind(kind: string): EntityKind {

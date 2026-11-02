@@ -104,8 +104,9 @@ export class LightweightProjectPreparationService {
         }
         const built = await this.catalogService.build(abcPath, { workerPath,
           ...(input.signal === undefined ? {} : { signal: input.signal }) }, value => onProgress?.(progress(
-            "catalog", index + 1, abcs.length, value.completedRecords, value.totalRecords,
-            `Cataloguing ${abc.occurrencePath} (${value.functions} functions)`)));
+            "catalog", index + 1, abcs.length, value.recovery?.completedSourceUnits ?? value.completedRecords,
+            value.recovery?.totalSourceUnits ?? value.totalRecords,
+            `${value.recovery === undefined ? "Cataloguing" : "Recovering initializer facts for"} ${abc.occurrencePath} (${value.functions} functions)`)));
         if (built.catalog.artifactId !== abc.imported.artifact.artifactId) {
           throw new Error(`Imported ABC identity changed: ${abc.occurrencePath}`);
         }
@@ -124,6 +125,7 @@ export class LightweightProjectPreparationService {
           sourceUnits: built.catalog.counts.sourceUnits, classes: built.catalog.counts.classes,
           functions: built.catalog.counts.functions, profileBuildId: doctor.profileBuildId, parserBuildId,
           descriptor: { abcArtifactId: abc.imported.artifact.artifactId,
+            recoveryEvidence: built.recoveryEvidence,
             catalogArtifactId: catalogImport.artifact.artifactId,
             recoveryContextArtifactId: recoveryImport.artifact.artifactId,
             cacheIdentity: { baselineKey,

@@ -1,9 +1,11 @@
 import { CodeCacheStore } from "@arkreverse/storage";
-import { createDecompilerCodeCacheKey, DecompilerCodeCacheService,
-  type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
+import { DecompilerCodeCacheService } from "./decompiler-code-cache-service.js";
+import { SourceViewService } from "./source-view-service.js";
+import type { SourceOutputMode, SourceResultV1 } from "@arkreverse/protocol";
 import type { StreamingExportArtifactInput } from "./streaming-source-export-service.js";
 
 export interface SourceTextSearchOptions {
+  readonly sourceMode?: SourceOutputMode;
   readonly query: string;
   readonly caseSensitive?: boolean;
   readonly mode?: "substring" | "exact-line";
@@ -81,8 +83,11 @@ interface SearchUnit {
 
 /** Layered final-source search. Baseline symbol/path/string/Xref search remains in ProjectQueryService. */
 export class SourceSearchService {
-  constructor(private readonly cache: CodeCacheStore,
-              private readonly decompiler: DecompilerCodeCacheService) {}
+  private readonly views: SourceViewService;
+  constructor(cache: CodeCacheStore, decompiler: DecompilerCodeCacheService,
+    private readonly onView?: (view: SourceResultV1) => Promise<void>) {
+    this.views = new SourceViewService(cache, decompiler);
+  }
 
   async searchCached(input: CachedSourceSearchInput,
                      onProgress?: (progress: SourceSearchProgress) => void): Promise<SourceSearchResultV1> {
@@ -92,10 +97,9 @@ export class SourceSearchService {
     for (let index = 0; index < units.length; index += 1) {
       const unit = units[index]!;
       try {
-        const key = createDecompilerCodeCacheKey(unit.sourceUnitKey, unit.artifact.cacheIdentity);
-        const hit = await this.cache.getText(key);
+        const hit = await this.views.readCached({ ...unit.artifact, sourceUnitKey: unit.sourceUnitKey,
+          mode: input.sourceMode ?? "readable-js" });
         if (hit !== null) {
-          if (hit.sourceUnitKey !== unit.sourceUnitKey) throw new Error("Code cache source-unit identity differs");
           cached++;
           collector.add(searchText(hit.text, hit.sourceId, unit, options, collector.remaining));
         }
@@ -116,23 +120,15 @@ export class SourceSearchService {
       throwIfAborted(input.signal);
       try {
         const overlays = input.nameOverlaysBySourceUnit?.[unit.sourceUnitKey];
-        let text: string; let sourceId: string; let cacheStatus: CachedDecompiledSourceUnit["cacheStatus"] | null = null;
-        if (overlays === undefined || Object.keys(overlays).length === 0) {
-          const key = createDecompilerCodeCacheKey(unit.sourceUnitKey, unit.artifact.cacheIdentity);
-          const hit = await this.cache.getText(key);
-          if (hit !== null) { text = hit.text; sourceId = hit.sourceId; cached++; }
-          else {
-            const value = await this.generate(unit, input, overlays, onProgress, completed, units.length,
-              collector.total, failures.length);
-            text = value.result.text; sourceId = value.result.sourceId; cacheStatus = value.cacheStatus;
-          }
-        } else {
+        let text: string; let sourceId: string;
+        const hit = await this.views.readCached({ ...unit.artifact, sourceUnitKey: unit.sourceUnitKey,
+          mode: input.sourceMode ?? "readable-js", ...(overlays === undefined ? {} : { nameOverlays: overlays }) });
+        if (hit !== null) { text = hit.text; sourceId = hit.sourceId; cached++; await this.onView?.(hit); }
+        else {
           const value = await this.generate(unit, input, overlays, onProgress, completed, units.length,
             collector.total, failures.length);
-          text = value.result.text; sourceId = value.result.sourceId; cacheStatus = value.cacheStatus;
-        }
-        if (cacheStatus !== null) {
-          if (cacheStatus === "memory-hit" || cacheStatus === "disk-hit") cached++; else generated++;
+          text = value.result.text; sourceId = value.result.sourceId; generated++;
+          if (overlays === undefined || Object.keys(overlays).length === 0) await this.onView?.(value.view);
         }
         collector.add(searchText(text, sourceId, unit, options, collector.remaining)); searched++;
       } catch (error) {
@@ -155,7 +151,8 @@ export class SourceSearchService {
                          onProgress: ((progress: SourceSearchProgress) => void) | undefined,
                          completed: number, total: number, matches: number, failures: number) {
     onProgress?.(searchProgress("generate", completed, total, unit, matches, failures));
-    return this.decompiler.getSource({ abcPath: unit.artifact.abcPath, catalog: unit.artifact.catalog,
+    return this.views.getSource({ abcPath: unit.artifact.abcPath, catalog: unit.artifact.catalog,
+      mode: input.sourceMode ?? "readable-js",
       sourceUnitKey: unit.sourceUnitKey, cacheIdentity: unit.artifact.cacheIdentity,
       ...(unit.artifact.recoveryContext === undefined ? {} : { recoveryContext: unit.artifact.recoveryContext }),
       ...(unit.artifact.workerPath === undefined ? {} : { workerPath: unit.artifact.workerPath }),

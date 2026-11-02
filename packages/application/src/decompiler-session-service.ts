@@ -211,9 +211,9 @@ export class DecompilerSessionService {
       }
       throwIfAborted(input.signal);
       onProgress?.(progress(input.sourceUnitKey, "summary", functions.length, functions.length, null));
-      const recoveryContext = input.recoveryContext ?? await buildSourceUnitRecoveryContext(
+      const recoveryContext = await buildSourceUnitRecoveryContext(
         session, input.catalog, sourceUnit, functions, workset.units.map((item) => item.program),
-        workset.referencedLiteralArrayIds, input.signal);
+        workset.referencedLiteralArrayIds, input.signal, input.recoveryContext);
       onProgress?.(progress(input.sourceUnitKey, "print", functions.length, functions.length, null));
       const printed = printJavaScriptApplication(workset.units, recoveryContext,
         { moduleNames: [sourceUnit.moduleName], nameOverlays });
@@ -362,6 +362,7 @@ async function buildSourceUnitRecoveryContext(
   programs: readonly SirProgramV1[],
   initialLiteralArrayIds: ReadonlySet<string>,
   signal?: AbortSignal,
+  seed?: RecoveryContextV1,
 ): Promise<RecoveryContextV1> {
   const artifactId = catalog.artifactId;
   const literalInputs = await readLiteralInputs(session, initialLiteralArrayIds, programs, signal);
@@ -375,7 +376,8 @@ async function buildSourceUnitRecoveryContext(
     const current = definitionSites.get(target);
     if (current === undefined) definitionSites.set(target, [site]); else current.push(site);
   };
-  const moduleInputs = recoveryModules(catalog);
+  const localSeed = seed === undefined ? undefined : sourceUnitRecoverySeed(seed, sourceUnit);
+  const moduleInputs = localSeed?.modules ?? recoveryModules(catalog, sourceUnit.moduleName);
   const module = moduleInputs.find((item) => item.moduleName === sourceUnit.moduleName);
   const literalByKey = new Map(literalInputs.map((item) => [item.rawEntityKey, item] as const));
   const entityKeyById = new Map(catalogFunctionsInUnit.map((item) => [item.originalEntityId, item.entityKey] as const));
@@ -429,7 +431,115 @@ async function buildSourceUnitRecoveryContext(
           : []),
     }];
   });
+  const known = new Set(functionInputs.map(fn => fn.rawEntityKey));
+  for (const fn of localSeed?.functions ?? []) if (functionByKey.has(fn.rawEntityKey) && !known.has(fn.rawEntityKey))
+    functionInputs.push({ ...fn, definitionSites: definitionSites.get(fn.rawEntityKey) ?? fn.definitionSites });
   return buildRecoveryContextV1(artifactId, literalInputs, functionInputs, moduleInputs);
+}
+
+const recoverySeedIndexes = new WeakMap<RecoveryContextV1, {
+  functions: ReadonlyMap<string, RecoveryContextV1["functions"][number]>;
+  modules: ReadonlyMap<string, RecoveryContextV1["modules"][number]>;
+}>();
+
+/** Reuse immutable global lookup tables; a per-unit context must never copy the global module table. */
+export function sourceUnitRecoverySeed(seed: RecoveryContextV1, unit: SourceUnit):
+  Pick<RecoveryContextV1, "functions" | "modules"> {
+  let index = recoverySeedIndexes.get(seed);
+  if (index === undefined) {
+    index = { functions: new Map(seed.functions.map(fn => [fn.rawEntityKey, fn])),
+      modules: new Map(seed.modules.map(module => [module.moduleName, module])) };
+    recoverySeedIndexes.set(seed, index);
+  }
+  const module = index.modules.get(unit.moduleName);
+  return { functions: sourceUnitFunctions(unit).flatMap(fn => {
+    const summary = index!.functions.get(fn.entityKey); return summary === undefined ? [] : [summary];
+  }), modules: module === undefined ? [] : [module] };
+}
+
+export interface CatalogRecoveryProgress {
+  readonly completedSourceUnits: number;
+  readonly totalSourceUnits: number;
+  readonly localModules: number;
+  readonly retainedModules: number;
+}
+
+export interface CatalogRecoveryDiagnostic {
+  readonly sourceUnitKey: string;
+  readonly functionEntityKey: string | null;
+  readonly logicalPath: string;
+  readonly code: "INITIALIZER_RECOVERY_DEFERRED" | "INITIALIZER_RECOVERY_FAILED" | "UNIT_RECOVERY_FAILED";
+  readonly message: string;
+}
+
+/** Read only module initializers to recover class buffers, inheritance and lexical facts before indexing.
+ * Function bodies outside initializers remain on demand; no whole-application SIR is retained. */
+export async function recoverCatalogContext(session: AbcRandomAccessSession, catalog: SourceUnitCatalogV1,
+  seed: RecoveryContextV1, signal?: AbortSignal,
+  onProgress?: (value: CatalogRecoveryProgress) => void,
+  onDiagnostic?: (value: CatalogRecoveryDiagnostic) => void): Promise<RecoveryContextV1> {
+  const semantics = await loadBytecodeSemanticsCatalogForVersion((await readAbcHeader(session.inputPath)).versionText);
+  if (semantics === undefined) throw new Error("Missing semantics for recovery summary");
+  const functions = new Map(seed.functions.map(fn => [fn.rawEntityKey, fn]));
+  const literalArrays = new Map<string, RecoveryContextV1["literalArrays"][number]>();
+  const classBuffers = new Map<string, RecoveryContextV1["classBuffers"][number]>();
+  let completedSourceUnits = 0;
+  for (const unit of catalog.units) {
+    throwIfAborted(signal);
+    const unitFunctions = sourceUnitFunctions(unit);
+    const programs: SirProgramV1[] = []; const literalIds = new Set<string>();
+    for (const fn of unitFunctions.filter(fn => fn.originalName === "#*#" || fn.originalName.startsWith("func_main_"))) {
+      if (fn.instructionCount > 20_000) {
+        onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: fn.entityKey,
+          code: "INITIALIZER_RECOVERY_DEFERRED", message: `Initializer has ${fn.instructionCount} instructions; eager recovery budget is 20000. Body remains available on demand.` });
+        continue;
+      }
+      try {
+        const loaded = await session.readFunction(fn.entityKey, { ...(signal === undefined ? {} : { signal }) });
+        const parent = createEntityKey({ artifactId: catalog.artifactId, formatNamespace: session.formatNamespace,
+          entityKind: "class", rawEntityId: fn.originalRecordEntityId });
+        const raw = toRawSnapshotFunction(loaded.function, parent); const cfg = buildBytecodeCfg(raw);
+        const imported = importRawCfgFunction(raw, cfg, semantics, { artifactId: catalog.artifactId,
+          rawSnapshotId: catalog.rawSnapshotId, bytecodeCfgSnapshotId: canonicalHash({ fn: fn.entityKey, kind: "summary-cfg" }),
+          profileId: semantics.profileId, moduleName: unit.moduleName, role: "top-level",
+          stringsByEntityId: new Map(loaded.referencedStrings.map(value => [value.entityId, value])),
+          functionNamesByEntityId: new Map(unitFunctions.map(value => [value.originalEntityId, value.originalName])) });
+        const program = lowerSir(buildSir(imported), semantics);
+        const buffers = new Set(program.functions.flatMap(value => value.operations
+          .filter(operation => operation.kind === "Definition.Class")
+          .flatMap(operation => operation.payload.values.filter(value => value.kind === "literal-array").map(value => value.rawEntityKey))));
+        for (const literal of loaded.referencedLiteralArrays) if (buffers.has(literal.entityKey)) literalIds.add(literal.entityId);
+        programs.push(program);
+      } catch (error) {
+        throwIfAborted(signal);
+        onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: fn.entityKey,
+          code: "INITIALIZER_RECOVERY_FAILED", message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    try {
+      const context = await buildSourceUnitRecoveryContext(session, catalog, unit, unitFunctions, programs, literalIds, signal, seed);
+      for (const literal of context.literalArrays) literalArrays.set(literal.rawEntityKey, literal);
+      for (const buffer of context.classBuffers) classBuffers.set(buffer.rawEntityKey, buffer);
+      for (const fn of context.functions) {
+        // Seed fallbacks must not replace richer facts from another unit.
+        if (fn.definitionSites.some(site => !site.operationId.startsWith("catalog-name:")) || fn.environmentEvents.length > 0 ||
+            fn.lexicalAccesses.length > 0) functions.set(fn.rawEntityKey, fn);
+      }
+    } catch (error) {
+      throwIfAborted(signal);
+      onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: null,
+        code: "UNIT_RECOVERY_FAILED", message: error instanceof Error ? error.message : String(error) });
+    }
+    onProgress?.({ completedSourceUnits: ++completedSourceUnits, totalSourceUnits: catalog.units.length,
+      localModules: sourceUnitRecoverySeed(seed, unit).modules.length, retainedModules: seed.modules.length });
+  }
+  const unsigned = { schemaVersion: 1 as const, kind: "recovery-context" as const,
+    canonicalization: "canonical-json-v1" as const, artifactId: catalog.artifactId,
+    literalArrays: [...literalArrays.values()].sort((a,b) => a.rawEntityKey.localeCompare(b.rawEntityKey)),
+    classBuffers: [...classBuffers.values()].sort((a,b) => a.rawEntityKey.localeCompare(b.rawEntityKey)),
+    functions: [...functions.values()].sort((a,b) => BigInt(a.entityId) < BigInt(b.entityId) ? -1 : 1),
+    modules: seed.modules };
+  return { ...unsigned, contextId: canonicalHash(unsigned) };
 }
 
 async function readLiteralInputs(
@@ -471,9 +581,10 @@ async function readLiteralInputs(
     }) }));
 }
 
-function recoveryModules(catalog: SourceUnitCatalogV1): RecoveryModuleInputV1[] {
+function recoveryModules(catalog: SourceUnitCatalogV1, moduleName: string): RecoveryModuleInputV1[] {
   const modules = new Map<string, RecoveryModuleInputV1>();
   for (const unit of catalog.units) {
+    if (unit.moduleName !== moduleName) continue;
     if (modules.has(unit.moduleName)) continue;
     const imports = unit.imports as readonly Record<string, unknown>[];
     const exports = unit.exports as readonly Record<string, unknown>[];

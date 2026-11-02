@@ -161,7 +161,7 @@ export async function runCli(args: readonly string[]): Promise<number> {
         { workerPath: options.workerPath });
       try {
         const sourceUnitKey = resolveSourceUnitIdentifier(session, options.value!);
-        const result = await session.getSource({ sourceUnitKey });
+        const result = await session.getSource({ sourceUnitKey, mode: options.mode });
         process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : result.result.text);
       } finally { await session.close(); }
       return 0;
@@ -197,7 +197,7 @@ export async function runCli(args: readonly string[]): Promise<number> {
         process.once("SIGINT", onInterrupt);
         try {
           const result = await session.exportSources({ destination: options.output,
-            concurrency: options.concurrency, resume: options.resume, signal: abort.signal });
+            concurrency: options.concurrency, resume: options.resume, signal: abort.signal, mode: options.mode });
           process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : formatStreamingExport(result));
         } finally { process.off("SIGINT", onInterrupt); await session.close(); }
         return 0;
@@ -232,6 +232,37 @@ export async function runCli(args: readonly string[]): Promise<number> {
     const command = commandArgs[0] as "function" | "search" | "xref";
     try {
       const options = parseQueryArgs(command, commandArgs.slice(1));
+      const isHeadless = options.pipelineId === undefined && await access(join(options.project,
+        ".arkreverse/headless-context.json")).then(() => true).catch(() => false);
+      if (isHeadless) {
+        const session = await HeadlessProjectSession.open(options.project, { readOnly: true });
+        try {
+          const pageOptions = { ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: Math.min(options.limit, 500) }) };
+          if (command === "search") {
+            const page = session.searchPage(options.value, { ...pageOptions,
+              ...(options.searchKind === undefined ? {} : { kind: options.searchKind }),
+              ...(options.searchMode === undefined ? {} : { mode: options.searchMode }) });
+            process.stdout.write(`${JSON.stringify(page, null, 2)}\n`); return 0;
+          }
+          const exact = session.indexedEntity(options.value);
+          const candidates = exact === null ? session.searchPage(options.value, { mode: "exact", kind: "function", limit: 100 }).items
+            : [{ ...exact.entity, baselineKey: exact.baselineKey }];
+          if (candidates.length !== 1) {
+            process.stdout.write(`${JSON.stringify({ resolution: candidates.length ? "ambiguous" : "not-found", candidates }, null, 2)}\n`);
+            return 4;
+          }
+          const entity = candidates[0]!;
+          const result = command === "xref" ? session.referencePage(entity.entityKey, { ...pageOptions,
+            ...(options.direction === undefined ? {} : { direction: options.direction }),
+            ...(options.relation === undefined ? {} : { relation: options.relation }),
+            ...(options.certainty === undefined ? {} : { certainty: options.certainty }) })
+            : { resolution: "found", entity, sourceUnits: session.sourceUnits().filter(unit =>
+              [...unit.classes.flatMap(cls => [cls.constructor, ...cls.methods]), ...unit.functions, ...unit.internalFunctions]
+                .some(fn => fn.entityKey === entity.entityKey)).map(unit => ({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath })) };
+          process.stdout.write(`${JSON.stringify(result, null, 2)}\n`); return 0;
+        } finally { await session.close(); }
+      }
       const service = await ProjectService.open(options.project);
       const index = await service.openIndex();
       try {
@@ -519,6 +550,7 @@ interface LightweightImportCliOptions {
 }
 
 interface HeadlessProjectCliOptions {
+  readonly mode: "readable-js" | "low-level-js";
   readonly project: string;
   readonly workerPath: string;
   readonly value?: string;
@@ -556,6 +588,7 @@ interface QueryCliOptions {
 }
 
 interface ExportCliOptions {
+  readonly mode: "readable-js" | "low-level-js";
   readonly project: string;
   readonly output: string;
   readonly pipelineId?: string;
@@ -593,6 +626,7 @@ function parseLightweightImportArgs(args: readonly string[]): LightweightImportC
 }
 
 function parseHeadlessProjectArgs(args: readonly string[], requiresValue: boolean): HeadlessProjectCliOptions {
+  let mode: "readable-js" | "low-level-js" = "readable-js";
   let project: string | undefined; let value: string | undefined; let cursor: string | undefined;
   let limit: number | undefined; let offset: number | undefined; let json = false;
   let workerPath = defaultRawWorkerPath();
@@ -610,6 +644,10 @@ function parseHeadlessProjectArgs(args: readonly string[], requiresValue: boolea
       limit = boundedCliInteger(args[++index], "--limit", 1, 500);
     } else if (argument === "--offset") {
       offset = boundedCliInteger(args[++index], "--offset", 0, Number.MAX_SAFE_INTEGER);
+    } else if (argument === "--source-mode") {
+      const value = args[++index];
+      if (value !== "readable-js" && value !== "low-level-js") throw new CliUsageError("--source-mode expects readable-js or low-level-js");
+      mode = value;
     } else if (argument === "--json" || argument === "--format" && args[index + 1] === "json") {
       json = true; if (argument === "--format") index += 1;
     } else if (argument?.startsWith("-")) throw new CliUsageError(`unknown option ${argument}`);
@@ -618,7 +656,7 @@ function parseHeadlessProjectArgs(args: readonly string[], requiresValue: boolea
   }
   if (project === undefined || requiresValue && value === undefined) throw new CliUsageError(
     `usage: arkreverse ${requiresValue ? "<source|disasm> <identity>" : "files"} --project <project.arkr> [options]`);
-  return { project, workerPath, json, ...(value === undefined ? {} : { value }),
+  return { project, workerPath, json, mode, ...(value === undefined ? {} : { value }),
     ...(cursor === undefined ? {} : { cursor }), ...(limit === undefined ? {} : { limit }),
     ...(offset === undefined ? {} : { offset }) };
 }
@@ -632,6 +670,7 @@ function boundedCliInteger(value: string | undefined, option: string, minimum: n
 }
 
 function parseExportArgs(args: readonly string[]): ExportCliOptions {
+  let mode: "readable-js" | "low-level-js" = "readable-js";
   let project: string | undefined; let output: string | undefined; let pipelineId: string | undefined;
   let contents: ProjectExportContents = "mixed"; let json = false; let stream = false; let resume = false;
   let workerPath = defaultRawWorkerPath(); let concurrency = 4;
@@ -657,6 +696,10 @@ function parseExportArgs(args: readonly string[]): ExportCliOptions {
       if (value !== "source" && value !== "mixed" && value !== "analysis")
         throw new CliUsageError(`${argument} expects source, mixed, or analysis`);
       contents = value;
+    } else if (argument === "--source-mode") {
+      const value = args[++index];
+      if (value !== "readable-js" && value !== "low-level-js") throw new CliUsageError("--source-mode expects readable-js or low-level-js");
+      mode = value;
     } else if (argument === "--json") json = true;
     else throw new CliUsageError(argument?.startsWith("-") ? `unknown option ${argument}` : `unexpected argument ${argument}`);
   }
@@ -665,7 +708,7 @@ function parseExportArgs(args: readonly string[]): ExportCliOptions {
   if (stream && (pipelineId !== undefined || contents !== "mixed")) {
     throw new CliUsageError("--stream exports final source and compact metadata; --pipeline/--contents apply only to legacy exports");
   }
-  return { project, output, contents, json, stream, workerPath, concurrency, resume,
+  return { project, output, contents, json, stream, workerPath, concurrency, resume, mode,
     ...(pipelineId === undefined ? {} : { pipelineId }) };
 }
 

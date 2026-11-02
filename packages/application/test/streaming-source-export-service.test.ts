@@ -11,7 +11,7 @@ import { canonicalHash } from "@arkreverse/sir";
 import { buildSourceUnitCatalog, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { CodeCacheStore } from "@arkreverse/storage";
 import { DecompilerCodeCacheService, planSourceUnitBatches, StreamingSourceExportService,
-  SourceSearchService, verifyStreamingSourceExport, type DecompilerCacheIdentity } from "../src/index.js";
+  SourceSearchService, SourceViewService, verifyStreamingSourceExport, type DecompilerCacheIdentity } from "../src/index.js";
 
 const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = resolve(workspace, "artifacts/fixtures/p1/basic-control-flow.abc");
@@ -66,7 +66,7 @@ test("streaming export commits final source atomically and resumes verified unit
       catalogPath, recoveryContext: recovery, recoveryContextPath, workerPath: worker }], concurrency: 2 } as const;
 
     const parityUnit = catalog.units[0]!;
-    const direct = await decompiler.getSource({ abcPath: fixture, catalog,
+    const direct = await new SourceViewService(cache, decompiler).getSource({ abcPath: fixture, catalog,
       sourceUnitKey: parityUnit.sourceUnitKey, cacheIdentity: identity, recoveryContext: recovery,
       workerPath: worker, writeCache: false });
     const parityDestination = join(root, "worker-parity-export");
@@ -81,16 +81,16 @@ test("streaming export commits final source atomically and resumes verified unit
 
     const search = new SourceSearchService(cache, decompiler);
     const noCachedSource = await search.searchCached({ artifacts: input.artifacts,
-      query: "ArkReverse 按需反编译" });
+      query: "ArkReverse 可读源码视图" });
     assert.equal(noCachedSource.coverage.cachedSourceUnits, 0);
     assert.equal(noCachedSource.coverage.applicationCoverageComplete, false);
     const progressive = await search.searchFullApplication({ artifacts: input.artifacts,
-      query: "ArkReverse 按需反编译", concurrency: 2 });
+      query: "ArkReverse 可读源码视图", concurrency: 2 });
     assert.equal(progressive.coverage.generatedSourceUnits, catalog.units.length);
     assert.equal(progressive.coverage.enumerationComplete, true);
     assert.equal(progressive.totalMatches, catalog.units.length);
     const cachedSource = await search.searchCached({ artifacts: input.artifacts,
-      query: "ArkReverse 按需反编译" });
+      query: "ArkReverse 可读源码视图" });
     assert.equal(cachedSource.coverage.cachedSourceUnits, catalog.units.length);
     assert.equal(cachedSource.coverage.applicationCoverageComplete, true);
     assert.equal(cachedSource.totalMatches, progressive.totalMatches);

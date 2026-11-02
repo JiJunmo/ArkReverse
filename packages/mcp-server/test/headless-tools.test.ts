@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { analyzeRawAbcFile } from "@arkreverse/abckit";
-import { DecompilerSessionService, indexBaselineV2, ProjectService,
+import { HeadlessProjectSession, indexBaselineV2, ProjectService,
   publishHeadlessProjectContext, type DecompilerCacheIdentity } from "@arkreverse/application";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
@@ -77,8 +77,10 @@ test("MCP tools use the real on-demand core and source resources match direct de
       recoveryContextArtifactId: storedRecovery.artifact.artifactId, cacheIdentity: identity }]);
 
     const unit = catalog.units[0]!;
-    const direct = await new DecompilerSessionService().decompileSourceUnit({ abcPath: fixture, catalog,
-      sourceUnitKey: unit.sourceUnitKey, recoveryContext: recovery, workerPath: worker });
+    const directSession = await HeadlessProjectSession.open(projectPath, { readOnly: true, workerPath: worker });
+    let direct;
+    try { direct = (await directSession.getSource({ sourceUnitKey: unit.sourceUnitKey })).result; }
+    finally { await directSession.close(); }
     const instance = await createArkReverseMcpServer({ allowedProjectRoots: [parent],
       permission: "read-only", workerPath: worker });
     const client = new Client({ name: "arkreverse-headless-tools-test", version: "0.0.0" });

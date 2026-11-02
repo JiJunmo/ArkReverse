@@ -71,15 +71,17 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   server.registerTool("arkreverse_get_source", {
     title: "Get decompiled JavaScript",
     description: "Generate or read one final JavaScript source unit. The large source text is returned by resource URI.",
-    inputSchema: z.object({ projectId, sourceUnitKey: identity }).strict(),
-  }, async ({ projectId: id, sourceUnitKey }) => toolResult(async () => {
-    const generated = await projects.require(id).getSource({ sourceUnitKey });
-    const uri = sourceUri(id, sourceUnitKey);
+    inputSchema: z.object({ projectId, sourceUnitKey: identity,
+      mode: z.enum(["readable-js", "low-level-js"]).default("readable-js") }).strict(),
+  }, async ({ projectId: id, sourceUnitKey, mode }) => toolResult(async () => {
+    const generated = await projects.require(id).getSource({ sourceUnitKey, mode });
+    const uri = sourceUri(id, sourceUnitKey, mode, generated.result.sourceId);
     resources.put({ uri, mimeType: "text/javascript", text: generated.result.text });
     return jsonResult({ schemaVersion: 1, kind: "arkreverse-source-result", projectId: id, sourceUnitKey,
       logicalPath: generated.result.logicalPath, sourceId: generated.result.sourceId,
       cacheStatus: generated.cacheStatus, overlayId: generated.overlayId,
-      syntax: generated.result.syntax, coverage: generated.result.coverage, resourceUri: uri },
+      mode: generated.view.identity.sourceMode, syntax: generated.result.syntax,
+      coverage: generated.view.coverage, diagnostics: generated.view.diagnostics, resourceUri: uri },
     [{ uri, name: generated.result.logicalPath, mimeType: "text/javascript" }]);
   }));
 
@@ -106,11 +108,12 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
       scope: z.enum(["index", "cached-source", "full-source"]).default("index"),
       kind: z.string().min(1).max(64).optional(), caseSensitive: z.boolean().optional(),
       mode: z.enum(["substring", "exact-line"]).optional(),
-      limit: z.number().int().min(1).max(5000).optional() }).strict(),
-  }, async ({ projectId: id, query, scope, kind, caseSensitive, mode, limit }) => toolResult(async () => {
+      cursor: z.string().max(8192).optional(), limit: z.number().int().min(1).max(5000).optional() }).strict(),
+  }, async ({ projectId: id, query, scope, kind, caseSensitive, mode, limit, cursor }) => toolResult(async () => {
     const session = projects.require(id);
-    if (scope === "index") return jsonResult(session.searchIndex(query, {
-      ...(kind === undefined ? {} : { kind }), ...(limit === undefined ? {} : { limit: Math.min(limit, 500) }) }));
+    if (scope === "index") return jsonResult(session.searchPage(query, {
+      ...(cursor === undefined ? {} : { cursor }), ...(kind === undefined ? {} : { kind }),
+      ...(limit === undefined ? {} : { limit: Math.min(limit, 500) }) }));
     const requestedMatches = limit ?? 500;
     const searchOptions = { query, ...(caseSensitive === undefined ? {} : { caseSensitive }),
       ...(mode === undefined ? {} : { mode }),
@@ -126,9 +129,12 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
     description: "Read bounded incoming/outgoing baseline references for an exact entity key.",
     inputSchema: z.object({ projectId, entityKey: identity,
       direction: z.enum(["incoming", "outgoing", "both"]).default("both"),
-      limit: z.number().int().min(1).max(500).optional() }).strict(),
-  }, async ({ projectId: id, entityKey, direction, limit }) => toolResult(async () => jsonResult(
-    projects.require(id).findReferences(entityKey, direction, limit))));
+      relation: z.string().optional(), certainty: z.enum(["exact", "candidate", "unresolved"]).optional(),
+      cursor: z.string().max(8192).optional(), limit: z.number().int().min(1).max(500).optional() }).strict(),
+  }, async ({ projectId: id, entityKey, direction, limit, cursor, relation, certainty }) => toolResult(async () => jsonResult(
+    projects.require(id).referencePage(entityKey, { direction, ...(limit === undefined ? {} : { limit }),
+      ...(cursor === undefined ? {} : { cursor }), ...(relation === undefined ? {} : { relation }),
+      ...(certainty === undefined ? {} : { certainty }) }))));
 
   server.registerTool("arkreverse_get_graph", {
     title: "Get control-flow or call graph",
@@ -160,13 +166,14 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
     title: "Export all sources",
     description: "Start a resumable streaming full-source export job. Requires manage access and an existing authorized destination directory.",
     inputSchema: z.object({ projectId, destination: z.string().min(1).max(4096),
+      mode: z.enum(["readable-js", "low-level-js"]).default("readable-js"),
       concurrency: z.number().int().min(1).max(16).optional(), resume: z.boolean().optional() }).strict(),
-  }, async ({ projectId: id, destination, concurrency, resume }) => toolResult(async () => {
+  }, async ({ projectId: id, destination, concurrency, resume, mode }) => toolResult(async () => {
     authorizer.assertPermission("manage");
     const authorized = await authorizer.authorizeExistingProject(destination, "manage");
     const session = projects.require(id);
     const job = jobs.start(id, "source-export", (signal, onProgress) => session.exportSources({
-      destination: authorized.realPath, signal,
+      destination: authorized.realPath, signal, mode,
       ...(concurrency === undefined ? {} : { concurrency }), ...(resume === undefined ? {} : { resume })
     }, onProgress));
     return jsonResult(job, [{ uri: job.reportUri, name: `Export job ${job.jobId}`, mimeType: "application/json" }]);

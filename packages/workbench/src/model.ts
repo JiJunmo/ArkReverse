@@ -11,6 +11,7 @@ export interface CoverageSummary {
 }
 
 export interface ProjectSummary {
+  readonly recoveryEvidence?: ReturnType<import("@arkreverse/application").HeadlessProjectSession["recoveryEvidence"]>;
   readonly id: string;
   readonly name: string;
   readonly path: string;
@@ -18,6 +19,8 @@ export interface ProjectSummary {
 }
 
 export interface UnitSummary {
+  readonly sourceCoverage?: { readonly totalFunctions: number;
+    readonly counts: Readonly<Record<string, number>> } | null;
   readonly id: string;
   readonly name: string;
   readonly status: string;
@@ -68,6 +71,10 @@ export interface GraphRegion {
 }
 
 export interface FunctionView {
+  readonly sourceId?: string;
+  readonly sourceMode?: import("@arkreverse/protocol").SourceOutputMode;
+  readonly quality?: import("@arkreverse/protocol").SourceCoverageV1;
+  readonly diagnostics?: readonly import("@arkreverse/protocol").SourceDiagnosticV1[];
   readonly view: WorkbenchView;
   readonly language: string;
   readonly content: string;

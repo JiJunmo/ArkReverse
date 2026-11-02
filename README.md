@@ -2,6 +2,8 @@
 
 当前版本：**0.1.0（预览版，2026-11-02）**。版本变更见 [CHANGELOG.md](CHANGELOG.md)，当前实现边界与后续工作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
+下一版本：[0.2.0 需求与实现规划](ROADMAP-0.2.0.zh-CN.md)，M1 已完成，交付边界与验证见 [M1 记录](M1-DELIVERY.zh-CN.md)。软件版本暂保持 0.1.0。
+
 正在开发的鸿蒙应用静态分析与反编译工具。当前开发与发布验证范围为 macOS arm64。
 
 设计采用 C++ 原生分析进程、TypeScript 应用服务与 CLI、stdio MCP，以及 Electron 桌面工作台（当前渲染层为原生 JavaScript/CSS）。优先验证动态 ArkTS/JavaScript ABC；ArkUI 高级语法和静态 ArkTS 仍待扩展。
@@ -12,7 +14,7 @@
 
 桌面顶部“打开 HAP / APP”会为输入文件创建或选择独立 `.arkr` 项目；同名但来源路径不同的文件不会混入同一项目。“反编译源码”展示类、方法与可读函数，“底层实现”展示同一生成结果中的辅助代码。未支持函数保留具体原因；不会猜测变量名。项目选择框右侧提供移到 macOS 废纸篓的删除入口，并有范围确认。
 
-CLI 与 MCP 复用同一应用内核。目前 CLI/MCP 的 `source` 和批量导出仍返回底层生成 JS，尚未统一为桌面的可读整理视图。不要把三入口共用内核理解为所有输出格式已经相同。
+桌面、CLI、MCP 和流式导出统一使用 SourceViewService，默认输出可读 JS；CLI 的 `--source-mode low-level-js`、MCP 的 `mode: "low-level-js"` 可选择底层实现。两种模式具有独立缓存身份和位置。源码统计区分未生成、生成中、已生成、未支持、失败、无函数体；全局诊断不会把尚未读取的文件算作无错误。
 
 ```bash
 pnpm install --frozen-lockfile
@@ -21,6 +23,7 @@ pnpm cli -- --version
 pnpm cli -- import /path/to/application.hap --project /path/to/MyApp.arkr
 pnpm cli -- files --project /path/to/MyApp.arkr --json
 pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr
+pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr --source-mode low-level-js
 pnpm mcp -- --stdio --project-root /path/to/projects --access read-only
 ```
 

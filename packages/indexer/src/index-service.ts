@@ -305,13 +305,19 @@ export class IndexService {
       .run(new Date().toISOString(), JSON.stringify(error), baselineKey);
   }
 
-  baselineSearch(baselineKey: string, text: string, kind?: string, limit = 100): readonly BaselineSearchResult[] {
+  baselineSearch(baselineKey: string, text: string, kind?: string, limit = 100, offset = 0,
+    mode: "exact" | "prefix" | "substring" | "fulltext" = "substring"): readonly BaselineSearchResult[] {
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid search offset");
     const baselineId = this.baselineId(baselineKey);
     if (baselineId === null) return [];
-    const pattern = `%${escapeLike(text)}%`; const kindClause = kind === undefined ? "" : " AND e.kind=?";
-    const parameters: (string | number)[] = [baselineId, pattern, pattern];
+    const terms = mode === "fulltext" ? text.trim().split(/\s+/).filter(Boolean) : [text];
+    const patterns = terms.map(term => mode === "exact" ? escapeLike(term) : mode === "prefix" ? `${escapeLike(term)}%` : `%${escapeLike(term)}%`);
+    const kindClause = kind === undefined ? "" : " AND e.kind=?";
+    const predicate = patterns.map(() => `(coalesce(e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
+        coalesce(s.display_text,'') LIKE ? ESCAPE '\\' COLLATE NOCASE)`).join(" AND ") || "0";
+    const parameters: (string | number)[] = [baselineId, ...patterns.flatMap(pattern => [pattern, pattern])];
     if (kind !== undefined) parameters.push(kind);
-    parameters.push(boundedLimit(limit));
+    parameters.push(boundedLimit(limit), offset);
     return (this.database.prepare(`SELECT e.local_id AS localId,e.entity_key AS entityKey,e.kind,
       e.display_name AS displayName,coalesce(e.source_path,p.source_path,g.source_path) AS sourcePath,
       s.display_text AS stringValue
@@ -319,13 +325,15 @@ export class IndexService {
         ON s.baseline_id=e.baseline_id AND s.entity_id=e.local_id
       LEFT JOIN baseline_entities p ON p.baseline_id=e.baseline_id AND p.local_id=e.parent_id
       LEFT JOIN baseline_entities g ON g.baseline_id=e.baseline_id AND g.local_id=p.parent_id
-      WHERE e.baseline_id=? AND (coalesce(e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
-        coalesce(s.display_text,'') LIKE ? ESCAPE '\\' COLLATE NOCASE)${kindClause}
-      ORDER BY e.local_id LIMIT ?`).all(...parameters) as Record<string, unknown>[]).map(mapBaselineSearch);
+      WHERE e.baseline_id=? AND ${predicate}${kindClause}
+      ORDER BY e.local_id LIMIT ? OFFSET ?`).all(...parameters) as Record<string, unknown>[]).map(mapBaselineSearch);
   }
 
   baselineReferences(baselineKey: string, entityKey: string,
-                     direction: "incoming" | "outgoing" | "both" = "both", limit = 200): readonly BaselineReferenceResult[] {
+                     direction: "incoming" | "outgoing" | "both" = "both", limit = 200,
+                     options: { readonly offset?: number; readonly relation?: string; readonly certainty?: string } = {}): readonly BaselineReferenceResult[] {
+    const offset = options.offset ?? 0;
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid reference offset");
     const baselineId = this.baselineId(baselineKey);
     if (baselineId === null) return [];
     const entity = this.database.prepare(`SELECT local_id AS localId FROM baseline_entities
@@ -334,15 +342,46 @@ export class IndexService {
     const predicate = direction === "incoming" ? "u.target_id=?" : direction === "outgoing" ? "u.source_id=?" :
       "(u.source_id=? OR u.target_id=?)";
     const ids = direction === "both" ? [entity.localId, entity.localId] : [entity.localId];
+    const filters: string[] = []; const filterParameters: string[] = [];
+    if (options.relation !== undefined) { filters.push("u.relation=?"); filterParameters.push(options.relation); }
+    if (options.certainty !== undefined) { filters.push("u.certainty=?"); filterParameters.push(options.certainty); }
     const rows = this.database.prepare(`SELECT u.source_id AS sourceId,se.entity_key AS sourceKey,
       se.display_name AS sourceName,u.target_id AS targetId,te.entity_key AS targetKey,
       te.display_name AS targetName,u.target_text AS targetText,u.relation,u.certainty,u.site_count AS siteCount,
       u.site_pack AS sitePack FROM baseline_usages u
       JOIN baseline_entities se ON se.baseline_id=u.baseline_id AND se.local_id=u.source_id
       LEFT JOIN baseline_entities te ON te.baseline_id=u.baseline_id AND te.local_id=u.target_id
-      WHERE u.baseline_id=? AND ${predicate} ORDER BY u.source_id,u.target_id,u.relation LIMIT ?`)
-      .all(baselineId, ...ids, boundedLimit(limit)) as Record<string, unknown>[];
+      WHERE u.baseline_id=? AND ${predicate}${filters.length ? ` AND ${filters.join(" AND ")}` : ""}
+      ORDER BY u.source_id,u.target_id,u.target_text,u.relation,u.certainty LIMIT ? OFFSET ?`)
+      .all(baselineId, ...ids, ...filterParameters, boundedLimit(limit), offset) as Record<string, unknown>[];
     return rows.map(mapBaselineReference);
+  }
+
+  baselineReferenceCounts(baselineKey: string, entityKey: string): { incoming: number; outgoing: number } {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return { incoming: 0, outgoing: 0 };
+    const entity = this.database.prepare("SELECT local_id AS id FROM baseline_entities WHERE baseline_id=? AND entity_key=?")
+      .get(baselineId, entityKey) as { id: number } | undefined;
+    if (entity === undefined) return { incoming: 0, outgoing: 0 };
+    const count = (column: "source_id" | "target_id") => Number((this.database.prepare(
+      `SELECT coalesce(sum(site_count),0) AS count FROM baseline_usages WHERE baseline_id=? AND ${column}=?`)
+      .get(baselineId, entity.id) as { count: number }).count);
+    return { incoming: count("target_id"), outgoing: count("source_id") };
+  }
+
+  /** Freeze the revision and all rows of a synchronous query against concurrent processes. */
+  readSnapshot<T>(operation: () => T): T {
+    if (this.database.isTransaction) return operation();
+    this.database.exec("BEGIN");
+    try { const result = operation(); this.database.exec("COMMIT"); return result; }
+    catch (error) { this.database.exec("ROLLBACK"); throw error; }
+  }
+
+  baselineQueryRevision(keys: readonly string[]): string {
+    const rows = keys.map(key => this.database.prepare(`SELECT baseline_key,state,indexed_functions,
+      checkpoint_ordinal,updated_at FROM baselines WHERE baseline_key=?`).get(key));
+    const token = this.database.prepare("SELECT value FROM project_meta WHERE key='query_revision'").get();
+    return `sha256:${createHash("sha256").update(JSON.stringify([rows, token])).digest("hex")}`;
   }
 
   setProjectMeta(key: string, value: string): void {
@@ -1290,6 +1329,7 @@ export class IndexService {
     this.database.exec("BEGIN IMMEDIATE");
     try {
       const result = operation();
+      this.setProjectMeta("query_revision", randomUUID());
       this.database.exec("COMMIT");
       return result;
     } catch (error) {

@@ -35,8 +35,14 @@ export class LightweightWorkbenchTaskManager {
     if (run === undefined) return { schemaVersion: 1, kind: "workbench-task-list", tasks: [], activeTaskId: null };
     const inputPath = typeof run.config.inputPath === "string" ? run.config.inputPath : "<unknown>";
     const completed = run.status === "completed";
+    const artifacts = completed ? (await this.project.state()).artifacts : {};
+    const abcFiles = (run.resultArtifactIds ?? []).filter(id =>
+      artifacts[id]?.mediaKind === "application/vnd.arkreverse.source-unit-catalog+json").length;
+    const failure = run.failure ?? (run.status === "interrupted" ? {
+      code: "ANALYSIS_INTERRUPTED", message: "上次分析进程未正常结束，任务已中断。可点击重试重新建立目录和索引，已导入的原包保留。",
+    } : undefined);
     const stages = STAGES.map((name): WorkbenchTaskStage => ({ name,
-      state: completed ? "completed" : name === "complete" && run.status === "failed" ? "failed" : "pending",
+      state: completed ? "completed" : name === "complete" && run.failure !== undefined ? "failed" : "pending",
       progress: completed ? 1 : 0, startedAt: run.createdAt,
       completedAt: completed ? run.completedAt ?? run.updatedAt : null,
       error: name === "complete" && run.failure !== undefined ? run.failure : null }));
@@ -44,9 +50,9 @@ export class LightweightWorkbenchTaskManager {
       inputName: basename(inputPath), inputPath, inputKind: inputKind(inputPath),
       state: run.status === "interrupted" ? "failed" : run.status, active: false,
       overallProgress: completed ? 1 : 0, currentStage: null,
-      completedStages: completed ? STAGES.length : 0, totalStages: STAGES.length, abcFiles: 0,
+      completedStages: completed ? STAGES.length : 0, totalStages: STAGES.length, abcFiles,
       createdAt: run.createdAt, updatedAt: run.updatedAt,
-      failure: run.failure === undefined ? null : { stage: "complete", ...run.failure },
+      failure: failure === undefined ? null : { stage: run.status === "interrupted" ? "process" : "complete", ...failure },
       canResume: !completed, canCancel: false, stages };
     return { schemaVersion: 1, kind: "workbench-task-list", tasks: [task], activeTaskId: null };
   }

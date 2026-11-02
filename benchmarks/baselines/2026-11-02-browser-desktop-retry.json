@@ -1,0 +1,12 @@
+{
+  "kind": "browser-desktop-retry",
+  "input": "entry.hap",
+  "state": "completed",
+  "abcFiles": 0,
+  "createdAt": "2026-11-02T11:46:42.792Z",
+  "updatedAt": "2026-11-02T11:50:55.904Z",
+  "failure": null,
+  "peakUtilityRssMiB": 2177,
+  "memoryScope": "sampled analysis utility process during retry monitoring; native reader excluded",
+  "sourceExported": false
+}

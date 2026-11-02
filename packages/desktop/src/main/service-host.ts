@@ -6,7 +6,8 @@ export class WorkbenchServiceHost {
   #child: UtilityProcess | null = null;
   #url: string | null = null;
 
-  constructor(private readonly entryPath: string) {}
+  constructor(private readonly entryPath: string,
+    private readonly onUnexpectedExit?: (error: Error) => void) {}
 
   get url(): string | null { return this.#url; }
 
@@ -39,6 +40,13 @@ export class WorkbenchServiceHost {
           reject(error);
         } else {
           this.#url = url!;
+          child.once("exit", code => {
+            if (this.#child !== child) return;
+            this.#child = null; this.#url = null;
+            const detail = recentStderr.trim();
+            this.onUnexpectedExit?.(new Error(`分析进程异常退出（退出码 ${code}）。任务已经中断，请重新打开项目后重试。${
+              detail.length === 0 ? "" : `\n\n${detail}`}`));
+          });
           resolve(url!);
         }
       };

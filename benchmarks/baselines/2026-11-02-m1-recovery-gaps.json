@@ -1,0 +1,1199 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-gap-report",
+  "coverage": {
+    "totalSourceUnits": 14,
+    "inspectedSourceUnits": 14,
+    "complete": true,
+    "uniqueFunctions": 160,
+    "generated": 128,
+    "unsupported": 32,
+    "failed": 0,
+    "no-body": 0
+  },
+  "ranked": [
+    {
+      "id": "unreviewed-semantics",
+      "category": "instruction",
+      "name": "定位并补齐未审查指令语义",
+      "estimatedDays": 3,
+      "affectedFunctions": 24,
+      "singlePackageFunctions": 24,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 8,
+      "examples": [
+        {
+          "entityKey": "sha256:d86a7cb60a492af083086d9592b1fef8c840fa928c198cdd3a3d0718786bada0",
+          "name": "func_main_0",
+          "path": "entry/src/main/ets/database/KnowledgeDatabase.ts"
+        },
+        {
+          "entityKey": "sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts"
+        },
+        {
+          "entityKey": "sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f",
+          "name": "registerPublicEvents",
+          "path": "entry/src/main/ets/entryability/AutomationEventManager.ts"
+        },
+        {
+          "entityKey": "sha256:1c2c33c40ac995e998d50e269a0fa2e3c16c826788c600d95b245e3fe450e244",
+          "name": "registerApprovedPurge",
+          "path": "entry/src/main/ets/entryability/AutomationEventManager.ts"
+        },
+        {
+          "entityKey": "sha256:d392bd8a7ce241b8e7bbb2af0e77d7bf0d8b5afa63892dc7a9dcb5f6f2472740",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts"
+        },
+        {
+          "entityKey": "sha256:88daaed2cb782ab577f3da5f3cc06107fb1c10de53e70a7d408a0c2af9f92169",
+          "name": "func_main_0",
+          "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts"
+        },
+        {
+          "entityKey": "sha256:a2e911cfc384e634ef0e0117f5a40171bb9f77758bd9cfa3deef0eef2eace6c0",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/DocumentAbility.ts"
+        },
+        {
+          "entityKey": "sha256:552539ea1e4c1068e3d295675a404e3ef727ceb20353cb92e0dc8190754c87a1",
+          "name": "func_main_0",
+          "path": "entry/src/main/ets/entryability/DocumentAbility.ts"
+        },
+        {
+          "entityKey": "sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        },
+        {
+          "entityKey": "sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/HelpWebAbility.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "At least one operation lacks reviewed semantics.",
+          "functions": 24
+        },
+        {
+          "reason": "Unsupported JavaScript operation kinds: OpaqueOp.",
+          "functions": 24
+        }
+      ]
+    },
+    {
+      "id": "conditional-branches",
+      "category": "structure",
+      "name": "补齐未覆盖的条件分支形态",
+      "estimatedDays": 3,
+      "affectedFunctions": 4,
+      "singlePackageFunctions": 3,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 1,
+      "examples": [
+        {
+          "entityKey": "sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d",
+          "name": "normalizePath",
+          "path": "entry/src/main/ets/entryability/DocumentAbility.ts"
+        },
+        {
+          "entityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+          "name": "writeTestFile",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        },
+        {
+          "entityKey": "sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1",
+          "name": "readParameter",
+          "path": "entry/src/main/ets/entryability/SearchAbility.ts"
+        },
+        {
+          "entityKey": "sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26",
+          "name": "normalizePath",
+          "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "Control.If <entity> is not the reviewed comparison-versus-zero pattern.",
+          "functions": 4
+        }
+      ]
+    },
+    {
+      "id": "dependent-function-bodies",
+      "category": "structure",
+      "name": "追踪被引用函数失败并补齐依赖",
+      "estimatedDays": 2,
+      "affectedFunctions": 4,
+      "singlePackageFunctions": 4,
+      "dependsOnCalleeRecovery": true,
+      "priorityScore": 0,
+      "examples": [
+        {
+          "entityKey": "sha256:28de3283b27e3edf280ddd77ee32d0a21a7f08c93517e3c6b06d6a9b1b3c16cb",
+          "name": "匿名函数 1",
+          "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts"
+        },
+        {
+          "entityKey": "sha256:0ffd78e7a029894e923d1842fc40b1fcb0b051e3f73ef015e128a0e6d4a41e0c",
+          "name": "匿名函数 5",
+          "path": "entry/src/main/ets/entryability/AutomationEventManager.ts"
+        },
+        {
+          "entityKey": "sha256:53986417bbfa247024908895336430870044c68ed29a9f1e2a1b88765ef6411a",
+          "name": "匿名函数 1",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        },
+        {
+          "entityKey": "sha256:7b5de07561871b571a8f5ecb0baa54a998f1307857c446ffd5b7e7a2e276e52a",
+          "name": "匿名函数 1",
+          "path": "entry/src/main/ets/entryability/HelpWebAbility.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "Referenced function body <entity> cannot be emitted.",
+          "functions": 4
+        }
+      ]
+    },
+    {
+      "id": "bitwise",
+      "category": "instruction",
+      "name": "补齐位运算通用表达式",
+      "estimatedDays": 1,
+      "affectedFunctions": 1,
+      "singlePackageFunctions": 0,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 0,
+      "examples": [
+        {
+          "entityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+          "name": "writeTestFile",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "Unsupported JavaScript operation kinds: Dyn.BitOr.",
+          "functions": 1
+        }
+      ]
+    },
+    {
+      "id": "exception-regions",
+      "category": "structure",
+      "name": "补齐多异常处理区结构",
+      "estimatedDays": 5,
+      "affectedFunctions": 1,
+      "singlePackageFunctions": 0,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 0,
+      "examples": [
+        {
+          "entityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+          "name": "writeTestFile",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "Block <entity> has more than one exception handler.",
+          "functions": 1
+        }
+      ]
+    }
+  ],
+  "failureList": {
+    "items": [
+      {
+        "entityKey": "sha256:d86a7cb60a492af083086d9592b1fef8c840fa928c198cdd3a3d0718786bada0",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/database/KnowledgeDatabase.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:d86a7cb60a492af083086d9592b1fef8c840fa928c198cdd3a3d0718786bada0",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:d86a7cb60a492af083086d9592b1fef8c840fa928c198cdd3a3d0718786bada0",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:28de3283b27e3edf280ddd77ee32d0a21a7f08c93517e3c6b06d6a9b1b3c16cb",
+        "name": "匿名函数 1",
+        "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Referenced function body sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6 cannot be emitted.",
+            "functionEntityKey": "sha256:28de3283b27e3edf280ddd77ee32d0a21a7f08c93517e3c6b06d6a9b1b3c16cb",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f",
+        "name": "registerPublicEvents",
+        "path": "entry/src/main/ets/entryability/AutomationEventManager.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:1c2c33c40ac995e998d50e269a0fa2e3c16c826788c600d95b245e3fe450e244",
+        "name": "registerApprovedPurge",
+        "path": "entry/src/main/ets/entryability/AutomationEventManager.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:1c2c33c40ac995e998d50e269a0fa2e3c16c826788c600d95b245e3fe450e244",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:1c2c33c40ac995e998d50e269a0fa2e3c16c826788c600d95b245e3fe450e244",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:0ffd78e7a029894e923d1842fc40b1fcb0b051e3f73ef015e128a0e6d4a41e0c",
+        "name": "匿名函数 5",
+        "path": "entry/src/main/ets/entryability/AutomationEventManager.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Referenced function body sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f cannot be emitted.",
+            "functionEntityKey": "sha256:0ffd78e7a029894e923d1842fc40b1fcb0b051e3f73ef015e128a0e6d4a41e0c",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:d392bd8a7ce241b8e7bbb2af0e77d7bf0d8b5afa63892dc7a9dcb5f6f2472740",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:d392bd8a7ce241b8e7bbb2af0e77d7bf0d8b5afa63892dc7a9dcb5f6f2472740",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:d392bd8a7ce241b8e7bbb2af0e77d7bf0d8b5afa63892dc7a9dcb5f6f2472740",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:88daaed2cb782ab577f3da5f3cc06107fb1c10de53e70a7d408a0c2af9f92169",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:88daaed2cb782ab577f3da5f3cc06107fb1c10de53e70a7d408a0c2af9f92169",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:88daaed2cb782ab577f3da5f3cc06107fb1c10de53e70a7d408a0c2af9f92169",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:a2e911cfc384e634ef0e0117f5a40171bb9f77758bd9cfa3deef0eef2eace6c0",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/DocumentAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:a2e911cfc384e634ef0e0117f5a40171bb9f77758bd9cfa3deef0eef2eace6c0",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:a2e911cfc384e634ef0e0117f5a40171bb9f77758bd9cfa3deef0eef2eace6c0",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d",
+        "name": "normalizePath",
+        "path": "entry/src/main/ets/entryability/DocumentAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d@pc:114:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d",
+            "location": null
+          },
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d@pc:129:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:552539ea1e4c1068e3d295675a404e3ef727ceb20353cb92e0dc8190754c87a1",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/entryability/DocumentAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:552539ea1e4c1068e3d295675a404e3ef727ceb20353cb92e0dc8190754c87a1",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:552539ea1e4c1068e3d295675a404e3ef727ceb20353cb92e0dc8190754c87a1",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/EntryAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+        "name": "writeTestFile",
+        "path": "entry/src/main/ets/entryability/EntryAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Block sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b@block:136 has more than one exception handler.",
+            "functionEntityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: Dyn.BitOr.",
+            "functionEntityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+            "location": null
+          },
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b@pc:153:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:53986417bbfa247024908895336430870044c68ed29a9f1e2a1b88765ef6411a",
+        "name": "匿名函数 1",
+        "path": "entry/src/main/ets/entryability/EntryAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Referenced function body sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b cannot be emitted.",
+            "functionEntityKey": "sha256:53986417bbfa247024908895336430870044c68ed29a9f1e2a1b88765ef6411a",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/HelpWebAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:7b5de07561871b571a8f5ecb0baa54a998f1307857c446ffd5b7e7a2e276e52a",
+        "name": "匿名函数 1",
+        "path": "entry/src/main/ets/entryability/HelpWebAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Referenced function body sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a cannot be emitted.",
+            "functionEntityKey": "sha256:7b5de07561871b571a8f5ecb0baa54a998f1307857c446ffd5b7e7a2e276e52a",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:b5d13ed58a2a24badf3374fa90215db38ff904beffe2bf092b2acdeda04532c7",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/RouteAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:b5d13ed58a2a24badf3374fa90215db38ff904beffe2bf092b2acdeda04532c7",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:b5d13ed58a2a24badf3374fa90215db38ff904beffe2bf092b2acdeda04532c7",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:5766beee184074e47e9549e28e03f58294ad2be1031e29ea2402ad09bd23f1e8",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/entryability/RouteAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:5766beee184074e47e9549e28e03f58294ad2be1031e29ea2402ad09bd23f1e8",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:5766beee184074e47e9549e28e03f58294ad2be1031e29ea2402ad09bd23f1e8",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:5aa4d32d9170f1f4bc20ed33592a60164f0681c0ee45507f227df529b3d5a609",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:5aa4d32d9170f1f4bc20ed33592a60164f0681c0ee45507f227df529b3d5a609",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:5aa4d32d9170f1f4bc20ed33592a60164f0681c0ee45507f227df529b3d5a609",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:7b9080030a392647cf391dad9e0dd7e1841831103267d3608c011f93673a7039",
+        "name": "onCreate",
+        "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:7b9080030a392647cf391dad9e0dd7e1841831103267d3608c011f93673a7039",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:7b9080030a392647cf391dad9e0dd7e1841831103267d3608c011f93673a7039",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1",
+        "name": "readParameter",
+        "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1@pc:310:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1",
+            "location": null
+          },
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1@pc:353:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:bbe16898f7db1481273a5cbd93046a8cb217727d50f15dc4c859bb00d7d45d70",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:bbe16898f7db1481273a5cbd93046a8cb217727d50f15dc4c859bb00d7d45d70",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:bbe16898f7db1481273a5cbd93046a8cb217727d50f15dc4c859bb00d7d45d70",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:e410436edd92f8b7b0b2c35680e585c690083f766c6933c446cbd567f17264e4",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:e410436edd92f8b7b0b2c35680e585c690083f766c6933c446cbd567f17264e4",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:e410436edd92f8b7b0b2c35680e585c690083f766c6933c446cbd567f17264e4",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:cc74a09f74a60759eb19d693e0dcb2a736ade0dffc2eaee9957f69d5244427ff",
+        "name": "onCreate",
+        "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:cc74a09f74a60759eb19d693e0dcb2a736ade0dffc2eaee9957f69d5244427ff",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:cc74a09f74a60759eb19d693e0dcb2a736ade0dffc2eaee9957f69d5244427ff",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26",
+        "name": "normalizePath",
+        "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26@pc:114:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26",
+            "location": null
+          },
+          {
+            "code": "SOURCE_STRUCTURE_UNSUPPORTED",
+            "category": "structure",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Control.If sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26@pc:129:op is not the reviewed comparison-versus-zero pattern.",
+            "functionEntityKey": "sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:1f1aa575841917fd8cb23daabc82b1c0ed672399cbc43a7c800d01d51d67e02a",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:1f1aa575841917fd8cb23daabc82b1c0ed672399cbc43a7c800d01d51d67e02a",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:1f1aa575841917fd8cb23daabc82b1c0ed672399cbc43a7c800d01d51d67e02a",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:c85382fac6a9b490903727001bf3a1da9fb7fcb1c4b6ac394ac7adf9822a3f9e",
+        "name": "constructor",
+        "path": "entry/src/main/ets/entrybackupability/EntryBackupAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:c85382fac6a9b490903727001bf3a1da9fb7fcb1c4b6ac394ac7adf9822a3f9e",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:c85382fac6a9b490903727001bf3a1da9fb7fcb1c4b6ac394ac7adf9822a3f9e",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:e7259f44b6ea4d36a42672273a8bf2ea12b812bf44b2dcfb03650cc055df96f6",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/entrybackupability/EntryBackupAbility.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:e7259f44b6ea4d36a42672273a8bf2ea12b812bf44b2dcfb03650cc055df96f6",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:e7259f44b6ea4d36a42672273a8bf2ea12b812bf44b2dcfb03650cc055df96f6",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:3e130d40d8c9c0bd74e4c019cb1e5a0c67b256342bd34c090ab4177f652aff16",
+        "name": "initialRender",
+        "path": "entry/src/main/ets/pages/HelpWebView.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:3e130d40d8c9c0bd74e4c019cb1e5a0c67b256342bd34c090ab4177f652aff16",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:3e130d40d8c9c0bd74e4c019cb1e5a0c67b256342bd34c090ab4177f652aff16",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:ef373ee374bec7f556514fe23aa2ba7e4394659024eb83f5bbafe3fdfbc0fd6c",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/pages/HelpWebView.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:ef373ee374bec7f556514fe23aa2ba7e4394659024eb83f5bbafe3fdfbc0fd6c",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:ef373ee374bec7f556514fe23aa2ba7e4394659024eb83f5bbafe3fdfbc0fd6c",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:28559c4ee869f7272214ee05a21e4654df16f10580f14ba0a2cd34643d506915",
+        "name": "initialRender",
+        "path": "entry/src/main/ets/pages/Index.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:28559c4ee869f7272214ee05a21e4654df16f10580f14ba0a2cd34643d506915",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:28559c4ee869f7272214ee05a21e4654df16f10580f14ba0a2cd34643d506915",
+            "location": null
+          }
+        ]
+      },
+      {
+        "entityKey": "sha256:5eb81565176db2cb2229c1765eb4101a56b2f07edd384feac7e9849db41b673b",
+        "name": "func_main_0",
+        "path": "entry/src/main/ets/pages/Index.ts",
+        "state": "unsupported",
+        "diagnostics": [
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "At least one operation lacks reviewed semantics.",
+            "functionEntityKey": "sha256:5eb81565176db2cb2229c1765eb4101a56b2f07edd384feac7e9849db41b673b",
+            "location": null
+          },
+          {
+            "code": "SOURCE_INSTRUCTION_UNSUPPORTED",
+            "category": "instruction",
+            "stage": "recovery",
+            "severity": "warning",
+            "message": "Unsupported JavaScript operation kinds: OpaqueOp.",
+            "functionEntityKey": "sha256:5eb81565176db2cb2229c1765eb4101a56b2f07edd384feac7e9849db41b673b",
+            "location": null
+          }
+        ]
+      }
+    ],
+    "returned": 32,
+    "total": 32,
+    "truncated": false,
+    "limit": 200
+  },
+  "topThree": [
+    {
+      "id": "unreviewed-semantics",
+      "category": "instruction",
+      "name": "定位并补齐未审查指令语义",
+      "estimatedDays": 3,
+      "affectedFunctions": 24,
+      "singlePackageFunctions": 24,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 8,
+      "examples": [
+        {
+          "entityKey": "sha256:d86a7cb60a492af083086d9592b1fef8c840fa928c198cdd3a3d0718786bada0",
+          "name": "func_main_0",
+          "path": "entry/src/main/ets/database/KnowledgeDatabase.ts"
+        },
+        {
+          "entityKey": "sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts"
+        },
+        {
+          "entityKey": "sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f",
+          "name": "registerPublicEvents",
+          "path": "entry/src/main/ets/entryability/AutomationEventManager.ts"
+        },
+        {
+          "entityKey": "sha256:1c2c33c40ac995e998d50e269a0fa2e3c16c826788c600d95b245e3fe450e244",
+          "name": "registerApprovedPurge",
+          "path": "entry/src/main/ets/entryability/AutomationEventManager.ts"
+        },
+        {
+          "entityKey": "sha256:d392bd8a7ce241b8e7bbb2af0e77d7bf0d8b5afa63892dc7a9dcb5f6f2472740",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts"
+        },
+        {
+          "entityKey": "sha256:88daaed2cb782ab577f3da5f3cc06107fb1c10de53e70a7d408a0c2af9f92169",
+          "name": "func_main_0",
+          "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts"
+        },
+        {
+          "entityKey": "sha256:a2e911cfc384e634ef0e0117f5a40171bb9f77758bd9cfa3deef0eef2eace6c0",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/DocumentAbility.ts"
+        },
+        {
+          "entityKey": "sha256:552539ea1e4c1068e3d295675a404e3ef727ceb20353cb92e0dc8190754c87a1",
+          "name": "func_main_0",
+          "path": "entry/src/main/ets/entryability/DocumentAbility.ts"
+        },
+        {
+          "entityKey": "sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        },
+        {
+          "entityKey": "sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a",
+          "name": "constructor",
+          "path": "entry/src/main/ets/entryability/HelpWebAbility.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "At least one operation lacks reviewed semantics.",
+          "functions": 24
+        },
+        {
+          "reason": "Unsupported JavaScript operation kinds: OpaqueOp.",
+          "functions": 24
+        }
+      ]
+    },
+    {
+      "id": "conditional-branches",
+      "category": "structure",
+      "name": "补齐未覆盖的条件分支形态",
+      "estimatedDays": 3,
+      "affectedFunctions": 4,
+      "singlePackageFunctions": 3,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 1,
+      "examples": [
+        {
+          "entityKey": "sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d",
+          "name": "normalizePath",
+          "path": "entry/src/main/ets/entryability/DocumentAbility.ts"
+        },
+        {
+          "entityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+          "name": "writeTestFile",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        },
+        {
+          "entityKey": "sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1",
+          "name": "readParameter",
+          "path": "entry/src/main/ets/entryability/SearchAbility.ts"
+        },
+        {
+          "entityKey": "sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26",
+          "name": "normalizePath",
+          "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "Control.If <entity> is not the reviewed comparison-versus-zero pattern.",
+          "functions": 4
+        }
+      ]
+    },
+    {
+      "id": "bitwise",
+      "category": "instruction",
+      "name": "补齐位运算通用表达式",
+      "estimatedDays": 1,
+      "affectedFunctions": 1,
+      "singlePackageFunctions": 0,
+      "dependsOnCalleeRecovery": false,
+      "priorityScore": 0,
+      "examples": [
+        {
+          "entityKey": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+          "name": "writeTestFile",
+          "path": "entry/src/main/ets/entryability/EntryAbility.ts"
+        }
+      ],
+      "reasons": [
+        {
+          "reason": "Unsupported JavaScript operation kinds: Dyn.BitOr.",
+          "functions": 1
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "单一工作包受影响函数仍不等于修复后必然成功；每个规则需独立验证。",
+    "分类根据真实失败阶段与原因文本，排序仅适用于当前抽样范围，不是全应用支持率。",
+    "工时为规划估算，按唯一受影响函数/人日排序，不按指令出现次数排序。",
+    "多个原因的函数可出现在多个工作包中，不能相加为不支持函数总数。"
+  ],
+  "sample": {
+    "name": "HarmonyAppAnalyzerDemo entry-default-signed.hap",
+    "artifactIds": [
+      "sha256:34769fadc225536460e012108d48cf60be9585491519081f19d64274993c2cd2"
+    ],
+    "selection": "logicalPath ascending, first 30",
+    "buildIndex": false,
+    "elapsedMs": 3681
+  },
+  "recoveryEvidence": [
+    {
+      "artifactId": "sha256:34769fadc225536460e012108d48cf60be9585491519081f19d64274993c2cd2",
+      "status": "available",
+      "summary": {
+        "schemaVersion": 1,
+        "buildId": "recovery-summary@0.2-m1-1",
+        "scope": "module-initializers",
+        "modules": 14,
+        "decodedModuleTables": 14,
+        "unavailableModuleTables": [],
+        "functions": 160,
+        "initializerFunctions": 16,
+        "deferredFunctionBodies": 144,
+        "decodedClassBuffers": 14,
+        "unsupportedClassBuffers": 0,
+        "unresolvedBaseClasses": 0,
+        "environmentEvents": 0,
+        "notes": [
+          "模块表直接来自原始 ABC；初始化函数内的类表、继承与环境证据按需解码后只保存紧凑事实。",
+          "普通函数及内部闭包的环境与定义证据在请求对应源码单元时补齐，未读取不代表不存在。",
+          "未解析的外部模块和继承保留为空目标或候选，不猜名称和关系。"
+        ]
+      }
+    }
+  ]
+}

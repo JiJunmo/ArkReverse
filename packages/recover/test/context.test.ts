@@ -107,6 +107,21 @@ test("keeps exact module table indexes and local live-cell indexes", () => {
   assert.equal(context.modules[0]?.exports[0]?.localCellIndex, 0);
 });
 
+test("recovers same-block lexical class bases, but does not cross calls or branches", () => {
+  const base = inheritanceOperation("Definition.Class", "base", [], [], ["base-value"], {
+    values: [{ kind: "function", rawEntityKey: key, backendRawName: "Base" }] });
+  const immediates = [{ value: "0" }, { value: "2" }];
+  const store = inheritanceOperation("Binding.LexicalStore", "store", ["base-value"], ["value"], [], { values: [] }, immediates);
+  const load = inheritanceOperation("Binding.LexicalLoad", "load", [], [], ["loaded"], { values: [] }, immediates);
+  const child = inheritanceOperation("Definition.Class", "child", ["loaded"], ["baseClass"], ["child"]);
+  assert.equal(recoverClassBaseEvidenceV1({ operations: [base, store, load, child] }, child).rawFunctionEntityKey, key);
+  const call = inheritanceOperation("Invocation.Call", "call", [], [], []);
+  assert.equal(recoverClassBaseEvidenceV1({ operations: [base, store, call, load, child] }, child).certainty, "unresolved");
+  const getter = inheritanceOperation("Dyn.Ldobjbyname", "property-read", [], [], []);
+  assert.equal(recoverClassBaseEvidenceV1({ operations: [base, store, getter, load, child] }, child).certainty, "unresolved");
+  assert.equal(recoverClassBaseEvidenceV1({ operations: [base, { ...store, blockId: "previous" }, load, child] }, child).certainty, "unresolved");
+});
+
 test("recovers class inheritance from SIR definitions without guessing names", () => {
   const baseKey = `sha256:${"f".repeat(64)}`;
   const base = inheritanceOperation("Definition.Class", "base-op", [], [], ["base-value"], {

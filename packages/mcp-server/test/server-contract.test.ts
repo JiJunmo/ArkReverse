@@ -29,7 +29,8 @@ test("official client initializes and lists/calls the minimal MCP contract", asy
     const { resources } = await client.listResources();
     assert.deepEqual(resources.map(resource => resource.uri), [ARKREVERSE_SERVER_INFO_URI]);
     const templates = await client.listResourceTemplates();
-    assert.equal(templates.resourceTemplates.length, 5);
+    assert.equal(templates.resourceTemplates.length, 6);
+    assert.ok(templates.resourceTemplates.some(template => template.uriTemplate.includes("/view/{mode}/{sourceId}")));
     const resource = await client.readResource({ uri: ARKREVERSE_SERVER_INFO_URI });
     assert.equal(resource.contents.length, 1);
     const content = resource.contents[0];

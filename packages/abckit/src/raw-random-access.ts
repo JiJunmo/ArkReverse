@@ -70,6 +70,11 @@ export interface RawCatalogRecord {
   readonly external: boolean;
   readonly module: boolean;
   readonly methods: readonly RawCatalogFunction[];
+  readonly moduleBindings?: {
+    readonly moduleRecordEntityId: string;
+    readonly imports: readonly Record<string, unknown>[];
+    readonly exports: readonly Record<string, unknown>[];
+  } | null;
 }
 
 export interface RawRecordCatalogPage {
@@ -237,8 +242,13 @@ export class AbcRandomAccessSession {
       });
       this.registerLocators(methods.map(item => ({ entityKey: item.entityKey, entityId: item.entityId,
         recordEntityId: item.recordEntityId })));
+      const bindings = value.moduleBindings;
+      if (bindings !== undefined && bindings !== null && (!isRecord(bindings) ||
+          !canonicalEntityId(bindings.moduleRecordEntityId) || !Array.isArray(bindings.imports) || !Array.isArray(bindings.exports)))
+        throw new Error("Invalid module binding metadata");
       return { entityId: recordEntityId, name: value.name, external: value.external,
-        module: value.module, methods };
+        module: value.module, methods,
+        moduleBindings: bindings as RawCatalogRecord["moduleBindings"] ?? null };
     });
     const offset = response.offset as number; const limit = response.limit as number;
     const returned = response.returned as number; const total = response.total as number;

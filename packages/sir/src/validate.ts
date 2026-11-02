@@ -19,7 +19,7 @@ export function validateSourceGraph(snapshot: GraphSnapshotV1): readonly string[
     const nodeKey = (id: number) => `${fn.functionGraphKey}:ir:${id}`;
     const blockKey = (id: number) => `${fn.functionGraphKey}:bb:${id}`;
     const edges = new Map(fn.edges.map((edge) => [edge.edgeKey, edge]));
-    globalKeys.push(...blocks.keys(), ...nodes.keys(), ...edges.keys());
+    for (const values of [blocks.keys(), nodes.keys(), edges.keys()]) for (const value of values) globalKeys.push(value);
     for (const endpoint of [fn.entryBlockId, fn.endBlockId]) {
       if (endpoint !== null && !blocks.has(blockKey(endpoint))) errors.push(`function ${fn.functionGraphKey} has a dangling endpoint block`);
     }
@@ -139,7 +139,7 @@ export function validateImportedGraph(graph: ImportedGraphV1): readonly string[]
     const blocks = new Map(fn.blocks.map((block) => [block.blockId, block]));
     const edges = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
     const nodes = new Map(fn.nodes.map((node) => [node.nodeId, node]));
-    globalIds.push(...blocks.keys(), ...edges.keys(), ...nodes.keys());
+    for (const values of [blocks.keys(), edges.keys(), nodes.keys()]) for (const value of values) globalIds.push(value);
     if (fn.entryBlockId !== null && !blocks.has(fn.entryBlockId)) errors.push(`function ${fn.functionId} has a dangling entry block`);
     if (fn.endBlockId !== null && !blocks.has(fn.endBlockId)) errors.push(`function ${fn.functionId} has a dangling end block`);
     for (const edge of fn.edges) {
@@ -147,7 +147,7 @@ export function validateImportedGraph(graph: ImportedGraphV1): readonly string[]
     }
     const ownedNodes: string[] = [];
     for (const block of fn.blocks) {
-      ownedNodes.push(...block.nodeIds);
+      for (const id of block.nodeIds) ownedNodes.push(id);
       if (block.nodeIds.some((id) => !nodes.has(id))) errors.push(`block ${block.blockId} owns an unknown node`);
       const incoming = fn.edges.filter((edge) => edge.toBlockId === block.blockId).map((edge) => edge.edgeId).sort(compareText);
       const outgoing = fn.edges.filter((edge) => edge.fromBlockId === block.blockId)
@@ -491,7 +491,7 @@ function validateSirFunction(fn: SirFunction, origins: ReadonlySet<string>, erro
   }
   const owned: string[] = [];
   for (const block of fn.blocks) {
-    owned.push(...block.operationIds);
+    for (const id of block.operationIds) owned.push(id);
     if (block.operationIds.some((id) => !operations.has(id))) errors.push(`SIR block ${block.blockId} owns an unknown operation`);
     if (block.operationIds.some((id, index) => operations.get(id)?.blockId !== block.blockId || operations.get(id)?.order !== index)) {
       errors.push(`SIR block ${block.blockId} operation order is inconsistent`);

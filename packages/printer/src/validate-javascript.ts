@@ -2,6 +2,12 @@ import * as ts from "typescript";
 import { canonicalHash, type SirAstV1, type SirProgramV1 } from "@arkreverse/sir";
 import type { JavaScriptSourceV1, LowLevelSourceV1, SourcePoint } from "./model.js";
 
+export function inspectJavaScriptSyntax(text: string): readonly string[] {
+  const parsed = ts.createSourceFile("source.js", text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const diagnostics = (parsed as ts.SourceFile & { readonly parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
+  return diagnostics.map(value => ts.flattenDiagnosticMessageText(value.messageText, "\n"));
+}
+
 export function validateJavaScriptSource(source: JavaScriptSourceV1, program?: SirProgramV1,
                                          ast?: SirAstV1, fallback?: LowLevelSourceV1): readonly string[] {
   const errors: string[] = [];

@@ -44,9 +44,15 @@ test("workbench HTTP API serves a lightweight project and streaming export end t
     const tree = await get<{ files: { id: string }[] }>(running.url,
       `api/projects/${projectId}/units/${unitId}/tree`);
     const fileId = tree.files[0]!.id;
-    const source = await get<{ content: string }>(running.url,
+    const source = await get<{ content: string; sourceId: string; quality: unknown }>(running.url,
       `api/projects/${projectId}/units/${unitId}/files/${encodeURIComponent(fileId)}/view/source`);
     assert.match(source.content, /function|class|return/);
+    const directSession = await HeadlessProjectSession.open(projectRoot, { readOnly: true, workerPath: worker });
+    try {
+      const direct = await directSession.getSource({ sourceUnitKey: fileId });
+      assert.equal(source.content, direct.view.text); assert.equal(source.sourceId, direct.view.sourceId);
+      assert.deepEqual(source.quality, direct.view.coverage);
+    } finally { await directSession.close(); }
     const search = await get<{ items: { entityKey: string }[] }>(running.url,
       `api/query/search?q=${encodeURIComponent(functionName)}&pipeline=${projectId}`);
     assert.ok(search.items.some(item => item.entityKey === functionKey));

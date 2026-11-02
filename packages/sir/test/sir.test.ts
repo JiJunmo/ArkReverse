@@ -32,6 +32,16 @@ test("builds and validates a self-owned graph without constructing SDK objects",
   assert.equal(sir.functions[0]?.operations[0]?.semanticStatus, "unlowered");
 });
 
+test("validates a 150000-node function without exceeding the JavaScript argument stack", () => {
+  const { importedGraphId: _id, ...base } = importedFixture();
+  const fn = base.functions[0]!;
+  const nodes = Array.from({ length: 150_000 }, (_, index) => ({ ...fn.nodes[0]!,
+    nodeId: `large-node:${index}`, backendId: index }));
+  const unsigned = { ...base, functions: [{ ...fn, nodes,
+    blocks: [{ ...fn.blocks[0]!, nodeIds: nodes.map(node => node.nodeId) }] }] };
+  assert.deepEqual(validateImportedGraph({ ...unsigned, importedGraphId: canonicalHash(unsigned) }), []);
+});
+
 test("reconstructs accumulator state and a join Phi directly from Raw CFG", () => {
   const { method, cfg, catalog } = rawCfgFixture();
   const imported = importRawCfgFunction(method, cfg, catalog, {

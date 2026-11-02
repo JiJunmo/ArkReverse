@@ -1,0 +1,47 @@
+{
+  "kind": "browser-catalog-memory-regression",
+  "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+  "sourceUnits": 10266,
+  "functions": 203985,
+  "modules": 10264,
+  "maxLocalModules": 1,
+  "peakRssMiB": 1843,
+  "peakHeapMiB": 1146,
+  "memoryScope": "sampled JS process; native reader excluded",
+  "heapBudgetMiB": 1536,
+  "durationMs": 109198,
+  "completed": true,
+  "fullSourceExport": false,
+  "fullIndex": false,
+  "recoveryEvidence": {
+    "schemaVersion": 1,
+    "buildId": "recovery-summary@0.2-m1-1",
+    "scope": "module-initializers",
+    "modules": 8829,
+    "decodedModuleTables": 10264,
+    "unavailableModuleTables": [],
+    "functions": 203985,
+    "initializerFunctions": 12049,
+    "deferredFunctionBodies": 191936,
+    "decodedClassBuffers": 11259,
+    "unsupportedClassBuffers": 0,
+    "unresolvedBaseClasses": 149,
+    "environmentEvents": 9775,
+    "deferredOrFailedRecoveries": 1,
+    "recoveryDiagnostics": [
+      {
+        "sourceUnitKey": "source-unit:v1:sha256:72de2249e840141b95801f572ce323e8973e75f5a1bdf27d3e8f729ffdebeec7",
+        "logicalPath": "@hwbr/base/src/main/ets/browserservice/ImportSo.ts",
+        "functionEntityKey": "sha256:fdef6ffc080647f6e0d155d9121454dc28b078d58c30198abb549e111c528da4",
+        "code": "INITIALIZER_RECOVERY_DEFERRED",
+        "message": "Initializer has 33752 instructions; eager recovery budget is 20000. Body remains available on demand."
+      }
+    ],
+    "recoveryDiagnosticsTruncated": false,
+    "notes": [
+      "模块表直接来自原始 ABC；初始化函数内的类表、继承与环境证据按需解码后只保存紧凑事实。",
+      "普通函数及内部闭包的环境与定义证据在请求对应源码单元时补齐，未读取不代表不存在。",
+      "未解析的外部模块和继承保留为空目标或候选，不猜名称和关系。"
+    ]
+  }
+}

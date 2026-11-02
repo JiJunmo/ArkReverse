@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { PROJECT_ANALYSIS_STAGES, ProjectExportService, ProjectService } from "@arkreverse/application";
+import { HeadlessProjectSession, PROJECT_ANALYSIS_STAGES, ProjectExportService, ProjectService } from "@arkreverse/application";
 import { getVersionInfo } from "../src/main.js";
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../");
@@ -102,8 +102,26 @@ test("imports a HAP as a lightweight project and serves files, source, and disas
       };
     assert.match(source.result.text, /function|class|return/);
     assert.equal(source.cacheStatus, "generated");
+    const directSession = await HeadlessProjectSession.open(project, { readOnly: true, workerPath: rawWorker });
+    try {
+      const direct = await directSession.getSource({ sourceUnitKey: selected.sourceUnitKey });
+      assert.equal(source.result.text, direct.view.text);
+      const low = JSON.parse(execFileSync(process.execPath, [entryPoint, "source", selected.logicalPath,
+        "--project", project, "--worker", rawWorker, "--source-mode", "low-level-js", "--json"], { encoding: "utf8" }));
+      assert.equal(low.view.identity.sourceMode, "low-level-js");
+      assert.notEqual(low.view.sourceId, direct.view.sourceId);
+    } finally { await directSession.close(); }
     const functionKey = source.result.functions.find(item => item.rawFunctionEntityKey !== null)?.rawFunctionEntityKey;
     assert.ok(functionKey);
+    const search = JSON.parse(execFileSync(process.execPath, [entryPoint, "search", "", "--project", project,
+      "--limit", "1", "--json"], { encoding: "utf8" }));
+    assert.equal(search.items.length, 1); assert.equal(search.total, null); assert.ok(search.nextCursor);
+    const next = JSON.parse(execFileSync(process.execPath, [entryPoint, "search", "", "--project", project,
+      "--limit", "1", "--cursor", search.nextCursor, "--json"], { encoding: "utf8" }));
+    assert.notEqual(search.items[0].entityKey, next.items[0].entityKey);
+    const references = JSON.parse(execFileSync(process.execPath, [entryPoint, "xref", functionKey!,
+      "--project", project, "--json"], { encoding: "utf8" }));
+    assert.equal(references.kind, "query-page"); assert.equal(references.truncated, false);
     const disassembly = JSON.parse(execFileSync(process.execPath,
       [entryPoint, "disasm", functionKey!, "--project", project, "--worker", rawWorker, "--limit", "5", "--json"],
       { encoding: "utf8" })) as { kind: string; page: { returned: number; limit: number } };

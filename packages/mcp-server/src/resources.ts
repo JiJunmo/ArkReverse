@@ -35,6 +35,19 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       return source.result.text;
     }, "text/javascript"));
 
+  server.registerResource("arkreverse-source-view",
+    new ResourceTemplate("arkreverse://project/{projectId}/source/{sourceUnitKey}/view/{mode}/{sourceId}", { list: undefined }),
+    { title: "Versioned source view", mimeType: "text/javascript" },
+    async (uri, values) => resourceResult(uri.href, async () => {
+      const cached = resources.get(uri.href); if (cached !== null) return cached.text;
+      if (values.mode !== "readable-js" && values.mode !== "low-level-js") throw new Error("Unknown source mode");
+      const generated = await projects.require(String(values.projectId)).getSource({
+        sourceUnitKey: String(values.sourceUnitKey), mode: values.mode });
+      if (generated.result.sourceId !== values.sourceId) throw new Error("STALE_SOURCE: source view identity changed");
+      resources.put({ uri: uri.href, mimeType: "text/javascript", text: generated.result.text });
+      return generated.result.text;
+    }, "text/javascript"));
+
   server.registerResource("arkreverse-disassembly",
     new ResourceTemplate("arkreverse://project/{projectId}/function/{functionKey}/disassembly/{offset}/{limit}",
       { list: undefined }),

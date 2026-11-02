@@ -8,7 +8,7 @@ import { StorageError } from "./errors.js";
 
 const compress = promisify(brotliCompress);
 const decompress = promisify(brotliDecompress);
-const CACHE_KEY = /^code-cache:v1:sha256:([0-9a-f]{64})$/;
+const CACHE_KEY = /^(?:code-cache|source-view-cache):v1:sha256:([0-9a-f]{64})$/;
 const SOURCE_UNIT_KEY = /^source-unit:v1:sha256:[0-9a-f]{64}$/;
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
 

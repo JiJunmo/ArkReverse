@@ -23,9 +23,27 @@ test("desktop default task uses the lightweight baseline and publishes the proje
     assert.equal(started.pipelineId, project.manifest.projectId); assert.equal(started.active, true);
     const completed = await waitForCompletion(manager);
     assert.equal(completed.state, "completed"); assert.equal(completed.overallProgress, 1);
+    assert.equal(completed.abcFiles, 1);
     assert.equal(completed.canResume, false); assert.ok(refreshes >= 2);
     assert.deepEqual(await readdir(join(project.root, "analyses")).catch(() => []), []);
   } finally { await manager.close(); await project.close(); await rm(temporary, { recursive: true, force: true }); }
+});
+
+test("an interrupted analysis presents a real error and can be retried after reopen", async () => {
+  const temporary = await mkdtemp(join(tmpdir(), "arkreverse-interrupted-task-"));
+  const path = join(temporary, "interrupted.arkr");
+  let project = await ProjectService.create(path);
+  try {
+    await project.beginRun({ kind: "lightweight-baseline-v1", config: { inputPath: fixture } });
+    await project.close(); project = await ProjectService.open(path);
+    const manager = new LightweightWorkbenchTaskManager(project, worker, async () => {});
+    try {
+      const latest = (await manager.list()).tasks[0]!;
+      assert.equal(latest.state, "failed"); assert.equal(latest.active, false);
+      assert.equal(latest.failure?.code, "ANALYSIS_INTERRUPTED"); assert.equal(latest.canResume, true);
+      assert.equal(latest.canCancel, false);
+    } finally { await manager.close(); }
+  } finally { await project.close(); await rm(temporary, { recursive: true, force: true }); }
 });
 
 async function waitForCompletion(manager: LightweightWorkbenchTaskManager) {

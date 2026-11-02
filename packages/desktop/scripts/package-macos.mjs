@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { createRequire } from "node:module";
 import { packager } from "@electron/packager";
 import { buildMacOSIcon } from "./build-macos-icon.mjs";
 
@@ -67,6 +68,7 @@ async function prepareProductionStage(target) {
   const packages = await collectWorkspaceDependencyClosure(workspaceDependencies);
   for (const entry of packages)
     await copyRuntimePackage(entry.source, join(target, "node_modules", "@arkreverse", entry.shortName));
+  await copyExternalProductionDependencies(packages, join(target, "node_modules"));
   await validateWorkspaceDependencyClosure(join(target, "node_modules"), packages);
 }
 
@@ -93,6 +95,7 @@ async function prepareAnalysisRuntime(target) {
     await copyRuntimePackage(entry.source, join(target, "packages", entry.directory));
     await copyRuntimePackage(entry.source, join(target, "node_modules", "@arkreverse", entry.shortName));
   }
+  await copyExternalProductionDependencies(packages, join(target, "node_modules"));
   await validateWorkspaceDependencyClosure(join(target, "node_modules"), packages);
 
   const recoverySources = [
@@ -180,12 +183,35 @@ async function validateWorkspaceDependencyClosure(nodeModulesRoot, packages) {
   const packagedNames = new Set(packages.map((entry) => entry.manifest.name));
   for (const entry of packages) {
     for (const dependency of Object.keys(entry.manifest.dependencies ?? {})) {
-      if (!dependency.startsWith("@arkreverse/")) continue;
-      if (!packagedNames.has(dependency))
+      if (dependency.startsWith("@arkreverse/") && !packagedNames.has(dependency))
         throw new Error(`Packaged runtime dependency is incomplete: ${entry.manifest.name} -> ${dependency}`);
       await access(join(nodeModulesRoot, ...dependency.split("/"), "package.json"));
     }
   }
+}
+
+/** Collect production dependencies from their installed manifests, without development-directory symlinks. */
+async function copyExternalProductionDependencies(packages, nodeModulesRoot) {
+  const versions = new Map();
+  const visit = async (manifest, source) => {
+    const require = createRequire(join(source, "package.json"));
+    for (const name of Object.keys(manifest.dependencies ?? {})) {
+      if (name.startsWith("@arkreverse/")) continue;
+      const manifestPath = require.resolve(`${name}/package.json`);
+      const dependency = JSON.parse(await readFile(manifestPath, "utf8"));
+      const prior = versions.get(name);
+      if (prior !== undefined) {
+        if (prior !== dependency.version) throw new Error(`Conflicting packaged dependency versions: ${name}`);
+        continue;
+      }
+      versions.set(name, dependency.version);
+      const destination = join(nodeModulesRoot, ...name.split("/"));
+      await cp(dirname(manifestPath), destination, { recursive: true, dereference: true,
+        filter: path => path === dirname(manifestPath) || !path.slice(dirname(manifestPath).length + 1).split("/").includes("node_modules") });
+      await visit(dependency, dirname(manifestPath));
+    }
+  };
+  for (const entry of packages) await visit(entry.manifest, entry.source);
 }
 
 async function findDisassembler() {

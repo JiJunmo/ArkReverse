@@ -13,6 +13,11 @@ import { LowLevelViewService, type BytecodeCfgSliceV1, type CfgSliceInput,
 import { ProjectService } from "./project-service.js";
 import { SourceSearchService, type SourceSearchResultV1,
   type SourceTextSearchOptions } from "./source-search-service.js";
+import { SourceViewService, SOURCE_VIEW_BUILD, type ViewedSource } from "./source-view-service.js";
+import { DiagnosticService, type DiagnosticQuery } from "./diagnostic-service.js";
+import { canonicalHash } from "@arkreverse/sir";
+import type { SourceOutputMode } from "@arkreverse/protocol";
+import { queryIdentity, readQueryCursor, writeQueryCursor } from "./query-cursor.js";
 import { StreamingSourceExportService, type StreamingSourceExportInput,
   type StreamingSourceExportProgress, type StreamingSourceExportResult,
   type StreamingExportArtifactInput } from "./streaming-source-export-service.js";
@@ -20,6 +25,7 @@ import { StreamingSourceExportService, type StreamingSourceExportInput,
 const CONTEXT_PATH = ".arkreverse/headless-context.json";
 
 export interface HeadlessProjectArtifactV1 {
+  readonly recoveryEvidence?: import("./lightweight-catalog-service.js").RecoveryEvidenceSummary;
   readonly abcArtifactId: Sha256Hash;
   readonly catalogArtifactId: Sha256Hash;
   readonly recoveryContextArtifactId?: Sha256Hash;
@@ -151,12 +157,16 @@ export class HeadlessProjectSession {
   readonly #decompiler: DecompilerCodeCacheService;
   readonly #lowLevel = new LowLevelViewService();
   readonly #sourceSearch: SourceSearchService;
+  readonly #views: SourceViewService;
+  readonly #quality: DiagnosticService;
 
   private constructor(readonly project: ProjectService, private readonly index: IndexService,
                       private readonly artifacts: readonly LoadedArtifact[],
                       private readonly ownsResources: boolean) {
     this.#decompiler = new DecompilerCodeCacheService(project.codeCache);
-    this.#sourceSearch = new SourceSearchService(project.codeCache, this.#decompiler);
+    this.#views = new SourceViewService(project.codeCache, this.#decompiler);
+    this.#quality = new DiagnosticService(project);
+    this.#sourceSearch = new SourceSearchService(project.codeCache, this.#decompiler, view => this.recordView(view));
     this.summary = summarize(project, artifacts);
   }
 
@@ -204,15 +214,58 @@ export class HeadlessProjectSession {
     return this.artifacts.flatMap(artifact => artifact.catalog.units);
   }
 
-  async getSource(input: { readonly sourceUnitKey: string;
-    readonly nameOverlays?: Readonly<Record<string, string>> }): Promise<CachedDecompiledSourceUnit> {
+  async getSource(input: { readonly sourceUnitKey: string; readonly mode?: SourceOutputMode;
+    readonly overlayRevision?: number; readonly signal?: AbortSignal;
+    readonly nameOverlays?: Readonly<Record<string, string>> }): Promise<ViewedSource> {
     const target = this.sourceUnit(input.sourceUnitKey);
-    return this.#decompiler.getSource({ abcPath: target.artifact.abcPath, catalog: target.artifact.catalog,
+    const tracksBase = (input.mode ?? "readable-js") === "readable-js" &&
+      (input.nameOverlays === undefined || Object.keys(input.nameOverlays).length === 0);
+    const end = tracksBase ? this.#quality.begin(target.unit, this.qualityScope(target.artifact)) : () => {};
+    try {
+    const generated = await this.#views.getSource({ abcPath: target.artifact.abcPath, catalog: target.artifact.catalog,
       sourceUnitKey: target.unit.sourceUnitKey, cacheIdentity: target.artifact.cacheIdentity,
       writeCache: !this.project.readOnly,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
       ...(target.artifact.recoveryContext === undefined ? {} : { recoveryContext: target.artifact.recoveryContext }),
       ...(target.artifact.workerPath === undefined ? {} : { workerPath: target.artifact.workerPath }),
-      ...(input.nameOverlays === undefined ? {} : { nameOverlays: input.nameOverlays }) });
+      ...(input.nameOverlays === undefined ? {} : { nameOverlays: input.nameOverlays }),
+      ...(input.mode === undefined ? {} : { mode: input.mode }),
+      ...(input.overlayRevision === undefined ? {} : { overlayRevision: input.overlayRevision }) });
+    // Overlay text is not evidence for the immutable base's success/failure distribution.
+    if (tracksBase)
+      await this.#quality.record(generated.view, this.qualityScope(target.artifact));
+    return generated;
+    } catch (error) {
+      if (tracksBase && input.signal?.aborted !== true)
+        await this.#quality.recordFailure(target.unit, this.qualityScope(target.artifact), error);
+      throw error;
+    } finally { end(); }
+  }
+
+  private async recordView(view: import("@arkreverse/protocol").SourceResultV1): Promise<void> {
+    if (view.identity.overlayId !== null) return;
+    const { artifact } = this.sourceUnit(view.identity.sourceUnitKey);
+    await this.#quality.record(view, this.qualityScope(artifact));
+  }
+
+  async sourceCoverage() { return this.#quality.coverage(this.qualityUnits()); }
+  async availability() {
+    const baselines = this.summary.baselines.map(key => this.index.baseline(key));
+    return { directory: "ready" as const, index: baselines.every(value => value?.state === "complete") ? "ready" as const :
+      baselines.every(value => value === null) ? "not-built" as const : "partial" as const,
+      source: await this.sourceCoverage() };
+  }
+  recoveryEvidence() {
+    return this.artifacts.map(artifact => ({ artifactId: artifact.catalog.artifactId,
+      status: artifact.descriptor.recoveryEvidence === undefined ? "legacy-unverified" : "available",
+      summary: artifact.descriptor.recoveryEvidence ?? null }));
+  }
+  async diagnostics(input: DiagnosticQuery = {}) { return this.#quality.query(this.qualityUnits(), input); }
+  private qualityScope(artifact: LoadedArtifact): string {
+    return canonicalHash({ catalog: artifact.catalog.catalogId, cache: artifact.cacheIdentity, view: SOURCE_VIEW_BUILD });
+  }
+  private qualityUnits() {
+    return this.artifacts.flatMap(artifact => artifact.catalog.units.map(unit => ({ unit, scope: this.qualityScope(artifact) })));
   }
 
   async pandaPage(input: Omit<PandaInstructionPageInput, "abcPath" | "catalog" | "workerPath">):
@@ -253,6 +306,79 @@ export class HeadlessProjectSession {
         artifactId: artifact.catalog.artifactId, entity };
     }
     return null;
+  }
+
+  searchPage(query: string, options: { readonly kind?: string; readonly cursor?: string; readonly limit?: number;
+    readonly mode?: "exact" | "prefix" | "substring" | "fulltext" } = {}) {
+    return this.index.readSnapshot(() => {
+    const limit = bounded(options.limit, 1, 500, 100, "limit");
+    const queryId = queryIdentity({ project: this.summary.projectId, kind: "index-search", query,
+      mode: options.mode ?? "substring", entityKind: options.kind ?? null });
+    const snapshotRevision = this.index.baselineQueryRevision(this.summary.baselines);
+    let { artifact, offset } = readQueryCursor(options.cursor, queryId, snapshotRevision);
+    const items: Array<BaselineSearchResult & { baselineKey: string }> = [];
+    while (artifact < this.artifacts.length && items.length < limit) {
+      const key = this.artifacts[artifact]!.cacheIdentity.baselineKey;
+      const rows = this.index.baselineSearch(key, query, options.kind, limit - items.length + 1, offset, options.mode);
+      const taken = rows.slice(0, limit - items.length);
+      items.push(...taken.map(row => ({ ...row, baselineKey: key }))); offset += taken.length;
+      if (rows.length > taken.length) break;
+      artifact++; offset = 0;
+    }
+    // Probe remaining artifacts, so an exact boundary never advertises a spurious empty next page.
+    while (artifact < this.artifacts.length && this.index.baselineSearch(
+      this.artifacts[artifact]!.cacheIdentity.baselineKey, query, options.kind, 1, offset, options.mode).length === 0) { artifact++; offset = 0; }
+    const hasMore = artifact < this.artifacts.length;
+    return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
+      returned: items.length, total: null, hasMore, nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset) : null,
+      truncated: false, truncationReason: null, scopeComplete: this.summary.baselines.every(key => this.index.baseline(key)?.state === "complete") };
+    });
+  }
+
+  /** Limit is a budget of individual usage locations, not groups. A large group resumes at site offset. */
+  referencePage(entityKey: string, options: { readonly direction?: "incoming" | "outgoing" | "both";
+    readonly relation?: string; readonly certainty?: string; readonly cursor?: string; readonly limit?: number } = {}) {
+    return this.index.readSnapshot(() => {
+    const limit = bounded(options.limit, 1, 500, 200, "limit"); const direction = options.direction ?? "both";
+    const queryId = queryIdentity({ project: this.summary.projectId, kind: "references", entityKey, direction,
+      relation: options.relation ?? null, certainty: options.certainty ?? null });
+    const snapshotRevision = this.index.baselineQueryRevision(this.summary.baselines);
+    let { artifact, offset, site } = readQueryCursor(options.cursor, queryId, snapshotRevision);
+    const items: Array<Omit<BaselineReferenceResult, "sites"> & { baselineKey: string;
+      sites: BaselineReferenceResult["sites"]; siteCount: number; sitesTruncated: boolean }> = [];
+    const next = (): BaselineReferenceResult | null => {
+      while (artifact < this.artifacts.length) {
+        const rows = this.index.baselineReferences(this.artifacts[artifact]!.cacheIdentity.baselineKey,
+          entityKey, direction, 1, { offset, ...(options.relation === undefined ? {} : { relation: options.relation }),
+            ...(options.certainty === undefined ? {} : { certainty: options.certainty }) });
+        if (rows[0] !== undefined && rows[0].sites.length > site) return rows[0];
+        if (rows[0] !== undefined) { offset++; site = 0; continue; }
+        artifact++; offset = 0; site = 0;
+      }
+      return null;
+    };
+    let returnedSites = 0; let row = next();
+    while (row !== null && returnedSites < limit) {
+      const sites = row.sites.slice(site, site + limit - returnedSites);
+      items.push({ ...row, baselineKey: this.artifacts[artifact]!.cacheIdentity.baselineKey,
+        sites, siteCount: row.sites.length, sitesTruncated: false });
+      returnedSites += sites.length; site += sites.length;
+      if (site === row.sites.length) { offset++; site = 0; }
+      row = next();
+    }
+    const hasMore = row !== null;
+    return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
+      returned: items.length, returnedSites, total: null, hasMore,
+      nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset, site) : null,
+      truncated: false, truncationReason: null, scopeComplete: this.summary.baselines.every(key => this.index.baseline(key)?.state === "complete") };
+    });
+  }
+
+  referenceCounts(entityKey: string) {
+    return this.index.readSnapshot(() => this.summary.baselines.reduce((total, key) => {
+      const counts = this.index.baselineReferenceCounts(key, entityKey);
+      return { incoming: total.incoming + counts.incoming, outgoing: total.outgoing + counts.outgoing };
+    }, { incoming: 0, outgoing: 0 }));
   }
 
   findReferences(entityKey: string, direction: "incoming" | "outgoing" | "both" = "both",
@@ -329,7 +455,8 @@ export class HeadlessProjectSession {
                       onProgress?: (progress: StreamingSourceExportProgress) => void):
   Promise<StreamingSourceExportResult> {
     return new StreamingSourceExportService(this.#decompiler).export({ ...input,
-      artifacts: this.exportArtifacts(), writeProjectCache: !this.project.readOnly }, onProgress);
+      artifacts: this.exportArtifacts(), writeProjectCache: !this.project.readOnly,
+      onSourceView: view => this.recordView(view) }, onProgress);
   }
 
   async close(): Promise<void> {

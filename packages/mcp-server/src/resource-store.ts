@@ -44,8 +44,9 @@ export function projectManifestUri(projectId: string): string {
   return `arkreverse://project/${encodeURIComponent(projectId)}/manifest`;
 }
 
-export function sourceUri(projectId: string, sourceUnitKey: string): string {
-  return `arkreverse://project/${encodeURIComponent(projectId)}/source/${encodeURIComponent(sourceUnitKey)}`;
+export function sourceUri(projectId: string, sourceUnitKey: string, mode?: string, sourceId?: string): string {
+  const base = `arkreverse://project/${encodeURIComponent(projectId)}/source/${encodeURIComponent(sourceUnitKey)}`;
+  return mode === undefined || sourceId === undefined ? base : `${base}/view/${mode}/${encodeURIComponent(sourceId)}`;
 }
 
 export function disassemblyUri(projectId: string, functionEntityKey: string, offset: number, limit: number): string {

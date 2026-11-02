@@ -1,0 +1,36 @@
+{
+  "kind": "browser-desktop-result-check",
+  "sourceFiles": 11053,
+  "functions": 214219,
+  "sourceMode": "readable-js",
+  "sourceId": "sha256:6208e485c2f9b2f60b55a6c9957edede91c529b487be4fe8ed66c646abca7184",
+  "exampleFile": "@hw-read/kit_view/src/main/ets/base/listener/IReaderAbilityListener.ts",
+  "sourceCharacters": 235,
+  "quality": {
+    "totalFunctions": 1,
+    "counts": {
+      "not-generated": 0,
+      "generating": 0,
+      "generated": 1,
+      "unsupported": 0,
+      "failed": 0,
+      "no-body": 0
+    }
+  },
+  "indexScopeComplete": true,
+  "searchReturned": 3,
+  "recoveryEvidence": [
+    {
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "buildId": "recovery-summary@0.2-m1-2",
+      "functions": 203985,
+      "deferredOrFailed": 1
+    },
+    {
+      "artifactId": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+      "buildId": "recovery-summary@0.2-m1-2",
+      "functions": 10234,
+      "deferredOrFailed": 0
+    }
+  ]
+}

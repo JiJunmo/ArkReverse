@@ -547,7 +547,7 @@ function renderDiagnostics() {
   const page = state.diagnosticPage; const list = elements["diagnostic-list"]; list.replaceChildren();
   if (page === null) return;
   const total = page.total + page.pipelineDiagnostics.length;
-  elements["diagnostic-summary"].textContent = `${total.toLocaleString()} 条${page.currentOnly ? "当前诊断" : "诊断（含旧批次）"}`;
+  elements["diagnostic-summary"].textContent = `${total.toLocaleString()} 条${page.currentOnly ? "当前诊断" : "诊断（含旧批次）"}${page.scopeComplete === false ? " · 仅已生成源码，尚未覆盖全应用" : ""}`;
   for (const item of page.pipelineDiagnostics) list.append(pipelineDiagnosticRow(item));
   for (const item of page.items) list.append(diagnosticRow(item));
   if (total === 0) list.append(messageNode("当前筛选条件下没有诊断"));
@@ -852,7 +852,8 @@ function diagnosticKey(item) { return [item.code, item.stage, item.message, item
 
 function renderXrefList() {
   const page = state.xrefPage, list = elements["xref-list"]; list.replaceChildren();
-  elements["xref-total"].textContent = page === null ? "0" : `${page.total.toLocaleString()} 条`;
+  elements["xref-total"].textContent = page === null ? "0" : page.total === null ?
+    `已加载 ${page.items.length} 条${page.nextCursor ? "，可继续加载" : ""}` : `${page.total.toLocaleString()} 条`;
   if (page === null || page.items.length === 0) list.append(messageNode("没有符合条件的引用"));
   else for (const item of page.items) list.append(xrefRow(item));
   elements["xref-more-button"].hidden = page?.nextCursor == null;
@@ -993,7 +994,7 @@ function stageName(value) { return ({ import: "导入", decode: "解码", semant
   print: "源码输出", validation: "验证", export: "导出", inspect: "检查", profile: "版本识别",
   raw: "原始字节码", "raw-graph": "原始字节码", cfg: "控制流", "application-cfg": "全应用控制流", sir: "中间表示",
   "module-bindings": "模块绑定", "recovery-context": "恢复上下文", source: "源码生成", catalog: "源码目录",
-  ready: "目录可用", complete: "完成", index: "索引" })[value] ?? value; }
+  ready: "目录可用", complete: "完成", index: "索引", process: "分析进程" })[value] ?? value; }
 function pipelineStateName(value) { return ({ pending: "等待中", running: "分析中", cancelling: "取消中",
   completed: "已完成", failed: "失败", cancelled: "已取消" })[value] ?? value; }
 function taskStateName(task) { return task.active && task.state === "pending" ? "启动中" : pipelineStateName(task.state); }
@@ -1262,9 +1263,17 @@ function renderSummary() {
   const coverage = state.unit.coverage;
   const represented = coverage.operations === 0 ? 0 : Math.round(coverage.representedOperations / coverage.operations * 100);
   elements["summary-title"].textContent = state.project.name; elements["summary-subtitle"].textContent = state.unit.name;
+  const recoveryWarnings = (state.project.recoveryEvidence ?? []).reduce((sum, item) =>
+    sum + (item.summary?.deferredOrFailedRecoveries ?? 0), 0);
+  if (recoveryWarnings > 0) elements["summary-subtitle"].textContent += ` · ${recoveryWarnings} 项恢复信息延迟或失败`;
   elements["summary-status"].className = `status-dot ${state.unit.status === "complete" ? "complete" : "partial"}`;
   const metrics = [[coverage.functions.toLocaleString(), "函数"], [coverage.unsupportedFunctions.toLocaleString(), "未输出"],
     [`${represented}%`, "操作还原"], [state.unit.syntaxStatus === "valid" ? "通过" : state.unit.syntaxStatus, "语法检查"]];
+  if (state.unit.sourceCoverage) {
+    const counts = state.unit.sourceCoverage.counts;
+    metrics.splice(0, metrics.length, [String(coverage.functions), "函数"], [String(counts.generated), "已生成"],
+      [String(counts["not-generated"]), "尚未生成"], [String(counts.unsupported), "未支持"], [String(counts.failed), "失败"]);
+  }
   elements["summary-metrics"].replaceChildren(...metrics.map(([value, label]) => {
     const item = document.createElement("span"); item.className = "metric";
     const strong = document.createElement("strong"); strong.textContent = value;
@@ -1279,7 +1288,7 @@ function renderSelectionHeader() {
     elements["function-title"].textContent = fn.qualifiedName;
     appendMeta(`${fn.sourcePath}${fn.sourceLine === null ? "" : `:${fn.sourceLine}`}`, `${fn.blocks ?? "?"} 个块`,
       `${fn.instructions ?? "?"} 条指令`, `${fn.operations ?? "?"} 个操作`,
-      fn.opaqueOperations ? `${fn.opaqueOperations} 个未知操作` : "语义已覆盖");
+      fn.opaqueOperations ? `${fn.opaqueOperations} 个未知操作` : "按需生成，以源码结果为准");
   } else if (file !== null) {
     elements["function-title"].textContent = file.path;
     appendMeta(`${file.functionCount} 个函数`, `${file.classes.length} 个类`,
@@ -1311,6 +1320,14 @@ function renderView() {
   if (result.graph) { elements["graph-panel"].hidden = false; prepareCfgGraph(result.graph); renderCfgGraph(result.graph); }
   elements["view-status"].textContent = `${result.language} · ${lineCount.toLocaleString()} 行 · ${formatBytes(new Blob([result.content]).size)}`;
   elements["content-area"].scrollTo({ top: 0, left: 0 });
+  if (state.unit?.id === "on-demand" && state.project !== null) {
+    const projectId = state.project.id;
+    void api(`/api/projects/${enc(projectId)}`).then(project => {
+      if (state.project?.id !== projectId) return;
+      state.project = project; state.unit = project.units.find(unit => unit.id === state.unit?.id) ?? state.unit;
+      renderSummary();
+    }).catch(() => {});
+  }
   requestAnimationFrame(() => elements["code-content"].querySelector(".mapping-active")?.scrollIntoView({ block: "center" }));
 }
 

@@ -15,6 +15,25 @@ export function recoverClassBaseEvidenceV1(fn: Pick<SirFunction, "operations">,
   if (typeof valueId !== "string") return unknownBase(`${classOperation.operationId}:baseClass`, null);
   const definitions = new Map(fn.operations.flatMap((operation) =>
     operation.resultValueIds.map((resultValueId) => [resultValueId, operation] as const)));
+  // A prior write in the same straight-line environment is bytecode evidence, not a guessed name.
+  // Stop at environment changes and never infer a value across control-flow joins.
+  for (let index = 0; index < fn.operations.length; index++) {
+    const load = fn.operations[index]!;
+    if (load.kind !== "Binding.LexicalLoad") continue;
+    for (let prior = index - 1; prior >= 0; prior--) {
+      const store = fn.operations[prior]!;
+      if (store.blockId !== load.blockId || store.kind === "Environment.Push" || store.kind === "Environment.Pop") break;
+      if (!["Core.Move", "Binding.LexicalLoad", "Binding.LexicalStore", "Guard.DefinedLexical",
+        "Literal.Undefined", "Literal.Null", "Literal.Hole", "Literal.Boolean", "Literal.Integer",
+        "Literal.Float", "Literal.Number", "Literal.String", "Literal.BigInt"].includes(store.kind)) break;
+      if (store.kind !== "Binding.LexicalStore" || store.immediates[0]?.value !== load.immediates[0]?.value ||
+          store.immediates[1]?.value !== load.immediates[1]?.value) continue;
+      const stored = roleValue(store, "value");
+      if (stored !== null) for (const result of load.resultValueIds) definitions.set(result,
+        { ...load, kind: "Core.Move", operandRoles: ["source"], operandValueIds: [stored] });
+      break;
+    }
+  }
   return describeBaseValue(valueId, definitions, new Set());
 }
 

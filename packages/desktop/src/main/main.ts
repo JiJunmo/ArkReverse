@@ -37,7 +37,8 @@ async function boot(): Promise<void> {
 }
 
 class DesktopApplication {
-  readonly #service = new WorkbenchServiceHost(fileURLToPath(new URL("../service/utility-entry.js", import.meta.url)));
+  readonly #service = new WorkbenchServiceHost(fileURLToPath(new URL("../service/utility-entry.js", import.meta.url)),
+    error => dialog.showErrorBox("分析任务中断", error.message));
   readonly #recent = new RecentProjectsStore(join(app.getPath("userData"), "recent-projects.json"));
   readonly #options: DesktopCliOptions;
   #window: BrowserWindow | null = null;
@@ -194,7 +195,7 @@ class DesktopApplication {
     this.#pendingImportPath = path;
     this.#switchQueue = this.#switchQueue.catch(() => undefined).then(async () => {
       const plan = await automaticProjectForImport(path, join(homedir(), "Documents"));
-      if (this.#projectRoot !== plan.path)
+      if (this.#projectRoot !== plan.path || this.#service.url === null)
         await this.#switch(plan.path, plan.create ? plan.name : undefined, plan.create ? path : undefined);
       if (this.#window !== null && !this.#window.isDestroyed())
         this.#window.webContents.send(DESKTOP_CHANNELS.importReady);

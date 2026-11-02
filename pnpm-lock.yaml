@@ -167,6 +167,9 @@ importers:
       '@arkreverse/sir':
         specifier: workspace:*
         version: link:../sir
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
 
   packages/protocol: {}
 
@@ -210,6 +213,9 @@ importers:
       '@arkreverse/printer':
         specifier: workspace:*
         version: link:../printer
+      '@arkreverse/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       '@arkreverse/sir':
         specifier: workspace:*
         version: link:../sir
