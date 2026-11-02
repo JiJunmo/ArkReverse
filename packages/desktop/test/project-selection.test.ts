@@ -17,15 +17,32 @@ test("selects the first recent directory that is an ArkReverse project", async (
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("plans a discoverable project for a directly opened HAP and reuses it", async () => {
+test("plans a dedicated project for a directly opened HAP and reuses only the matching input", async () => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-direct-import-"));
   try {
     const first = await automaticProjectForImport("/samples/Wallet.hap", root);
     assert.deepEqual(first, { path: join(root, "ArkReverse Projects", "Wallet.arkr"),
       name: "Wallet", create: true });
-    await mkdir(first.path, { recursive: true });
-    await writeFile(join(first.path, "project.json"), "{}");
+    await mkdir(join(first.path, "runs"), { recursive: true });
+    await writeFile(join(first.path, "project.json"), JSON.stringify({ settings: {} }));
+    await writeFile(join(first.path, "runs", "completed.json"), JSON.stringify({
+      config: { inputPath: "/samples/Wallet.hap" },
+    }));
     assert.deepEqual(await automaticProjectForImport("/samples/Wallet.hap", root), { ...first, create: false });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("does not mix a different HAP with an existing project that has the same filename", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arkreverse-direct-identity-"));
+  try {
+    const existing = join(root, "ArkReverse Projects", "entry.arkr");
+    await mkdir(existing, { recursive: true });
+    await writeFile(join(existing, "project.json"), JSON.stringify({
+      settings: { initialInputPath: "/apps/first/entry.hap" },
+    }));
+    assert.deepEqual(await automaticProjectForImport("/apps/second/entry.hap", root), {
+      path: join(root, "ArkReverse Projects", "entry-2.arkr"), name: "entry-2", create: true,
+    });
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

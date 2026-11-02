@@ -29,7 +29,7 @@
   ],
   "limitations": [
     "Runtime acceptance does not imply an analysis profile exists for every version in the runtime range.",
-    "ABC 13.0.1.0 and older official epochs remain unregistered until independently validated.",
+    "Official epochs older than ABC 12.0.6.0 remain unregistered until independently validated.",
     "JavaScript output is experimental and can degrade per function."
   ]
 }

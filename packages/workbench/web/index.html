@@ -20,6 +20,10 @@
         <span class="project-control-separator" aria-hidden="true"></span>
         <label class="sr-only" for="unit-select">分析单元</label>
         <select id="unit-select" title="切换分析单元"></select>
+        <span id="desktop-delete-project-separator" class="project-control-separator desktop-only" aria-hidden="true" hidden></span>
+        <button id="desktop-delete-project-button" class="desktop-only project-delete-button" title="删除当前分析项目" aria-label="删除当前分析项目" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M6 2.5h4l.7 2H5.3zM5 6.5v6M8 6.5v6M11 6.5v6M4.5 4.5l.6 9h5.8l.6-9"/></svg>
+        </button>
       </div>
       <div class="topbar-actions">
         <button id="desktop-import-application-button" class="desktop-only title-action primary-title-action" title="打开 HAP、APP、HSP 或 ABC" hidden>
@@ -287,22 +291,9 @@
                     <button id="task-choose-file-button" class="desktop-only secondary-button" type="button" hidden>选择…</button>
                   </span>
                 </label>
-                <label>执行范围
-                  <select id="task-through-stage">
-                    <option value="">完成全部分析</option>
-                    <option value="inspect">只导入并检查</option>
-                  </select>
-                </label>
-                <label>产物保留
-                  <select id="task-storage-mode">
-                    <option value="source" selected>节省空间</option>
-                    <option value="standard">标准</option>
-                    <option value="debug">完整调试</option>
-                  </select>
-                </label>
                 <button id="task-start-button">导入并开始</button>
               </div>
-              <div class="task-import-note">支持 .abc、.hap、.app、.hsp 和 .zip。桌面版可使用系统文件选择器，网页入口仍可填写本地绝对路径。</div>
+              <div class="task-import-note">支持 .abc、.hap、.app、.hsp 和 .zip。先建立轻量源码目录和索引；打开文件时才反编译源码，不会预先保存整套中间结果。</div>
               <div id="task-action-message" class="task-action-message" hidden></div>
             </section>
             <section class="query-card">
@@ -326,15 +317,13 @@
                 </label>
                 <label>导出内容
                   <select id="export-contents">
-                    <option value="mixed">标准可追溯</option>
-                    <option value="source">仅源码</option>
-                    <option value="analysis">完整分析证据</option>
+                    <option value="source">源码与紧凑元数据</option>
                   </select>
                 </label>
                 <button id="export-start-button">开始导出</button>
                 <button id="export-verify-button" class="secondary-button">校验目录</button>
               </div>
-              <div class="task-import-note">标准可追溯导出包含全量源码、函数结果、来源映射和分析清单，不复制体积庞大的全部中间分片。完整分析证据可能接近项目当前占用空间。</div>
+              <div class="task-import-note">逐文件生成最终源码并写入紧凑元数据，支持断点校验；不会导出 Raw、控制流、中间表示等可重建的临时层。</div>
               <div id="export-plan" class="export-plan" aria-live="polite">正在计算预计空间…</div>
               <div id="export-action-message" class="task-action-message" hidden></div>
               <div id="export-result" class="export-result" hidden></div>

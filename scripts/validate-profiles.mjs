@@ -10,11 +10,17 @@ const workspace = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const outputPath = resolve(process.argv[2] ?? joinWorkspace("artifacts/validation/profile-compatibility.json"));
 const temporary = await mkdtemp(join(tmpdir(), "arkreverse-profile-validation-"));
 const abc12Path = join(temporary, "basic-control-flow-abc12.abc");
-const abc12Bytes = Buffer.from(await readFile(joinWorkspace("artifacts/fixtures/p1/basic-control-flow-api12.abc")));
+const abc13Path = join(temporary, "basic-control-flow-abc13.abc");
+const fixtureBytes = await readFile(joinWorkspace("artifacts/fixtures/p1/basic-control-flow-api12.abc"));
+const abc12Bytes = Buffer.from(fixtureBytes);
 abc12Bytes.set([12, 0, 6, 0], 12); await writeFile(abc12Path, abc12Bytes);
+const abc13Bytes = Buffer.from(fixtureBytes);
+abc13Bytes.set([13, 0, 1, 0], 12); await writeFile(abc13Path, abc13Bytes);
 const samples = [
   { name: "controlled ABC12 profile probe", path: abc12Path,
     expectedVersion: "12.0.6.0", expectedProfile: "openharmony-7.0-release-p0-abc12" },
+  { name: "controlled ABC13 profile probe", path: abc13Path,
+    expectedVersion: "13.0.1.0", expectedProfile: "openharmony-7.0-release-p0-abc13" },
   { name: "controlled basic-control-flow.abc", path: joinWorkspace("artifacts/fixtures/p1/basic-control-flow.abc"),
     expectedVersion: "24.0.0.0", expectedProfile: "openharmony-7.0-release-p0" },
 ];
@@ -29,7 +35,7 @@ for (const sample of samples) {
 }
 
 const unknownHeader = Buffer.alloc(16);
-unknownHeader.set([0x50, 0x41, 0x4e, 0x44, 0x41, 0, 0, 0]); unknownHeader.set([13, 0, 1, 0], 12);
+unknownHeader.set([0x50, 0x41, 0x4e, 0x44, 0x41, 0, 0, 0]); unknownHeader.set([9, 0, 0, 0], 12);
 const unsupported = await resolveBackendProfile(probeAbcHeader(unknownHeader));
 assert.equal(unsupported.runtimeCompatibility, "compatible");
 assert.equal(unsupported.decision, "unavailable");
@@ -42,12 +48,12 @@ for (const profile of profiles) {
     abcVersions: profile.compatibility.analysisPolicy.abcVersions, isaSource: catalog.source,
     instructions: catalog.instructions.length, capabilities: profile.capabilities.capabilities });
 }
-assert.notEqual(catalogs[0].buildId, catalogs[1].buildId);
-assert.equal(catalogs[0].isaSource.sha256, catalogs[1].isaSource.sha256);
+assert.equal(new Set(catalogs.map((item) => item.buildId)).size, catalogs.length);
+assert.equal(new Set(catalogs.map((item) => item.isaSource.sha256)).size, 1);
 
 const report = { schemaVersion: 1, kind: "profile-validation", profiles: catalogs, samples: results,
   unsupportedRuntimeCompatibleEpoch: {
-    abcVersion: "13.0.1.0", runtimeCompatibility: unsupported.runtimeCompatibility,
+    abcVersion: "9.0.0.0", runtimeCompatibility: unsupported.runtimeCompatibility,
     decision: unsupported.decision, diagnostics: unsupported.diagnostics,
   },
   assertions: {

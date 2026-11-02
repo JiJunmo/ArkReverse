@@ -190,10 +190,15 @@ function enrichCode(
   const instructions = code.decode.instructions.map((instruction) =>
     attachSourceLocation(enrichInstruction(instruction, code, catalog, semanticsByOpcode, entityKey), debug));
   const instructionPcs = new Set(instructions.map((instruction) => instruction.pc));
-  for (const instruction of instructions) {
-    for (const target of instruction.targets ?? []) {
-      if (!instructionPcs.has(target)) {
-        throw new Error(`${instruction.opcode.name} target ${target} is not an instruction boundary`);
+  const page = (code.decode as unknown as { readonly page?: {
+    readonly offset: number; readonly returned: number; readonly total: number } }).page;
+  const completeInstructionWindow = page === undefined || page.offset === 0 && page.returned === page.total;
+  if (completeInstructionWindow) {
+    for (const instruction of instructions) {
+      for (const target of instruction.targets ?? []) {
+        if (!instructionPcs.has(target)) {
+          throw new Error(`${instruction.opcode.name} target ${target} is not an instruction boundary`);
+        }
       }
     }
   }

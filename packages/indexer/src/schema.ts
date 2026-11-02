@@ -380,3 +380,69 @@ INSERT INTO project_meta(key,value) VALUES('overlay_revision',
   coalesce((SELECT cast(max(revision) AS TEXT) FROM annotations),'0'))
 ON CONFLICT(key) DO NOTHING;
 `;
+
+/**
+ * The interactive baseline uses compact integer identities and one packed site list per logical
+ * edge. It is deliberately independent from generated source and the legacy expanded Raw index.
+ */
+export const SCHEMA_V9 = `
+CREATE TABLE baselines (
+  baseline_id INTEGER PRIMARY KEY,
+  baseline_key TEXT NOT NULL UNIQUE,
+  artifact_id TEXT NOT NULL,
+  catalog_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('indexing','complete','failed')),
+  structure_complete INTEGER NOT NULL CHECK(structure_complete IN (0,1)),
+  enumeration_complete INTEGER NOT NULL CHECK(enumeration_complete IN (0,1)),
+  expected_functions INTEGER NOT NULL CHECK(expected_functions >= 0),
+  indexed_functions INTEGER NOT NULL CHECK(indexed_functions >= 0),
+  checkpoint_ordinal INTEGER NOT NULL CHECK(checkpoint_ordinal >= 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  error_json TEXT
+) STRICT;
+CREATE INDEX baselines_artifact_state ON baselines(artifact_id,state,updated_at);
+
+CREATE TABLE baseline_entities (
+  baseline_id INTEGER NOT NULL,
+  local_id INTEGER NOT NULL CHECK(local_id > 0),
+  entity_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  raw_entity_id TEXT,
+  parent_id INTEGER,
+  display_name TEXT,
+  source_path TEXT,
+  flags INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(baseline_id,local_id),
+  UNIQUE(baseline_id,entity_key),
+  FOREIGN KEY(baseline_id) REFERENCES baselines(baseline_id) ON DELETE CASCADE,
+  FOREIGN KEY(baseline_id,parent_id) REFERENCES baseline_entities(baseline_id,local_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX baseline_entities_name ON baseline_entities(baseline_id,display_name COLLATE NOCASE,local_id);
+CREATE INDEX baseline_entities_path ON baseline_entities(baseline_id,source_path COLLATE NOCASE,local_id);
+CREATE INDEX baseline_entities_kind ON baseline_entities(baseline_id,kind,local_id);
+
+CREATE TABLE baseline_strings (
+  baseline_id INTEGER NOT NULL,
+  entity_id INTEGER NOT NULL,
+  display_text TEXT NOT NULL,
+  decode_status TEXT NOT NULL,
+  PRIMARY KEY(baseline_id,entity_id),
+  FOREIGN KEY(baseline_id,entity_id) REFERENCES baseline_entities(baseline_id,local_id) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE INDEX baseline_strings_text ON baseline_strings(baseline_id,display_text COLLATE NOCASE,entity_id);
+
+CREATE TABLE baseline_usages (
+  baseline_id INTEGER NOT NULL,
+  source_id INTEGER NOT NULL,
+  target_id INTEGER NOT NULL CHECK(target_id >= 0),
+  target_text TEXT NOT NULL DEFAULT '',
+  relation TEXT NOT NULL,
+  certainty TEXT NOT NULL CHECK(certainty IN ('exact','candidate','unresolved')),
+  site_count INTEGER NOT NULL CHECK(site_count >= 0),
+  site_pack BLOB NOT NULL,
+  PRIMARY KEY(baseline_id,source_id,target_id,target_text,relation,certainty),
+  FOREIGN KEY(baseline_id,source_id) REFERENCES baseline_entities(baseline_id,local_id) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE INDEX baseline_usages_target ON baseline_usages(baseline_id,target_id,relation,source_id);
+`;

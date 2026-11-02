@@ -1,0 +1,452 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
+  BaselineSearchResult } from "@arkreverse/index";
+import type { RecoveryContextV1 } from "@arkreverse/recover";
+import type { SourceUnit, SourceUnitCatalogV1 } from "@arkreverse/source";
+import type { Sha256Hash } from "@arkreverse/storage";
+import { DecompilerCodeCacheService, type CachedDecompiledSourceUnit,
+  type DecompilerCacheIdentity } from "./decompiler-code-cache-service.js";
+import { LowLevelViewService, type BytecodeCfgSliceV1, type CfgSliceInput,
+  type PandaInstructionPageInput, type PandaInstructionPageV1 } from "./low-level-view-service.js";
+import { ProjectService } from "./project-service.js";
+import { SourceSearchService, type SourceSearchResultV1,
+  type SourceTextSearchOptions } from "./source-search-service.js";
+import { StreamingSourceExportService, type StreamingSourceExportInput,
+  type StreamingSourceExportProgress, type StreamingSourceExportResult,
+  type StreamingExportArtifactInput } from "./streaming-source-export-service.js";
+
+const CONTEXT_PATH = ".arkreverse/headless-context.json";
+
+export interface HeadlessProjectArtifactV1 {
+  readonly abcArtifactId: Sha256Hash;
+  readonly catalogArtifactId: Sha256Hash;
+  readonly recoveryContextArtifactId?: Sha256Hash;
+  readonly cacheIdentity: DecompilerCacheIdentity;
+}
+
+export interface HeadlessProjectContextV1 {
+  readonly schemaVersion: 1;
+  readonly kind: "headless-project-context";
+  readonly projectId: string;
+  readonly artifacts: readonly HeadlessProjectArtifactV1[];
+  readonly createdAt: string;
+}
+
+export interface HeadlessProjectOpenOptions {
+  readonly readOnly?: boolean;
+  readonly workerPath?: string;
+}
+
+interface LoadedArtifact extends StreamingExportArtifactInput {
+  readonly descriptor: HeadlessProjectArtifactV1;
+}
+
+export interface HeadlessSourceUnitSummary {
+  readonly sourceUnitKey: string;
+  readonly artifactId: string;
+  readonly logicalPath: string;
+  readonly moduleName: string;
+  readonly pathEvidence: SourceUnit["pathEvidence"];
+  readonly classCount: number;
+  readonly functionCount: number;
+  readonly classes: readonly {
+    readonly classUnitKey: string;
+    readonly displayName: string;
+    readonly baseClass: SourceUnit["classes"][number]["baseClass"];
+  }[];
+}
+
+export interface HeadlessSourceUnitPage {
+  readonly schemaVersion: 1;
+  readonly kind: "headless-source-unit-page";
+  readonly projectId: string;
+  readonly items: readonly HeadlessSourceUnitSummary[];
+  readonly nextCursor: string | null;
+  readonly total: number;
+  readonly enumerationComplete: boolean;
+}
+
+export interface HeadlessProjectSummary {
+  readonly schemaVersion: 1;
+  readonly kind: "headless-project-summary";
+  readonly projectId: string;
+  readonly name: string;
+  readonly readOnly: boolean;
+  readonly artifacts: number;
+  readonly sourceUnits: number;
+  readonly classes: number;
+  readonly functions: number;
+  readonly baselines: readonly string[];
+}
+
+export interface HeadlessIndexSearchResult {
+  readonly schemaVersion: 1;
+  readonly kind: "headless-index-search";
+  readonly projectId: string;
+  readonly query: string;
+  readonly items: readonly (BaselineSearchResult & { readonly baselineKey: string })[];
+  readonly truncated: boolean;
+}
+
+export interface HeadlessReferenceResult {
+  readonly schemaVersion: 1;
+  readonly kind: "headless-reference-result";
+  readonly projectId: string;
+  readonly entityKey: string;
+  readonly direction: "incoming" | "outgoing" | "both";
+  readonly items: readonly (Omit<BaselineReferenceResult, "sites"> & { readonly baselineKey: string;
+    readonly sites: BaselineReferenceResult["sites"]; readonly siteCount: number;
+    readonly sitesTruncated: boolean })[];
+  readonly truncated: boolean;
+}
+
+export interface HeadlessCallGraphResult {
+  readonly schemaVersion: 1;
+  readonly kind: "headless-call-graph";
+  readonly projectId: string;
+  readonly rootEntityKey: string;
+  readonly direction: "incoming" | "outgoing" | "both";
+  readonly depth: number;
+  readonly nodes: readonly { readonly entityKey: string; readonly displayName: string;
+    readonly distance: number; readonly root: boolean }[];
+  readonly edges: readonly { readonly sourceKey: string; readonly targetKey: string;
+    readonly relation: string; readonly certainty: string; readonly sites: number }[];
+  readonly truncated: boolean;
+}
+
+export interface HeadlessIndexedEntity {
+  readonly baselineKey: string;
+  readonly artifactId: string;
+  readonly entity: BaselineEntityIndexRecord;
+}
+
+/**
+ * Persists only stable object identities needed by the on-demand core. It never stores host paths or
+ * materialized Raw/CFG/SIR/AST values.
+ */
+export async function publishHeadlessProjectContext(project: ProjectService,
+                                                    artifacts: readonly HeadlessProjectArtifactV1[]):
+Promise<HeadlessProjectContextV1> {
+  if (project.readOnly) throw new Error("PROJECT_READ_ONLY: Cannot publish headless context");
+  if (artifacts.length === 0) throw new Error("Headless project context requires at least one ABC artifact");
+  const state = await project.state();
+  for (const descriptor of artifacts) {
+    for (const artifactId of [descriptor.abcArtifactId, descriptor.catalogArtifactId,
+      descriptor.recoveryContextArtifactId].filter((value): value is Sha256Hash => value !== undefined)) {
+      if (state.artifacts[artifactId] === undefined) throw new Error(`Context artifact is not registered: ${artifactId}`);
+    }
+    if (descriptor.cacheIdentity.baselineKey.length === 0) throw new Error("Context baseline key is empty");
+  }
+  const context: HeadlessProjectContextV1 = { schemaVersion: 1, kind: "headless-project-context",
+    projectId: project.manifest.projectId, artifacts, createdAt: new Date().toISOString() };
+  await atomicWriteJson(join(project.root, CONTEXT_PATH), context);
+  return context;
+}
+
+/** Shared no-UI application facade used by the CLI, desktop utility process, and MCP adapter. */
+export class HeadlessProjectSession {
+  readonly summary: HeadlessProjectSummary;
+  readonly #decompiler: DecompilerCodeCacheService;
+  readonly #lowLevel = new LowLevelViewService();
+  readonly #sourceSearch: SourceSearchService;
+
+  private constructor(readonly project: ProjectService, private readonly index: IndexService,
+                      private readonly artifacts: readonly LoadedArtifact[],
+                      private readonly ownsResources: boolean) {
+    this.#decompiler = new DecompilerCodeCacheService(project.codeCache);
+    this.#sourceSearch = new SourceSearchService(project.codeCache, this.#decompiler);
+    this.summary = summarize(project, artifacts);
+  }
+
+  static async open(root: string, options: HeadlessProjectOpenOptions = {}): Promise<HeadlessProjectSession> {
+    const project = await ProjectService.open(root, { readOnly: options.readOnly ?? false });
+    let index: IndexService | undefined;
+    try {
+      const artifacts = await loadArtifacts(project, options.workerPath);
+      index = await project.openIndex();
+      return new HeadlessProjectSession(project, index, artifacts, true);
+    } catch (error) {
+      index?.close();
+      await project.close();
+      throw error;
+    }
+  }
+
+  /** Shares an already-open project/index owned by a host such as the desktop workbench. */
+  static async attach(project: ProjectService, index: IndexService,
+                      options: Omit<HeadlessProjectOpenOptions, "readOnly"> = {}): Promise<HeadlessProjectSession> {
+    const artifacts = await loadArtifacts(project, options.workerPath);
+    return new HeadlessProjectSession(project, index, artifacts, false);
+  }
+
+  listSourceUnits(input: { readonly cursor?: string; readonly limit?: number } = {}): HeadlessSourceUnitPage {
+    const all = this.artifacts.flatMap(artifact => artifact.catalog.units.map(unit => ({ artifact, unit })))
+      .sort((left, right) => left.unit.logicalPath.localeCompare(right.unit.logicalPath) ||
+        left.unit.sourceUnitKey.localeCompare(right.unit.sourceUnitKey));
+    const offset = decodeOffsetCursor(input.cursor, all.length);
+    const limit = bounded(input.limit, 1, 200, 100, "limit");
+    const selected = all.slice(offset, offset + limit);
+    const nextOffset = offset + selected.length;
+    return { schemaVersion: 1, kind: "headless-source-unit-page", projectId: this.project.manifest.projectId,
+      items: selected.map(({ artifact, unit }) => ({ sourceUnitKey: unit.sourceUnitKey,
+        artifactId: artifact.catalog.artifactId, logicalPath: unit.logicalPath, moduleName: unit.moduleName,
+        pathEvidence: unit.pathEvidence, classCount: unit.classes.length, functionCount: unit.functionCount,
+        classes: unit.classes.map(sourceClass => ({ classUnitKey: sourceClass.classUnitKey,
+          displayName: sourceClass.displayName, baseClass: sourceClass.baseClass })) })),
+      nextCursor: nextOffset < all.length ? encodeOffsetCursor(nextOffset) : null,
+      total: all.length, enumerationComplete: nextOffset >= all.length };
+  }
+
+  /** Stable catalog metadata only; no bytecode body or intermediate representation is loaded. */
+  sourceUnits(): readonly SourceUnit[] {
+    return this.artifacts.flatMap(artifact => artifact.catalog.units);
+  }
+
+  async getSource(input: { readonly sourceUnitKey: string;
+    readonly nameOverlays?: Readonly<Record<string, string>> }): Promise<CachedDecompiledSourceUnit> {
+    const target = this.sourceUnit(input.sourceUnitKey);
+    return this.#decompiler.getSource({ abcPath: target.artifact.abcPath, catalog: target.artifact.catalog,
+      sourceUnitKey: target.unit.sourceUnitKey, cacheIdentity: target.artifact.cacheIdentity,
+      writeCache: !this.project.readOnly,
+      ...(target.artifact.recoveryContext === undefined ? {} : { recoveryContext: target.artifact.recoveryContext }),
+      ...(target.artifact.workerPath === undefined ? {} : { workerPath: target.artifact.workerPath }),
+      ...(input.nameOverlays === undefined ? {} : { nameOverlays: input.nameOverlays }) });
+  }
+
+  async pandaPage(input: Omit<PandaInstructionPageInput, "abcPath" | "catalog" | "workerPath">):
+  Promise<PandaInstructionPageV1> {
+    const artifact = this.functionArtifact(input.functionEntityKey);
+    return this.#lowLevel.pandaPage({ ...input, abcPath: artifact.abcPath, catalog: artifact.catalog,
+      ...(artifact.workerPath === undefined ? {} : { workerPath: artifact.workerPath }) });
+  }
+
+  async cfgSlice(input: Omit<CfgSliceInput, "abcPath" | "catalog" | "workerPath">): Promise<BytecodeCfgSliceV1> {
+    const artifact = this.functionArtifact(input.functionEntityKey);
+    return this.#lowLevel.cfgSlice({ ...input, abcPath: artifact.abcPath, catalog: artifact.catalog,
+      ...(artifact.workerPath === undefined ? {} : { workerPath: artifact.workerPath }) });
+  }
+
+  searchIndex(query: string, options: { readonly kind?: string; readonly limit?: number } = {}):
+  HeadlessIndexSearchResult {
+    const limit = bounded(options.limit, 1, 500, 100, "limit");
+    const values: Array<BaselineSearchResult & { baselineKey: string }> = [];
+    let truncated = false;
+    for (const artifact of this.artifacts) {
+      const remaining = limit - values.length;
+      if (remaining <= 0) { truncated = true; break; }
+      const items = this.index.baselineSearch(artifact.cacheIdentity.baselineKey, query,
+        options.kind, remaining + 1);
+      if (items.length > remaining) truncated = true;
+      values.push(...items.slice(0, remaining).map(item => ({ ...item,
+        baselineKey: artifact.cacheIdentity.baselineKey })));
+    }
+    return { schemaVersion: 1, kind: "headless-index-search", projectId: this.project.manifest.projectId,
+      query, items: values, truncated };
+  }
+
+  indexedEntity(entityKey: string): HeadlessIndexedEntity | null {
+    for (const artifact of this.artifacts) {
+      const entity = this.index.baselineEntity(artifact.cacheIdentity.baselineKey, entityKey);
+      if (entity !== null) return { baselineKey: artifact.cacheIdentity.baselineKey,
+        artifactId: artifact.catalog.artifactId, entity };
+    }
+    return null;
+  }
+
+  findReferences(entityKey: string, direction: "incoming" | "outgoing" | "both" = "both",
+                 limitValue = 200): HeadlessReferenceResult {
+    const limit = bounded(limitValue, 1, 500, 200, "limit");
+    const values: Array<Omit<BaselineReferenceResult, "sites"> & { baselineKey: string;
+      sites: BaselineReferenceResult["sites"]; siteCount: number; sitesTruncated: boolean }> = [];
+    let truncated = false;
+    for (const artifact of this.artifacts) {
+      const remaining = limit - values.length;
+      if (remaining <= 0) { truncated = true; break; }
+      const items = this.index.baselineReferences(artifact.cacheIdentity.baselineKey, entityKey,
+        direction, remaining + 1);
+      if (items.length > remaining) truncated = true;
+      values.push(...items.slice(0, remaining).map(item => ({ ...item,
+        sites: item.sites.slice(0, 50), siteCount: item.sites.length,
+        sitesTruncated: item.sites.length > 50, baselineKey: artifact.cacheIdentity.baselineKey })));
+    }
+    return { schemaVersion: 1, kind: "headless-reference-result", projectId: this.project.manifest.projectId,
+      entityKey, direction, items: values, truncated };
+  }
+
+  callGraph(rootEntityKey: string, options: { readonly direction?: "incoming" | "outgoing" | "both";
+    readonly depth?: number; readonly maxNodes?: number } = {}): HeadlessCallGraphResult {
+    const direction = options.direction ?? "both";
+    const depth = bounded(options.depth, 1, 3, 2, "depth");
+    const maxNodes = bounded(options.maxNodes, 2, 200, 60, "maxNodes");
+    const root = this.findBaselineEntity(rootEntityKey);
+    if (root === null || root.entity.kind !== "function") throw new Error(`Function not found: ${rootEntityKey}`);
+    const nodes = new Map<string, { entityKey: string; displayName: string; distance: number; root: boolean }>();
+    const edges = new Map<string, { sourceKey: string; targetKey: string; relation: string;
+      certainty: string; sites: number }>();
+    const queue = [{ key: rootEntityKey, distance: 0 }];
+    nodes.set(rootEntityKey, { entityKey: rootEntityKey, displayName: root.entity.displayName ?? rootEntityKey,
+      distance: 0, root: true });
+    let truncated = false;
+    for (let index = 0; index < queue.length; index += 1) {
+      const current = queue[index]!;
+      if (current.distance >= depth) continue;
+      const references = this.index.baselineReferences(root.baselineKey, current.key, direction, 501)
+        .filter(item => item.targetKey !== null && ["call", "function", "construct"].includes(item.relation));
+      if (references.length > 500) truncated = true;
+      for (const reference of references.slice(0, 500)) {
+        const targetKey = reference.targetKey!;
+        const edgeKey = `${reference.sourceKey}\u0000${targetKey}\u0000${reference.relation}\u0000${reference.certainty}`;
+        const priorEdge = edges.get(edgeKey);
+        if (priorEdge === undefined && edges.size >= 2_000) { truncated = true; continue; }
+        edges.set(edgeKey, priorEdge === undefined ? { sourceKey: reference.sourceKey, targetKey,
+          relation: reference.relation, certainty: reference.certainty, sites: reference.sites.length }
+          : { ...priorEdge, sites: priorEdge.sites + reference.sites.length });
+        const neighbor = reference.sourceKey === current.key ? targetKey : reference.sourceKey;
+        if (nodes.has(neighbor)) continue;
+        if (nodes.size >= maxNodes) { truncated = true; continue; }
+        const entity = this.index.baselineEntity(root.baselineKey, neighbor);
+        nodes.set(neighbor, { entityKey: neighbor, displayName: entity?.displayName ?? neighbor,
+          distance: current.distance + 1, root: false });
+        queue.push({ key: neighbor, distance: current.distance + 1 });
+      }
+    }
+    return { schemaVersion: 1, kind: "headless-call-graph", projectId: this.project.manifest.projectId,
+      rootEntityKey, direction, depth, nodes: [...nodes.values()], edges: [...edges.values()], truncated };
+  }
+
+  async searchSource(options: SourceTextSearchOptions & { readonly fullApplication?: boolean;
+    readonly signal?: AbortSignal }): Promise<SourceSearchResultV1> {
+    const artifacts = this.exportArtifacts();
+    return options.fullApplication === true
+      ? this.#sourceSearch.searchFullApplication({ ...options, artifacts,
+        writeProjectCache: !this.project.readOnly })
+      : this.#sourceSearch.searchCached({ ...options, artifacts });
+  }
+
+  async exportSources(input: Omit<StreamingSourceExportInput, "artifacts" | "writeProjectCache">,
+                      onProgress?: (progress: StreamingSourceExportProgress) => void):
+  Promise<StreamingSourceExportResult> {
+    return new StreamingSourceExportService(this.#decompiler).export({ ...input,
+      artifacts: this.exportArtifacts(), writeProjectCache: !this.project.readOnly }, onProgress);
+  }
+
+  async close(): Promise<void> {
+    if (!this.ownsResources) return;
+    this.index.close();
+    await this.project.close();
+  }
+
+  private exportArtifacts(): readonly StreamingExportArtifactInput[] {
+    return this.artifacts.map(({ descriptor: _descriptor, ...artifact }) => artifact);
+  }
+
+  private sourceUnit(sourceUnitKey: string): { readonly artifact: LoadedArtifact; readonly unit: SourceUnit } {
+    const matches = this.artifacts.flatMap(artifact => artifact.catalog.units
+      .filter(unit => unit.sourceUnitKey === sourceUnitKey).map(unit => ({ artifact, unit })));
+    if (matches.length !== 1) throw new Error(matches.length === 0
+      ? `Source unit not found: ${sourceUnitKey}` : `Source unit identity is ambiguous: ${sourceUnitKey}`);
+    return matches[0]!;
+  }
+
+  private functionArtifact(functionEntityKey: string): LoadedArtifact {
+    const matches = this.artifacts.filter(artifact => artifact.catalog.units.some(unit =>
+      [...unit.classes.flatMap(sourceClass => [sourceClass.constructor, ...sourceClass.methods]),
+        ...unit.functions, ...unit.internalFunctions].some(fn => fn.entityKey === functionEntityKey)));
+    if (matches.length !== 1) throw new Error(matches.length === 0
+      ? `Function not found: ${functionEntityKey}` : `Function identity is ambiguous: ${functionEntityKey}`);
+    return matches[0]!;
+  }
+
+  private findBaselineEntity(entityKey: string): { readonly baselineKey: string;
+    readonly entity: NonNullable<ReturnType<IndexService["baselineEntity"]>> } | null {
+    for (const artifact of this.artifacts) {
+      const entity = this.index.baselineEntity(artifact.cacheIdentity.baselineKey, entityKey);
+      if (entity !== null) return { baselineKey: artifact.cacheIdentity.baselineKey, entity };
+    }
+    return null;
+  }
+}
+
+async function loadArtifacts(project: ProjectService, workerPath?: string): Promise<readonly LoadedArtifact[]> {
+  const context = validateContext(JSON.parse(await readFile(join(project.root, CONTEXT_PATH), "utf8")),
+    project.manifest.projectId);
+  return Promise.all(context.artifacts.map(async descriptor => {
+    const catalogPath = project.artifacts.objectPath(descriptor.catalogArtifactId);
+    const recoveryContextPath = descriptor.recoveryContextArtifactId === undefined ? undefined :
+      project.artifacts.objectPath(descriptor.recoveryContextArtifactId);
+    const catalog = validateCatalog(JSON.parse(await readFile(catalogPath, "utf8")), descriptor.abcArtifactId);
+    const recoveryContext = descriptor.recoveryContextArtifactId === undefined ? undefined
+      : JSON.parse(await readFile(recoveryContextPath!, "utf8")) as RecoveryContextV1;
+    return { descriptor, abcPath: project.artifacts.objectPath(descriptor.abcArtifactId), catalog,
+      catalogPath, cacheIdentity: descriptor.cacheIdentity,
+      ...(recoveryContext === undefined ? {} : { recoveryContext }),
+      ...(recoveryContextPath === undefined ? {} : { recoveryContextPath }),
+      ...(workerPath === undefined ? {} : { workerPath }) };
+  }));
+}
+
+function summarize(project: ProjectService, artifacts: readonly LoadedArtifact[]): HeadlessProjectSummary {
+  const units = artifacts.flatMap(item => item.catalog.units);
+  return { schemaVersion: 1, kind: "headless-project-summary", projectId: project.manifest.projectId,
+    name: project.manifest.name, readOnly: project.readOnly, artifacts: artifacts.length,
+    sourceUnits: units.length, classes: units.reduce((sum, unit) => sum + unit.classes.length, 0),
+    functions: units.reduce((sum, unit) => sum + unit.functionCount, 0),
+    baselines: artifacts.map(item => item.cacheIdentity.baselineKey) };
+}
+
+function validateContext(value: unknown, projectId: string): HeadlessProjectContextV1 {
+  if (!isRecord(value) || value.schemaVersion !== 1 || value.kind !== "headless-project-context" ||
+      value.projectId !== projectId || !Array.isArray(value.artifacts) || value.artifacts.length === 0) {
+    throw new Error("Project headless context is missing or invalid");
+  }
+  return value as unknown as HeadlessProjectContextV1;
+}
+
+function validateCatalog(value: unknown, artifactId: string): SourceUnitCatalogV1 {
+  if (!isRecord(value) || value.schemaVersion !== 1 || value.kind !== "source-unit-catalog" ||
+      value.artifactId !== artifactId || value.enumerationComplete !== true || !Array.isArray(value.units)) {
+    throw new Error(`Headless source-unit catalog is invalid for ${artifactId}`);
+  }
+  return value as unknown as SourceUnitCatalogV1;
+}
+
+function bounded(value: number | undefined, minimum: number, maximum: number,
+                 fallback: number, name: string): number {
+  const actual = value ?? fallback;
+  if (!Number.isSafeInteger(actual) || actual < minimum || actual > maximum) {
+    throw new Error(`${name} must be an integer between ${minimum} and ${maximum}`);
+  }
+  return actual;
+}
+
+function encodeOffsetCursor(offset: number): string {
+  return Buffer.from(JSON.stringify({ v: 1, offset }), "utf8").toString("base64url");
+}
+
+function decodeOffsetCursor(cursor: string | undefined, total: number): number {
+  if (cursor === undefined) return 0;
+  try {
+    const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { v?: unknown; offset?: unknown };
+    if (value.v !== 1 || !Number.isSafeInteger(value.offset) || Number(value.offset) < 0 || Number(value.offset) > total) {
+      throw new Error("invalid");
+    }
+    return Number(value.offset);
+  } catch { throw new Error("Source-unit cursor is invalid or stale"); }
+}
+
+async function atomicWriteJson(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temporary = `${path}.${randomUUID()}.partial`;
+  try {
+    const file = await open(temporary, "wx", 0o600);
+    try { await file.writeFile(`${JSON.stringify(value, null, 2)}\n`); await file.sync(); }
+    finally { await file.close(); }
+    await rename(temporary, path);
+  } finally { await rm(temporary, { force: true }); }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

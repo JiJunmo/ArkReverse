@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Script } from "node:vm";
 import { renderReadableSourceFile } from "../src/readable-source.js";
 import type { FunctionSummary } from "../src/model.js";
 import type { SourceFileSummary, SourceFunctionSummary } from "../src/source-project.js";
@@ -34,6 +35,22 @@ test("renders recovered names, classes, methods, strings, and user parameters", 
   assert.match(output, /"visible string"/);
   assert.doesNotMatch(output, /function __ark_impl_/);
   assert.doesNotMatch(output, /onClose\(__ark_env/);
+});
+
+test("preserves required parentheses around member-valued conditions", () => {
+  const fn = sourceFunction("guard-key", "__ark_impl_10", "check", "check", "top-level");
+  const file: SourceFileSummary = { id: "guard", path: "guard.js", name: "guard.js", moduleName: "guard",
+    pathEvidence: "module", imports: [], exports: [], classes: [], functions: [fn], internalFunctions: [], functionCount: 1 };
+  const output = renderReadableSourceFile(file, [
+    "function __ark_impl_10(__ark_env, __ark_funcObj, __ark_newTarget, __ark_thisValue) {",
+    "    const tmp0 = __ark_thisValue.eventManager;",
+    "    if (tmp0) {",
+    "        __ark_thisValue.eventManager.unregister();",
+    "    }",
+    "}",
+  ].join("\n"));
+  assert.match(output, /if \(this\.eventManager\)/);
+  assert.doesNotThrow(() => new Script(output));
 });
 
 test("replaces closure construction with the recovered function reference", () => {

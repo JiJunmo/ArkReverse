@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "kind": "headless-release-gate-sample",
+  "capturedAt": "2026-10-31T07:52:52.717Z",
+  "label": "Wallet-Optimized",
+  "input": "/Users/jixiaokui/Documents/projects/hap/HwWallet/Wallet.hap",
+  "projectRoot": "/private/tmp/ArkReverse-T70-Wallet-Optimized-20261031.arkr",
+  "inputBytes": 75769196,
+  "worker": "/Users/jixiaokui/Documents/projects/MyProjectInGithub/ArkReverse/build/dev/native/arkr-raw-inspect",
+  "firstUsableElapsedMs": 9674,
+  "preparation": {
+    "metrics": {
+      "durationMs": 442949,
+      "peakCoreRssBytes": null,
+      "peakNativeCombinedRssBytes": null,
+      "peakNativeWorkerRssBytes": null,
+      "peakNativeWorkers": null,
+      "rssStatus": "unavailable-from-persisted-run"
+    },
+    "artifacts": [
+      {
+        "abcArtifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+        "catalogArtifactId": "sha256:f1c7a9f3bae06c59b6c2f9e4292df6b17b455b1917bc7677f98ebd73668585e5",
+        "recoveryContextArtifactId": "sha256:38de520cc0221e312732656ac542ff5a91cc178f9476ea9efdb15dd00458cf43",
+        "baselineKey": "baseline:v1:sha256:dfcf96c3ce721bd055587f97d84ed732c7b36454fd209bfda75a89ac1f3d739a"
+      },
+      {
+        "abcArtifactId": "sha256:c4c24641cf3e1a2459f5c8d173ca890289ce0455003090fcc77eabe066c8246e",
+        "catalogArtifactId": "sha256:93353c1ba626c9c11ff2b7efdd38514d60c5ee224230eda005ef8f8347410f15",
+        "recoveryContextArtifactId": "sha256:15935708a88d14a7d93a3afaaf90a533ccf8ec1b7662ceee823c23f8d053557b",
+        "baselineKey": "baseline:v1:sha256:c1a56c9b53f334f85cc31d0c72eaa9835a8658ed6f21b099297ecd5e7d621e90"
+      }
+    ],
+    "reusedPreparedProject": true
+  },
+  "summary": {
+    "schemaVersion": 1,
+    "kind": "headless-project-summary",
+    "projectId": "763933c6-c83c-4fb2-929c-e5f06112ac1b",
+    "name": "Wallet",
+    "readOnly": false,
+    "artifacts": 2,
+    "sourceUnits": 9378,
+    "classes": 9818,
+    "functions": 155703,
+    "baselines": [
+      "baseline:v1:sha256:dfcf96c3ce721bd055587f97d84ed732c7b36454fd209bfda75a89ac1f3d739a",
+      "baseline:v1:sha256:c1a56c9b53f334f85cc31d0c72eaa9835a8658ed6f21b099297ecd5e7d621e90"
+    ]
+  },
+  "projectBytes": 886296733,
+  "representative": {
+    "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+    "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+    "function": {
+      "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "displayName": "onCreate",
+      "instructionCount": 199
+    },
+    "sourceId": "sha256:980d675bd4fce1b42404e577225b459913ec7876ed440563b4cc36c780131f0f",
+    "sourceSha256": "sha256:f9f6fd0c3a388731fd1443146e07a85438446e0ec552faa54a0dd91d2808c18b",
+    "coverage": {
+      "functions": 23,
+      "emittedFunctions": 21,
+      "unsupportedFunctions": 2,
+      "failedFunctions": 0,
+      "operations": 1850,
+      "representedOperations": 1455
+    }
+  },
+  "interactive": {
+    "coldProjectOpen": {
+      "durationMs": 409,
+      "peakCoreRssBytes": 627818496,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "hotProjectOpen": {
+      "durationMs": 416,
+      "peakCoreRssBytes": 751091712,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "coldSource": {
+      "durationMs": 1247,
+      "peakCoreRssBytes": 900399104,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "cacheStatus": "generated",
+      "lookupDurationMs": 1246
+    },
+    "hotSource": {
+      "durationMs": 3,
+      "peakCoreRssBytes": 900907008,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "cacheStatus": "memory-hit",
+      "lookupDurationMs": 0
+    },
+    "panda": {
+      "durationMs": 69,
+      "peakCoreRssBytes": 903479296,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 199,
+      "totalInstructions": 199
+    },
+    "search": {
+      "durationMs": 581,
+      "peakCoreRssBytes": 906018816,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "query": "MainAbility",
+      "results": 36,
+      "truncated": false
+    },
+    "xref": {
+      "durationMs": 345,
+      "peakCoreRssBytes": 906067968,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "results": 34,
+      "truncated": false
+    }
+  },
+  "fullExport": {
+    "metrics": {
+      "durationMs": 2431327,
+      "peakCoreRssBytes": 4234870784,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "result": {
+      "schemaVersion": 1,
+      "kind": "streaming-source-export-result",
+      "exportId": "sha256:e66014b6b7797f472d4602ecc3aa84a724a52508d920bfeed73a706b5db58965",
+      "destination": "/private/tmp/ArkReverse-T70-Wallet-Optimized-Export-20261031",
+      "status": "complete",
+      "totalUnits": 9378,
+      "completedUnits": 9378,
+      "resumedUnits": 0,
+      "generatedUnits": 9378,
+      "failures": [],
+      "coverage": {
+        "functions": 155703,
+        "emittedFunctions": 104627,
+        "unsupportedFunctions": 51075,
+        "failedFunctions": 1,
+        "operations": 9969947,
+        "representedOperations": 3323483
+      },
+      "manifestPath": "/private/tmp/ArkReverse-T70-Wallet-Optimized-Export-20261031/manifest.json",
+      "reportPath": "/private/tmp/ArkReverse-T70-Wallet-Optimized-Export-20261031/report.json"
+    },
+    "directoryBytes": 446234039
+  },
+  "rssSampling": {
+    "intervalMs": 250,
+    "psAvailable": false,
+    "peakCoreRssBytes": 4234870784,
+    "peakNativeCombinedRssBytes": 0,
+    "peakNativeWorkerRssBytes": 0,
+    "peakNativeWorkers": 0,
+    "phases": {
+      "cold-project-open": {
+        "peakCoreRssBytes": 627818496,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "hot-project-open": {
+        "peakCoreRssBytes": 751091712,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "cold-source": {
+        "peakCoreRssBytes": 900399104,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "hot-source": {
+        "peakCoreRssBytes": 900907008,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "panda-page": {
+        "peakCoreRssBytes": 903479296,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "index-search": {
+        "peakCoreRssBytes": 906018816,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "xref": {
+        "peakCoreRssBytes": 906067968,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "full-source-export": {
+        "peakCoreRssBytes": 4234870784,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      }
+    }
+  },
+  "invariants": {
+    "coldHotSourceIdentityEqual": true,
+    "noLegacyAnalysisDirectory": true,
+    "directoryReadyBeforeIndex": true
+  }
+}

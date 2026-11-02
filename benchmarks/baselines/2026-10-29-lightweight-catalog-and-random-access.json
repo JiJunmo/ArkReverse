@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "architecture-migration-validation",
+  "capturedAt": "2026-10-29",
+  "sourceUnitCatalog": {
+    "browser": {
+      "functions": 214219,
+      "oldFullSourceFunctions": 214219,
+      "enumerationComplete": true,
+      "mainAbc": {
+        "sourceUnits": 10266,
+        "classes": 11368,
+        "inheritanceEdges": 3040,
+        "functions": 203985,
+        "elapsedMs": 3530,
+        "byteSize": 96780499
+      },
+      "widgetAbc": {
+        "sourceUnits": 787,
+        "classes": 874,
+        "functions": 10234,
+        "byteSize": 5246026
+      }
+    }
+  },
+  "randomAccess": {
+    "serviceRequiresRawManifest": false,
+    "retainedDecodedFunctions": 1,
+    "instructionPageLimit": 1000,
+    "browser": {
+      "functionsInArtifact": 203985,
+      "sampledFunctions": 1000,
+      "sampledInstructions": 46341,
+      "exactMatches": 1000,
+      "elapsedMs": 2902
+    },
+    "wallet": {
+      "functionsInArtifact": 155311,
+      "sampledFunctions": 1000,
+      "sampledInstructions": 45980,
+      "exactMatches": 1000,
+      "elapsedMs": 3008
+    },
+    "largestBrowserFunction": {
+      "rawEntityId": "2083590",
+      "instructions": 33752,
+      "pages": 34,
+      "exactMatch": true,
+      "elapsedMs": 3474
+    },
+    "measurementNote": "The validation process loads the legacy Raw manifest only as the comparison oracle; its heap usage is not the random-access service resident set."
+  }
+}

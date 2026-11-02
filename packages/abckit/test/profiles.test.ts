@@ -12,18 +12,23 @@ function header(version: readonly number[]): Buffer {
 
 test("formal profiles have verified component digests and distinct exact epochs", async () => {
   const profiles = await loadBackendProfiles();
-  assert.equal(profiles.length, 2);
+  assert.equal(profiles.length, 3);
   assert.deepEqual(await registeredBackendEpochs(), {
     "12.0.6.0": "openharmony-7.0-release-p0-abc12",
+    "13.0.1.0": "openharmony-7.0-release-p0-abc13",
     "24.0.0.0": "openharmony-7.0-release-p0",
   });
   const abc12 = await backendProfileForVersion("12.0.6.0");
+  const abc13 = await backendProfileForVersion("13.0.1.0");
   const abc24 = await backendProfileForVersion("24.0.0.0");
   assert.equal(abc12?.manifest.buildId,
-    "sha256:8ec59d58abacb64994bfc793083533f6d2bb3331ed36e05be835cf623ad96964");
+    "sha256:8abae6c07209505a0b5527c901d1a8d47c49ef00b62e6e1b8f2d938d4ed5a821");
   assert.equal(abc24?.manifest.buildId,
-    "sha256:bd2b0be1ea172a5086403d39ab4156f502e8f39c4993dc7104c18ccb19b694fa");
+    "sha256:59446e4da452a3895972334caa1c7a1934657e780a0ad53aebc7b58a905dc3be");
+  assert.equal(abc13?.manifest.buildId,
+    "sha256:532a7a0c5e1c518a8f08b947dc6a6b3d9d7dc81275d379b9f226384bec20f481");
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc24?.manifest.components.semantics.sha256);
+  assert.notEqual(abc12?.manifest.components.semantics.sha256, abc13?.manifest.components.semantics.sha256);
   assert.equal(abc12?.compatibility.analysisPolicy.selection, "exact-epoch-only");
   assert.equal(abc12?.capabilities.capabilities["source.js"]?.status, "experimental");
   assert.equal(abc12?.capabilities.capabilities["source.origin.production"]?.status, "verified");
@@ -34,7 +39,10 @@ test("resolver distinguishes runtime compatibility from independently verified a
   const abc12 = await resolveBackendProfile(probeAbcHeader(header([12, 0, 6, 0])));
   assert.equal(abc12.decision, "selected");
   assert.equal(abc12.selectedProfileId, "openharmony-7.0-release-p0-abc12");
-  const unregistered = await resolveBackendProfile(probeAbcHeader(header([13, 0, 1, 0])));
+  const abc13 = await resolveBackendProfile(probeAbcHeader(header([13, 0, 1, 0])));
+  assert.equal(abc13.decision, "selected");
+  assert.equal(abc13.selectedProfileId, "openharmony-7.0-release-p0-abc13");
+  const unregistered = await resolveBackendProfile(probeAbcHeader(header([9, 0, 0, 0])));
   assert.equal(unregistered.runtimeCompatibility, "compatible");
   assert.equal(unregistered.decision, "unavailable");
   assert.match(unregistered.diagnostics[0]!.message, /no independently validated analysis profile/);

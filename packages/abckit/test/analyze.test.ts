@@ -115,7 +115,11 @@ test("probes registered and unregistered ABC epochs before native analysis", asy
       /ABC 12\.0\.6\.0.*runtime compatibility range.*no matching decoder\/semantics/.test(error.message));
   const unregistered = supportedAbc(); unregistered.set([13, 0, 1, 0], 12);
   assert.deepEqual(classifyAbcCompatibility(probeAbcHeader(unregistered)), { runtime: "compatible",
-    epoch: { version: "13.0.1.0", apiMin: 18, apiMax: 23 }, registeredAnalysisProfileId: null });
+    epoch: { version: "13.0.1.0", apiMin: 18, apiMax: 23 },
+    registeredAnalysisProfileId: "openharmony-7.0-release-p0-abc13" });
+  unregistered.set([9, 0, 0, 0], 12);
+  assert.deepEqual(classifyAbcCompatibility(probeAbcHeader(unregistered)), { runtime: "compatible",
+    epoch: { version: "9.0.0.0", apiMin: 9, apiMax: 10 }, registeredAnalysisProfileId: null });
   await assert.rejects(analyzeAbcBytes(unregistered, { workerPath: "/path/that/must/not/run" }),
     /PROFILE_UNAVAILABLE/);
 });

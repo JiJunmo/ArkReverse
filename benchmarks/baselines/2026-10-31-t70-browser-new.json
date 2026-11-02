@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "kind": "headless-release-gate-sample",
+  "capturedAt": "2026-10-31T08:46:14.128Z",
+  "label": "Browser",
+  "input": "/Users/jixiaokui/Documents/projects/hap/browser/com.huawei.hmos.browser/entry.hap",
+  "projectRoot": "/private/tmp/ArkReverse-T70-Browser-20261031.arkr",
+  "inputBytes": 90948328,
+  "worker": "/Users/jixiaokui/Documents/projects/MyProjectInGithub/ArkReverse/build/dev/native/arkr-raw-inspect",
+  "firstUsableElapsedMs": 12051,
+  "preparation": {
+    "metrics": {
+      "durationMs": 616995,
+      "peakCoreRssBytes": null,
+      "peakNativeCombinedRssBytes": null,
+      "peakNativeWorkerRssBytes": null,
+      "peakNativeWorkers": null,
+      "rssStatus": "unavailable-from-persisted-run"
+    },
+    "artifacts": [
+      {
+        "abcArtifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+        "catalogArtifactId": "sha256:ba6eb20bff5819ba8a19ed4835500d010e9abb833b5e436f36e6c1a387095bfe",
+        "recoveryContextArtifactId": "sha256:d258e027ab1e590f49390699c9d889fe9c795bb33950183f85784b8c35d084a4",
+        "baselineKey": "baseline:v1:sha256:39b219a80b669e850bf4ab1bfecfdf4b5e69713b1228084ea02c93c8d983a05b"
+      },
+      {
+        "abcArtifactId": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+        "catalogArtifactId": "sha256:6f29f3f3975dbd694f20487110abd0acdf462e202d8d45b91cd3997d3962cfb4",
+        "recoveryContextArtifactId": "sha256:723101d36eb59159247f0aaf9b40275ad3ae40a84ed3f1f79363f847fa7c09c5",
+        "baselineKey": "baseline:v1:sha256:238441454856b4761b00c38df7ec6203419ecb17c8f9aa9671bfe19c30190752"
+      }
+    ],
+    "reusedPreparedProject": true
+  },
+  "summary": {
+    "schemaVersion": 1,
+    "kind": "headless-project-summary",
+    "projectId": "27f4c378-b287-4e27-8259-0cf514c6c0db",
+    "name": "Browser",
+    "readOnly": false,
+    "artifacts": 2,
+    "sourceUnits": 11053,
+    "classes": 11094,
+    "functions": 214219,
+    "baselines": [
+      "baseline:v1:sha256:39b219a80b669e850bf4ab1bfecfdf4b5e69713b1228084ea02c93c8d983a05b",
+      "baseline:v1:sha256:238441454856b4761b00c38df7ec6203419ecb17c8f9aa9671bfe19c30190752"
+    ]
+  },
+  "projectBytes": 1239646086,
+  "representative": {
+    "logicalPath": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+    "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+    "function": {
+      "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+      "displayName": "handleOnCreate",
+      "instructionCount": 547
+    },
+    "sourceId": "sha256:20f3be997e4075e598145d1bfc5cf703aea07bca3cb81552faae7461ece91b23",
+    "sourceSha256": "sha256:15e8201bc05b9d68c34c95efd671a5eea688dc62a528a7af788713869bbfd2cd",
+    "coverage": {
+      "functions": 35,
+      "emittedFunctions": 30,
+      "unsupportedFunctions": 5,
+      "failedFunctions": 0,
+      "operations": 4162,
+      "representedOperations": 1686
+    }
+  },
+  "interactive": {
+    "coldProjectOpen": {
+      "durationMs": 527,
+      "peakCoreRssBytes": 601063424,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "hotProjectOpen": {
+      "durationMs": 459,
+      "peakCoreRssBytes": 1290682368,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "coldSource": {
+      "durationMs": 1953,
+      "peakCoreRssBytes": 1701412864,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "cacheStatus": "generated",
+      "lookupDurationMs": 1952
+    },
+    "hotSource": {
+      "durationMs": 4,
+      "peakCoreRssBytes": 1701494784,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "cacheStatus": "memory-hit",
+      "lookupDurationMs": 0
+    },
+    "panda": {
+      "durationMs": 89,
+      "peakCoreRssBytes": 1704869888,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 200,
+      "totalInstructions": 547
+    },
+    "search": {
+      "durationMs": 531,
+      "peakCoreRssBytes": 1707425792,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "query": "MainAbility",
+      "results": 94,
+      "truncated": false
+    },
+    "xref": {
+      "durationMs": 85,
+      "peakCoreRssBytes": 1707458560,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "results": 91,
+      "truncated": false
+    }
+  },
+  "fullExport": {
+    "metrics": {
+      "durationMs": 4036751,
+      "peakCoreRssBytes": 5194973184,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "result": {
+      "schemaVersion": 1,
+      "kind": "streaming-source-export-result",
+      "exportId": "sha256:ea2a30ed385b6c87f5a400e8e3164267b28913099b9c5472c963223148b3569f",
+      "destination": "/private/tmp/ArkReverse-T70-Browser-Export-20261031",
+      "status": "complete",
+      "totalUnits": 11053,
+      "completedUnits": 11053,
+      "resumedUnits": 0,
+      "generatedUnits": 11053,
+      "failures": [],
+      "coverage": {
+        "functions": 214219,
+        "emittedFunctions": 161071,
+        "unsupportedFunctions": 53148,
+        "failedFunctions": 0,
+        "operations": 13977272,
+        "representedOperations": 4740699
+      },
+      "manifestPath": "/private/tmp/ArkReverse-T70-Browser-Export-20261031/manifest.json",
+      "reportPath": "/private/tmp/ArkReverse-T70-Browser-Export-20261031/report.json"
+    },
+    "directoryBytes": 645907358
+  },
+  "rssSampling": {
+    "intervalMs": 250,
+    "psAvailable": false,
+    "peakCoreRssBytes": 5194973184,
+    "peakNativeCombinedRssBytes": 0,
+    "peakNativeWorkerRssBytes": 0,
+    "peakNativeWorkers": 0,
+    "phases": {
+      "cold-project-open": {
+        "peakCoreRssBytes": 601063424,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "hot-project-open": {
+        "peakCoreRssBytes": 1290682368,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "cold-source": {
+        "peakCoreRssBytes": 1701412864,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "hot-source": {
+        "peakCoreRssBytes": 1701494784,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "panda-page": {
+        "peakCoreRssBytes": 1704869888,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "index-search": {
+        "peakCoreRssBytes": 1707425792,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "xref": {
+        "peakCoreRssBytes": 1707458560,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "full-source-export": {
+        "peakCoreRssBytes": 5194973184,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      }
+    }
+  },
+  "invariants": {
+    "coldHotSourceIdentityEqual": true,
+    "noLegacyAnalysisDirectory": true,
+    "directoryReadyBeforeIndex": true
+  }
+}

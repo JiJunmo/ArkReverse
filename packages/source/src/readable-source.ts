@@ -510,8 +510,6 @@ function simplifyReadableTemporaries(source: string): string {
   output = lines.join("\n")
     .replace(/(^|[^A-Za-z0-9_$])\(this\)\./gm, "$1this.")
     .replace(/(^|[^A-Za-z0-9_$])\(([A-Za-z_$][A-Za-z0-9_$]*)\)\./gm, "$1$2.")
-    .replace(/(^|[^A-Za-z0-9_$])\(this\.[A-Za-z_$][A-Za-z0-9_$]*\)(?![A-Za-z0-9_$])/gm,
-      (value, prefix: string) => `${prefix}${value.slice(prefix.length + 1, -1)}`)
     .replace(/\(\(("(?:[^"\\]|\\.)*" \+ [^()\n;]+)\) \+ ""\)/g, "($1)")
     .replace(/!\((this\.[^;\n]+)\)/g, "!$1")
     .replace(/return\s+\(?void 0\)?;/g, "return;");

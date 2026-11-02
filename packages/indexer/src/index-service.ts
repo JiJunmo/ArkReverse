@@ -13,14 +13,18 @@ import { INDEX_SCHEMA_VERSION, type AnalysisIndexCounts, type AnalysisRunIndexRe
   type OriginSetIndexRecord, type PrintedSourceIndexRecord, type SourceOriginQueryResult,
   type SourceMappingPackIndexRecord,
   type RawSnapshotIndexRecord, type ReferenceIndexRecord, type ReferenceQueryResult,
+  type BaselineEntityIndexRecord, type BaselineIndexCounts, type BaselineIndexRecord, type BaselineReferenceResult,
+  type BaselineSearchResult, type BaselineStringIndexRecord, type BaselineUsageIndexRecord,
   type SearchResult, type StringIndexRecord } from "./model.js";
 import { decodeSourceMappingPack, type DecodedSourceMappingPack } from "./mapping-pack.js";
+import { decodeUsageSites, encodeUsageSites } from "./usage-pack.js";
 import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7,
-  SCHEMA_V8 } from "./schema.js";
+  SCHEMA_V8, SCHEMA_V9 } from "./schema.js";
 
 export interface OpenIndexOptions {
   readonly projectId: string;
   readonly migrationBackupDirectory?: string;
+  readonly readOnly?: boolean;
 }
 
 export interface SearchOptions {
@@ -67,10 +71,27 @@ export interface AnalysisRunQueryOptions extends EntityQueryOptions {
 
 export class IndexService {
   private readonly mappingPackCache = new Map<string, DecodedSourceMappingPack>();
-  private constructor(readonly path: string, private readonly database: DatabaseSync) {}
+  private constructor(readonly path: string, private readonly database: DatabaseSync,
+                      private readonly readOnly = false) {}
 
   static async open(path: string, options: OpenIndexOptions): Promise<IndexService> {
     const target = resolve(path);
+    if (options.readOnly === true) {
+      const database = new DatabaseSync(target, { readOnly: true });
+      configureReadOnly(database);
+      const version = pragmaVersion(database);
+      if (version !== INDEX_SCHEMA_VERSION) {
+        database.close();
+        throw new Error(`Index schema ${version} requires a writable migration to ${INDEX_SCHEMA_VERSION}`);
+      }
+      const identity = database.prepare("SELECT value FROM project_meta WHERE key='project_id'")
+        .get() as { value: string } | undefined;
+      if (identity !== undefined && identity.value !== options.projectId) {
+        database.close();
+        throw new Error("Index belongs to another project identity");
+      }
+      return new IndexService(target, database, true);
+    }
     await mkdir(dirname(target), { recursive: true, mode: 0o700 });
     const existed = await nonEmptyFile(target);
     let database = new DatabaseSync(target);
@@ -100,12 +121,228 @@ export class IndexService {
 
   close(): void {
     this.mappingPackCache.clear();
-    this.database.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    if (!this.readOnly) this.database.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     this.database.close();
   }
 
   compact(): void {
     this.database.exec("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA optimize");
+  }
+
+  resetBaseline(record: BaselineIndexRecord): void {
+    validateBaselineRecord(record);
+    const now = new Date().toISOString();
+    this.transaction(() => {
+      this.database.prepare("DELETE FROM baselines WHERE baseline_key=?").run(record.baselineKey);
+      this.database.prepare(`INSERT INTO baselines(baseline_key,artifact_id,catalog_id,state,structure_complete,
+        enumeration_complete,expected_functions,indexed_functions,checkpoint_ordinal,created_at,updated_at,error_json)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL)`).run(record.baselineKey, record.artifactId, record.catalogId,
+        record.state, record.structureComplete ? 1 : 0, record.enumerationComplete ? 1 : 0,
+        record.expectedFunctions, record.indexedFunctions,
+        record.checkpointOrdinal, now, now);
+    });
+  }
+
+  baseline(baselineKey: string): BaselineIndexRecord | null {
+    const row = this.database.prepare(`SELECT baseline_key AS baselineKey,artifact_id AS artifactId,
+      catalog_id AS catalogId,state,structure_complete AS structureComplete,
+      enumeration_complete AS enumerationComplete,
+      expected_functions AS expectedFunctions,indexed_functions AS indexedFunctions,
+      checkpoint_ordinal AS checkpointOrdinal FROM baselines WHERE baseline_key=?`).get(baselineKey) as
+      Record<string, unknown> | undefined;
+    return row === undefined ? null : mapBaseline(row);
+  }
+
+  resumeBaseline(baselineKey: string): BaselineIndexRecord {
+    const result = this.database.prepare(`UPDATE baselines SET state='indexing',error_json=NULL,updated_at=?
+      WHERE baseline_key=?`).run(new Date().toISOString(), baselineKey);
+    if (Number(result.changes) !== 1) throw new Error(`Baseline is missing: ${baselineKey}`);
+    return this.baseline(baselineKey)!;
+  }
+
+  completeBaselineStructure(baselineKey: string): void {
+    const result = this.database.prepare(`UPDATE baselines SET structure_complete=1,updated_at=?
+      WHERE baseline_key=? AND state='indexing'`).run(new Date().toISOString(), baselineKey);
+    if (Number(result.changes) !== 1) throw new Error(`Baseline is not indexing: ${baselineKey}`);
+  }
+
+  upsertBaselineEntities(records: readonly BaselineEntityIndexRecord[]): void {
+    if (records.length === 0) return;
+    const baselineId = this.baselineIdForRecords(records);
+    const statement = this.database.prepare(`INSERT INTO baseline_entities(baseline_id,local_id,entity_key,kind,
+      raw_entity_id,parent_id,display_name,source_path,flags) VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(baseline_id,local_id) DO UPDATE SET entity_key=excluded.entity_key,kind=excluded.kind,
+      raw_entity_id=excluded.raw_entity_id,parent_id=excluded.parent_id,display_name=excluded.display_name,
+      source_path=excluded.source_path,flags=excluded.flags`);
+    this.transaction(() => { for (const record of records) {
+      if (!Number.isSafeInteger(record.localId) || record.localId <= 0) throw new Error("Baseline local ID must be positive");
+      statement.run(baselineId, record.localId, record.entityKey, record.kind, record.rawEntityId,
+        record.parentId, record.displayName, record.sourcePath, record.flags);
+    } });
+  }
+
+  baselineEntities(baselineKey: string): readonly BaselineEntityIndexRecord[] {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return [];
+    return (this.database.prepare(`SELECT ? AS baselineKey,local_id AS localId,entity_key AS entityKey,
+      kind,raw_entity_id AS rawEntityId,parent_id AS parentId,display_name AS displayName,source_path AS sourcePath,flags
+      FROM baseline_entities WHERE baseline_id=? ORDER BY local_id`).all(baselineKey, baselineId) as Record<string, unknown>[])
+      .map(mapBaselineEntity);
+  }
+
+  baselineEntity(baselineKey: string, entityKey: string): BaselineEntityIndexRecord | null {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return null;
+    const row = this.database.prepare(`SELECT ? AS baselineKey,local_id AS localId,entity_key AS entityKey,
+      kind,raw_entity_id AS rawEntityId,parent_id AS parentId,display_name AS displayName,source_path AS sourcePath,flags
+      FROM baseline_entities WHERE baseline_id=? AND entity_key=?`).get(baselineKey, baselineId, entityKey) as
+      Record<string, unknown> | undefined;
+    return row === undefined ? null : mapBaselineEntity(row);
+  }
+
+  baselineCounts(baselineKey: string): BaselineIndexCounts {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return { entities: 0, strings: 0, usageEdges: 0, usageSites: 0 };
+    const row = this.database.prepare(`SELECT
+      (SELECT count(*) FROM baseline_entities WHERE baseline_id=?) AS entities,
+      (SELECT count(*) FROM baseline_strings WHERE baseline_id=?) AS strings,
+      (SELECT count(*) FROM baseline_usages WHERE baseline_id=?) AS usageEdges,
+      (SELECT coalesce(sum(site_count),0) FROM baseline_usages WHERE baseline_id=?) AS usageSites`)
+      .get(baselineId, baselineId, baselineId, baselineId) as Record<string, unknown>;
+    return { entities: Number(row.entities), strings: Number(row.strings),
+      usageEdges: Number(row.usageEdges), usageSites: Number(row.usageSites) };
+  }
+
+  upsertBaselineStrings(records: readonly BaselineStringIndexRecord[]): void {
+    if (records.length === 0) return;
+    const baselineId = this.baselineIdForRecords(records);
+    const statement = this.database.prepare(`INSERT INTO baseline_strings(baseline_id,entity_id,display_text,decode_status)
+      VALUES(?,?,?,?) ON CONFLICT(baseline_id,entity_id) DO UPDATE SET
+      display_text=excluded.display_text,decode_status=excluded.decode_status`);
+    this.transaction(() => { for (const record of records) statement.run(baselineId, record.entityId,
+      record.displayText, record.decodeStatus); });
+  }
+
+  upsertBaselineUsages(records: readonly BaselineUsageIndexRecord[]): void {
+    if (records.length === 0) return;
+    const baselineId = this.baselineIdForRecords(records);
+    const statement = this.database.prepare(`INSERT INTO baseline_usages(baseline_id,source_id,target_id,target_text,
+      relation,certainty,site_count,site_pack) VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(baseline_id,source_id,target_id,target_text,relation,certainty) DO UPDATE SET
+      site_count=excluded.site_count,site_pack=excluded.site_pack`);
+    this.transaction(() => { for (const record of records) {
+      const packed = encodeUsageSites(record.sites);
+      statement.run(baselineId, record.sourceId, record.targetId, record.targetText,
+        record.relation, record.certainty, record.sites.length, packed);
+    } });
+  }
+
+  commitBaselineBatch(baselineKey: string, records: {
+    readonly entities: readonly BaselineEntityIndexRecord[];
+    readonly strings: readonly BaselineStringIndexRecord[];
+    readonly usages: readonly BaselineUsageIndexRecord[];
+  }, checkpointOrdinal: number, indexedFunctions: number): void {
+    if (!Number.isSafeInteger(checkpointOrdinal) || checkpointOrdinal < 0 ||
+        !Number.isSafeInteger(indexedFunctions) || indexedFunctions < 0) throw new Error("Invalid baseline checkpoint");
+    for (const values of [records.entities, records.strings, records.usages]) {
+      if (values.some((record) => record.baselineKey !== baselineKey)) {
+        throw new Error("Baseline batch record belongs to another baseline");
+      }
+    }
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) throw new Error(`Baseline is missing: ${baselineKey}`);
+    const entityStatement = this.database.prepare(`INSERT INTO baseline_entities(baseline_id,local_id,entity_key,kind,
+      raw_entity_id,parent_id,display_name,source_path,flags) VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(baseline_id,local_id) DO UPDATE SET entity_key=excluded.entity_key,kind=excluded.kind,
+      raw_entity_id=excluded.raw_entity_id,parent_id=excluded.parent_id,display_name=excluded.display_name,
+      source_path=excluded.source_path,flags=excluded.flags`);
+    const stringStatement = this.database.prepare(`INSERT INTO baseline_strings(baseline_id,entity_id,display_text,decode_status)
+      VALUES(?,?,?,?) ON CONFLICT(baseline_id,entity_id) DO UPDATE SET
+      display_text=excluded.display_text,decode_status=excluded.decode_status`);
+    const usageStatement = this.database.prepare(`INSERT INTO baseline_usages(baseline_id,source_id,target_id,target_text,
+      relation,certainty,site_count,site_pack) VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(baseline_id,source_id,target_id,target_text,relation,certainty) DO UPDATE SET
+      site_count=excluded.site_count,site_pack=excluded.site_pack`);
+    this.transaction(() => {
+      for (const record of records.entities) {
+        if (!Number.isSafeInteger(record.localId) || record.localId <= 0) throw new Error("Baseline local ID must be positive");
+        entityStatement.run(baselineId, record.localId, record.entityKey, record.kind, record.rawEntityId,
+          record.parentId, record.displayName, record.sourcePath, record.flags);
+      }
+      for (const record of records.strings) stringStatement.run(baselineId, record.entityId,
+        record.displayText, record.decodeStatus);
+      for (const record of records.usages) {
+        const packed = encodeUsageSites(record.sites);
+        usageStatement.run(baselineId, record.sourceId, record.targetId, record.targetText,
+          record.relation, record.certainty, record.sites.length, packed);
+      }
+      const result = this.database.prepare(`UPDATE baselines SET checkpoint_ordinal=?,indexed_functions=?,updated_at=?
+        WHERE baseline_key=? AND state='indexing'`).run(checkpointOrdinal, indexedFunctions,
+        new Date().toISOString(), baselineKey);
+      if (Number(result.changes) !== 1) throw new Error(`Baseline is not indexing: ${baselineKey}`);
+    });
+  }
+
+  advanceBaseline(baselineKey: string, checkpointOrdinal: number, indexedFunctions: number): void {
+    if (!Number.isSafeInteger(checkpointOrdinal) || checkpointOrdinal < 0 ||
+        !Number.isSafeInteger(indexedFunctions) || indexedFunctions < 0) throw new Error("Invalid baseline checkpoint");
+    const result = this.database.prepare(`UPDATE baselines SET checkpoint_ordinal=?,indexed_functions=?,updated_at=?
+      WHERE baseline_key=? AND state='indexing'`).run(checkpointOrdinal, indexedFunctions,
+      new Date().toISOString(), baselineKey);
+    if (Number(result.changes) !== 1) throw new Error(`Baseline is not indexing: ${baselineKey}`);
+  }
+
+  completeBaseline(baselineKey: string): void {
+    const result = this.database.prepare(`UPDATE baselines SET state='complete',enumeration_complete=1,
+      indexed_functions=expected_functions,checkpoint_ordinal=expected_functions,updated_at=?,error_json=NULL
+      WHERE baseline_key=? AND structure_complete=1 AND indexed_functions=expected_functions`)
+      .run(new Date().toISOString(), baselineKey);
+    if (Number(result.changes) !== 1) throw new Error(`Baseline is incomplete or missing: ${baselineKey}`);
+  }
+
+  failBaseline(baselineKey: string, error: Readonly<Record<string, unknown>>): void {
+    this.database.prepare(`UPDATE baselines SET state='failed',updated_at=?,error_json=? WHERE baseline_key=?`)
+      .run(new Date().toISOString(), JSON.stringify(error), baselineKey);
+  }
+
+  baselineSearch(baselineKey: string, text: string, kind?: string, limit = 100): readonly BaselineSearchResult[] {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return [];
+    const pattern = `%${escapeLike(text)}%`; const kindClause = kind === undefined ? "" : " AND e.kind=?";
+    const parameters: (string | number)[] = [baselineId, pattern, pattern];
+    if (kind !== undefined) parameters.push(kind);
+    parameters.push(boundedLimit(limit));
+    return (this.database.prepare(`SELECT e.local_id AS localId,e.entity_key AS entityKey,e.kind,
+      e.display_name AS displayName,coalesce(e.source_path,p.source_path,g.source_path) AS sourcePath,
+      s.display_text AS stringValue
+      FROM baseline_entities e LEFT JOIN baseline_strings s
+        ON s.baseline_id=e.baseline_id AND s.entity_id=e.local_id
+      LEFT JOIN baseline_entities p ON p.baseline_id=e.baseline_id AND p.local_id=e.parent_id
+      LEFT JOIN baseline_entities g ON g.baseline_id=e.baseline_id AND g.local_id=p.parent_id
+      WHERE e.baseline_id=? AND (coalesce(e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
+        coalesce(s.display_text,'') LIKE ? ESCAPE '\\' COLLATE NOCASE)${kindClause}
+      ORDER BY e.local_id LIMIT ?`).all(...parameters) as Record<string, unknown>[]).map(mapBaselineSearch);
+  }
+
+  baselineReferences(baselineKey: string, entityKey: string,
+                     direction: "incoming" | "outgoing" | "both" = "both", limit = 200): readonly BaselineReferenceResult[] {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return [];
+    const entity = this.database.prepare(`SELECT local_id AS localId FROM baseline_entities
+      WHERE baseline_id=? AND entity_key=?`).get(baselineId, entityKey) as { localId: number } | undefined;
+    if (entity === undefined) return [];
+    const predicate = direction === "incoming" ? "u.target_id=?" : direction === "outgoing" ? "u.source_id=?" :
+      "(u.source_id=? OR u.target_id=?)";
+    const ids = direction === "both" ? [entity.localId, entity.localId] : [entity.localId];
+    const rows = this.database.prepare(`SELECT u.source_id AS sourceId,se.entity_key AS sourceKey,
+      se.display_name AS sourceName,u.target_id AS targetId,te.entity_key AS targetKey,
+      te.display_name AS targetName,u.target_text AS targetText,u.relation,u.certainty,u.site_count AS siteCount,
+      u.site_pack AS sitePack FROM baseline_usages u
+      JOIN baseline_entities se ON se.baseline_id=u.baseline_id AND se.local_id=u.source_id
+      LEFT JOIN baseline_entities te ON te.baseline_id=u.baseline_id AND te.local_id=u.target_id
+      WHERE u.baseline_id=? AND ${predicate} ORDER BY u.source_id,u.target_id,u.relation LIMIT ?`)
+      .all(baselineId, ...ids, boundedLimit(limit)) as Record<string, unknown>[];
+    return rows.map(mapBaselineReference);
   }
 
   setProjectMeta(key: string, value: string): void {
@@ -1032,6 +1269,23 @@ export class IndexService {
       .run(documentKey);
   }
 
+  private baselineId(baselineKey: string): number | null {
+    const row = this.database.prepare("SELECT baseline_id AS baselineId FROM baselines WHERE baseline_key=?")
+      .get(baselineKey) as { baselineId: number } | undefined;
+    return row === undefined ? null : Number(row.baselineId);
+  }
+
+  private baselineIdForRecords(records: readonly { readonly baselineKey: string }[]): number {
+    const baselineKey = records[0]?.baselineKey;
+    if (baselineKey === undefined) throw new Error("Baseline record batch cannot be empty");
+    if (records.some((record) => record.baselineKey !== baselineKey)) {
+      throw new Error("Baseline record batch cannot mix baseline identities");
+    }
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) throw new Error(`Baseline is missing: ${baselineKey}`);
+    return baselineId;
+  }
+
   private transaction<T>(operation: () => T): T {
     this.database.exec("BEGIN IMMEDIATE");
     try {
@@ -1098,8 +1352,60 @@ function parseJsonRecord(value: unknown): Readonly<Record<string, unknown>> {
   return parsed as Readonly<Record<string, unknown>>;
 }
 
+function validateBaselineRecord(record: BaselineIndexRecord): void {
+  for (const [name, value] of [["expectedFunctions", record.expectedFunctions],
+    ["indexedFunctions", record.indexedFunctions], ["checkpointOrdinal", record.checkpointOrdinal]] as const) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${name} must be a non-negative integer`);
+  }
+  if (record.indexedFunctions > record.expectedFunctions || record.checkpointOrdinal > record.expectedFunctions) {
+    throw new Error("Baseline progress exceeds the expected function count");
+  }
+}
+
+function mapBaseline(row: Record<string, unknown>): BaselineIndexRecord {
+  return { baselineKey: String(row.baselineKey), artifactId: String(row.artifactId),
+    catalogId: String(row.catalogId), state: row.state as BaselineIndexRecord["state"],
+    structureComplete: Number(row.structureComplete) === 1,
+    enumerationComplete: Number(row.enumerationComplete) === 1,
+    expectedFunctions: Number(row.expectedFunctions), indexedFunctions: Number(row.indexedFunctions),
+    checkpointOrdinal: Number(row.checkpointOrdinal) };
+}
+
+function mapBaselineEntity(row: Record<string, unknown>): BaselineEntityIndexRecord {
+  return { baselineKey: String(row.baselineKey), localId: Number(row.localId), entityKey: String(row.entityKey),
+    kind: row.kind as BaselineEntityIndexRecord["kind"], rawEntityId: row.rawEntityId === null ? null : String(row.rawEntityId),
+    parentId: row.parentId === null ? null : Number(row.parentId),
+    displayName: row.displayName === null ? null : String(row.displayName),
+    sourcePath: row.sourcePath === null ? null : String(row.sourcePath), flags: Number(row.flags) };
+}
+
+function mapBaselineSearch(row: Record<string, unknown>): BaselineSearchResult {
+  return { localId: Number(row.localId), entityKey: String(row.entityKey),
+    kind: row.kind as BaselineSearchResult["kind"],
+    displayName: row.displayName === null ? null : String(row.displayName),
+    sourcePath: row.sourcePath === null ? null : String(row.sourcePath),
+    stringValue: row.stringValue === null ? null : String(row.stringValue) };
+}
+
+function mapBaselineReference(row: Record<string, unknown>): BaselineReferenceResult {
+  const pack = row.sitePack;
+  if (!(pack instanceof Uint8Array)) throw new Error("Stored baseline site pack is invalid");
+  const sites = decodeUsageSites(pack);
+  if (sites.length !== Number(row.siteCount)) throw new Error("Stored baseline site count differs from its pack");
+  return { sourceId: Number(row.sourceId), sourceKey: String(row.sourceKey),
+    sourceName: row.sourceName === null ? null : String(row.sourceName), targetId: Number(row.targetId),
+    targetKey: row.targetKey === null ? null : String(row.targetKey),
+    targetName: row.targetName === null ? null : String(row.targetName), targetText: String(row.targetText),
+    relation: row.relation as BaselineReferenceResult["relation"],
+    certainty: row.certainty as BaselineReferenceResult["certainty"], sites };
+}
+
 function configure(database: DatabaseSync): void {
   database.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000");
+}
+
+function configureReadOnly(database: DatabaseSync): void {
+  database.exec("PRAGMA foreign_keys=ON; PRAGMA query_only=ON; PRAGMA busy_timeout=5000");
 }
 
 function pragmaVersion(database: DatabaseSync): number {
@@ -1118,6 +1424,7 @@ function migrate(database: DatabaseSync, version: number): void {
     if (current === 5) { database.exec(SCHEMA_V6); current = 6; }
     if (current === 6) { database.exec(SCHEMA_V7); current = 7; }
     if (current === 7) { database.exec(SCHEMA_V8); current = 8; }
+    if (current === 8) { database.exec(SCHEMA_V9); current = 9; }
     if (current !== INDEX_SCHEMA_VERSION) throw new Error(`No index migration is defined from schema ${version}`);
     database.exec(`PRAGMA user_version=${INDEX_SCHEMA_VERSION}`);
     database.exec("COMMIT");

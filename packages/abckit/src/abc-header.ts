@@ -54,6 +54,7 @@ export async function readAbcHeader(path: string): Promise<AbcHeaderProbe> {
 export function classifyAbcCompatibility(header: AbcHeaderProbe,
                                          registeredProfiles: Readonly<Record<string, string>> =
                                            { "12.0.6.0": "openharmony-7.0-release-p0-abc12",
+                                             "13.0.1.0": "openharmony-7.0-release-p0-abc13",
                                              "24.0.0.0": "openharmony-7.0-release-p0" }): AbcCompatibility {
   const runtime = ABC_RUNTIME_INCOMPATIBLE_VERSIONS.some((item) => item === header.versionText)
     ? "explicitly_incompatible" as const

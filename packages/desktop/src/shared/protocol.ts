@@ -5,6 +5,7 @@ export const DESKTOP_CHANNELS = {
   importApplication: "desktop:import-application",
   chooseImport: "desktop:choose-import",
   chooseExportDirectory: "desktop:choose-export-directory",
+  deleteProject: "desktop:delete-project",
   importReady: "desktop:import-ready",
   takePendingImport: "desktop:take-pending-import",
 } as const;
@@ -15,11 +16,18 @@ export interface DesktopState {
   readonly platform: NodeJS.Platform;
 }
 
+export interface DesktopProjectDeletionResult {
+  readonly deleted: boolean;
+  readonly scope: "analysis" | "workspace";
+  readonly name: string;
+}
+
 export interface WorkbenchServiceOptions {
   readonly analysesRoot: string;
   readonly projectRoot?: string;
   readonly webRoot: string;
   readonly createProjectName?: string;
+  readonly createProjectInputPath?: string;
   readonly analysisRuntime?: AnalysisRuntimeOptions;
 }
 

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "kind": "arkreverse-legacy-migration-rehearsal",
+  "capturedAt": "2026-10-31T01:11:27.843Z",
+  "implementation": {
+    "previewCommand": "arkreverse migrate plan --project <project.arkr> --mode <standard|source> --json",
+    "executeRequiresExactPlanId": true,
+    "automaticDeletion": false,
+    "preCleanupJournal": true,
+    "metadataBackup": true,
+    "postCleanupDigestVerification": true,
+    "recovery": "rebuild-from-stored-input"
+  },
+  "samples": [
+    {
+      "label": "Wallet",
+      "projectRoot": "/Users/jixiaokui/Documents/projects/hap/arkReverse/Untitled.arkr",
+      "measuredProjectSizeDisplay": "6.2G",
+      "mode": "standard",
+      "allowed": false,
+      "reason": "Two selected pipelines are failed and do not contain complete final source and index stages",
+      "reclaimableBytesReportedButBlocked": 3146589153,
+      "executionPerformed": false,
+      "safetyVerdict": "refused-incomplete-project"
+    },
+    {
+      "label": "Browser",
+      "projectRoot": "/private/tmp/ArkReverse-Browser-20261029.arkr",
+      "measuredProjectSizeDisplay": "16G",
+      "standard": {
+        "allowed": true,
+        "reclaimableBytes": 0,
+        "preservedFiles": 33165,
+        "preservedBytes": 12447210067,
+        "preservedDigest": "sha256:97fb67a851055d6e3fe91a105c15a78c7d2f616aa372c6332927923613cbc93f"
+      },
+      "sourceOnly": {
+        "allowed": true,
+        "reclaimableBytes": 4131393727,
+        "removedCategories": [
+          "raw",
+          "module-bindings",
+          "recovery-context",
+          "application-cfg"
+        ],
+        "preservedFiles": 33165,
+        "preservedBytes": 12447210067,
+        "preservedDigest": "sha256:97fb67a851055d6e3fe91a105c15a78c7d2f616aa372c6332927923613cbc93f"
+      },
+      "executionPerformed": false,
+      "executionDeferredReason": "The completed Browser project is still the T70 legacy performance baseline; deleting its raw layers before the old/new comparison would invalidate the baseline",
+      "safetyVerdict": "eligible-preview-only"
+    }
+  ],
+  "testEvidence": {
+    "applicationMigrationTests": 1,
+    "cliTestsPassed": 11,
+    "cliTestsSkipped": 1,
+    "stalePlanRejectedBeforeDeletion": true,
+    "preservedDigestCheckedAfterExecutionOnFixture": true,
+    "sourceIndexAndStoredInputPreservedOnFixture": true
+  }
+}

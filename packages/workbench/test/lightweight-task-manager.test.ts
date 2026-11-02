@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { access, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { ProjectService } from "@arkreverse/application";
+import { LightweightWorkbenchTaskManager } from "../src/lightweight-task-manager.js";
+
+const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
+const fixture = resolve(workspace, "artifacts/fixtures/p1/basic-control-flow.abc");
+const worker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
+
+test("desktop default task uses the lightweight baseline and publishes the project result", async context => {
+  try { await Promise.all([access(fixture), access(worker)]); }
+  catch { context.skip("native fixture or raw worker is unavailable"); return; }
+  const temporary = await mkdtemp(join(tmpdir(), "arkreverse-lightweight-task-"));
+  const project = await ProjectService.create(join(temporary, "fixture.arkr"), { name: "fixture" });
+  let refreshes = 0;
+  const manager = new LightweightWorkbenchTaskManager(project, worker, async () => { refreshes += 1; });
+  try {
+    const started = await manager.import({ inputPath: fixture });
+    assert.equal(started.pipelineId, project.manifest.projectId); assert.equal(started.active, true);
+    const completed = await waitForCompletion(manager);
+    assert.equal(completed.state, "completed"); assert.equal(completed.overallProgress, 1);
+    assert.equal(completed.canResume, false); assert.ok(refreshes >= 2);
+    assert.deepEqual(await readdir(join(project.root, "analyses")).catch(() => []), []);
+  } finally { await manager.close(); await project.close(); await rm(temporary, { recursive: true, force: true }); }
+});
+
+async function waitForCompletion(manager: LightweightWorkbenchTaskManager) {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const task = (await manager.list()).tasks[0];
+    if (task?.state === "completed" && !task.active) return task;
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for lightweight workbench task");
+    await new Promise(resolveWait => setTimeout(resolveWait, 20));
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "@arkreverse/application",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -15,6 +15,11 @@
     "@arkreverse/abckit": "workspace:*",
     "@arkreverse/ingest": "workspace:*",
     "@arkreverse/index": "workspace:*",
+    "@arkreverse/protocol": "workspace:*",
+    "@arkreverse/printer": "workspace:*",
+    "@arkreverse/recover": "workspace:*",
+    "@arkreverse/sir": "workspace:*",
+    "@arkreverse/source": "workspace:*",
     "@arkreverse/storage": "workspace:*"
   }
 }

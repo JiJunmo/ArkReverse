@@ -229,6 +229,8 @@ export interface JavaScriptApplicationUnit {
 export interface JavaScriptApplicationOptions {
   /** Limit generated module-import bindings to the source modules represented by this output chunk. */
   readonly moduleNames?: readonly string[];
+  /** Exact user-owned names keyed by raw function identity. This never mutates recovery facts. */
+  readonly nameOverlays?: ReadonlyMap<string, string>;
 }
 
 export function printJavaScriptApplication(units: readonly JavaScriptApplicationUnit[],
@@ -258,7 +260,8 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
       if (summary === undefined) reasons.push(`Function ${fn.functionId} is absent from the recovery context.`);
       if (plan === undefined || summary === undefined || reasons.length > 0) return { fn, reasons };
       const emittedName = uniqueIdentifier(`__ark_impl_${summary.entityId}`, Number(summary.entityId), usedNames);
-      try { return { fn, built: buildFunction(fn, plan, emittedName, context, true), reasons: [] as string[] }; }
+      try { return { fn, built: buildFunction(fn, plan, emittedName, context, true, options.nameOverlays),
+        reasons: [] as string[] }; }
       catch (error) { return { fn, reasons: [error instanceof Error ? error.message : String(error)] }; }
     });
   });
@@ -313,7 +316,8 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
           ts.factory.createStringLiteral(attempt.fn.rawFunctionEntityKey)),
         ts.factory.createCallExpression(ts.factory.createIdentifier(CREATE_CLOSURE_INTRINSIC_HELPER), undefined, [
           ts.factory.createStringLiteral(attempt.fn.rawFunctionEntityKey), ts.factory.createNull(),
-          ts.factory.createStringLiteral(summary.name), ts.factory.createNumericLiteral(Math.max(0, summary.parameterCount - 3)),
+          ts.factory.createStringLiteral(options.nameOverlays?.get(summary.rawEntityKey) ?? summary.name),
+          ts.factory.createNumericLiteral(Math.max(0, summary.parameterCount - 3)),
         ]))));
     }
   }
@@ -328,7 +332,8 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
     fn.operations.map((operation) => [operation.operationId, operation.originSetIds] as const))));
   const functions: JavaScriptApplicationFunctionResult[] = attempts.map((item) => {
     if (item.built === undefined) return {
-      functionId: item.fn.functionId, rawFunctionEntityKey: item.fn.rawFunctionEntityKey, displayName: item.fn.name,
+      functionId: item.fn.functionId, rawFunctionEntityKey: item.fn.rawFunctionEntityKey,
+      displayName: displayNameFor(item.fn, options.nameOverlays),
       emittedName: null, status: "unsupported" as const, reasons: item.reasons, functionSpan: null,
       operationSpans: [], representedOperationIds: [],
     };
@@ -356,7 +361,8 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
     const uniqueOperationSpans = [...new Map(operationSpans.map((span) => [span.sourceEntityId, span])).values()]
       .sort((a, b) => a.start.offset - b.start.offset || compareText(a.spanId, b.spanId));
     return { functionId: item.fn.functionId, rawFunctionEntityKey: item.fn.rawFunctionEntityKey,
-      displayName: item.fn.name, emittedName: item.built.emittedName, status: "emitted" as const, reasons: [],
+      displayName: displayNameFor(item.fn, options.nameOverlays), emittedName: item.built.emittedName,
+      status: "emitted" as const, reasons: [],
       functionSpan, operationSpans: uniqueOperationSpans,
       representedOperationIds: item.built.representedOperationIds };
   });
@@ -1056,8 +1062,13 @@ function branchSide(edgeKind: SirFunction["edges"][number]["kind"], transferKind
 }
 
 function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: string,
-                       context: RecoveryContextV1 | undefined, applicationRuntime = false): BuiltFunction {
+                       context: RecoveryContextV1 | undefined, applicationRuntime = false,
+                       nameOverlays?: ReadonlyMap<string, string>): BuiltFunction {
   const f = ts.factory; const operationById = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
+  const recoverExpression = (operation: SirOperation,
+                             value: (valueId: string) => RecoveredExpressionV1): RecoveredExpressionV1 =>
+    applyRecoveredNameOverlay(recoverOperationExpressionV1(operation, value, context,
+      { moduleName: fn.moduleName }), nameOverlays);
   const definitions = resultDefinitions(fn);
   const asyncProtocol = analyzeAsyncProtocol(fn);
   if (asyncProtocol.reasons.length > 0) throw new Error(asyncProtocol.reasons.join(" "));
@@ -1165,9 +1176,9 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     const literalBuildersByOperationId = new Map<string, InlineLiteralBuilderPlan>();
     for (const root of literalRoots.values()) {
       const mutations = mutationsByRootId.get(root.operationId) ?? [];
-      const base = recoverOperationExpressionV1(root, () => {
+      const base = recoverExpression(root, () => {
         throw new Error(`Literal builder ${root.operationId} unexpectedly depends on an input value.`);
-      }, context, { moduleName: fn.moduleName });
+      });
       if (base.kind === "object-literal") {
         if (mutations.some((item) => item.kind === "Dyn.Stownbyindex")) return null;
         const baseKeys: string[] = [];
@@ -1537,12 +1548,11 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     if (binding !== undefined && !ignoreBinding) return { kind: "identifier", name: binding };
     if (resolving.has(valueId)) throw new Error(`Expression cycle reaches ${valueId}.`);
     const operation = definitions.get(valueId); if (operation === undefined) throw new Error(`Value ${valueId} has no definition.`);
-    resolving.add(valueId); try { return recoverOperationExpressionV1(operation, recoveredValue, context,
-      { moduleName: fn.moduleName }); }
+    resolving.add(valueId); try { return recoverExpression(operation, recoveredValue); }
     finally { resolving.delete(valueId); }
   };
   const expressionFor = (operation: SirOperation): ts.Expression => {
-    const recovered = recoverOperationExpressionV1(operation, recoveredValue, context, { moduleName: fn.moduleName });
+    const recovered = recoverExpression(operation, recoveredValue);
     const globalName = directGlobalIdentifierName(operation);
     return globalName === null ? recoveredExpressionToJavaScript(recovered, requiredIntrinsics, f) :
       f.createIdentifier(globalName);
@@ -1650,9 +1660,9 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       else {
         const buildInlineLiteral = (builder: InlineLiteralBuilderPlan,
                                     callPlan: DirectMethodCallPlan): RecoveredExpressionV1 => {
-          const base = recoverOperationExpressionV1(builder.rootOperation, () => {
+          const base = recoverExpression(builder.rootOperation, () => {
             throw new Error(`Literal builder ${builder.rootOperation.operationId} unexpectedly depends on an input value.`);
-          }, context, { moduleName: fn.moduleName });
+          });
           if (base.kind === "object-literal") {
             const properties = [...base.properties];
             for (const mutation of builder.mutationOperations) {
@@ -1705,11 +1715,10 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
             return recoveredValue(valueId);
           const lexicalGuard = callPlan.definedLexicalGuardsByValueId.get(valueId);
           if (lexicalGuard !== undefined) {
-            const unguarded = recoverOperationExpressionV1(definition,
-              (inputValueId) => inlineValue(inputValueId, callPlan), context, { moduleName: fn.moduleName });
-            return recoverOperationExpressionV1(lexicalGuard,
-              (inputValueId) => inputValueId === valueId ? unguarded : inlineValue(inputValueId, callPlan), context,
-              { moduleName: fn.moduleName });
+            const unguarded = recoverExpression(definition,
+              (inputValueId) => inlineValue(inputValueId, callPlan));
+            return recoverExpression(lexicalGuard,
+              (inputValueId) => inputValueId === valueId ? unguarded : inlineValue(inputValueId, callPlan));
           }
           const builder = callPlan.literalBuildersByOperationId.get(definition.operationId);
           if (builder !== undefined) return buildInlineLiteral(builder, callPlan);
@@ -1717,8 +1726,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
           if (nestedCall !== undefined) return recoverDirectCall(definition, nestedCall, callPlan);
           const globalName = directGlobalIdentifierName(definition);
           return globalName === null
-            ? recoverOperationExpressionV1(definition,
-              (inputValueId) => inlineValue(inputValueId, callPlan), context, { moduleName: fn.moduleName })
+            ? recoverExpression(definition, (inputValueId) => inlineValue(inputValueId, callPlan))
             : { kind: "identifier", name: globalName };
         };
         expression = recoveredExpressionToJavaScript(recoverDirectCall(operation, directCall), requiredIntrinsics, f);
@@ -1883,7 +1891,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     records.push({ statement: representative.statement, operationIds: elidedProtocolOperationIds });
   }
   const representedOperationIds = unique([...parameterOperationIds, ...records.flatMap((item) => item.operationIds)]);
-  return { functionId: fn.functionId, displayName: fn.name, emittedName,
+  return { functionId: fn.functionId, displayName: displayNameFor(fn, nameOverlays), emittedName,
     declaration: f.createFunctionDeclaration(asyncProtocol.isAsync ? [f.createModifier(ts.SyntaxKind.AsyncKeyword)] : undefined,
       undefined, emittedName, undefined, parameters, undefined,
       f.createBlock(statements, true)), statementRecords: records, parameterOperationIds, representedOperationIds,
@@ -2325,6 +2333,28 @@ function collectStatements(block: ts.Block): ts.Statement[] {
     }
   };
   block.statements.forEach(visit); return result;
+}
+function displayNameFor(fn: SirFunction, overlays?: ReadonlyMap<string, string>): string {
+  return fn.rawFunctionEntityKey === null ? fn.name : overlays?.get(fn.rawFunctionEntityKey) ?? fn.name;
+}
+function applyRecoveredNameOverlay(expression: RecoveredExpressionV1,
+                                   overlays?: ReadonlyMap<string, string>): RecoveredExpressionV1 {
+  if (overlays === undefined || overlays.size === 0) return expression;
+  if (expression.kind === "intrinsic-create-closure" || expression.kind === "intrinsic-create-method") {
+    const name = overlays.get(expression.rawFunctionEntityKey);
+    return name === undefined ? expression : { ...expression, name };
+  }
+  if (expression.kind === "intrinsic-create-class") {
+    const name = overlays.get(expression.rawConstructorEntityKey) ?? expression.name;
+    const methods = expression.methods.map((method) => {
+      const methodName = overlays.get(method.rawFunctionEntityKey);
+      return methodName === undefined ? method : { ...method, name: methodName };
+    });
+    if (name === expression.name && methods.every((method, index) => method === expression.methods[index]))
+      return expression;
+    return { ...expression, name, methods };
+  }
+  return expression;
 }
 function unique(values: readonly string[]): string[] { return [...new Set(values)]; }
 function uniqueIdentifier(displayName: string, index: number, used: Set<string>): string {

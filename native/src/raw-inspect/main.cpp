@@ -243,6 +243,13 @@ bool IsFloatArrayTag(panda::panda_file::LiteralTag tag)
 
 std::uint64_t ReadLiteralBits(panda::Span<const std::uint8_t> *span, std::uint32_t width)
 {
+    if (width == 0U || width % 8U != 0U || width > 64U) {
+        throw std::runtime_error("Unsupported literal bit width");
+    }
+    const auto byteWidth = static_cast<std::size_t>(width / 8U);
+    if (span->Size() < byteWidth) {
+        throw std::runtime_error("Literal value extends beyond the remaining ABC data");
+    }
     switch (width) {
         case 8U: return panda::panda_file::helpers::Read<sizeof(std::uint8_t)>(span);
         case 16U: return panda::panda_file::helpers::Read<sizeof(std::uint16_t)>(span);
@@ -280,16 +287,22 @@ std::uint32_t ScalarWidth(panda::panda_file::LiteralTag tag)
 
 Json ReadLiteralArray(const File &file, File::EntityId id)
 {
+    if (!id.IsValid() || id.GetOffset() >= file.GetHeader()->file_size) {
+        throw std::runtime_error("Literal array entity offset is outside the ABC file");
+    }
     auto span = file.GetSpanFromId(id);
-    const auto componentCount = panda::panda_file::helpers::Read<sizeof(std::uint32_t)>(&span);
+    const auto componentCount = static_cast<std::uint32_t>(ReadLiteralBits(&span, 32U));
     Json values = Json::array();
     bool complete = componentCount % 2U == 0U;
     for (std::size_t component = 0; complete && component < componentCount; component += 2U) {
-        const auto tag = static_cast<panda::panda_file::LiteralTag>(
-            panda::panda_file::helpers::Read<sizeof(std::uint8_t)>(&span));
+        const auto tag = static_cast<panda::panda_file::LiteralTag>(ReadLiteralBits(&span, 8U));
         if (IsArrayLiteralTag(tag)) {
-            const auto count = panda::panda_file::helpers::Read<sizeof(std::uint32_t)>(&span);
+            const auto count = static_cast<std::uint32_t>(ReadLiteralBits(&span, 32U));
             const auto width = ArrayElementWidth(tag);
+            const auto elementBytes = static_cast<std::size_t>(width / 8U);
+            if (elementBytes == 0U || count > span.Size() / elementBytes) {
+                throw std::runtime_error("Literal array payload extends beyond the remaining ABC data");
+            }
             for (std::size_t index = 0; index < count; ++index) {
                 const auto raw = ReadLiteralBits(&span, width);
                 values.push_back(LiteralValue(index, tag, raw, width, IsSignedArrayTag(tag), IsFloatArrayTag(tag)));
@@ -654,6 +667,119 @@ Json ReadMethod(const File &file, panda::panda_file::MethodDataAccessor &method,
     return value;
 }
 
+class CatalogDebugHandler {
+public:
+    CatalogDebugHandler(panda::panda_file::LineProgramState *state,
+                        std::optional<File::EntityId> sourceFileId)
+        : state_(state), sourceFileId_(sourceFileId)
+    {
+    }
+
+    panda::panda_file::LineProgramState *GetState() const { return state_; }
+    void ProcessBegin() const {}
+    void ProcessEnd() const {}
+    bool HandleAdvanceLine(std::int32_t difference) const { state_->AdvanceLine(difference); return true; }
+    bool HandleAdvancePc(std::uint32_t difference) const { state_->AdvancePc(difference); return true; }
+    bool HandleSetFile(std::uint32_t id) { sourceFileId_ = File::EntityId(id); state_->SetFile(id); return true; }
+    bool HandleSetSourceCode(std::uint32_t id) const { state_->SetSourceCode(id); return true; }
+    bool HandleSetPrologueEnd() const { return true; }
+    bool HandleSetEpilogueBegin() const { return true; }
+    bool HandleStartLocal(std::int32_t, std::uint32_t, std::uint32_t) const { return true; }
+    bool HandleStartLocalExtended(std::int32_t, std::uint32_t, std::uint32_t, std::uint32_t) const { return true; }
+    bool HandleEndLocal(std::int32_t) const { return true; }
+    bool HandleSetColumn(std::int32_t column) const { state_->SetColumn(column); return true; }
+    bool HandleSpecialOpcode(std::uint32_t pcOffset, std::int32_t lineOffset) const
+    {
+        state_->AdvancePc(pcOffset); state_->AdvanceLine(lineOffset); return true;
+    }
+    std::optional<File::EntityId> SourceFileId() const { return sourceFileId_; }
+
+private:
+    panda::panda_file::LineProgramState *state_;
+    std::optional<File::EntityId> sourceFileId_;
+};
+
+Json ReadCatalogDebug(const File &file, panda::panda_file::MethodDataAccessor &method,
+                      std::optional<File::EntityId> sourceFileId)
+{
+    const auto debugInfoId = method.GetDebugInfoId();
+    if (!debugInfoId.has_value()) return {{"sourceFile", nullptr}, {"lineStart", nullptr}};
+    panda::panda_file::DebugInfoDataAccessor debug(file, *debugInfoId);
+    auto constantPool = debug.GetConstantPool();
+    panda::panda_file::LineProgramState state(file, sourceFileId.value_or(File::EntityId(0)),
+                                               debug.GetLineStart(), constantPool);
+    CatalogDebugHandler handler(&state, sourceFileId);
+    panda::panda_file::LineNumberProgramProcessor<CatalogDebugHandler> processor(
+        debug.GetLineNumberProgram(), &handler);
+    processor.Process();
+    const auto finalSourceFileId = handler.SourceFileId();
+    return {{"sourceFile", finalSourceFileId.has_value()
+                ? Json(ReadMutf8(file.GetStringData(*finalSourceFileId))) : Json(nullptr)},
+            {"lineStart", debug.GetLineStart()}};
+}
+
+std::pair<std::size_t, bool> CountInstructions(const panda::panda_file::CodeDataAccessor &code)
+{
+    const auto *begin = code.GetInstructions();
+    const auto codeSize = static_cast<std::size_t>(code.GetCodeSize());
+    const auto *end = begin + codeSize;
+    std::size_t count = 0;
+    std::size_t pc = 0;
+    while (pc < codeSize) {
+        Instruction instruction(begin + pc, begin, end - 1U);
+        if (!instruction.IsPrimaryOpcodeValid()) return {count, false};
+        const auto size = instruction.GetSize();
+        if (!instruction.IsValid() || size == 0U || pc + size > codeSize) return {count, false};
+        pc += size;
+        ++count;
+    }
+    return {count, pc == codeSize};
+}
+
+Json ReadCatalogMethod(const File &file, panda::panda_file::MethodDataAccessor &method,
+                       std::optional<File::EntityId> sourceFileId)
+{
+    const auto debug = ReadCatalogDebug(file, method, sourceFileId);
+    const auto codeId = method.GetCodeId();
+    std::size_t instructionCount = 0;
+    std::string byteLength = "0";
+    bool instructionCountComplete = true;
+    if (codeId.has_value()) {
+        panda::panda_file::CodeDataAccessor code(file, *codeId);
+        byteLength = Decimal(code.GetCodeSize());
+        const auto count = CountInstructions(code);
+        instructionCount = count.first;
+        instructionCountComplete = count.second;
+    }
+    return {{"entityId", Decimal(method.GetMethodId().GetOffset())},
+            {"classEntityId", Decimal(method.GetClassId().GetOffset())},
+            {"name", ReadMutf8(method.GetName())},
+            {"external", method.IsExternal()}, {"hasBody", codeId.has_value()},
+            {"instructionCount", instructionCount}, {"instructionCountComplete", instructionCountComplete},
+            {"totalCodeBytes", byteLength},
+            {"debug", debug}};
+}
+
+Json ReadCatalogRecord(const File &file, File::EntityId classId)
+{
+    panda::panda_file::ClassDataAccessor klass(file, classId);
+    bool hasModuleRecord = false;
+    bool hasScopeNames = false;
+    klass.EnumerateFields([&](panda::panda_file::FieldDataAccessor &field) {
+        const auto name = ReadMutf8(file.GetStringData(field.GetNameId()));
+        hasModuleRecord = hasModuleRecord || name == "moduleRecordIdx";
+        hasScopeNames = hasScopeNames || name == "scopeNames";
+    });
+    Json methods = Json::array();
+    const auto sourceFileId = klass.GetSourceFileId();
+    klass.EnumerateMethods([&](panda::panda_file::MethodDataAccessor &method) {
+        methods.push_back(ReadCatalogMethod(file, method, sourceFileId));
+    });
+    return {{"entityId", Decimal(classId.GetOffset())}, {"name", ReadMutf8(klass.GetName())},
+            {"external", file.IsExternal(classId)}, {"module", hasModuleRecord && hasScopeNames},
+            {"methods", std::move(methods)}};
+}
+
 std::string TypeName(const panda::panda_file::Type &type)
 {
     std::ostringstream stream;
@@ -709,9 +835,11 @@ Json ReadField(const File &file, panda::panda_file::FieldDataAccessor &field)
     if (!fieldValue.is_null() && (name == "moduleRecordIdx" || name == "scopeNames")) {
         const auto id = File::EntityId(static_cast<std::uint32_t>(
             std::stoul(fieldValue["unsignedValue"].get<std::string>())));
-        const auto abc12ModuleRecord = name == "moduleRecordIdx" &&
-            file.GetHeader()->version == std::array<std::uint8_t, File::VERSION_SIZE> {12U, 0U, 6U, 0U};
-        fieldValue["reference"] = {{"kind", abc12ModuleRecord ? "module-record" : "literal-array"},
+        const auto &version = file.GetHeader()->version;
+        const auto specializedModuleRecord = name == "moduleRecordIdx" &&
+            (version == std::array<std::uint8_t, File::VERSION_SIZE> {12U, 0U, 6U, 0U} ||
+             version == std::array<std::uint8_t, File::VERSION_SIZE> {13U, 0U, 1U, 0U});
+        fieldValue["reference"] = {{"kind", specializedModuleRecord ? "module-record" : "literal-array"},
                                    {"entityId", id.IsValid() ? Json(Decimal(id.GetOffset())) : Json(nullptr)}};
     }
     return {{"entityId", Decimal(field.GetFieldId().GetOffset())},
@@ -756,6 +884,9 @@ Json ReadClass(const File &file, File::EntityId classId, Json &diagnostics)
 
 Json ReadRawString(const File &file, File::EntityId id)
 {
+    if (!id.IsValid() || id.GetOffset() >= file.GetHeader()->file_size) {
+        throw std::runtime_error("String entity offset is outside the ABC file");
+    }
     const auto data = file.GetStringData(id);
     const auto byteLength = panda::utf::Mutf8Size(data.data);
     return {
@@ -780,7 +911,7 @@ void CollectReferencedEntities(const Json &classes, std::set<std::uint32_t> &str
                 !field["value"]["reference"]["entityId"].is_null()) {
                 diagnostics.push_back({{"code", "MODULE_RECORD_CONTENT_DEFERRED"},
                     {"fileOffset", field["value"]["reference"]["entityId"]},
-                    {"message", "ABC 12 module record uses its specialized binary layout."}});
+                    {"message", "This ABC epoch stores the module record in its specialized binary layout."}});
             }
             if (!field["value"].is_null() && field["value"].contains("reference") &&
                 !field["value"]["reference"]["entityId"].is_null() &&
@@ -880,7 +1011,7 @@ void CollectFieldReferences(const Json &fields, std::set<std::uint32_t> &stringI
         if (value["reference"]["kind"] == "module-record") {
             diagnostics.push_back({{"code", "MODULE_RECORD_CONTENT_DEFERRED"},
                 {"fileOffset", value["reference"]["entityId"]},
-                {"message", "ABC 12 module record uses its specialized binary layout."}});
+                {"message", "This ABC epoch stores the module record in its specialized binary layout."}});
         } else if (value["reference"]["kind"] == "literal-array") {
             literalArrayIds.insert(static_cast<std::uint32_t>(
                 std::stoul(value["reference"]["entityId"].get<std::string>())));
@@ -1020,7 +1151,14 @@ Json AnalyzeSharded(const std::string &path, const std::filesystem::path &output
         }
     }
     Json strings = Json::array();
-    for (const auto id : stringIds) strings.push_back(ReadRawString(*file, File::EntityId(id)));
+    for (const auto id : stringIds) {
+        try {
+            strings.push_back(ReadRawString(*file, File::EntityId(id)));
+        } catch (const std::exception &error) {
+            diagnostics.push_back({{"code", "STRING_DECODE_FAILED"}, {"fileOffset", Decimal(id)},
+                                   {"message", error.what()}});
+        }
+    }
     WriteJsonFile(outputRoot / "strings.json", strings);
     WriteJsonFile(outputRoot / "literal-arrays.json", literalArrays);
     Json manifest = {{"schemaVersion", 1}, {"kind", "raw-shard-set-native"}, {"filePath", path},
@@ -1088,7 +1226,12 @@ Json Analyze(const std::string &path)
     }
     Json strings = Json::array();
     for (const auto id : stringIds) {
-        strings.push_back(ReadRawString(*file, File::EntityId(id)));
+        try {
+            strings.push_back(ReadRawString(*file, File::EntityId(id)));
+        } catch (const std::exception &error) {
+            diagnostics.push_back({{"code", "STRING_DECODE_FAILED"}, {"fileOffset", Decimal(id)},
+                                   {"message", error.what()}});
+        }
     }
     Json literalArrays = Json::array();
     for (auto &[id, value] : decodedLiteralArrays) {
@@ -1119,6 +1262,237 @@ Json Analyze(const std::string &path)
     };
 }
 
+std::uint32_t RequestEntityId(const Json &request, const char *name)
+{
+    if (!request.contains(name) || !request[name].is_string()) {
+        throw std::runtime_error(std::string(name) + " must be an unsigned decimal string");
+    }
+    const auto text = request[name].get<std::string>();
+    if (text.empty() || (text.size() > 1U && text.front() == '0') ||
+        !std::all_of(text.begin(), text.end(), [](unsigned char value) { return value >= '0' && value <= '9'; })) {
+        throw std::runtime_error(std::string(name) + " must be a canonical unsigned decimal string");
+    }
+    std::size_t consumed = 0;
+    const auto value = std::stoull(text, &consumed, 10);
+    if (consumed != text.size() || value > std::numeric_limits<std::uint32_t>::max()) {
+        throw std::runtime_error(std::string(name) + " is outside the ABC entity range");
+    }
+    return static_cast<std::uint32_t>(value);
+}
+
+std::size_t RequestPageNumber(const Json &request, const char *name, std::size_t fallback,
+                              std::size_t maximum)
+{
+    if (!request.contains(name)) return fallback;
+    if (!request[name].is_number_unsigned()) {
+        throw std::runtime_error(std::string(name) + " must be a non-negative integer");
+    }
+    const auto value = request[name].get<std::uint64_t>();
+    if (value > maximum) throw std::runtime_error(std::string(name) + " exceeds its maximum");
+    return static_cast<std::size_t>(value);
+}
+
+Json ReadFunctionRecord(const File &file, std::uint32_t entityId, std::optional<File::EntityId> sourceFileId)
+{
+    Json diagnostics = Json::array();
+    panda::panda_file::MethodDataAccessor methodAccessor(file, File::EntityId(entityId));
+    auto method = ReadMethod(file, methodAccessor, diagnostics, sourceFileId);
+    std::set<std::uint32_t> stringIds;
+    std::set<std::uint32_t> literalArrayIds;
+    CollectMethodReferences(method, stringIds, literalArrayIds);
+    Json strings = Json::array();
+    for (const auto id : stringIds) {
+        try {
+            strings.push_back(ReadRawString(file, File::EntityId(id)));
+        } catch (const std::exception &error) {
+            diagnostics.push_back({{"code", "STRING_DECODE_FAILED"}, {"fileOffset", Decimal(id)},
+                                   {"message", error.what()}});
+        }
+    }
+    Json literalReferences = Json::array();
+    for (const auto id : literalArrayIds) literalReferences.push_back(Decimal(id));
+    return {{"schemaVersion", 1}, {"kind", "raw-function-record"}, {"function", std::move(method)},
+            {"referencedStrings", std::move(strings)},
+            {"referencedLiteralArrayEntityIds", std::move(literalReferences)},
+            {"diagnostics", std::move(diagnostics)}};
+}
+
+Json CopyExcept(const Json &source, const char *excluded)
+{
+    Json result = Json::object();
+    for (auto item = source.begin(); item != source.end(); ++item) {
+        if (item.key() != excluded) result[item.key()] = item.value();
+    }
+    return result;
+}
+
+Json ReadFunctionPage(const Json &record, std::size_t instructionOffset,
+                      std::size_t instructionLimit, bool includeCodeBytes)
+{
+    Json response = {{"schemaVersion", 1}, {"kind", "raw-function-page"},
+                     {"referencedStrings", record["referencedStrings"]},
+                     {"referencedLiteralArrayEntityIds", record["referencedLiteralArrayEntityIds"]},
+                     {"diagnostics", record["diagnostics"]}};
+    const auto &fullMethod = record["function"];
+    auto method = CopyExcept(fullMethod, "code");
+    if (fullMethod["code"].is_null()) {
+        method["code"] = nullptr;
+    } else {
+        const auto &fullCode = fullMethod["code"];
+        auto code = CopyExcept(fullCode, "decode");
+        const auto &fullDecode = fullCode["decode"];
+        auto decode = CopyExcept(fullDecode, "instructions");
+        const auto &instructions = fullDecode["instructions"];
+        const auto total = instructions.size();
+        const auto start = std::min(instructionOffset, total);
+        const auto end = std::min(total, start + instructionLimit);
+        Json page = Json::array();
+        for (auto index = start; index < end; ++index) page.push_back(instructions[index]);
+        decode["instructions"] = std::move(page);
+        decode["page"] = {{"offset", start}, {"limit", instructionLimit}, {"returned", end - start},
+                          {"total", total}, {"hasMore", end < total}};
+        code["decode"] = std::move(decode);
+        if (!includeCodeBytes) code.erase("bytesBase64");
+        method["code"] = std::move(code);
+    }
+    response["function"] = std::move(method);
+    return response;
+}
+
+int ServeRandomAccess(const std::string &path)
+{
+    auto file = File::Open(path);
+    if (!file) throw std::runtime_error("Unable to open ABC file.");
+    const auto recordOffsets = file->GetClasses();
+    std::set<std::uint32_t> validRecordIds;
+    for (const auto classOffset : recordOffsets) validRecordIds.insert(classOffset);
+    std::cout << Json({{"schemaVersion", 1}, {"kind", "raw-random-access-ready"},
+                      {"protocolVersion", 2}, {"functionCount", nullptr}, {"enumeration", "lazy"},
+                      {"fileSize", Decimal(file->GetHeader()->file_size)}})
+                     .dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+    std::optional<std::uint32_t> cachedEntityId;
+    std::optional<std::uint32_t> cachedRecordEntityId;
+    std::optional<File::EntityId> cachedSourceFileId;
+    std::set<std::uint32_t> cachedMethodIds;
+    std::set<std::uint32_t> knownLiteralArrayIds;
+    std::map<std::uint32_t, Json> cachedLiteralArrays;
+    Json cachedRecord;
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        if (line.empty()) continue;
+        Json requestId = nullptr;
+        try {
+            const auto request = Json::parse(line);
+            if (!request.is_object()) throw std::runtime_error("request must be a JSON object");
+            if (request.contains("requestId")) requestId = request["requestId"];
+            const auto operation = request.value("operation", std::string {});
+            if (operation == "close") {
+                std::cout << Json({{"schemaVersion", 1}, {"kind", "raw-random-access-closed"},
+                                  {"requestId", requestId}}).dump() << '\n' << std::flush;
+                break;
+            }
+            if (operation == "read-literal-array") {
+                const auto entityId = RequestEntityId(request, "entityId");
+                if (knownLiteralArrayIds.find(entityId) == knownLiteralArrayIds.end()) {
+                    throw std::runtime_error("entityId is not a literal array referenced by an opened function");
+                }
+                auto cached = cachedLiteralArrays.find(entityId);
+                if (cached == cachedLiteralArrays.end()) {
+                    cached = cachedLiteralArrays.emplace(entityId,
+                        ReadLiteralArray(*file, File::EntityId(entityId))).first;
+                }
+                std::set<std::uint32_t> stringIds;
+                std::set<std::uint32_t> nestedLiteralArrayIds;
+                CollectLiteralReferences(cached->second, stringIds, nestedLiteralArrayIds);
+                knownLiteralArrayIds.insert(nestedLiteralArrayIds.begin(), nestedLiteralArrayIds.end());
+                Json strings = Json::array();
+                Json diagnostics = Json::array();
+                for (const auto stringId : stringIds) {
+                    try {
+                        strings.push_back(ReadRawString(*file, File::EntityId(stringId)));
+                    } catch (const std::exception &error) {
+                        diagnostics.push_back({{"code", "STRING_DECODE_FAILED"},
+                            {"fileOffset", Decimal(stringId)}, {"message", error.what()}});
+                    }
+                }
+                Json nested = Json::array();
+                for (const auto id : nestedLiteralArrayIds) nested.push_back(Decimal(id));
+                std::cout << Json({{"schemaVersion", 1}, {"kind", "raw-literal-array"},
+                                  {"requestId", requestId}, {"literalArray", cached->second},
+                                  {"referencedStrings", std::move(strings)},
+                                  {"referencedLiteralArrayEntityIds", std::move(nested)},
+                                  {"diagnostics", std::move(diagnostics)}})
+                                 .dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+                continue;
+            }
+            if (operation == "enumerate-records-page") {
+                const auto offset = RequestPageNumber(request, "recordOffset", 0U,
+                                                      std::numeric_limits<std::uint32_t>::max());
+                const auto limit = RequestPageNumber(request, "recordLimit", 20U, 100U);
+                if (limit == 0U) throw std::runtime_error("recordLimit must be greater than zero");
+                const auto start = std::min(offset, recordOffsets.size());
+                const auto end = std::min(recordOffsets.size(), start + limit);
+                Json records = Json::array();
+                for (auto index = start; index < end; ++index) {
+                    records.push_back(ReadCatalogRecord(*file, File::EntityId(recordOffsets[index])));
+                }
+                std::cout << Json({{"schemaVersion", 1}, {"kind", "raw-record-catalog-page"},
+                                  {"requestId", requestId}, {"offset", start}, {"limit", limit},
+                                  {"returned", end - start}, {"total", recordOffsets.size()},
+                                  {"hasMore", end < recordOffsets.size()}, {"records", std::move(records)}})
+                                 .dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+                continue;
+            }
+            if (operation != "read-function-page") {
+                throw std::runtime_error("unsupported random-access operation");
+            }
+            const auto entityId = RequestEntityId(request, "entityId");
+            const auto recordEntityId = RequestEntityId(request, "recordEntityId");
+            if (validRecordIds.find(recordEntityId) == validRecordIds.end()) {
+                throw std::runtime_error("recordEntityId is not a record in this ABC file");
+            }
+            const auto offset = RequestPageNumber(request, "instructionOffset", 0U,
+                                                  std::numeric_limits<std::uint32_t>::max());
+            const auto limit = RequestPageNumber(request, "instructionLimit", 200U, 1000U);
+            if (limit == 0U) throw std::runtime_error("instructionLimit must be greater than zero");
+            if (request.contains("includeCodeBytes") && !request["includeCodeBytes"].is_boolean()) {
+                throw std::runtime_error("includeCodeBytes must be boolean");
+            }
+            const auto includeBytes = request.value("includeCodeBytes", false);
+            if (!cachedRecordEntityId.has_value() || *cachedRecordEntityId != recordEntityId) {
+                panda::panda_file::ClassDataAccessor klass(*file, File::EntityId(recordEntityId));
+                cachedSourceFileId = klass.GetSourceFileId();
+                cachedMethodIds.clear();
+                klass.EnumerateMethods([&](panda::panda_file::MethodDataAccessor &method) {
+                    cachedMethodIds.insert(method.GetMethodId().GetOffset());
+                });
+                cachedRecordEntityId = recordEntityId;
+                cachedEntityId.reset();
+            }
+            if (cachedMethodIds.find(entityId) == cachedMethodIds.end()) {
+                throw std::runtime_error("entityId is not a function of recordEntityId");
+            }
+            if (!cachedEntityId.has_value() || *cachedEntityId != entityId) {
+                cachedRecord = ReadFunctionRecord(*file, entityId, cachedSourceFileId);
+                for (const auto &literalId : cachedRecord["referencedLiteralArrayEntityIds"]) {
+                    knownLiteralArrayIds.insert(static_cast<std::uint32_t>(
+                        std::stoul(literalId.get<std::string>())));
+                }
+                cachedEntityId = entityId;
+            }
+            auto response = ReadFunctionPage(cachedRecord, offset, limit, includeBytes);
+            response["requestId"] = requestId;
+            std::cout << response.dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+        } catch (const std::exception &error) {
+            std::cout << Json({{"schemaVersion", 1}, {"kind", "raw-random-access-error"},
+                              {"requestId", requestId}, {"code", "INVALID_RANDOM_ACCESS_REQUEST"},
+                              {"message", error.what()}})
+                             .dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char **argv)
@@ -1127,16 +1501,21 @@ int main(int argc, char **argv)
         std::cout << Json({{"schemaVersion", 1}, {"kind", "backend-capabilities"}, {"backend", "raw"},
                           {"protocolVersion", 1}, {"apiVersion", 0}, {"status", "ready"},
                           {"capabilities", Json::array({"raw.metadata", "raw.instructions", "raw.exceptions",
+                                                        "raw.randomAccess", "raw.instructionPaging",
+                                                        "raw.lazyEntityOpen", "raw.literalArrayRandomAccess",
                                                         "mapping.entity"})}})
                          .dump(-1, ' ', false, Json::error_handler_t::replace) << '\n';
         return 0;
     }
+    const bool serve = argc == 3 && std::strcmp(argv[1], "--serve") == 0;
     const bool sharded = argc == 4 && std::strcmp(argv[1], "--sharded") == 0;
-    if (argc != 2 && !sharded) {
-        std::cerr << "usage: arkr-raw-inspect <file.abc> | --sharded <file.abc> <output-dir> | --api-check\n";
+    if (argc != 2 && !sharded && !serve) {
+        std::cerr << "usage: arkr-raw-inspect <file.abc> | --serve <file.abc> | "
+                     "--sharded <file.abc> <output-dir> | --api-check\n";
         return 2;
     }
     try {
+        if (serve) return ServeRandomAccess(argv[2]);
         if (sharded) {
             std::cout << AnalyzeSharded(argv[2], argv[3]).dump(-1, ' ', false,
                 Json::error_handler_t::replace) << '\n';
@@ -1147,7 +1526,7 @@ int main(int argc, char **argv)
         std::cout << result.dump(-1, ' ', false, Json::error_handler_t::replace) << '\n';
         return failed ? 1 : 0;
     } catch (const std::exception &error) {
-        const auto *inputPath = sharded ? argv[2] : argv[1];
+        const auto *inputPath = sharded || serve ? argv[2] : argv[1];
         std::cout << Json({{"schemaVersion", 1}, {"kind", sharded ? "raw-shard-set-result" : "raw-analysis"},
                           {"filePath", inputPath},
                           {"diagnostics", Json::array({{{"code", "RAW_BACKEND_EXCEPTION"},

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "low-level-views-t63-validation",
+  "capturedAt": "2026-10-30",
+  "contract": {
+    "panda": "direct random-access instruction page",
+    "cfg": "transient complete function CFG with a bounded returned slice",
+    "callGraph": "bounded baseline-index projection already provided by ProjectQueryService",
+    "ordinaryPersistence": "none",
+    "debugPersistence": "requires persistDebug=true, executionMode=debug and an injected debug store",
+    "limits": {
+      "pandaInstructions": 500,
+      "cfgBlocks": 500,
+      "cfgEdges": 5000,
+      "diagnostics": 200
+    }
+  },
+  "samples": [
+    {
+      "application": "Huawei Browser",
+      "function": "wrapper",
+      "panda": { "durationMs": 59, "totalInstructions": 23, "returnedInstructions": 20,
+        "responseBytes": 21109 },
+      "cfg": { "durationMs": 42, "totalBlocks": 6, "returnedBlocks": 6,
+        "totalEdges": 7, "returnedEdges": 7, "truncated": false, "responseBytes": 7234 },
+      "persistedArtifacts": 0
+    },
+    {
+      "application": "Huawei Wallet",
+      "function": "MainAbility.onCreate",
+      "panda": { "durationMs": 42, "totalInstructions": 199, "returnedInstructions": 20,
+        "responseBytes": 20511 },
+      "cfg": { "durationMs": 41, "totalBlocks": 16, "returnedBlocks": 16,
+        "totalEdges": 23, "returnedEdges": 23, "truncated": false, "responseBytes": 30961 },
+      "persistedArtifacts": 0
+    }
+  ],
+  "regressions": {
+    "completeFunctionReadMatchesLegacyRaw": true,
+    "pandaPageIsBounded": true,
+    "cfgSliceIsBounded": true,
+    "ordinaryRequestCannotPersist": true,
+    "debugPersistenceRequiresExplicitModeAndSink": true,
+    "decompilerSessionStillReleasesTransientWorkset": true
+  },
+  "notes": [
+    "Timings are local single observations for functional validation, not T70 release claims.",
+    "Each observation includes starting and closing a native random-access worker; a later adapter may pool sessions without changing this contract."
+  ]
+}

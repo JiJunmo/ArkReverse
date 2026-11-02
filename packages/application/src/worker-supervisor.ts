@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFile, spawn, type ChildProcessByStdio } from "node:child_process";
 import type { Readable } from "node:stream";
 import { promisify } from "node:util";
-import { EventEmitter, once } from "node:events";
+import { EventEmitter } from "node:events";
 import { ArtifactStore } from "@arkreverse/storage";
 import { IndexService, type JobItemRecord, type JobRecord } from "@arkreverse/index";
 
@@ -181,7 +181,7 @@ export class WorkerSupervisor {
       if (terminal(job.state)) return job;
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error(`Timed out waiting for job ${jobId}`);
-      await Promise.race([once(this.events, "job"), delay(Math.min(remaining, 100))]);
+      await waitForEventOrDelay(this.events, "job", Math.min(remaining, 100));
     }
   }
 
@@ -376,3 +376,16 @@ function parseReportedWorkerError(stderr: string): { readonly code: string; read
   } catch { return null; }
 }
 function delay(milliseconds: number): Promise<void> { return new Promise((resolve) => setTimeout(resolve, milliseconds)); }
+
+function waitForEventOrDelay(emitter: EventEmitter, event: string, milliseconds: number): Promise<void> {
+  return new Promise((resolvePromise) => {
+    const finish = () => {
+      clearTimeout(timer);
+      emitter.off(event, onEvent);
+      resolvePromise();
+    };
+    const onEvent = () => finish();
+    const timer = setTimeout(finish, milliseconds);
+    emitter.once(event, onEvent);
+  });
+}

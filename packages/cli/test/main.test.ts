@@ -20,7 +20,7 @@ function abcHeader(version: readonly number[] = [24, 0, 0, 0], size = 64): Buffe
 test("reports the engineering baseline and protocol version", () => {
   assert.deepEqual(getVersionInfo(), {
     name: "ArkReverse",
-    version: "0.0.0",
+    version: "0.1.0",
     protocol: "1.0",
     status: "engineering-baseline",
   });
@@ -40,8 +40,9 @@ test("lists formal backend profiles as machine-readable data", () => {
   const result = JSON.parse(output) as { profiles: { id: string; abcVersions: string[];
     capabilityCounts: { verified: number } }[] };
   assert.deepEqual(result.profiles.map((profile) => profile.id),
-    ["openharmony-7.0-release-p0-abc12", "openharmony-7.0-release-p0"]);
-  assert.deepEqual(result.profiles.map((profile) => profile.abcVersions), [["12.0.6.0"], ["24.0.0.0"]]);
+    ["openharmony-7.0-release-p0-abc12", "openharmony-7.0-release-p0-abc13", "openharmony-7.0-release-p0"]);
+  assert.deepEqual(result.profiles.map((profile) => profile.abcVersions),
+    [["12.0.6.0"], ["13.0.1.0"], ["24.0.0.0"]]);
   assert.ok(result.profiles.every((profile) => profile.capabilityCounts.verified > 0));
 });
 
@@ -70,51 +71,53 @@ test("prints a machine-readable package inventory", async () => {
   }
 });
 
-test("imports an ABC into a durable project pipeline and reports its status", async () => {
+test("imports a HAP as a lightweight project and serves files, source, and disassembly on demand", async context => {
+  const fixture = resolve(workspace, "artifacts/fixtures/p1/basic-control-flow.hap");
+  const rawWorker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
+  if (!existsSync(fixture) || !existsSync(rawWorker)) { context.skip("native fixture or raw worker unavailable"); return; }
   const root = await mkdtemp(join(tmpdir(), "arkreverse-cli-project-"));
   try {
-    const input = join(root, "sample.abc");
     const project = join(root, "sample.arkr");
-    await writeFile(input, abcHeader());
     const entryPoint = fileURLToPath(new URL("../src/main.js", import.meta.url));
     const imported = JSON.parse(execFileSync(process.execPath,
-      [entryPoint, "import", input, "--project", project, "--storage-mode", "debug",
-        "--min-free-gib", "0", "--format", "json"], { encoding: "utf8" })) as {
-        state: string; pipelineId: string; abcArtifacts: unknown[];
-        stages: { name: string; state: string }[];
-        storage: { policy: { mode: string; minimumFreeBytes: number } };
+      [entryPoint, "import", fixture, "--project", project, "--worker", rawWorker, "--format", "json"],
+      { encoding: "utf8" })) as {
+        kind: string; directoryReadyBeforeIndex: boolean;
+        artifacts: { functions: number; baseline: { totalFunctions: number } }[];
       };
-    assert.equal(imported.state, "pending");
-    assert.equal(imported.abcArtifacts.length, 1);
-    assert.deepEqual(imported.stages.slice(0, 2).map((stage) => [stage.name, stage.state]),
-      [["inspect", "completed"], ["profile", "pending"]]);
-    assert.deepEqual(imported.storage.policy, { mode: "debug", minimumFreeBytes: 0 });
+    assert.equal(imported.kind, "lightweight-project-preparation");
+    assert.equal(imported.directoryReadyBeforeIndex, true);
+    assert.equal(imported.artifacts.length, 1);
+    assert.equal(imported.artifacts[0]?.baseline.totalFunctions, imported.artifacts[0]?.functions);
 
-    const status = JSON.parse(execFileSync(process.execPath,
-      [entryPoint, "status", "--project", project, "--format", "json"], { encoding: "utf8" })) as {
-        pipelines: { pipelineId: string }[];
+    const files = JSON.parse(execFileSync(process.execPath,
+      [entryPoint, "files", "--project", project, "--worker", rawWorker, "--json"],
+      { encoding: "utf8" })) as { items: { sourceUnitKey: string; logicalPath: string }[] };
+    assert.ok(files.items.length > 0);
+    const selected = files.items[0]!;
+    const source = JSON.parse(execFileSync(process.execPath,
+      [entryPoint, "source", selected.logicalPath, "--project", project, "--worker", rawWorker, "--json"],
+      { encoding: "utf8" })) as {
+        cacheStatus: string; result: { text: string; functions: { rawFunctionEntityKey: string | null }[] };
       };
-    assert.equal(status.pipelines[0]?.pipelineId, imported.pipelineId);
-
-    const storage = JSON.parse(execFileSync(process.execPath,
-      [entryPoint, "storage", "--project", project, "--format", "json"], { encoding: "utf8" })) as {
-        kind: string; measurement: { totalBytes: number; availableBytes: number };
+    assert.match(source.result.text, /function|class|return/);
+    assert.equal(source.cacheStatus, "generated");
+    const functionKey = source.result.functions.find(item => item.rawFunctionEntityKey !== null)?.rawFunctionEntityKey;
+    assert.ok(functionKey);
+    const disassembly = JSON.parse(execFileSync(process.execPath,
+      [entryPoint, "disasm", functionKey!, "--project", project, "--worker", rawWorker, "--limit", "5", "--json"],
+      { encoding: "utf8" })) as { kind: string; page: { returned: number; limit: number } };
+    assert.equal(disassembly.kind, "panda-instruction-page");
+    assert.equal(disassembly.page.limit, 5);
+    assert.ok(disassembly.page.returned <= 5);
+    const streamed = JSON.parse(execFileSync(process.execPath,
+      [entryPoint, "export", "--project", project, "--out", join(root, "streamed"), "--stream",
+        "--worker", rawWorker, "--concurrency", "2", "--json"], { encoding: "utf8" })) as {
+        kind: string; status: string; totalUnits: number; completedUnits: number;
       };
-    assert.equal(storage.kind, "project-storage-report");
-    assert.ok(storage.measurement.totalBytes > 0);
-    assert.ok(storage.measurement.availableBytes > 0);
-
-    const cleanup = JSON.parse(execFileSync(process.execPath,
-      [entryPoint, "clean", "--project", project, "--storage-mode", "standard", "--format", "json"],
-      { encoding: "utf8" })) as { kind: string; execute: boolean; allowed: boolean };
-    assert.equal(cleanup.kind, "project-storage-cleanup");
-    assert.equal(cleanup.execute, false);
-    assert.equal(cleanup.allowed, true);
-
-    const limited = spawnSync(process.execPath, [entryPoint, "import", input, "--project", join(root, "limited.arkr"),
-      "--max-project-gib", "0.001", "--min-free-gib", "0", "--format", "json"], { encoding: "utf8" });
-    assert.equal(limited.status, 4);
-    assert.match(limited.stderr, /PROJECT_DISK_SPACE/);
+    assert.equal(streamed.kind, "streaming-source-export-result");
+    assert.equal(streamed.status, "complete");
+    assert.equal(streamed.completedUnits, streamed.totalUnits);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -239,6 +242,73 @@ test("exports and verifies a project snapshot through the CLI", async () => {
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("previews and explicitly executes a verified legacy project migration through the CLI", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arkreverse-cli-migration-"));
+  const projectPath = join(root, "legacy.arkr");
+  const pipelineId = "44444444-4444-4444-4444-444444444444";
+  const abcOccurrenceId = "55555555-5555-5555-5555-555555555555";
+  try {
+    const service = await ProjectService.create(projectPath, { name: "CLI migration" });
+    const imported = await service.importBytes(Buffer.from("recoverable HAP input"), join(root, "legacy.hap"),
+      { mediaKind: "application/vnd.harmony.hap" });
+    const index = await service.openIndex(); index.close();
+    const abcRoot = join(projectPath, "analyses", pipelineId, "abc", abcOccurrenceId);
+    const put = async (path: string, value: string): Promise<void> => {
+      await mkdir(dirname(path), { recursive: true }); await writeFile(path, value);
+    };
+    await Promise.all([
+      put(join(abcRoot, "raw/manifest.json"), "raw\n"),
+      put(join(abcRoot, "graph/manifest.json"), "graph\n"),
+      put(join(abcRoot, "cfg/manifest.json"), "cfg\n"),
+      put(join(abcRoot, "sir/manifest.json"), "sir\n"),
+      put(join(abcRoot, ".attempts/partial.json"), "partial\n"),
+      put(join(abcRoot, "source-units.json"), "{}\n"),
+      put(join(abcRoot, "source-project/manifest.json"), "{}\n"),
+      put(join(abcRoot, "source-project/source/Main.js"), "export function main() {}\n"),
+    ]);
+    const now = new Date().toISOString();
+    await put(join(projectPath, "analyses", pipelineId, "pipeline.json"), JSON.stringify({ schemaVersion: 1,
+      kind: "project-analysis-pipeline", pipelineId, projectId: service.manifest.projectId, state: "completed",
+      root: { occurrenceId: imported.occurrence.occurrenceId, artifactId: imported.artifact.artifactId,
+        byteSize: imported.artifact.byteSize, sourcePath: join(root, "legacy.hap"), sourceName: "legacy.hap",
+        inputKind: "hap", mediaKind: "application/vnd.harmony.hap" }, packageKind: "hap",
+      abcArtifacts: [{ occurrenceId: abcOccurrenceId, occurrencePath: "entry/modules.abc",
+        artifactId: imported.artifact.artifactId, byteSize: imported.artifact.byteSize }],
+      stages: PROJECT_ANALYSIS_STAGES.map(name => ({ name, state: "completed", completedAt: now })),
+      createdAt: now, updatedAt: now }));
+    await service.close();
+
+    const entryPoint = fileURLToPath(new URL("../src/main.js", import.meta.url));
+    const preview = JSON.parse(execFileSync(process.execPath,
+      [entryPoint, "migrate", "plan", "--project", projectPath, "--json"],
+      { encoding: "utf8" })) as { allowed: boolean; planId: string; reclaimableBytes: number;
+        preservedDigest: string };
+    assert.equal(preview.allowed, true); assert.ok(preview.reclaimableBytes > 0);
+    const stale = spawnSync(process.execPath,
+      [entryPoint, "migrate", "execute", "--project", projectPath, "--plan", "sha256:stale", "--json"],
+      { encoding: "utf8" });
+    assert.equal(stale.status, 3); assert.match(stale.stderr, /MIGRATION_PLAN_STALE/);
+    assert.equal(existsSync(join(abcRoot, "sir/manifest.json")), true);
+
+    const executed = JSON.parse(execFileSync(process.execPath,
+      [entryPoint, "migrate", "execute", "--project", projectPath, "--plan", preview.planId, "--json"],
+      { encoding: "utf8" })) as { verified: boolean; preservedDigestAfter: string; reportPath: string;
+        metadataBackupPath: string };
+    assert.equal(executed.verified, true);
+    assert.equal(executed.preservedDigestAfter, preview.preservedDigest);
+    assert.equal(existsSync(executed.reportPath), true);
+    assert.equal(existsSync(executed.metadataBackupPath), true);
+    assert.equal(existsSync(join(abcRoot, "raw/manifest.json")), true);
+    assert.equal(existsSync(join(abcRoot, "source-project/source/Main.js")), true);
+    assert.equal(existsSync(join(abcRoot, "graph")), false);
+    assert.equal(existsSync(join(abcRoot, "cfg")), false);
+    assert.equal(existsSync(join(abcRoot, "sir")), false);
+    assert.equal(existsSync(join(abcRoot, ".attempts")), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("passes a discovered package ABC to the configured worker", async () => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-cli-abc-"));
   try {
@@ -324,12 +394,12 @@ process.stdout.write(JSON.stringify({
 test("returns an expected unsupported-input exit code before launching a worker for an unknown ABC profile", async () => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-cli-profile-"));
   try {
-    const abc = join(root, "unregistered.abc"); await writeFile(abc, abcHeader([13, 0, 1, 0]));
+    const abc = join(root, "unregistered.abc"); await writeFile(abc, abcHeader([9, 0, 0, 0]));
     const entryPoint = fileURLToPath(new URL("../src/main.js", import.meta.url));
     const result = spawnSync(process.execPath, [entryPoint, "abc", "raw", abc], { encoding: "utf8",
       env: { ...process.env, ARKREVERSE_RAW_INSPECTOR: "/path/that/must/not/run" } });
     assert.equal(result.status, 4);
-    assert.match(result.stderr, /PROFILE_UNAVAILABLE: ABC 13\.0\.1\.0/);
+    assert.match(result.stderr, /PROFILE_UNAVAILABLE: ABC 9\.0\.0\.0/);
     assert.doesNotMatch(result.stderr, /worker failed|ENOENT/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

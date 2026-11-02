@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "kind": "streaming-worker-recycle-probe",
+  "capturedAt": "2026-11-02T01:13:00+08:00",
+  "application": "Huawei Browser",
+  "projectRoot": "/private/tmp/ArkReverse-T70-Browser-RecycleProbe-20261102.arkr",
+  "destination": "/private/tmp/ArkReverse-T70-Browser-RecycleProbe-Export-20261102",
+  "configuration": {
+    "concurrency": 4,
+    "workerRecycleUnitsPerWorker": 64,
+    "stopAfterCompletedUnits": 1200,
+    "projectCodeCacheInitiallyEmpty": true
+  },
+  "result": {
+    "completedUnits": 1201,
+    "durationMs": 337549,
+    "peakCoreRssBytes": 2301788160,
+    "checkpointBytes": 1016429,
+    "sourceUnitsComparedWithFullBaseline": 1201,
+    "sourceUnitsWithIdenticalSha256": 1201,
+    "sourceDifferenceCount": 0
+  },
+  "comparison": {
+    "browserFullRunRecycleUnitsPerWorker": 256,
+    "browserFullRunPeakCoreRssBytes": 5194973184,
+    "probePeakRssReductionPercent": 55.69201505287938
+  },
+  "notes": [
+    "The probe aborts deliberately after the target count and forces a resumable checkpoint.",
+    "It covers more than four recycle intervals across four workers and verifies every generated source hash against the completed Browser export.",
+    "The /usr/bin/time command exited with status 1 only because sandboxed sysctl kern.clockrate was denied after the Node probe had completed; the JSON result and checkpoint were written successfully."
+  ]
+}

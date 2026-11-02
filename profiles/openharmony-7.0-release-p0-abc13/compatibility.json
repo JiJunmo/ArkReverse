@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "profile-compatibility",
+  "profileId": "openharmony-7.0-release-p0-abc13",
+  "runtimePolicy": {
+    "minimum": "0.0.0.2",
+    "maximum": "24.0.0.0",
+    "excluded": ["11.0.0.0", "11.0.1.0"],
+    "evidence": "reports/p2/browser-abc13-real-sample-review.md"
+  },
+  "analysisPolicy": {
+    "selection": "exact-epoch-only",
+    "abcVersions": ["13.0.1.0"],
+    "apiLevels": [{ "minimum": 18, "maximum": 23, "abcVersion": "13.0.1.0" }],
+    "target": "dynamic",
+    "sharedIsaSource": {
+      "withProfileId": "openharmony-7.0-release-p0",
+      "reason": "The locked official source maps API 18-23 to ABC 13.0.1.0 and uses the same dynamic opcode catalog; format compatibility is independently checked against Huawei Browser ABC13 artifacts."
+    }
+  },
+  "testedArtifacts": [
+    {
+      "name": "Huawei Browser widgets.abc",
+      "abcVersion": "13.0.1.0",
+      "sha256": "d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+      "scope": ["header", "raw-metadata", "raw-instructions", "raw-exceptions", "graph"],
+      "evidence": "reports/p2/browser-abc13-real-sample-review.md"
+    }
+  ],
+  "limitations": [
+    "The specialized module-record payload is identified but its contents are not decoded by the Raw backend.",
+    "The current AbcKit build emits partial graphs for a subset of ABC13 functions; graph and JavaScript capabilities remain experimental.",
+    "The full Huawei Browser source pipeline must complete before production source coverage can be promoted."
+  ]
+}

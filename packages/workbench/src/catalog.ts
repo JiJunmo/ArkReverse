@@ -8,6 +8,7 @@ import { applySourceFileNameOverlays, applySourceTreeNameOverlays, buildSourcePr
 import type { RecoveryContextInput, SourceDebugInput } from "./source-project.js";
 import type { FunctionPage, FunctionSummary, FunctionView, ProjectSummary, SourceFileSummary, SourceFunctionSummary,
   SourceProjectTree, UnitSummary, WorkbenchFunctionLocation, WorkbenchView } from "./model.js";
+import type { HeadlessWorkbenchCatalog } from "./headless-catalog.js";
 
 interface ApplicationReport {
   readonly status?: string;
@@ -146,19 +147,27 @@ interface SourceProjectLayout {
   readonly indexPath: string | null;
 }
 
-export interface CatalogOptions { readonly analysesRoot: string }
+export interface CatalogOptions {
+  readonly analysesRoot: string;
+  readonly headless?: HeadlessWorkbenchCatalog;
+}
 
 export class AnalysisCatalog {
   readonly #root: string;
+  readonly #headless: HeadlessWorkbenchCatalog | null;
   #projects = new Map<string, ProjectRecord>();
   #sourceCache = new Map<string, string>();
   #sourceTreeCache = new Map<string, Promise<SourceProjectTree>>();
   #manifestIndexCache = new Map<string, Promise<ReadonlyMap<string, ManifestEntry>>>();
   #recoveryContextCache = new Map<string, Promise<RecoveryContextInput>>();
 
-  constructor(options: CatalogOptions) { this.#root = resolve(options.analysesRoot); }
+  constructor(options: CatalogOptions) {
+    this.#root = resolve(options.analysesRoot);
+    this.#headless = options.headless ?? null;
+  }
 
   async refresh(): Promise<void> {
+    await this.#headless?.refresh();
     const projects = new Map<string, ProjectRecord>();
     for (const entry of await safeReadDirectory(this.#root)) {
       if (!entry.isDirectory()) continue;
@@ -174,15 +183,19 @@ export class AnalysisCatalog {
   }
 
   listProjects(): readonly ProjectSummary[] {
-    return [...this.#projects.values()].map((item) => item.summary)
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const projects = new Map([...this.#projects.values()].map(item => [item.summary.id, item.summary]));
+    for (const project of this.#headless?.listProjects() ?? []) projects.set(project.id, project);
+    return [...projects.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   getProject(projectId: string): ProjectSummary {
+    if (this.#headless?.hasProject(projectId) === true) return this.#headless.getProject(projectId);
     return this.#project(projectId).summary;
   }
 
   listFunctions(projectId: string, unitId: string, query: string, offset: number, limit: number): FunctionPage {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.listFunctions(projectId, unitId, query, offset, limit);
     const unit = this.#unit(projectId, unitId);
     const normalized = query.trim().toLocaleLowerCase();
     const matches = normalized.length === 0 ? unit.functions : unit.functions.filter(({ summary }) =>
@@ -193,6 +206,8 @@ export class AnalysisCatalog {
 
   async locateFunction(functionKey: string, projectId?: string,
                        overlayNames: ReadonlyMap<string, string> = new Map()): Promise<WorkbenchFunctionLocation> {
+    if (projectId !== undefined && this.#headless?.hasProject(projectId) === true)
+      return this.#headless.locateFunction(functionKey, projectId, overlayNames);
     const projects = projectId === undefined ? [...this.#projects.values()] : [this.#project(projectId)];
     for (const project of projects) for (const [unitId, unit] of project.units) {
       const sourceProject = unit.sourceProject;
@@ -212,11 +227,19 @@ export class AnalysisCatalog {
         }
       }
     }
+    if (projectId === undefined && this.#headless !== null) {
+      try { return await this.#headless.locateFunction(functionKey, undefined, overlayNames); }
+      catch (error) {
+        if (!(error instanceof CatalogError) || error.code !== "FUNCTION_NOT_FOUND") throw error;
+      }
+    }
     throw new CatalogError(404, "FUNCTION_NOT_FOUND", "索引中的函数没有可打开的源码位置");
   }
 
   async getFunctionView(projectId: string, unitId: string, functionId: string,
                         view: WorkbenchView, overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getFunctionView(projectId, unitId, functionId, view, overlayNames);
     const project = this.#project(projectId);
     const unit = this.#unit(projectId, unitId);
     const fn = unit.functionsById.get(functionId);
@@ -260,6 +283,8 @@ export class AnalysisCatalog {
 
   async getSourceTree(projectId: string, unitId: string,
                       overlayNames: ReadonlyMap<string, string> = new Map()): Promise<SourceProjectTree> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getSourceTree(projectId, unitId, overlayNames);
     const project = this.#project(projectId);
     const unit = this.#unit(projectId, unitId);
     const cacheKey = `${projectId}\u0000${unitId}`;
@@ -275,6 +300,8 @@ export class AnalysisCatalog {
   async getSourceFileView(projectId: string, unitId: string, fileId: string,
                           view: "source" | "runtime" = "source",
                           overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getSourceFileView(projectId, unitId, fileId, view, overlayNames);
     const unit = this.#unit(projectId, unitId);
     if (unit.sourceProject !== null) {
       const descriptor = unit.sourceProject.files.get(fileId);
@@ -303,6 +330,8 @@ export class AnalysisCatalog {
 
   async getSourceFile(projectId: string, unitId: string, fileId: string,
                       overlayNames: ReadonlyMap<string, string> = new Map()): Promise<SourceFileSummary> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getSourceFile(projectId, unitId, fileId, overlayNames);
     const unit = this.#unit(projectId, unitId);
     if (unit.sourceProject === null) {
       const tree = await this.getSourceTree(projectId, unitId);
@@ -321,6 +350,8 @@ export class AnalysisCatalog {
 
   async getSourceOrigins(projectId: string, unitId: string, fileId: string,
                          offset: number): Promise<readonly SourceOriginLocation[]> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getSourceOrigins(projectId, unitId, fileId, offset);
     const unit = this.#unit(projectId, unitId); const sourceProject = unit.sourceProject;
     if (sourceProject === null) throw new CatalogError(404, "SOURCE_MAPPING_NOT_FOUND", "该分析单元没有生产来源映射");
     const descriptor = sourceProject.files.get(fileId);
@@ -332,6 +363,8 @@ export class AnalysisCatalog {
 
   async getGeneratedRanges(projectId: string, unitId: string, functionKey: string,
                            pc: string): Promise<readonly SourceOriginLocation[]> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getGeneratedRanges(projectId, unitId, functionKey, pc);
     const unit = this.#unit(projectId, unitId); const sourceProject = unit.sourceProject;
     if (sourceProject === null) throw new CatalogError(404, "SOURCE_MAPPING_NOT_FOUND", "该分析单元没有生产来源映射");
     const descriptor = [...sourceProject.files.values()].find((item) => item.functionKeys?.includes(functionKey));
@@ -344,6 +377,8 @@ export class AnalysisCatalog {
 
   async getFunctionDiagnostics(projectId: string, unitId: string,
                                functionKey: string): Promise<readonly ProductionDiagnostic[]> {
+    if (this.#headless?.hasProject(projectId) === true)
+      return this.#headless.getFunctionDiagnostics(projectId, unitId, functionKey);
     const unit = this.#unit(projectId, unitId); const sourceProject = unit.sourceProject;
     if (sourceProject === null) return [];
     const descriptor = [...sourceProject.files.values()].find((item) => item.functionKeys?.includes(functionKey));

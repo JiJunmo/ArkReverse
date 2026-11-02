@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "kind": "backend-profile",
+  "id": "openharmony-7.0-release-p0-abc13",
+  "buildId": "sha256:532a7a0c5e1c518a8f08b947dc6a6b3d9d7dc81275d379b9f226384bec20f481",
+  "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
+  "upstream": {
+    "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
+    "runtimeCoreCommit": "3e147bb76e0b622cc2e4399ef954b030c0639691",
+    "frontendCommit": "c754cf6300873cdd8cdb71c7340a98abfd885389",
+    "abckitApiVersion": "ABCKIT_VERSION_RELEASE_1_0_0",
+    "patchsetSha256": "e6b8c0ed4a6bce6bf2e0a095c862b946ecf6adc51a4b83ba63d751230296310f"
+  },
+  "targets": ["dynamic-js", "dynamic-arkts"],
+  "versionPolicy": {
+    "runtimeRange": { "minimum": "0.0.0.2", "maximum": "24.0.0.0", "excluded": ["11.0.0.0", "11.0.1.0"] },
+    "analysisEpochs": [
+      {
+        "abcVersion": "13.0.1.0",
+        "apiMinimum": 18,
+        "apiMaximum": 23,
+        "formatTableSha256": "6238ec17b5c316fe5effce310d4d91b282464e3680314dce2e442d5f8f27a8dd",
+        "semanticTableSha256": "6238ec17b5c316fe5effce310d4d91b282464e3680314dce2e442d5f8f27a8dd"
+      }
+    ]
+  },
+  "formatRules": [
+    { "probeId": "panda-magic-v1", "offset": 0, "encoding": "bytes", "expectedHex": "50414e4441000000" },
+    { "probeId": "panda-version-v1", "offset": 12, "encoding": "u8x4", "accepted": ["13.0.1.0"] }
+  ],
+  "components": {
+    "semantics": { "path": "dynamic-bytecode-semantics.json", "sha256": "6238ec17b5c316fe5effce310d4d91b282464e3680314dce2e442d5f8f27a8dd" },
+    "capabilities": { "path": "capabilities.json", "sha256": "0301373c4524d597bcd0e70574640f4f96957ecb767643aa2b677f4f4ef8041d" },
+    "compatibility": { "path": "compatibility.json", "sha256": "36d7e1793376223e3ed18f9b3fb0b3c7e72a894e1c169094ed31645ce4bdebfa" },
+    "recoveryRules": {
+      "paths": [
+        "packages/sir/src/lower.ts",
+        "packages/printer/src/javascript-adapter.ts",
+        "packages/printer/src/javascript-expression.ts",
+        "packages/recover/src/context.ts",
+        "packages/recover/src/expression.ts"
+      ],
+      "sha256": "bb1141319fba8a2f9be6ef5a196f4e887c4187112e763218c31cf8ff80efb45b"
+    }
+  },
+  "backendRequirements": [
+    { "backend": "raw", "protocolVersion": 1, "requiredCapabilities": ["raw.metadata", "raw.instructions", "raw.exceptions"] },
+    { "backend": "graph", "protocolVersion": 1, "apiVersion": 0, "requiredCapabilities": ["graph.ssa", "mapping.instruction"] }
+  ],
+  "testedConfigurations": [
+    {
+      "sdk": null,
+      "compilerVersion": null,
+      "compilerSha256": null,
+      "abcVersion": "13.0.1.0",
+      "target": "dynamic-arkts",
+      "compilerOptions": null,
+      "arkuiTransformRevision": null,
+      "runtime": "OpenHarmony runtime compatibility evidence",
+      "sampleSetSha256": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+      "evidence": "reports/p2/browser-abc13-real-sample-review.md"
+    }
+  ],
+  "toolchainRefs": ["toolchains/manifest.lock.xml", "toolchains/dependencies.lock.json"]
+}

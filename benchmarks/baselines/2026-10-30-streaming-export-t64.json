@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "kind": "streaming-source-export-t64-validation",
+  "capturedAt": "2026-10-30",
+  "contract": {
+    "planning": "module-import and class-inheritance dependency batches with strongly connected components",
+    "concurrency": { "default": 4, "minimum": 1, "maximum": 16 },
+    "commit": "atomic source file plus Brotli metadata, followed by a durable per-unit checkpoint",
+    "resume": "source and metadata size/hash plus decompiled source identity are verified before skip",
+    "output": ["final JavaScript", "compressed source metadata", "manifest", "quality report", "checkpoint"],
+    "excluded": ["Raw", "CFG", "SIR", "SourceAst"]
+  },
+  "representativeSourceUnits": [
+    {
+      "application": "Huawei Browser",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "firstExportMs": 314,
+      "resumeMs": 28,
+      "functions": 16,
+      "emittedFunctions": 14,
+      "failedFunctions": 0,
+      "outputBytes": 22598,
+      "intermediateFiles": 0
+    },
+    {
+      "application": "Huawei Wallet",
+      "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+      "firstExportMs": 1924,
+      "resumeMs": 28,
+      "functions": 23,
+      "emittedFunctions": 21,
+      "failedFunctions": 0,
+      "outputBytes": 156773,
+      "intermediateFiles": 0
+    }
+  ],
+  "regressions": {
+    "dependencyOrderAndCycles": true,
+    "boundedConcurrency": true,
+    "atomicFilesLeaveNoPartialNames": true,
+    "cancelledRunCanResume": true,
+    "tamperedCompletedUnitIsRegenerated": true,
+    "functionDenominatorIsPreserved": true
+  },
+  "remainingReleaseEvidence": [
+    "Complete Wallet and Browser export using all SourceUnits",
+    "Kill the process after a non-trivial checkpoint and resume it",
+    "Record peak core and native-worker RSS",
+    "Compare full output quality distribution with the legacy pipeline"
+  ],
+  "notes": [
+    "Representative-unit timings validate the contract only; T70 owns full release performance claims.",
+    "A complete Browser export was intentionally not created during interface stabilization to avoid another large disposable copy."
+  ]
+}

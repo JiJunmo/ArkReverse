@@ -25,6 +25,7 @@ if (sourceAvailable) {
 const specifications = [
   { profileId: toolchainProfileId, isaVersion: "24.0.0.0" },
   { profileId: `${toolchainProfileId}-abc12`, isaVersion: "12.0.6.0" },
+  { profileId: `${toolchainProfileId}-abc13`, isaVersion: "13.0.1.0" },
 ];
 let pinnedNames;
 let pinnedDigest;

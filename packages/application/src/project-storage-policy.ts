@@ -103,6 +103,7 @@ export async function measureProjectStorage(input: StorageLayoutInput): Promise<
     await add("sir", join(abcRoot, "sir"));
     await add("module-bindings", join(abcRoot, "module-bindings.json"));
     await add("recovery-context", join(abcRoot, "recovery-context.json"));
+    await add("source-units", join(abcRoot, "source-units.json"));
     await add("source", join(abcRoot, "source-project"));
     await add("attempts", join(abcRoot, ".attempts"));
   }
@@ -149,7 +150,7 @@ export async function measureAnalysisStageBytes(input: StorageLayoutInput, stage
     : stage === "cfg" ? ["cfg"]
     : stage === "sir" ? ["sir"]
     : stage === "module-bindings" ? ["module-bindings.json"]
-    : stage === "recovery-context" ? ["recovery-context.json"]
+    : stage === "recovery-context" ? ["recovery-context.json", "source-units.json"]
     : stage === "source" ? ["source-project"] : [];
   for (const occurrenceId of input.occurrenceIds) {
     const abcRoot = join(analysisRoot, "abc", safeId(occurrenceId, "occurrence ID"));

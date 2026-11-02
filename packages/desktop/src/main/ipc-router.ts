@@ -1,5 +1,5 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
-import { DESKTOP_CHANNELS, type DesktopState } from "../shared/protocol.js";
+import { DESKTOP_CHANNELS, type DesktopProjectDeletionResult, type DesktopState } from "../shared/protocol.js";
 import { chooseExportDirectory, chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
 
 export interface DesktopIpcActions {
@@ -9,6 +9,7 @@ export interface DesktopIpcActions {
   readonly openProject: (path: string, createProjectName?: string) => void;
   readonly importApplication: () => void;
   readonly takePendingImport: () => string | null;
+  readonly deleteProject: (projectId: string) => Promise<DesktopProjectDeletionResult>;
 }
 
 export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
@@ -42,11 +43,16 @@ export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
   ipcMain.handle(DESKTOP_CHANNELS.chooseExportDirectory, async (event) => {
     trusted(event); const window = actions.window(); return window === null ? null : chooseExportDirectory(window);
   });
+  ipcMain.handle(DESKTOP_CHANNELS.deleteProject, async (event, projectId: unknown) => {
+    trusted(event);
+    if (typeof projectId !== "string" || projectId.length === 0) throw new Error("缺少要删除的分析项目标识");
+    return actions.deleteProject(projectId);
+  });
   ipcMain.handle(DESKTOP_CHANNELS.takePendingImport, (event) => {
     trusted(event); return actions.takePendingImport();
   });
   return () => { for (const channel of [DESKTOP_CHANNELS.getState, DESKTOP_CHANNELS.openProject,
     DESKTOP_CHANNELS.createProject, DESKTOP_CHANNELS.importApplication, DESKTOP_CHANNELS.chooseImport,
-    DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.takePendingImport])
+    DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.deleteProject, DESKTOP_CHANNELS.takePendingImport])
     ipcMain.removeHandler(channel); };
 }

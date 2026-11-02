@@ -34,6 +34,25 @@ test("project identity persists and a second writer is refused", async () => {
   }
 });
 
+test("a read-only project session can coexist with the writer and cannot mutate state", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "arkreverse-project-readonly-"));
+  const path = join(parent, "sample.arkr");
+  try {
+    const writer = await ProjectStore.create(path, { name: "Shared" });
+    const reader = await ProjectStore.open(path, { readOnly: true });
+    assert.equal(reader.readOnly, true);
+    assert.equal(reader.manifest.projectId, writer.manifest.projectId);
+    assert.equal((await reader.readState()).revision, 0);
+    await assert.rejects(reader.beginRun({ kind: "forbidden" }), (error: unknown) =>
+      error instanceof StorageError && error.code === "PROJECT_READ_ONLY");
+    await reader.close();
+    await writer.beginRun({ kind: "writer-still-active" });
+    await writer.close();
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
 test("run history is durable and unfinished work becomes interrupted", async () => {
   const parent = await mkdtemp(join(tmpdir(), "arkreverse-runs-"));
   const path = join(parent, "sample.arkr");

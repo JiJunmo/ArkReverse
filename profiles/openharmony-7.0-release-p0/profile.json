@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0",
-  "buildId": "sha256:bd2b0be1ea172a5086403d39ab4156f502e8f39c4993dc7104c18ccb19b694fa",
+  "buildId": "sha256:59446e4da452a3895972334caa1c7a1934657e780a0ad53aebc7b58a905dc3be",
   "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
@@ -31,7 +31,7 @@
   "components": {
     "semantics": { "path": "dynamic-bytecode-semantics.json", "sha256": "60a4308891f68ae384218b9cbb6ca78f913a088445163f6a090a627b99336e31" },
     "capabilities": { "path": "capabilities.json", "sha256": "b376a3bd869ccf1ec2fa7df3476f6377e04893d673c6f060f78c0e0a0458495e" },
-    "compatibility": { "path": "compatibility.json", "sha256": "36cce2578dea1b501e80ef80ea2477a4b1de0cedfce8cd73abcb0749a13901a3" },
+    "compatibility": { "path": "compatibility.json", "sha256": "3e852fe23f8b7f782103b81c33592ce9d1719efdc213ec8a582a7fc908c7cf64" },
     "recoveryRules": {
       "paths": [
         "packages/sir/src/lower.ts",
@@ -40,7 +40,7 @@
         "packages/recover/src/context.ts",
         "packages/recover/src/expression.ts"
       ],
-      "sha256": "f8c77b131cdb4ba9f86800390f368dc5b8e31902a765f54aaf207bb280ae1be7"
+      "sha256": "bb1141319fba8a2f9be6ef5a196f4e887c4187112e763218c31cf8ff80efb45b"
     }
   },
   "backendRequirements": [

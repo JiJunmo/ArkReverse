@@ -35,10 +35,11 @@ export class AnnotationError extends Error {
 
 /** User-owned overlay. It never rewrites raw facts, generated source, or target application bytes. */
 export class AnnotationService {
-  constructor(private readonly index: IndexService) {}
+  constructor(private readonly index: IndexService,
+              private readonly fallbackEntity?: (entityKey: string) => EntityQueryResult | null) {}
 
   detail(entityKey: string): ProjectAnnotationDetail {
-    const entity = this.index.entity(entityKey);
+    const entity = this.entity(entityKey);
     const snapshot = this.index.annotationSnapshot([entityKey]);
     return { schemaVersion: 1, kind: "project-annotation-detail", revision: snapshot.revision,
       entityKey, entity, current: snapshot.annotations.map((item) => present(item, entity)),
@@ -48,7 +49,7 @@ export class AnnotationService {
   snapshot(entityKeys?: readonly string[]): ProjectAnnotationSnapshot {
     const snapshot = this.index.annotationSnapshot(entityKeys);
     return { schemaVersion: 1, kind: "project-annotation-snapshot", revision: snapshot.revision,
-      annotations: snapshot.annotations.map((item) => present(item, this.index.entity(item.entityKey))) };
+      annotations: snapshot.annotations.map((item) => present(item, this.entity(item.entityKey))) };
   }
 
   renameMap(entityKeys?: readonly string[]): ReadonlyMap<string, string> {
@@ -84,9 +85,13 @@ export class AnnotationService {
   }
 
   private requireEntity(entityKey: string): EntityQueryResult {
-    const entity = this.index.entity(entityKey);
+    const entity = this.entity(entityKey);
     if (entity === null) throw new AnnotationError("ENTITY_NOT_FOUND", `项目索引中找不到实体：${entityKey}`);
     return entity;
+  }
+
+  private entity(entityKey: string): EntityQueryResult | null {
+    return this.index.entity(entityKey) ?? this.fallbackEntity?.(entityKey) ?? null;
   }
 }
 

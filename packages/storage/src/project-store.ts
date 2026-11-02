@@ -28,18 +28,25 @@ export interface CreateProjectOptions {
 
 export interface OpenProjectOptions {
   readonly recoverInvalidLock?: boolean;
+  /** Opens existing state without acquiring a writer lock, migrating, recovering runs, or creating directories. */
+  readonly readOnly?: boolean;
 }
 
 export class ProjectStore {
   readonly layout: ProjectLayout;
   readonly manifest: ProjectManifest;
   readonly sessionId: string;
-  private lockHeld = true;
+  readonly readOnly: boolean;
+  private lockHeld: boolean;
+  private open = true;
 
-  private constructor(layout: ProjectLayout, manifest: ProjectManifest, sessionId: string) {
+  private constructor(layout: ProjectLayout, manifest: ProjectManifest, sessionId: string,
+                      readOnly = false, lockHeld = true) {
     this.layout = layout;
     this.manifest = manifest;
     this.sessionId = sessionId;
+    this.readOnly = readOnly;
+    this.lockHeld = lockHeld;
   }
 
   static async create(directory: string, options: CreateProjectOptions = {}): Promise<ProjectStore> {
@@ -92,6 +99,13 @@ export class ProjectStore {
     if (originalVersion > PROJECT_SCHEMA_VERSION) {
       throw new StorageError("PROJECT_SCHEMA_NEWER", `Project schema ${originalVersion} is newer than supported schema ${PROJECT_SCHEMA_VERSION}`);
     }
+    if (options.readOnly === true) {
+      if (originalVersion < PROJECT_SCHEMA_VERSION) {
+        throw new StorageError("PROJECT_SCHEMA_MIGRATION_REQUIRED",
+          `Project schema ${originalVersion} requires a writable migration to ${PROJECT_SCHEMA_VERSION}`);
+      }
+      return new ProjectStore(layout, validateManifest(originalManifest), `readonly-${randomUUID()}`, true, false);
+    }
     await initializeLayout(layout);
     const sessionId = randomUUID();
     const provisionalProjectId = typeof originalManifest.projectId === "string" && originalManifest.projectId.length > 0
@@ -118,7 +132,7 @@ export class ProjectStore {
   }
 
   async recordArtifact(artifact: StoredArtifact, occurrence: ArtifactOccurrence): Promise<ProjectState> {
-    this.assertOpen();
+    this.assertWritable();
     const state = await this.readState();
     const existing = state.artifacts[artifact.artifactId];
     if (existing !== undefined && (existing.byteSize !== artifact.byteSize || existing.objectHash !== artifact.objectHash)) {
@@ -145,7 +159,7 @@ export class ProjectStore {
     readonly artifactIds?: readonly Sha256Hash[];
     readonly config?: Readonly<Record<string, unknown>>;
   }): Promise<AnalysisRunRecord> {
-    this.assertOpen();
+    this.assertWritable();
     if (input.kind.length === 0) throw new StorageError("RUN_KIND_INVALID", "Run kind must not be empty");
     const state = await this.readState();
     for (const artifactId of input.artifactIds ?? []) {
@@ -177,7 +191,7 @@ export class ProjectStore {
       readonly failure?: { readonly code: string; readonly message: string };
     } = {},
   ): Promise<AnalysisRunRecord> {
-    this.assertOpen();
+    this.assertWritable();
     const current = await this.readRun(runId);
     if (current.status !== "running") {
       throw new StorageError("RUN_NOT_ACTIVE", `Run is already ${current.status}: ${runId}`);
@@ -216,9 +230,11 @@ export class ProjectStore {
   }
 
   async close(): Promise<void> {
-    if (!this.lockHeld) return;
+    if (!this.open) return;
+    if (!this.lockHeld) { this.open = false; return; }
     await this.interruptOwnedRuns("project-session-closed");
     await this.releaseLock();
+    this.open = false;
   }
 
   private async recoverInterruptedRuns(): Promise<void> {
@@ -266,7 +282,12 @@ export class ProjectStore {
   }
 
   private assertOpen(): void {
-    if (!this.lockHeld) throw new StorageError("PROJECT_CLOSED", "Project session is closed");
+    if (!this.open) throw new StorageError("PROJECT_CLOSED", "Project session is closed");
+  }
+
+  private assertWritable(): void {
+    this.assertOpen();
+    if (this.readOnly) throw new StorageError("PROJECT_READ_ONLY", "Project session is read-only");
   }
 }
 
@@ -284,11 +305,13 @@ export function projectLayout(directory: string): ProjectLayout {
     logs: join(root, "logs"),
     temporary: join(root, "tmp"),
     migrationBackups: join(root, "migration-backups"),
+    codeCache: join(root, "code-cache"),
   };
 }
 
 async function initializeLayout(layout: ProjectLayout): Promise<void> {
-  for (const path of [layout.objects, layout.runs, layout.overlays, layout.exports, layout.logs, layout.temporary, layout.migrationBackups]) {
+  for (const path of [layout.objects, layout.runs, layout.overlays, layout.exports, layout.logs, layout.temporary,
+    layout.migrationBackups, layout.codeCache]) {
     await mkdir(path, { recursive: true, mode: 0o700 });
   }
 }

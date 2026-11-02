@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { McpAdapterError, ProjectRootAuthorizer } from "../src/index.js";
+
+test("project root authorization accepts contained projects and enforces permission", async () => {
+  const fixture = await mkdtemp(join(tmpdir(), "arkreverse-mcp-auth-"));
+  try {
+    const allowed = join(fixture, "allowed");
+    const project = join(allowed, "wallet.arkr");
+    await mkdir(project, { recursive: true });
+    const authorizer = await ProjectRootAuthorizer.create({
+      allowedRoots: [allowed],
+      permission: "analysis-write",
+    });
+    const result = await authorizer.authorizeExistingProject(project, "analysis-write");
+    assert.equal(result.realPath, await realpath(project));
+    assert.equal(result.allowedRoot, await realpath(allowed));
+    assert.throws(() => authorizer.assertPermission("manage"), (error: unknown) =>
+      error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
+    const input = join(allowed, "entry.hap"); await writeFile(input, "fixture");
+    assert.equal((await authorizer.authorizeExistingFile(input, "analysis-write")).realPath, await realpath(input));
+    const destination = join(allowed, "new.arkr");
+    assert.equal((await authorizer.authorizeCreatableProject(destination)).realPath,
+      join(await realpath(allowed), "new.arkr"));
+    await mkdir(destination);
+    await assert.rejects(authorizer.authorizeCreatableProject(destination), (error: unknown) =>
+      error instanceof McpAdapterError && error.code === "CONFLICT");
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+});
+
+test("project root authorization rejects sibling and symlink escapes", async () => {
+  const fixture = await mkdtemp(join(tmpdir(), "arkreverse-mcp-escape-"));
+  try {
+    const allowed = join(fixture, "allowed");
+    const outside = join(fixture, "outside");
+    const escapedLink = join(allowed, "escaped.arkr");
+    await mkdir(allowed, { recursive: true });
+    await mkdir(outside, { recursive: true });
+    await symlink(outside, escapedLink);
+    const authorizer = await ProjectRootAuthorizer.create({ allowedRoots: [allowed] });
+    await assert.rejects(authorizer.authorizeExistingProject(outside), (error: unknown) =>
+      error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
+    await assert.rejects(authorizer.authorizeExistingProject(escapedLink), (error: unknown) =>
+      error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+});

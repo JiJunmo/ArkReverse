@@ -15,7 +15,7 @@ interface RawOperand {
   readonly kind?: string;
   readonly value?: string;
   readonly signedValue?: string;
-  readonly reference?: { readonly entityId?: string; readonly kind?: string };
+  readonly reference?: { readonly entityId?: string | null; readonly kind?: string };
 }
 
 interface RawFunction {

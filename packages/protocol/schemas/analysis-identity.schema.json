@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arkreverse.dev/schemas/protocol/analysis-identity.schema.json",
+  "title": "ArkReverse analysis identity primitives",
+  "$defs": {
+    "executionMode": {
+      "enum": ["interactive", "batch-export", "debug"]
+    },
+    "sourceOutputMode": {
+      "enum": ["readable-js", "low-level-js"]
+    },
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sourceUnitKey": {
+      "type": "string",
+      "pattern": "^source-unit:v1:sha256:[0-9a-f]{64}$"
+    },
+    "baselineKey": {
+      "type": "string",
+      "pattern": "^baseline:v1:sha256:[0-9a-f]{64}$"
+    },
+    "codeCacheKey": {
+      "type": "string",
+      "pattern": "^code-cache:v1:sha256:[0-9a-f]{64}$"
+    }
+  }
+}

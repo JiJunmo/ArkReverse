@@ -84,4 +84,5 @@ export interface ProjectLayout {
   readonly logs: string;
   readonly temporary: string;
   readonly migrationBackups: string;
+  readonly codeCache: string;
 }

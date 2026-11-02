@@ -26,6 +26,7 @@ const generatedNames = [...enumBody.matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*(?:=|,)/gm
 for (const specification of [
   { profileId: toolchainProfileId, isaVersion: "24.0.0.0" },
   { profileId: `${toolchainProfileId}-abc12`, isaVersion: "12.0.6.0" },
+  { profileId: `${toolchainProfileId}-abc13`, isaVersion: "13.0.1.0" },
 ]) {
   const output = resolve(workspace, `profiles/${specification.profileId}/dynamic-bytecode-semantics.json`);
   await mkdir(dirname(output), { recursive: true });

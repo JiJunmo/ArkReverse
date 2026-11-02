@@ -26,6 +26,7 @@ test("storage cleanup previews safely and keeps evidence required by standard mo
       put(join(abcRoot, "graph/manifest.json"), 23),
       put(join(abcRoot, "cfg/manifest.json"), 29),
       put(join(abcRoot, "sir/manifest.json"), 31),
+      put(join(abcRoot, "source-units.json"), 33),
       put(join(abcRoot, "source-project/manifest.json"), 37),
       put(join(abcRoot, ".attempts/retry/partial.json"), 41),
     ]);
@@ -53,6 +54,7 @@ test("storage cleanup previews safely and keeps evidence required by standard mo
       assert.rejects(access(join(abcRoot, "cfg"))),
       assert.rejects(access(join(abcRoot, "sir"))),
       access(join(abcRoot, "raw/manifest.json")),
+      access(join(abcRoot, "source-units.json")),
       access(join(abcRoot, "source-project/manifest.json")),
     ]);
 
@@ -60,6 +62,7 @@ test("storage cleanup previews safely and keeps evidence required by standard mo
     assert.ok(measurement.totalBytes > 0);
     assert.ok(measurement.availableBytes > 0);
     assert.ok(measurement.categories.some((item) => item.name === "raw"));
+    assert.ok(measurement.categories.some((item) => item.name === "source-units"));
     assert.ok(measurement.categories.some((item) => item.name === "source"));
   } finally {
     await rm(root, { recursive: true, force: true });

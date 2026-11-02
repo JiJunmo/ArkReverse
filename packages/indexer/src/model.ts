@@ -1,4 +1,4 @@
-export const INDEX_SCHEMA_VERSION = 8 as const;
+export const INDEX_SCHEMA_VERSION = 9 as const;
 
 export type EntityKind = "module" | "module-record" | "class" | "function" | "field" | "string" | "literal-array";
 export type ReferenceCertainty = "exact" | "candidate" | "unresolved";
@@ -181,6 +181,85 @@ export interface IndexCounts {
   readonly strings: number;
   readonly references: number;
   readonly diagnostics: number;
+}
+
+export type BaselineState = "indexing" | "complete" | "failed";
+
+export interface BaselineIndexRecord {
+  readonly baselineKey: string;
+  readonly artifactId: string;
+  readonly catalogId: string;
+  readonly state: BaselineState;
+  readonly structureComplete: boolean;
+  readonly enumerationComplete: boolean;
+  readonly expectedFunctions: number;
+  readonly indexedFunctions: number;
+  readonly checkpointOrdinal: number;
+}
+
+export interface BaselineEntityIndexRecord {
+  readonly baselineKey: string;
+  readonly localId: number;
+  readonly entityKey: string;
+  readonly kind: "module" | "record" | "class" | "function" | "field" | "string" | "literal-array" | "binding" | "unknown";
+  readonly rawEntityId: string | null;
+  readonly parentId: number | null;
+  readonly displayName: string | null;
+  readonly sourcePath: string | null;
+  readonly flags: number;
+}
+
+export interface BaselineIndexCounts {
+  readonly entities: number;
+  readonly strings: number;
+  readonly usageEdges: number;
+  readonly usageSites: number;
+}
+
+export interface BaselineStringIndexRecord {
+  readonly baselineKey: string;
+  readonly entityId: number;
+  readonly displayText: string;
+  readonly decodeStatus: "exact" | "lossy" | "failed";
+}
+
+export interface BaselineUsageSite {
+  readonly pc: number;
+  /** -1 for a structural site with no operand slot. */
+  readonly operandIndex: number;
+}
+
+export interface BaselineUsageIndexRecord {
+  readonly baselineKey: string;
+  readonly sourceId: number;
+  /** 0 denotes an unresolved/text-only target. */
+  readonly targetId: number;
+  readonly targetText: string;
+  readonly relation: ReferenceRelation;
+  readonly certainty: ReferenceCertainty;
+  readonly sites: readonly BaselineUsageSite[];
+}
+
+export interface BaselineSearchResult {
+  readonly localId: number;
+  readonly entityKey: string;
+  readonly kind: BaselineEntityIndexRecord["kind"];
+  readonly displayName: string | null;
+  readonly sourcePath: string | null;
+  readonly stringValue: string | null;
+}
+
+export interface BaselineReferenceResult {
+  readonly sourceId: number;
+  readonly sourceKey: string;
+  readonly sourceName: string | null;
+  readonly targetId: number;
+  readonly targetKey: string | null;
+  readonly targetName: string | null;
+  readonly targetText: string;
+  readonly relation: ReferenceRelation;
+  readonly certainty: ReferenceCertainty;
+  readonly sites: readonly BaselineUsageSite[];
 }
 
 export interface DiagnosticQueryResult {

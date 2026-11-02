@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "kind": "layered-source-search-t65-validation",
+  "capturedAt": "2026-10-30",
+  "contract": {
+    "baseline": "symbol, path, string and Xref queries use the lightweight index",
+    "cachedSource": "reads verified source.js only and does not decompress mapping metadata",
+    "fullApplicationSource": "explicit cancellable progressive task that generates and reuses final source cache",
+    "coverageFields": ["totalSourceUnits", "cachedSourceUnits", "generatedSourceUnits",
+      "searchedSourceUnits", "missingSourceUnits", "enumerationComplete", "applicationCoverageComplete"],
+    "matchLimit": { "default": 500, "maximum": 5000 }
+  },
+  "representativeSourceUnits": [
+    {
+      "application": "Huawei Browser",
+      "query": "return",
+      "emptyCachedSearchMs": 1,
+      "progressiveSearchMs": 177,
+      "diskCachedSearchMs": 0,
+      "matches": 26,
+      "cachedMatches": 26,
+      "cachedResponseBytes": 10774
+    },
+    {
+      "application": "Huawei Wallet",
+      "query": "return",
+      "emptyCachedSearchMs": 0,
+      "progressiveSearchMs": 527,
+      "diskCachedSearchMs": 0,
+      "matches": 44,
+      "cachedMatches": 44,
+      "cachedResponseBytes": 17705
+    }
+  ],
+  "regressions": {
+    "emptyCacheReportsIncompleteApplicationCoverage": true,
+    "progressiveSearchReportsCompleteCoverage": true,
+    "cachedAndProgressiveMatchCountsAgree": true,
+    "perFileMatchCollectionIsMemoryBounded": true,
+    "finalSourceCacheIsReused": true,
+    "noIntermediateAnalysisLayerIsPersisted": true
+  },
+  "notes": [
+    "Timings are local representative-unit observations, not T70 full-application claims.",
+    "Regular-expression search is intentionally absent from the first contract to avoid unbounded expression execution."
+  ]
+}

@@ -7,6 +7,8 @@ export interface ArkReverseDesktopBridge {
   importApplication(): Promise<void>;
   chooseImport(): Promise<string | null>;
   chooseExportDirectory(): Promise<string | null>;
+  deleteProject(projectId: string): Promise<{ readonly deleted: boolean;
+    readonly scope: "analysis" | "workspace"; readonly name: string }>;
   takePendingImport(): Promise<string | null>;
   onImportReady(callback: () => void): () => void;
 }

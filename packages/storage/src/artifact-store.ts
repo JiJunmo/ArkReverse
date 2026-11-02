@@ -14,17 +14,19 @@ export class ArtifactStore {
   readonly objectsRoot: string;
   readonly temporaryRoot: string;
 
-  constructor(readonly projectRoot: string) {
+  constructor(readonly projectRoot: string, private readonly readOnly = false) {
     this.objectsRoot = join(resolve(projectRoot), "objects", "sha256");
     this.temporaryRoot = join(resolve(projectRoot), "tmp", "objects");
   }
 
   async initialize(): Promise<void> {
+    if (this.readOnly) return;
     await mkdir(this.objectsRoot, { recursive: true, mode: 0o700 });
     await mkdir(this.temporaryRoot, { recursive: true, mode: 0o700 });
   }
 
   async putFile(sourcePath: string): Promise<ArtifactRef> {
+    this.assertWritable();
     await this.initialize();
     const temporary = join(this.temporaryRoot, `${randomUUID()}.partial`);
     const digest = createHash("sha256");
@@ -53,6 +55,7 @@ export class ArtifactStore {
   }
 
   async putBytes(contents: Uint8Array): Promise<ArtifactRef> {
+    this.assertWritable();
     await this.initialize();
     const temporary = join(this.temporaryRoot, `${randomUUID()}.partial`);
     const file = await open(temporary, "wx", 0o600);
@@ -135,6 +138,10 @@ export class ArtifactStore {
     } finally {
       await rm(temporary, { force: true });
     }
+  }
+
+  private assertWritable(): void {
+    if (this.readOnly) throw new StorageError("PROJECT_READ_ONLY", "Artifact store is read-only");
   }
 }
 

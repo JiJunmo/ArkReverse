@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "kind": "final-source-cache-t62-validation",
+  "capturedAt": "2026-10-30",
+  "format": {
+    "transactionBoundary": "CodeCacheKey",
+    "files": ["manifest.json", "source.js", "metadata.json.br"],
+    "metadataCodec": "Brotli-compressed compact JSON",
+    "persisted": ["final JavaScript", "source spans", "quality summary", "diagnostics", "generation metrics"],
+    "excluded": ["RawFunction", "CFG", "SIR", "SourceAst"],
+    "commit": "temporary directory, fsync files and directory, atomic rename",
+    "memoryPolicy": { "entries": 16, "bytes": 33554432, "eviction": "LRU" }
+  },
+  "cacheKeyInputs": [
+    "SourceUnitKey",
+    "BaselineKey",
+    "packageContextHash",
+    "coreBuildId",
+    "semanticsBuildId",
+    "recoveryRulesBuildId",
+    "passConfigHash",
+    "printerBuildId",
+    "sourceMode"
+  ],
+  "samples": [
+    {
+      "application": "Huawei Browser",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "cacheKey": "code-cache:v1:sha256:1687fed6050487ee8d22a8eeaafcd91ea054d6fa4abe2c2bf524e4f3049fb13f",
+      "sourceBytes": 9327,
+      "metadataCompressedBytes": 8495,
+      "manifestBytes": 784,
+      "totalCacheBytes": 18606,
+      "coldGeneratedMs": 572,
+      "memoryHitMs": 0,
+      "diskHitMs": 1,
+      "sourceIdentityStable": true
+    },
+    {
+      "application": "Huawei Wallet",
+      "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+      "cacheKey": "code-cache:v1:sha256:e3435c43a3c2c17279d273a6de549f8f5d166261f1c236f5ac034bf3c97afd6b",
+      "sourceBytes": 60003,
+      "metadataCompressedBytes": 80780,
+      "manifestBytes": 787,
+      "totalCacheBytes": 141570,
+      "coldGeneratedMs": 552,
+      "memoryHitMs": 0,
+      "diskHitMs": 2,
+      "sourceIdentityStable": true
+    }
+  ],
+  "regressions": {
+    "semanticRulesPrinterAndPassChangesProduceAnotherKey": true,
+    "readOnlyGenerationDoesNotWrite": true,
+    "failedGenerationDoesNotPublish": true,
+    "diskFilesAreHashAndSizeVerified": true,
+    "utf8AndMetadataBoundsAreEnforced": true,
+    "sourceSpansRemainValidAfterFileHeader": true,
+    "explicitNameOverlayReprintsOnlyRequestedSourceUnit": true,
+    "overlayHasIndependentIdentity": true,
+    "overlayDoesNotOverwriteBaseCache": true,
+    "unknownEntityAndInvalidNameAreRejected": true,
+    "guessedNamesAreNeverIntroduced": true
+  },
+  "notes": [
+    "Timings are local single observations for functional validation, not T70 release claims.",
+    "The base cache is independent from user annotations; an exact user rename produces an uncached overlay view for the requested source unit and leaves the immutable base entry unchanged."
+  ]
+}

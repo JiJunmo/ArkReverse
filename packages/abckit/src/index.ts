@@ -12,6 +12,7 @@ export * from "./model.js";
 export * from "./profiles.js";
 export * from "./mutf8.js";
 export * from "./raw.js";
+export * from "./raw-random-access.js";
 export * from "./raw-model.js";
 export * from "./raw-snapshot.js";
 export * from "./raw-snapshot-model.js";

@@ -1,16 +1,19 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AnnotationError, AnnotationService, PROJECT_ANALYSIS_STAGES, ProjectExportService,
+import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANALYSIS_STAGES, ProjectExportService,
   ProjectQueryError, ProjectQueryService, ProjectService,
-  verifyProjectExport, type ProjectAnalysisStageName, type ProjectExportContents } from "@arkreverse/application";
-import type { IndexService } from "@arkreverse/index";
+  verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
+  type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
+import type { EntityQueryResult, IndexService } from "@arkreverse/index";
 import { AnalysisCatalog, CatalogError } from "./catalog.js";
+import { HeadlessWorkbenchCatalog } from "./headless-catalog.js";
+import { LightweightWorkbenchTaskManager } from "./lightweight-task-manager.js";
 import type { WorkbenchView } from "./model.js";
-import { WorkbenchTaskError, WorkbenchTaskManager } from "./task-manager.js";
+import { WorkbenchTaskError } from "./task-manager.js";
 
 export interface WorkbenchServerOptions {
   readonly analysesRoot: string;
@@ -31,8 +34,6 @@ const MIME = new Map([[".html", "text/html; charset=utf-8"], [".css", "text/css;
   [".js", "text/javascript; charset=utf-8"], [".svg", "image/svg+xml"]]);
 
 export async function startWorkbenchServer(options: WorkbenchServerOptions): Promise<RunningWorkbench> {
-  const catalog = new AnalysisCatalog({ analysesRoot: options.analysesRoot });
-  await catalog.refresh();
   let project: ProjectService | null = null; let index: IndexService | null = null;
   let queries: ProjectQueryService | null = null;
   if (options.projectRoot !== undefined) {
@@ -40,9 +41,17 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
     try { index = await project.openIndex(); queries = new ProjectQueryService(project, index); }
     catch (error) { await project.close(); throw error; }
   }
+  const openHeadless = project === null || index === null ? null : () => HeadlessProjectSession.attach(project!, index!);
+  const headless = openHeadless === null ? null : new HeadlessWorkbenchCatalog(openHeadless);
+  const catalog = new AnalysisCatalog({ analysesRoot: options.analysesRoot,
+    ...(headless === null ? {} : { headless }) });
+  await catalog.refresh();
   const taskManager = project === null || index === null ? null :
-    new WorkbenchTaskManager(project, index, async () => catalog.refresh());
-  const annotations = index === null ? null : new AnnotationService(index);
+    new LightweightWorkbenchTaskManager(project,
+      resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? "build/dev/native/arkr-raw-inspect"),
+      async () => catalog.refresh());
+  const annotations = index === null ? null : new AnnotationService(index,
+    entityKey => headless?.queryEntity(entityKey) ?? null);
   const mutationToken = taskManager === null ? null : randomBytes(32).toString("base64url");
   const webRoot = resolve(options.webRoot ?? fileURLToPath(new URL("../../web", import.meta.url)));
   const server = createServer(async (request, response) => {
@@ -79,13 +88,25 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         const body = await readJsonRequest(request);
         if (parts.length === 3 && parts[2] === "verify") {
           const outputPath = stringBody(body, "outputPath");
-          return json(response, 200, await verifyProjectExport(outputPath));
+          return json(response, 200, await verifyAnyExport(outputPath));
         }
         if (parts.length !== 2) throw new CatalogError(404, "API_NOT_FOUND", "导出接口不存在");
         const pipelineId = optionalBodyString(body, "pipelineId");
         const contents = exportContents(body.contents);
         const outputPath = optionalBodyString(body, "outputPath") ?? defaultExportPath(project.root, pipelineId);
         try {
+          if (headless?.hasProject(project.manifest.projectId) === true && openHeadless !== null) {
+            if (contents === "analysis") throw new Error("按需项目不保存完整中间分析层，只能导出最终源码和紧凑元数据");
+            const session = await openHeadless();
+            const overlays = sourceUnitOverlays(session, annotations?.renameMap() ?? new Map());
+            const result = await session.exportSources({ destination: outputPath, concurrency: 4,
+              resume: false, nameOverlaysBySourceUnit: overlays });
+            const verification = await verifyStreamingSourceExport(result.destination);
+            return json(response, 201, { outputDirectory: result.destination, snapshotId: result.exportId,
+              contents: "source", files: verification.checkedFiles, byteSize: verification.checkedBytes,
+              quality: { modules: session.summary.artifacts, sourceFiles: result.completedUnits, ...result.coverage },
+              verification: compatibilityVerification(verification) });
+          }
           const result = await new ProjectExportService(project).export({ outputDirectory: outputPath, contents,
             ...(pipelineId === undefined ? {} : { pipelineId }) });
           const verification = await verifyProjectExport(result.outputDirectory);
@@ -128,6 +149,22 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           "请使用 --project 打开 .arkr 项目后再预估导出");
         const pipelineId = optionalParameter(url, "pipeline");
         const contents = exportContents(url.searchParams.get("contents"));
+        if (headless?.hasProject(project.manifest.projectId) === true && openHeadless !== null) {
+          if (contents === "analysis") throw new CatalogError(400, "EXPORT_CONTENTS_UNAVAILABLE",
+            "按需项目不保存完整中间分析层，只能导出最终源码和紧凑元数据");
+          const session = await openHeadless(); const units = session.sourceUnits();
+          const bytecodeBytes = units.flatMap(unit => [...unit.classes.flatMap(item =>
+            [item.constructor, ...item.methods]), ...unit.functions, ...unit.internalFunctions])
+            .reduce((sum, fn) => sum + BigInt(fn.totalCodeBytes), 0n);
+          const estimatedBytes = Number(bytecodeBytes > BigInt(Number.MAX_SAFE_INTEGER / 5)
+            ? BigInt(Number.MAX_SAFE_INTEGER) : bytecodeBytes * 5n) + units.length * 1024;
+          return json(response, 200, { schemaVersion: 1, kind: "arkreverse-export-plan",
+            pipelineId: project.manifest.projectId, pipelineState: "ready", contents: "source",
+            estimatedFiles: units.length * 2 + 3, estimatedBytes,
+            quality: { modules: session.summary.artifacts, sourceFiles: units.length,
+              functions: session.summary.functions, emittedFunctions: session.summary.functions, unsupportedFunctions: 0,
+              failedFunctions: 0, operations: 0, representedOperations: 0 }, missing: [] });
+        }
         return json(response, 200, await new ProjectExportService(project).plan({ contents,
           ...(pipelineId === undefined ? {} : { pipelineId }) }));
       }
@@ -153,12 +190,39 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         if (parts[2] === "search" && parts.length === 3) {
           const text = requiredParameter(url, "q"); const mode = searchMode(url.searchParams.get("mode"));
           const kind = optionalParameter(url, "kind"); const cursor = optionalParameter(url, "cursor");
+          if (headless !== null && openHeadless !== null &&
+              (pipelineId === undefined || headless.hasProject(pipelineId))) {
+            if (cursor !== undefined) throw new ProjectQueryError("INVALID_CURSOR", "按需索引结果当前已完整返回");
+            const session = await openHeadless(); const result = session.searchIndex(text,
+              { limit: queryLimit(url), ...(kind === undefined ? {} : { kind }) });
+            const names = annotations?.renameMap() ?? new Map<string, string>();
+            return json(response, 200, { schemaVersion: 1, kind: "project-search-page", query: text,
+              searchMode: mode, entityKind: kind ?? null, scope: headlessScope(session),
+              items: result.items.map(item => ({ documentKey: `${item.baselineKey}:${item.localId}`,
+                entityKey: item.entityKey, kind: item.kind,
+                text: names.get(item.entityKey) ?? item.displayName ?? item.stringValue ?? item.entityKey,
+                sourcePath: item.sourcePath })), snapshotRevision: headlessRevision(session),
+              nextCursor: null, enumerationComplete: !result.truncated });
+          }
           return json(response, 200, await queries.search({ text, mode, limit: queryLimit(url),
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(kind === undefined ? {} : { kind }),
             ...(cursor === undefined ? {} : { cursor }) }));
         }
         if (parts[2] === "function" && parts.length === 4) {
           const runKey = optionalParameter(url, "run");
+          if (headless !== null && openHeadless !== null &&
+              (pipelineId === undefined || headless.hasProject(pipelineId))) {
+            const session = await openHeadless(); const entity = presentHeadlessEntity(
+              headless.queryEntity(parts[3]!), annotations?.renameMap() ?? new Map());
+            const references = entity === null ? [] : session.findReferences(entity.entityKey, "both", 500).items;
+            return json(response, 200, { schemaVersion: 1, kind: "project-function",
+              identifier: parts[3]!, scope: headlessScope(session), snapshotRevision: headlessRevision(session),
+              resolution: entity?.kind === "function" ? "found" : "not-found",
+              candidates: entity === null ? [] : [entity], candidatesTruncated: false,
+              function: entity?.kind !== "function" ? null : { entity, analyses: [], references: {
+                incoming: references.filter(item => item.targetKey === entity.entityKey).length,
+                outgoing: references.filter(item => item.sourceKey === entity.entityKey).length } } });
+          }
           return json(response, 200, await queries.function({ identifier: parts[3]!,
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(runKey === undefined ? {} : { runKey }) }));
         }
@@ -166,6 +230,29 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           const cursor = optionalParameter(url, "cursor"); const relation = optionalParameter(url, "relation");
           const direction = xrefDirection(url.searchParams.get("direction"));
           const certainty = referenceCertainty(url.searchParams.get("certainty"));
+          if (headless !== null && openHeadless !== null &&
+              (pipelineId === undefined || headless.hasProject(pipelineId))) {
+            if (cursor !== undefined) throw new ProjectQueryError("INVALID_CURSOR", "按需引用结果当前已完整返回");
+            const session = await openHeadless(); const names = annotations?.renameMap() ?? new Map<string, string>();
+            const entity = presentHeadlessEntity(headless.queryEntity(parts[3]!), names);
+            const found = entity === null ? [] : session.findReferences(parts[3]!, direction, queryLimit(url)).items
+              .filter(item => relation === undefined || item.relation === relation)
+              .filter(item => certainty === undefined || item.certainty === certainty);
+            const items = found.flatMap((item, referenceIndex) => item.sites.map((site, siteIndex) => ({
+              referenceId: `${item.baselineKey}:${referenceIndex}:${siteIndex}`, revisionKey: item.baselineKey,
+              sourceKey: item.sourceKey, sourceName: names.get(item.sourceKey) ?? item.sourceName,
+              targetKey: item.targetKey, targetName: item.targetKey === null ? item.targetName :
+                names.get(item.targetKey) ?? item.targetName, targetText: item.targetText,
+              relation: item.relation, certainty: item.certainty, siteId: `pc:${site.pc}:operand:${site.operandIndex}`,
+              pc: String(site.pc), evidence: { operandIndex: site.operandIndex }, directions: [
+                ...(item.targetKey === parts[3] ? ["incoming" as const] : []),
+                ...(item.sourceKey === parts[3] ? ["outgoing" as const] : [])] })));
+            return json(response, 200, { schemaVersion: 1, kind: "project-xref-page", identifier: parts[3]!,
+              scope: headlessScope(session), resolution: entity === null ? "not-found" : "found", entity,
+              candidates: entity === null ? [] : [entity], candidatesTruncated: false, direction,
+              relation: relation ?? null, certainty: certainty ?? null, total: items.length, items,
+              nextCursor: null, snapshotRevision: headlessRevision(session), enumerationComplete: true });
+          }
           return json(response, 200, await queries.xrefs({ identifier: parts[3]!, direction,
             limit: queryLimit(url), ...(pipelineId === undefined ? {} : { pipelineId }),
             ...(cursor === undefined ? {} : { cursor }), ...(relation === undefined ? {} : { relation }),
@@ -174,6 +261,31 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         if (parts[2] === "call-graph" && parts.length === 4) {
           const direction = xrefDirection(url.searchParams.get("direction"));
           const certainty = referenceCertainty(url.searchParams.get("certainty"));
+          if (headless !== null && openHeadless !== null &&
+              (pipelineId === undefined || headless.hasProject(pipelineId))) {
+            const session = await openHeadless(); const names = annotations?.renameMap() ?? new Map<string, string>();
+            const depth = boundedInteger(url.searchParams.get("depth"), 1, 3, 2);
+            const maxNodes = boundedInteger(url.searchParams.get("maxNodes"), 2, 200, 60);
+            const root = presentHeadlessEntity(headless.queryEntity(parts[3]!), names);
+            if (root === null || root.kind !== "function") return json(response, 200, {
+              schemaVersion: 1, kind: "project-call-graph", identifier: parts[3]!, scope: headlessScope(session),
+              snapshotRevision: headlessRevision(session), resolution: "not-found", root: null, candidates: [],
+              candidatesTruncated: false, direction, certainty: certainty ?? null, depth, maxNodes,
+              nodes: [], edges: [], truncated: false, omittedCallsites: 0 });
+            const graph = session.callGraph(parts[3]!, { direction, depth, maxNodes });
+            const nodes = graph.nodes.map(item => { const entity = presentHeadlessEntity(
+              headless.queryEntity(item.entityKey), names); return { nodeId: item.entityKey, entityKey: item.entityKey,
+              displayName: entity?.displayName ?? item.displayName, sourcePath: entity?.sourcePath ?? null,
+              status: entity?.status ?? "decoded", distance: item.distance, root: item.root }; });
+            const edges = graph.edges.filter(item => certainty === undefined || item.certainty === certainty)
+              .map((item, index) => ({ edgeId: `${item.sourceKey}:${item.targetKey}:${index}`,
+                sourceNodeId: item.sourceKey, targetNodeId: item.targetKey, relation: item.relation,
+                certainty: item.certainty, callsites: item.sites, pcs: [] }));
+            return json(response, 200, { schemaVersion: 1, kind: "project-call-graph", identifier: parts[3]!,
+              scope: headlessScope(session), snapshotRevision: headlessRevision(session), resolution: "found",
+              root, candidates: [root], candidatesTruncated: false, direction, certainty: certainty ?? null,
+              depth, maxNodes, nodes, edges, truncated: graph.truncated, omittedCallsites: 0 });
+          }
           return json(response, 200, await queries.callGraph({ identifier: parts[3]!, direction,
             depth: boundedInteger(url.searchParams.get("depth"), 1, 3, 2),
             maxNodes: boundedInteger(url.searchParams.get("maxNodes"), 2, 200, 60),
@@ -185,6 +297,13 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           const runKey = optionalParameter(url, "run"); const stage = optionalParameter(url, "stage");
           const severity = optionalParameter(url, "severity"); const code = optionalParameter(url, "code");
           const text = optionalParameter(url, "q");
+          if (headless !== null && openHeadless !== null &&
+              (pipelineId === undefined || headless.hasProject(pipelineId))) {
+            const session = await openHeadless();
+            return json(response, 200, { schemaVersion: 1, kind: "project-diagnostic-page",
+              scope: headlessScope(session), currentOnly: true, total: 0, items: [], nextCursor: null,
+              snapshotRevision: headlessRevision(session), enumerationComplete: true, pipelineDiagnostics: [] });
+          }
           return json(response, 200, await queries.diagnostics({ limit: queryLimit(url),
             includeHistory: booleanParameter(url, "history"),
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(cursor === undefined ? {} : { cursor }),
@@ -192,8 +311,22 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             ...(stage === undefined ? {} : { stage }), ...(severity === undefined ? {} : { severity }),
             ...(code === undefined ? {} : { code }), ...(text === undefined ? {} : { text }) }));
         }
-        if (parts[2] === "history" && parts.length === 3)
+        if (parts[2] === "history" && parts.length === 3) {
+          if (headless !== null && openHeadless !== null && project !== null && taskManager !== null &&
+              (pipelineId === undefined || headless.hasProject(pipelineId))) {
+            const tasks = await taskManager.list(); const runs = await project.runs();
+            return json(response, 200, { schemaVersion: 1, kind: "project-history",
+              projectId: project.manifest.projectId, selectedPipelineId: project.manifest.projectId,
+              pipelines: tasks.tasks.map(task => ({ pipelineId: task.pipelineId, inputName: task.inputName,
+                inputKind: task.inputKind, state: task.state, createdAt: task.createdAt, updatedAt: task.updatedAt,
+                abcFiles: task.abcFiles, completedStages: task.completedStages, totalStages: task.totalStages,
+                currentStage: task.currentStage, failure: task.failure, selected: true })),
+              projectRuns: runs.map(run => ({ runId: run.runId, kind: run.kind, status: run.status,
+                artifactIds: run.artifactIds, createdAt: run.createdAt, updatedAt: run.updatedAt,
+                completedAt: run.completedAt ?? null, failure: run.failure ?? null })), analysisRuns: [] });
+          }
           return json(response, 200, await queries.history(pipelineId));
+        }
       }
       if (parts[0] === "api" && parts[1] === "navigation" && parts[2] === "functions" && parts.length === 4) {
         const selectedProject = optionalParameter(url, "project");
@@ -355,6 +488,50 @@ function optionalAnnotationKind(value: unknown): "rename" | "comment" | undefine
 function defaultExportPath(projectRoot: string, pipelineId?: string): string {
   const timestamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   return join(projectRoot, "exports", `${pipelineId?.slice(0, 8) ?? "latest"}-${timestamp}`);
+}
+
+function sourceUnitOverlays(session: HeadlessProjectSession,
+                            names: ReadonlyMap<string, string>): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  if (names.size === 0) return {};
+  return Object.fromEntries(session.sourceUnits().flatMap(unit => {
+    const keys = new Set([...unit.classes.flatMap(item => [item.constructor.entityKey,
+      ...item.methods.map(method => method.entityKey)]), ...unit.functions.map(fn => fn.entityKey),
+      ...unit.internalFunctions.map(fn => fn.entityKey)]);
+    const overlays = Object.fromEntries([...names].filter(([key]) => keys.has(key)));
+    return Object.keys(overlays).length === 0 ? [] : [[unit.sourceUnitKey, overlays] as const];
+  }));
+}
+
+async function verifyAnyExport(outputPath: string) {
+  try {
+    const manifest = JSON.parse(await readFile(join(resolve(outputPath), "manifest.json"), "utf8")) as
+      { readonly kind?: unknown };
+    if (manifest.kind === "streaming-source-export-manifest")
+      return compatibilityVerification(await verifyStreamingSourceExport(outputPath));
+  } catch { /* The legacy verifier returns a structured invalid result for missing/corrupt manifests. */ }
+  return verifyProjectExport(outputPath);
+}
+
+function compatibilityVerification(value: StreamingSourceExportVerification) {
+  return { schemaVersion: 1 as const, kind: "arkreverse-export-verification" as const,
+    directory: value.directory, valid: value.valid, snapshotId: value.exportId,
+    checkedFiles: value.checkedFiles, checkedBytes: value.checkedBytes,
+    errors: value.errors, warnings: value.warnings };
+}
+
+function headlessScope(session: HeadlessProjectSession) {
+  return { pipelineId: session.summary.projectId, artifactIds: null };
+}
+
+function headlessRevision(session: HeadlessProjectSession): string {
+  return session.summary.baselines.join("+") || "headless-baseline";
+}
+
+function presentHeadlessEntity(entity: EntityQueryResult | null,
+                               names: ReadonlyMap<string, string>): EntityQueryResult | null {
+  if (entity === null) return null;
+  const overlayName = names.get(entity.entityKey) ?? null;
+  return overlayName === null ? entity : { ...entity, overlayName, displayName: overlayName };
 }
 
 function optionalTaskStage(value: unknown): ProjectAnalysisStageName | undefined {

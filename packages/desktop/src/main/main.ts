@@ -2,11 +2,12 @@ import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, shell } from "electron";
 import { chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
 import { registerDesktopIpc } from "./ipc-router.js";
 import { installApplicationMenu } from "./menu.js";
 import { parseDesktopArgs, type DesktopCliOptions } from "./options.js";
+import { resolveProjectDeletionTarget } from "./project-deletion.js";
 import { automaticProjectForImport } from "./project-selection.js";
 import { RecentProjectsStore } from "./recent-projects.js";
 import { WorkbenchServiceHost } from "./service-host.js";
@@ -58,6 +59,7 @@ class DesktopApplication {
       openProject: (path, name) => this.scheduleOpenProject(path, name),
       importApplication: () => { void this.#chooseImport(); },
       takePendingImport: () => this.takePendingImport(),
+      deleteProject: (projectId) => this.#deleteProject(projectId),
     });
     this.#installMenu();
     if (this.#options.projectRoot !== undefined) {
@@ -112,9 +114,9 @@ class DesktopApplication {
     this.#window.on("closed", () => { this.#window = null; });
   }
 
-  async #switch(projectRoot: string | null, createProjectName?: string): Promise<void> {
+  async #switch(projectRoot: string | null, createProjectName?: string, createProjectInputPath?: string): Promise<void> {
     if (projectRoot !== null && createProjectName === undefined) await access(join(projectRoot, "project.json"));
-    const serviceOptions = this.#serviceOptions(projectRoot, createProjectName);
+    const serviceOptions = this.#serviceOptions(projectRoot, createProjectName, createProjectInputPath);
     const url = await this.#service.start(serviceOptions);
     this.#projectRoot = projectRoot;
     if (projectRoot !== null) this.#recentProjects = await this.#recent.add(projectRoot);
@@ -139,7 +141,8 @@ class DesktopApplication {
     await this.#switch(null);
   }
 
-  #serviceOptions(projectRoot: string | null, createProjectName?: string): WorkbenchServiceOptions {
+  #serviceOptions(projectRoot: string | null, createProjectName?: string,
+                  createProjectInputPath?: string): WorkbenchServiceOptions {
     const webRoot = app.isPackaged
       ? join(process.resourcesPath, "web")
       : fileURLToPath(new URL("../../../../workbench/web/", import.meta.url));
@@ -156,6 +159,7 @@ class DesktopApplication {
     } : undefined;
     return { analysesRoot, webRoot, ...(projectRoot === null ? {} : { projectRoot }),
       ...(createProjectName === undefined ? {} : { createProjectName }),
+      ...(createProjectInputPath === undefined ? {} : { createProjectInputPath }),
       ...(analysisRuntime === undefined ? {} : { analysisRuntime }) };
   }
 
@@ -189,13 +193,45 @@ class DesktopApplication {
     if (path === null) return;
     this.#pendingImportPath = path;
     this.#switchQueue = this.#switchQueue.catch(() => undefined).then(async () => {
-      if (this.#projectRoot === null) {
-        const plan = await automaticProjectForImport(path, join(homedir(), "Documents"));
-        await this.#switch(plan.path, plan.create ? plan.name : undefined);
-      }
+      const plan = await automaticProjectForImport(path, join(homedir(), "Documents"));
+      if (this.#projectRoot !== plan.path)
+        await this.#switch(plan.path, plan.create ? plan.name : undefined, plan.create ? path : undefined);
       if (this.#window !== null && !this.#window.isDestroyed())
         this.#window.webContents.send(DESKTOP_CHANNELS.importReady);
     }).catch((error: unknown) => dialog.showErrorBox("无法导入应用", messageOf(error)));
+  }
+
+  async #deleteProject(projectId: string): Promise<import("../shared/protocol.js").DesktopProjectDeletionResult> {
+    const projectRoot = this.#projectRoot;
+    const window = this.#window;
+    if (projectRoot === null || window === null) throw new Error("请先打开包含该分析结果的 ArkReverse 项目");
+    const target = await resolveProjectDeletionTarget(projectRoot, projectId);
+    const workspace = target.scope === "workspace";
+    const confirmation = await dialog.showMessageBox(window, {
+      type: "warning",
+      title: workspace ? "删除 ArkReverse 项目" : "删除分析结果",
+      message: workspace ? `将整个“${target.name}”项目移到废纸篓？` : `将“${target.name}”移到废纸篓？`,
+      detail: workspace
+        ? "该项目中的分析结果、索引、批注和缓存都会被移走。原始 HAP / APP 文件不会删除。"
+        : "该条分析结果的源码、原始快照和中间产物会从当前项目移除。原始 HAP / APP 文件不会删除。",
+      buttons: ["移到废纸篓", "取消"], defaultId: 1, cancelId: 1, noLink: true,
+    });
+    if (confirmation.response !== 0) return { deleted: false, scope: target.scope, name: target.name };
+    if (!workspace) {
+      await shell.trashItem(target.path);
+      return { deleted: true, scope: target.scope, name: target.name };
+    }
+    setImmediate(() => {
+      this.#switchQueue = this.#switchQueue.catch(() => undefined).then(async () => {
+        if (this.#projectRoot !== target.path) throw new Error("当前项目已经切换，已取消删除");
+        await this.#service.stop();
+        try { await shell.trashItem(target.path); }
+        catch (error) { await this.#switch(target.path); throw error; }
+        this.#recentProjects = await this.#recent.remove(target.path);
+        await this.#switch(null);
+      }).catch((error: unknown) => dialog.showErrorBox("无法删除项目", messageOf(error)));
+    });
+    return { deleted: true, scope: target.scope, name: target.name };
   }
 }
 
@@ -216,6 +252,7 @@ function messageOf(error: unknown): string {
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
 else void boot().catch((error: unknown) => {
+  console.error("ArkReverse failed to start", error);
   dialog.showErrorBox("ArkReverse 启动失败", messageOf(error));
   app.quit();
 });

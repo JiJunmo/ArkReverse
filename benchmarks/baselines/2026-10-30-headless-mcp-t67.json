@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "kind": "headless-mcp-t67-validation",
+  "capturedAt": "2026-10-31",
+  "sdk": {
+    "server": "@modelcontextprotocol/server@2.4.0",
+    "client": "@modelcontextprotocol/client@2.4.0",
+    "transport": "stdio"
+  },
+  "surface": {
+    "tools": 12,
+    "staticResources": 1,
+    "resourceTemplates": 5,
+    "permissions": ["read-only", "analysis-write", "manage"],
+    "largePayloadDelivery": "resource-uri"
+  },
+  "bounds": {
+    "sourceTreePageMaximum": 200,
+    "indexResultMaximum": 500,
+    "xrefResultMaximum": 500,
+    "referenceSitesPerResultMaximum": 50,
+    "callGraphNodeMaximum": 200,
+    "callGraphDepthMaximum": 3,
+    "callGraphEdgeMaximum": 2000,
+    "retainedTerminalJobsMaximum": 256
+  },
+  "regressions": {
+    "officialClientInMemoryContract": true,
+    "officialClientRealStdioContract": true,
+    "stdoutProtocolRemainsClean": true,
+    "realAbcFixtureUsesOnDemandCore": true,
+    "mcpAndDirectDecompilerSourceIdEqual": true,
+    "mcpAndDirectDecompilerTextEqual": true,
+    "readOnlyGenerationDoesNotPersistCache": true,
+    "pandaCfgXrefAndCallGraphAreBounded": true,
+    "searchAndExportJobsSupportStatusAndCancel": true,
+    "jobOwnershipIsProjectScoped": true,
+    "terminalJobRetentionIsBounded": true,
+    "connectionCloseCancelsJobsAndClosesProjects": true,
+    "projectRootRejectsSiblingAndSymlinkEscape": true,
+    "authorizedHapImportUsesLightweightPreparation": true
+  },
+  "tests": {
+    "mcpTests": 10,
+    "crossModuleTests": 50,
+    "mcpSuiteDurationMs": 834,
+    "realHeadlessIntegrationMs": 488
+  },
+  "deferred": [
+    "Wallet and Browser full-application pressure measurements remain a T70 release gate."
+  ]
+}

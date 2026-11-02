@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "kind": "arkreverse-architecture-baseline",
+  "capturedAt": "2026-10-29T07:55:36.691Z",
+  "method": "scripts/capture-architecture-baseline.mjs",
+  "notes": [
+    "stageElapsedMs is the sum of pipeline stage wall times; it is not CPU time",
+    "wallClockMs includes pauses and retries between the first and last recorded stage",
+    "a persisted RSS value of zero is unavailable data, not a real zero-byte measurement",
+    "Wallet is an incomplete failure baseline; it must not be compared as a successful full analysis"
+  ],
+  "samples": [
+    {
+      "label": "Wallet",
+      "projectRoot": "/Users/jixiaokui/Documents/projects/hap/arkReverse/Untitled.arkr",
+      "projectId": "e63ea136-4765-48f6-b6fe-ea1eb9f0e9f3",
+      "pipelineId": "ee16af10-55f1-41b9-8a17-91d571dac487",
+      "pipelineState": "failed",
+      "input": {
+        "sourcePath": "/Users/jixiaokui/Documents/projects/hap/HwWallet/Wallet.hap",
+        "artifactId": "sha256:80b5f1e2678ff6ea4d210216c3a57ada3fe693155c28ca5a6040adf3e1492d06",
+        "byteSize": 75769196
+      },
+      "abcArtifacts": [
+        {
+          "occurrencePath": "ets/modules.abc",
+          "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+          "byteSize": 43544520,
+          "abcVersion": "12.0.6.0",
+          "profileId": "openharmony-7.0-release-p0-abc12"
+        },
+        {
+          "occurrencePath": "ets/widgets.abc",
+          "artifactId": "sha256:c4c24641cf3e1a2459f5c8d173ca890289ce0455003090fcc77eabe066c8246e",
+          "byteSize": 101152,
+          "abcVersion": "12.0.6.0",
+          "profileId": "openharmony-7.0-release-p0-abc12"
+        }
+      ],
+      "performance": {
+        "wallClockMs": 5193250,
+        "stageElapsedMs": 5193227,
+        "peakWorkerRssBytes": null,
+        "peakWorkerRssStatus": "unavailable",
+        "peakWorkerRssReason": "legacy run did not retain a valid RSS sample"
+      },
+      "storage": {
+        "measuredProjectBytes": 5948168286,
+        "pipelineRecordedBytes": null
+      },
+      "stages": [
+        { "name": "inspect", "state": "completed", "elapsedMs": 1635, "outputByteSize": 119550353 },
+        { "name": "profile", "state": "completed", "elapsedMs": 150, "outputByteSize": 0 },
+        {
+          "name": "raw-graph",
+          "state": "failed",
+          "elapsedMs": 5191442,
+          "outputByteSize": null,
+          "errorCode": "PIPELINE_STAGE_FAILED"
+        },
+        { "name": "cfg", "state": "pending", "elapsedMs": null, "outputByteSize": null },
+        { "name": "application-cfg", "state": "pending", "elapsedMs": null, "outputByteSize": null },
+        { "name": "sir", "state": "pending", "elapsedMs": null, "outputByteSize": null },
+        { "name": "module-bindings", "state": "pending", "elapsedMs": null, "outputByteSize": null },
+        { "name": "recovery-context", "state": "pending", "elapsedMs": null, "outputByteSize": null },
+        { "name": "source", "state": "pending", "elapsedMs": null, "outputByteSize": null },
+        { "name": "index", "state": "pending", "elapsedMs": null, "outputByteSize": null }
+      ],
+      "representativeSources": [],
+      "representativeSourceStatus": "unavailable: pipeline failed before source generation"
+    },
+    {
+      "label": "Browser",
+      "projectRoot": "/private/tmp/ArkReverse-Browser-20261029.arkr",
+      "projectId": "a8ec03e5-d57f-4934-8533-83c69b978f2d",
+      "pipelineId": "2fe424b6-84f7-4361-9f66-594aeff99a4b",
+      "pipelineState": "completed",
+      "input": {
+        "sourcePath": "/Users/jixiaokui/Documents/projects/hap/browser/com.huawei.hmos.browser/entry.hap",
+        "artifactId": "sha256:e912df28008d5c934b36bfee187c80640eac0c44ca2d48188b4e6eaba1d066f8",
+        "byteSize": 90948328
+      },
+      "abcArtifacts": [
+        {
+          "occurrencePath": "ets/modules.abc",
+          "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+          "byteSize": 57599756,
+          "abcVersion": "13.0.1.0",
+          "profileId": "openharmony-7.0-release-p0-abc13"
+        },
+        {
+          "occurrencePath": "ets/widgets.abc",
+          "artifactId": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+          "byteSize": 2948236,
+          "abcVersion": "13.0.1.0",
+          "profileId": "openharmony-7.0-release-p0-abc13"
+        }
+      ],
+      "performance": {
+        "wallClockMs": 5917380,
+        "stageElapsedMs": 4944952,
+        "peakWorkerRssBytes": null,
+        "peakWorkerRssStatus": "unavailable",
+        "peakWorkerRssReason": "legacy job attempts persisted zero RSS samples"
+      },
+      "storage": {
+        "measuredProjectBytes": 17085108143,
+        "pipelineRecordedBytes": 17087422617,
+        "pipelineRecordedCategories": [
+          { "name": "source", "byteSize": 8398636932, "pathCount": 37204 },
+          { "name": "index", "byteSize": 4050014208, "pathCount": 1 },
+          { "name": "raw", "byteSize": 3716959985, "pathCount": 22 },
+          { "name": "recovery-context", "byteSize": 378880594, "pathCount": 2 },
+          { "name": "mapping-packs", "byteSize": 355097375, "pathCount": 11164 },
+          { "name": "objects", "byteSize": 151749087, "pathCount": 41 },
+          { "name": "module-bindings", "byteSize": 35549037, "pathCount": 2 }
+        ]
+      },
+      "stages": [
+        { "name": "inspect", "state": "completed", "elapsedMs": 1215, "outputByteSize": 151735700 },
+        { "name": "profile", "state": "completed", "elapsedMs": 171, "outputByteSize": 0 },
+        { "name": "raw", "state": "completed", "elapsedMs": 460678, "outputByteSize": 3716959985 },
+        { "name": "cfg", "state": "completed", "elapsedMs": 56276, "outputByteSize": 1921377245 },
+        { "name": "application-cfg", "state": "completed", "elapsedMs": 725, "outputByteSize": 4111 },
+        { "name": "sir", "state": "completed", "elapsedMs": 1719216, "outputByteSize": 2297953513 },
+        { "name": "module-bindings", "state": "completed", "elapsedMs": 154381, "outputByteSize": 35549037 },
+        { "name": "recovery-context", "state": "completed", "elapsedMs": 136633, "outputByteSize": 378880594 },
+        { "name": "source", "state": "completed", "elapsedMs": 1528182, "outputByteSize": 8398636932 },
+        { "name": "index", "state": "completed", "elapsedMs": 887475, "outputByteSize": 4050534600 }
+      ],
+      "representativeSources": [
+        {
+          "projectRelativePath": "analyses/2fe424b6-84f7-4361-9f66-594aeff99a4b/abc/6de6b92b-d57a-4b41-9662-e2004ebbc2ab/source-project/source/entry/src/main/ets/abilities/MainAbility.js",
+          "byteSize": 9857,
+          "sha256": "sha256:f41f4daffe967ae8b26c4721cc7e4112375b00f54ccf8c72f3ad242962daaa2e"
+        }
+      ],
+      "representativeSourceStatus": "captured"
+    }
+  ]
+}

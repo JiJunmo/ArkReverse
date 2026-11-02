@@ -1,7 +1,7 @@
 {
   "name": "@arkreverse/desktop",
   "productName": "ArkReverse",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "dist/src/main/main.js",
@@ -16,6 +16,7 @@
     "package:mac": "node scripts/package-macos.mjs"
   },
   "dependencies": {
+    "@arkreverse/abckit": "workspace:*",
     "@arkreverse/application": "workspace:*",
     "@arkreverse/workbench": "workspace:*"
   },

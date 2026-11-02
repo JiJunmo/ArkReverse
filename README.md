@@ -1,8 +1,34 @@
 # ArkReverse
 
+当前版本：**0.1.0（预览版，2026-11-02）**。版本变更见 [CHANGELOG.md](CHANGELOG.md)，当前实现边界与后续工作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
 正在开发的鸿蒙应用静态分析与反编译工具。当前开发与发布验证范围为 macOS arm64。
 
-设计采用 C++ 原生分析进程、TypeScript 应用服务与 CLI，以及 Electron/React 桌面工作台。优先验证动态 ArkTS/JavaScript ABC，保留原始字节码与来源证据；ArkUI 和静态 ArkTS 逐项扩展。
+设计采用 C++ 原生分析进程、TypeScript 应用服务与 CLI、stdio MCP，以及 Electron 桌面工作台（当前渲染层为原生 JavaScript/CSS）。优先验证动态 ArkTS/JavaScript ABC；ArkUI 高级语法和静态 ArkTS 仍待扩展。
+
+## 当前默认流程
+
+新项目使用轻量基线与按需反编译：导入原包/ABC，建立源码文件、类、函数目录和紧凑引用索引；打开文件时生成 JS，原始指令和控制流按函数读取。默认不落盘保存全应用 Raw/CFG/SIR/AST。批量导出逐文件写出结果并释放工作集，每个线程完成 256 个单元后回收。
+
+桌面顶部“打开 HAP / APP”会为输入文件创建或选择独立 `.arkr` 项目；同名但来源路径不同的文件不会混入同一项目。“反编译源码”展示类、方法与可读函数，“底层实现”展示同一生成结果中的辅助代码。未支持函数保留具体原因；不会猜测变量名。项目选择框右侧提供移到 macOS 废纸篓的删除入口，并有范围确认。
+
+CLI 与 MCP 复用同一应用内核。目前 CLI/MCP 的 `source` 和批量导出仍返回底层生成 JS，尚未统一为桌面的可读整理视图。不要把三入口共用内核理解为所有输出格式已经相同。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+pnpm cli -- --version
+pnpm cli -- import /path/to/application.hap --project /path/to/MyApp.arkr
+pnpm cli -- files --project /path/to/MyApp.arkr --json
+pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr
+pnpm mcp -- --stdio --project-root /path/to/projects --access read-only
+```
+
+支持的动态 ABC 精确纪元为 `12.0.6.0`、`13.0.1.0`、`24.0.0.0`，分别使用独立 profile/buildId；共享锁定 ISA 来源不等于全部指令语义都已支持。未知纪元拒绝自动回退。
+
+## 历史全量分析能力与兼容说明
+
+下面的全量产物统计与来源映射说明描述旧式物化流水线，保留供兼容和诊断使用，不代表新项目默认会预生成全部源码。
 
 当前已完成工程基线、OpenHarmony 7.0 Release 依赖锁定和 macOS arm64 AbcKit 验证。包检查纵向功能也已可用：能够安全读取 HAP/APP/HSP/ZIP 或目录，发现嵌套包、ABC、模块配置和原生库，并输出稳定 JSON 清单。Raw 分片与全应用原始控制流快照已经接通；HwWallet 的 2 个 ABC、155,703 个函数和 7,291,096 条指令全部得到唯一代码块归属。`modules.abc` 的 155,311 个函数现已按 9,364 个原模块路径输出为源码工程，其中 144,301 个函数生成实际函数体，其余函数保留占位和具体原因，流水线失败为 0。每个函数都有正式结果记录，573 万个已表达操作保留到原始指令和 PC 的来源关系；SQLite 与工作台本地接口均支持双向查询。AbcKit 图保留为补充分析层。Linux 适配已移出当前阶段。
 
@@ -13,7 +39,7 @@
 引用可信度筛选、函数与全局诊断、流水线/代码分析历史、整文件反编译结果、底层实现、原始字节码、控制流图、中间表示、详情、复制和下载。
 正式项目的实体详情还可保存用户确认的显示名称和分析批注，并支持清除与撤销。显示名称按实体身份同步到搜索、引用、目录树和可读源码，原始名称始终可见；字符串常量、底层实现和原始分析产物不会被改写。
 函数详情还提供有界局部调用图，可按调用方向、1–3 层深度和可信度筛选，并保留循环、重复调用次数和未解析调用。控制流图支持循环、不可达区和顺序区的逐区折叠，完整基本块和边始终保留在文本证据中。
-使用 `--project` 时还可以在“任务”面板输入 ABC/HAP/APP/HSP/ZIP 的本地绝对路径，启动正式 10 阶段流水线，查看持久阶段进度，并执行取消、继续或失败后重试。任务由真实 worker 执行，一次只运行一个应用分析；关闭并重新打开工作台后仍可恢复。
+使用 `--project` 时还可以在“任务”面板输入 ABC/HAP/APP/HSP/ZIP 的本地绝对路径，运行轻量导入、目录建立和索引任务，并执行取消、继续或失败后重试。顶部“打开 HAP / APP”负责为新应用选择独立项目；任务面板的直接导入则作用于当前工作区。
 界面支持深色与浅色模式。源码工程树按分析单元构建和缓存，函数体与图数据按需读取，不会一次送入浏览器。
 
 默认“反编译源码”视图按恢复出的类名、方法名和函数名生成可读结构，隐藏运行时调用约定参数，并把同一文件内
@@ -40,9 +66,8 @@ pnpm desktop:package:mac
 open packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app
 ```
 
-该 `.app` 会携带 10 阶段流水线所需的脚本、版本配置、原生解析器和动态库，不依赖源码仓库的相对路径。
-当前产物使用临时签名，已在打包后的应用内完成小型 ABC 的 10/10 阶段闭环；Developer ID 签名、公证、DMG 与
-干净机器安装验证仍属于发行阶段。
+该 `.app` 携带 Electron、应用模块、版本配置、原生解析器、脚本和动态库。打包按运行时依赖递归收集内部模块；服务先配置资源目录，再加载分析模块，并在启动时校验版本配置。
+当前产物使用临时签名，已在开发机验证启动及真实 HAP 的目录/源码浏览；Developer ID 签名、公证、DMG 与干净机器安装验证仍属于发行阶段。
 
 ```bash
 pnpm ui -- --project /path/to/app.arkr
@@ -70,7 +95,8 @@ pnpm install --frozen-lockfile
 pnpm check
 pnpm cli -- hello
 pnpm cli -- project create /path/to/MyApp.arkr --name MyApp
-pnpm cli -- import /path/to/application.hap --project /path/to/MyApp.arkr --storage-mode standard
+pnpm cli -- import /path/to/application.hap --project /path/to/MyApp.arkr
+pnpm cli -- analyze-debug /path/to/application.hap --project /path/to/DebugApp.arkr --storage-mode debug
 pnpm cli -- analyze --project /path/to/MyApp.arkr --all
 pnpm cli -- status --project /path/to/MyApp.arkr --format json
 pnpm cli -- resume --project /path/to/MyApp.arkr
@@ -102,7 +128,7 @@ pnpm cli -- abc javascript /path/to/modules.abc --format json
 pnpm native:hello
 ```
 
-项目导入默认使用 `standard` 保留模式并预留 5 GiB 空闲空间。研发复现问题时使用
+旧式调试流水线使用 `standard` 保留模式并预留 5 GiB 空闲空间。研发复现问题时使用
 `--storage-mode debug` 完整保留 Raw/CFG/SIR 和诊断产物；只看源码和索引时可使用 `source`。
 还可通过 `--min-free-gib` 和 `--max-project-gib` 设置磁盘保护。`clean` 默认只预览，必须显式传入
 `--execute` 才会删除；正式中间层只有在源码与索引全部成功后才允许清理。

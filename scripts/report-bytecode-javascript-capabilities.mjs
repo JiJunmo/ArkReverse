@@ -176,7 +176,7 @@ function toMarkdown(report) {
     `- 编码变体：${catalog.instructionVariants.toLocaleString("en-US")}；逻辑助记符：${catalog.logicalMnemonics.toLocaleString("en-US")}`,
     `- 样本：HwWallet \`modules.abc\`，ABC ${sample.abcVersion}，${sample.functions.toLocaleString("en-US")} 个函数，${sample.countedInstructions.toLocaleString("en-US")} 条真实指令`,
     "",
-    "`12.0.6.0` 和项目默认的 `24.0.0.0` profile 当前引用同一个锁定的 OpenHarmony ISA 源及同一组 332 个编码变体；两个 profile 的作用是明确 ABC 文件格式兼容边界。",
+    "`12.0.6.0`、`13.0.1.0` 和项目默认的 `24.0.0.0` profile 当前引用同一个锁定的 OpenHarmony ISA 源及同一组 332 个编码变体；三个 profile 的作用是分别声明 ABC 文件格式兼容边界和独立验证证据。",
     "",
     "## 状态定义",
     "",

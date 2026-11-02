@@ -1,6 +1,6 @@
 {
   "name": "@arkreverse/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
@@ -15,6 +15,7 @@
     "@arkreverse/application": "workspace:*",
     "@arkreverse/corpus": "workspace:*",
     "@arkreverse/ingest": "workspace:*",
+    "@arkreverse/mcp-server": "workspace:*",
     "@arkreverse/printer": "workspace:*",
     "@arkreverse/protocol": "workspace:*",
     "@arkreverse/sir": "workspace:*"

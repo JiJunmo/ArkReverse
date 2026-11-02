@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "kind": "baseline-indexer-v2-validation",
+  "capturedAt": "2026-10-30",
+  "sample": {
+    "application": "Huawei Browser",
+    "hapArtifactId": "sha256:e912df28008d5c934b36bfee187c80640eac0c44ca2d48188b4e6eaba1d066f8",
+    "profileId": "openharmony-7.0-release-p0-abc13",
+    "abcVersion": "13.0.1.0"
+  },
+  "configuration": {
+    "indexSchemaVersion": 9,
+    "catalogSchemaVersion": 1,
+    "checkpointFunctions": 128,
+    "instructionPageLimit": 1000,
+    "rawManifestRequired": false,
+    "generatedSourceRequired": false,
+    "nativeFunctionEnumerationAtOpen": false,
+    "usageSites": "delta-varint-pack-v1"
+  },
+  "mainAbc": {
+    "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+    "abcBytes": 57599756,
+    "catalogBytes": 96780499,
+    "functions": 203985,
+    "coldBuildElapsedMs": 573201,
+    "databaseBytes": 289394688,
+    "entities": 634753,
+    "strings": 284032,
+    "usageEdges": 1748954,
+    "usageSites": 2404917,
+    "completedState": true,
+    "sqliteIntegrityCheck": "ok"
+  },
+  "widgetsAbc": {
+    "artifactId": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+    "abcBytes": 2948236,
+    "catalogBytes": 5246026,
+    "functions": 10234,
+    "coldBuildElapsedMs": 25614,
+    "databaseBytes": 16363520,
+    "entities": 40111,
+    "strings": 21250,
+    "usageEdges": 80489,
+    "usageSites": 108836,
+    "completedState": true
+  },
+  "combined": {
+    "functions": 214219,
+    "coldBuildElapsedMs": 598815,
+    "databaseBytes": 305758208,
+    "catalogBytes": 102026525,
+    "abcBytes": 60547992,
+    "interactiveCoreBytes": 468332725,
+    "legacyExpandedIndexBytes": 4050014208,
+    "databaseReductionPercent": 92.45,
+    "databaseReductionFactor": 13.25
+  },
+  "resumeValidation": {
+    "checkpointBeforeResume": 189824,
+    "completedFunctions": 203985,
+    "resumeElapsedMs": 44510,
+    "hotCompletedOpenElapsedMs": 1455
+  },
+  "protocolRegression": {
+    "rawEntityId": "2923795",
+    "condition": "U+2028 inside a referenced string",
+    "result": "preserved and parsed with LF-only framing"
+  },
+  "notes": [
+    "The legacy 4.05 GB value is the completed Browser SQLite index from the old full pipeline.",
+    "interactiveCoreBytes includes both ABC files, both source-unit catalogs and both baseline databases; it excludes final JavaScript because T61/T62 are not implemented yet.",
+    "Cold build times were measured from fresh databases after the LF-only framing fix.",
+    "Function-to-record membership hardening was added after the cold timing run; fixture and real U+2028 function regressions passed, while the final T70 release benchmark must remeasure end-to-end RSS and time."
+  ]
+}

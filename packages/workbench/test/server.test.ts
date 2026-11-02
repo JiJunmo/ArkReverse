@@ -230,16 +230,22 @@ test("serves the local workbench, project queries, and source navigation", async
       assert.equal(unauthorized.status, 403);
       const importedResponse = await fetch(`${running.url}api/tasks/import`, { method: "POST",
         headers: { "content-type": "application/json", "x-arkreverse-token": capabilities.mutationToken },
-        body: JSON.stringify({ inputPath: importPath, throughStage: "inspect", storageMode: "debug" }) });
+        body: JSON.stringify({ inputPath: importPath }) });
       assert.equal(importedResponse.status, 202);
       const imported = await importedResponse.json() as { task: { pipelineId: string } };
       const importedTask = await waitFor(async () => {
         const value = await fetch(`${running.url}api/tasks`).then((response) => response.json()) as
-          { tasks: { pipelineId: string; active: boolean; state: string; completedStages: number }[] };
+          { tasks: { pipelineId: string; active: boolean; state: string; completedStages: number;
+            canResume: boolean; failure: { code: string; message: string } | null }[] };
         const task = value.tasks.find((item) => item.pipelineId === imported.task.pipelineId);
         return task !== undefined && !task.active ? task : undefined;
       }, 5_000);
-      assert.equal(importedTask.state, "pending"); assert.equal(importedTask.completedStages, 1);
+      // Lightweight import continues through baseline preparation. This fabricated ABC must fail
+      // validation and retain a retryable diagnostic rather than claiming a usable analysis.
+      assert.equal(importedTask.state, "failed");
+      assert.equal(importedTask.canResume, true);
+      assert.equal(importedTask.failure?.code, "LIGHTWEIGHT_PREPARATION_FAILED");
+      assert.ok((importedTask.failure?.message.length ?? 0) > 0);
     } finally { await running.close(); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -18,13 +18,17 @@ import {
   type ProfileDoctorReport,
 } from "@arkreverse/abckit";
 import { runCorpusFixture, type CorpusReportV1 } from "@arkreverse/corpus";
-import { formatBytes, ProjectAnalysisPipeline, ProjectExportService, ProjectQueryError, ProjectQueryService, ProjectService,
+import { formatBytes, HeadlessProjectSession, LegacyProjectMigrationService, LightweightProjectPreparationService,
+  ProjectAnalysisPipeline, ProjectExportService, ProjectQueryError, ProjectQueryService, ProjectService,
   verifyProjectExport,
+  type LegacyMigrationPlanV1, type LightweightProjectPreparationResult, type PandaInstructionPageV1,
+  type StreamingSourceExportResult,
   type ProjectAnalysisManifest, type ProjectAnalysisStageName, type ProjectFunctionResult,
   type ProjectExportContents, type ProjectExportResult, type ProjectExportVerification,
   type ProjectSearchPage, type ProjectStorageMode, type ProjectXrefResult } from "@arkreverse/application";
 import { inspectPackage, type AnalysisSession, type ArtifactKind } from "@arkreverse/ingest";
 import { PROTOCOL_VERSION } from "@arkreverse/protocol";
+import { runMain as runMcpMain } from "@arkreverse/mcp-server";
 import { printJavaScriptSource, printLowLevelSource, type JavaScriptSourceV1,
   type LowLevelSourceV1 } from "@arkreverse/printer";
 import { analyzeSir, buildSirAst, graphSnapshotToSir, lowerSirWithDefaultCatalog, scheduleSir, structureSir,
@@ -45,7 +49,7 @@ export interface VersionInfo {
 export function getVersionInfo(): VersionInfo {
   return {
     name: "ArkReverse",
-    version: "0.0.0",
+    version: "0.1.0",
     protocol: PROTOCOL_VERSION,
     status: "engineering-baseline",
   };
@@ -60,6 +64,14 @@ export async function runCli(args: readonly string[]): Promise<number> {
   ) {
     process.stdout.write(`${JSON.stringify(getVersionInfo())}\n`);
     return 0;
+  }
+
+  if (commandArgs[0] === "mcp") {
+    try { runMcpMain(commandArgs.slice(1)); return 0; }
+    catch (error) {
+      process.stderr.write(`arkreverse mcp: ${error instanceof Error ? error.message : String(error)}\n`);
+      return 2;
+    }
   }
 
   if (commandArgs[0] === "project" && commandArgs[1] === "create") {
@@ -83,23 +95,18 @@ export async function runCli(args: readonly string[]): Promise<number> {
 
   if (commandArgs[0] === "import") {
     try {
-      const options = parseProjectActionArgs(commandArgs.slice(1), true);
-      const service = await openOrCreateProject(options.project, basename(options.input!));
-      const index = await service.openIndex();
-      let pipeline: ProjectAnalysisPipeline | undefined;
+      const options = parseLightweightImportArgs(commandArgs.slice(1));
+      const service = await openOrCreateProject(options.project, basename(options.input));
+      const abort = new AbortController(); const onInterrupt = () => abort.abort(new Error("Interrupted"));
+      process.once("SIGINT", onInterrupt);
       try {
-        pipeline = await ProjectAnalysisPipeline.create(service, index, options.input!, {
-          storagePolicy: {
-            mode: options.storageMode ?? "standard",
-            ...(options.minimumFreeBytes === undefined ? {} : { minimumFreeBytes: options.minimumFreeBytes }),
-            ...(options.maximumProjectBytes === undefined ? {} : { maximumProjectBytes: options.maximumProjectBytes }),
-          },
+        const result = await new LightweightProjectPreparationService(service).prepare({
+          inputPath: options.input, workerPath: options.workerPath,
+          buildIndex: options.buildIndex, signal: abort.signal,
         });
-        const manifest = await pipeline.prepare();
-        writePipelineResult(manifest, options.format);
-      } finally {
-        await pipeline?.close(); index.close(); await service.close();
-      }
+        process.stdout.write(options.format === "json" ? `${JSON.stringify(result, null, 2)}\n` :
+          formatLightweightPreparation(result));
+      } finally { process.off("SIGINT", onInterrupt); await service.close(); }
       return 0;
     } catch (error) {
       process.stderr.write(`arkreverse import: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -107,9 +114,94 @@ export async function runCli(args: readonly string[]): Promise<number> {
     }
   }
 
+  if (commandArgs[0] === "analyze-debug") {
+    try {
+      const options = parseProjectActionArgs(commandArgs.slice(1), true);
+      const service = await openOrCreateProject(options.project, basename(options.input!));
+      const index = await service.openIndex(); let pipeline: ProjectAnalysisPipeline | undefined;
+      try {
+        pipeline = await ProjectAnalysisPipeline.create(service, index, options.input!, {
+          storagePolicy: { mode: options.storageMode ?? "debug",
+            ...(options.minimumFreeBytes === undefined ? {} : { minimumFreeBytes: options.minimumFreeBytes }),
+            ...(options.maximumProjectBytes === undefined ? {} : { maximumProjectBytes: options.maximumProjectBytes }) },
+        });
+        await pipeline.prepare();
+        const manifest = await pipeline.run(options.throughStage === undefined ? {} : { throughStage: options.throughStage });
+        writePipelineResult(manifest, options.format);
+      } finally { await pipeline?.close(); index.close(); await service.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse analyze-debug: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
+    }
+  }
+
+  if (commandArgs[0] === "files") {
+    try {
+      const options = parseHeadlessProjectArgs(commandArgs.slice(1), false);
+      const session = await HeadlessProjectSession.open(options.project,
+        { readOnly: true, workerPath: options.workerPath });
+      try {
+        const result = session.listSourceUnits({ ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+          ...(options.limit === undefined ? {} : { limit: options.limit }) });
+        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` :
+          `${result.items.map(item => `${item.logicalPath}\t${item.sourceUnitKey}`).join("\n")}\n`);
+      } finally { await session.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse files: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
+    }
+  }
+
+  if (commandArgs[0] === "source") {
+    try {
+      const options = parseHeadlessProjectArgs(commandArgs.slice(1), true);
+      const session = await HeadlessProjectSession.open(options.project,
+        { workerPath: options.workerPath });
+      try {
+        const sourceUnitKey = resolveSourceUnitIdentifier(session, options.value!);
+        const result = await session.getSource({ sourceUnitKey });
+        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : result.result.text);
+      } finally { await session.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse source: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
+    }
+  }
+
+  if (commandArgs[0] === "disasm") {
+    try {
+      const options = parseHeadlessProjectArgs(commandArgs.slice(1), true);
+      const session = await HeadlessProjectSession.open(options.project,
+        { readOnly: true, workerPath: options.workerPath });
+      try {
+        const result = await session.pandaPage({ functionEntityKey: options.value!,
+          instructionOffset: options.offset ?? 0, instructionLimit: options.limit ?? 200 });
+        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : formatDisassembly(result));
+      } finally { await session.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse disasm: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
+    }
+  }
+
   if (commandArgs[0] === "export") {
     try {
       const options = parseExportArgs(commandArgs.slice(1));
+      if (options.stream) {
+        const session = await HeadlessProjectSession.open(options.project, { workerPath: options.workerPath });
+        const abort = new AbortController(); const onInterrupt = () => abort.abort(new Error("Interrupted"));
+        process.once("SIGINT", onInterrupt);
+        try {
+          const result = await session.exportSources({ destination: options.output,
+            concurrency: options.concurrency, resume: options.resume, signal: abort.signal });
+          process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : formatStreamingExport(result));
+        } finally { process.off("SIGINT", onInterrupt); await session.close(); }
+        return 0;
+      }
       const service = await ProjectService.open(options.project);
       try {
         const result = await new ProjectExportService(service).export({ outputDirectory: options.output,
@@ -199,6 +291,32 @@ export async function runCli(args: readonly string[]): Promise<number> {
     } catch (error) {
       process.stderr.write(`arkreverse ${command}: ${error instanceof Error ? error.message : String(error)}\n`);
       return projectErrorExitCode(error);
+    }
+  }
+
+  if (commandArgs[0] === "migrate") {
+    try {
+      const options = parseMigrationArgs(commandArgs.slice(1));
+      const service = await ProjectService.open(options.project);
+      try {
+        const migration = new LegacyProjectMigrationService(service);
+        if (options.action === "plan") {
+          const result = await migration.plan({ mode: options.mode,
+            ...(options.pipelineId === undefined ? {} : { pipelineId: options.pipelineId }) });
+          process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : formatMigrationPlan(result));
+          return result.allowed ? 0 : 4;
+        }
+        const result = await migration.execute({ planId: options.planId!, mode: options.mode,
+          ...(options.pipelineId === undefined ? {} : { pipelineId: options.pipelineId }) });
+        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` :
+          `Migration: ${result.migrationId}\nVerified: yes\nReclaimed: ${formatBytes(result.reclaimedBytes)}\n` +
+          `Removed paths: ${result.removedPaths}\nReport: ${result.reportPath}\n` +
+          `Metadata backup: ${result.metadataBackupPath}\n`);
+        return 0;
+      } finally { await service.close(); }
+    } catch (error) {
+      process.stderr.write(`arkreverse migrate: ${error instanceof Error ? error.message : String(error)}\n`);
+      return error instanceof CliUsageError ? 2 : 3;
     }
   }
 
@@ -392,6 +510,24 @@ interface InspectOptions {
 
 class CliUsageError extends Error {}
 
+interface LightweightImportCliOptions {
+  readonly input: string;
+  readonly project: string;
+  readonly workerPath: string;
+  readonly buildIndex: boolean;
+  readonly format: "text" | "json";
+}
+
+interface HeadlessProjectCliOptions {
+  readonly project: string;
+  readonly workerPath: string;
+  readonly value?: string;
+  readonly cursor?: string;
+  readonly limit?: number;
+  readonly offset?: number;
+  readonly json: boolean;
+}
+
 interface ProjectActionOptions {
   readonly project: string;
   readonly input?: string;
@@ -425,11 +561,80 @@ interface ExportCliOptions {
   readonly pipelineId?: string;
   readonly contents: ProjectExportContents;
   readonly json: boolean;
+  readonly stream: boolean;
+  readonly workerPath: string;
+  readonly concurrency: number;
+  readonly resume: boolean;
+}
+
+function parseLightweightImportArgs(args: readonly string[]): LightweightImportCliOptions {
+  let input: string | undefined; let project: string | undefined;
+  let workerPath = defaultRawWorkerPath(); let buildIndex = true; let format: "text" | "json" = "text";
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === "--project") {
+      const value = args[++index]; if (value === undefined) throw new CliUsageError("--project expects a path");
+      project = resolve(value);
+    } else if (argument === "--worker") {
+      const value = args[++index]; if (value === undefined) throw new CliUsageError("--worker expects a path");
+      workerPath = resolve(value);
+    } else if (argument === "--no-index") buildIndex = false;
+    else if (argument === "--json") format = "json";
+    else if (argument === "--format" && args[index + 1] === "json") { format = "json"; index += 1; }
+    else if (["--storage-mode", "--min-free-gib", "--max-project-gib", "--through"].includes(argument ?? "")) {
+      throw new CliUsageError(`${argument} belongs to the legacy full pipeline; use arkreverse analyze-debug`);
+    } else if (argument?.startsWith("-")) throw new CliUsageError(`unknown option ${argument}`);
+    else if (input === undefined && argument !== undefined) input = resolve(argument);
+    else if (argument !== undefined) throw new CliUsageError(`unexpected argument ${argument}`);
+  }
+  if (input === undefined || project === undefined) throw new CliUsageError(
+    "usage: arkreverse import <abc|hap|app|hsp|zip> --project <project.arkr> [--worker PATH] [--no-index] [--format json]");
+  return { input, project, workerPath, buildIndex, format };
+}
+
+function parseHeadlessProjectArgs(args: readonly string[], requiresValue: boolean): HeadlessProjectCliOptions {
+  let project: string | undefined; let value: string | undefined; let cursor: string | undefined;
+  let limit: number | undefined; let offset: number | undefined; let json = false;
+  let workerPath = defaultRawWorkerPath();
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === "--project") {
+      const item = args[++index]; if (item === undefined) throw new CliUsageError("--project expects a path");
+      project = resolve(item);
+    } else if (argument === "--worker") {
+      const item = args[++index]; if (item === undefined) throw new CliUsageError("--worker expects a path");
+      workerPath = resolve(item);
+    } else if (argument === "--cursor") {
+      cursor = args[++index]; if (cursor === undefined) throw new CliUsageError("--cursor expects a value");
+    } else if (argument === "--limit") {
+      limit = boundedCliInteger(args[++index], "--limit", 1, 500);
+    } else if (argument === "--offset") {
+      offset = boundedCliInteger(args[++index], "--offset", 0, Number.MAX_SAFE_INTEGER);
+    } else if (argument === "--json" || argument === "--format" && args[index + 1] === "json") {
+      json = true; if (argument === "--format") index += 1;
+    } else if (argument?.startsWith("-")) throw new CliUsageError(`unknown option ${argument}`);
+    else if (value === undefined && argument !== undefined) value = argument;
+    else if (argument !== undefined) throw new CliUsageError(`unexpected argument ${argument}`);
+  }
+  if (project === undefined || requiresValue && value === undefined) throw new CliUsageError(
+    `usage: arkreverse ${requiresValue ? "<source|disasm> <identity>" : "files"} --project <project.arkr> [options]`);
+  return { project, workerPath, json, ...(value === undefined ? {} : { value }),
+    ...(cursor === undefined ? {} : { cursor }), ...(limit === undefined ? {} : { limit }),
+    ...(offset === undefined ? {} : { offset }) };
+}
+
+function boundedCliInteger(value: string | undefined, option: string, minimum: number, maximum: number): number {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new CliUsageError(`${option} expects an integer between ${minimum} and ${maximum}`);
+  }
+  return parsed;
 }
 
 function parseExportArgs(args: readonly string[]): ExportCliOptions {
   let project: string | undefined; let output: string | undefined; let pipelineId: string | undefined;
-  let contents: ProjectExportContents = "mixed"; let json = false;
+  let contents: ProjectExportContents = "mixed"; let json = false; let stream = false; let resume = false;
+  let workerPath = defaultRawWorkerPath(); let concurrency = 4;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--project") {
@@ -440,6 +645,13 @@ function parseExportArgs(args: readonly string[]): ExportCliOptions {
       output = resolve(value);
     } else if (argument === "--pipeline") {
       pipelineId = args[++index]; if (pipelineId === undefined) throw new CliUsageError("--pipeline expects an ID");
+    } else if (argument === "--stream") stream = true;
+    else if (argument === "--resume") resume = true;
+    else if (argument === "--worker") {
+      const value = args[++index]; if (value === undefined) throw new CliUsageError("--worker expects a path");
+      workerPath = resolve(value);
+    } else if (argument === "--concurrency") {
+      concurrency = boundedCliInteger(args[++index], "--concurrency", 1, 16);
     } else if (argument === "--format" || argument === "--contents") {
       const value = args[++index];
       if (value !== "source" && value !== "mixed" && value !== "analysis")
@@ -449,8 +661,12 @@ function parseExportArgs(args: readonly string[]): ExportCliOptions {
     else throw new CliUsageError(argument?.startsWith("-") ? `unknown option ${argument}` : `unexpected argument ${argument}`);
   }
   if (project === undefined || output === undefined) throw new CliUsageError(
-    "usage: arkreverse export --project <project.arkr> --out <directory> [--pipeline ID] [--format source|mixed|analysis] [--json]");
-  return { project, output, contents, json, ...(pipelineId === undefined ? {} : { pipelineId }) };
+    "usage: arkreverse export --project <project.arkr> --out <directory> [--stream --concurrency N --resume] [--json]");
+  if (stream && (pipelineId !== undefined || contents !== "mixed")) {
+    throw new CliUsageError("--stream exports final source and compact metadata; --pipeline/--contents apply only to legacy exports");
+  }
+  return { project, output, contents, json, stream, workerPath, concurrency, resume,
+    ...(pipelineId === undefined ? {} : { pipelineId }) };
 }
 
 function parseVerifyArgs(args: readonly string[]): { readonly directory: string; readonly json: boolean } {
@@ -479,6 +695,35 @@ function parseProjectCreateArgs(args: readonly string[]): { readonly project: st
   }
   if (project === undefined) throw new CliUsageError("usage: arkreverse project create <project.arkr> [--name NAME] [--format json]");
   return { project, format, ...(name === undefined ? {} : { name }) };
+}
+
+function parseMigrationArgs(args: readonly string[]): { readonly action: "plan" | "execute";
+  readonly project: string; readonly pipelineId?: string; readonly mode: "standard" | "source";
+  readonly planId?: string; readonly json: boolean } {
+  const action = args[0];
+  if (action !== "plan" && action !== "execute") throw new CliUsageError(
+    "usage: arkreverse migrate <plan|execute> --project <project.arkr> [--pipeline ID] [--mode standard|source] [--plan ID] [--json]");
+  let project: string | undefined; let pipelineId: string | undefined; let planId: string | undefined;
+  let mode: "standard" | "source" = "standard"; let json = false;
+  for (let index = 1; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === "--project") { const value = args[++index];
+      if (value === undefined) throw new CliUsageError("--project expects a path"); project = resolve(value); }
+    else if (argument === "--pipeline") { pipelineId = args[++index];
+      if (pipelineId === undefined) throw new CliUsageError("--pipeline expects an ID"); }
+    else if (argument === "--plan") { planId = args[++index];
+      if (planId === undefined) throw new CliUsageError("--plan expects an ID"); }
+    else if (argument === "--mode") { const value = args[++index];
+      if (value !== "standard" && value !== "source") throw new CliUsageError("--mode expects standard or source");
+      mode = value; }
+    else if (argument === "--json") json = true;
+    else throw new CliUsageError(`unknown option ${argument ?? ""}`);
+  }
+  if (project === undefined) throw new CliUsageError("migrate requires --project");
+  if (action === "execute" && planId === undefined) throw new CliUsageError("migrate execute requires --plan from a fresh preview");
+  if (action === "plan" && planId !== undefined) throw new CliUsageError("--plan is only valid with migrate execute");
+  return { action, project, mode, json, ...(pipelineId === undefined ? {} : { pipelineId }),
+    ...(planId === undefined ? {} : { planId }) };
 }
 
 function parseProjectActionArgs(args: readonly string[], requiresInput: boolean): ProjectActionOptions {
@@ -723,6 +968,80 @@ function formatCleanup(result: { readonly mode: string; readonly execute: boolea
     `${result.reason === null ? "" : `Reason: ${result.reason}\n`}` +
     `${result.actions.map((item) => `  ${item.category}: ${item.relativePath} (${formatBytes(item.byteSize)})`).join("\n")}` +
     `${result.actions.length === 0 ? "No removable artifacts.\n" : "\n"}`;
+}
+
+function formatMigrationPlan(result: LegacyMigrationPlanV1): string {
+  const lines = [
+    `Migration plan: ${result.planId}`,
+    `Mode: ${result.mode}`,
+    `Allowed: ${result.allowed ? "yes" : "no"}`,
+    `Reclaimable: ${formatBytes(result.reclaimableBytes)}`,
+    `Preserved: ${result.preservedFiles} files, ${formatBytes(result.preservedBytes)}`,
+    `Preserved digest: ${result.preservedDigest}`,
+  ];
+  if (result.reason !== null) lines.push(`Reason: ${result.reason}`);
+  for (const pipeline of result.pipelines) {
+    lines.push(`Pipeline: ${pipeline.pipelineId} (${pipeline.inputName})`,
+      `  Reusable: ${pipeline.reusable ? "yes" : "no"}`,
+      `  Source/index/recovery: ${pipeline.sourceReady ? "yes" : "no"}/` +
+      `${pipeline.indexReady ? "yes" : "no"}/${pipeline.recoveryArtifactPath === null ? "no" : "yes"}`,
+      `  Reclaimable: ${formatBytes(pipeline.reclaimableBytes)}`);
+    if (pipeline.reason !== null) lines.push(`  Reason: ${pipeline.reason}`);
+    for (const action of pipeline.actions) {
+      lines.push(`  ${action.category}: ${action.relativePath} (${formatBytes(action.byteSize)})`);
+    }
+  }
+  if (result.allowed) lines.push("Execute only after reviewing this plan:",
+    `  arkreverse migrate execute --project <project.arkr> --mode ${result.mode} --plan ${result.planId}`);
+  return `${lines.join("\n")}\n`;
+}
+
+function formatLightweightPreparation(result: LightweightProjectPreparationResult): string {
+  const sourceUnits = result.artifacts.reduce((sum, item) => sum + item.sourceUnits, 0);
+  const classes = result.artifacts.reduce((sum, item) => sum + item.classes, 0);
+  const functions = result.artifacts.reduce((sum, item) => sum + item.functions, 0);
+  const indexed = result.artifacts.filter(item => item.baseline !== null).length;
+  return `Project: ${result.projectId}\nMode: baseline + on-demand\nABC files: ${result.artifacts.length}\n` +
+    `Source files: ${sourceUnits}\nClasses: ${classes}\nFunctions: ${functions}\n` +
+    `Indexes: ${indexed}/${result.artifacts.length}\n`;
+}
+
+function formatStreamingExport(result: StreamingSourceExportResult): string {
+  return `Export: ${result.destination}\nMode: streaming final source\nStatus: ${result.status}\n` +
+    `Files: ${result.completedUnits}/${result.totalUnits}\nResumed: ${result.resumedUnits}\n` +
+    `Functions: ${result.coverage.emittedFunctions}/${result.coverage.functions}\n` +
+    `Manifest: ${result.manifestPath}\nReport: ${result.reportPath}\n`;
+}
+
+function resolveSourceUnitIdentifier(session: HeadlessProjectSession, identifier: string): string {
+  let cursor: string | undefined; const matches: string[] = [];
+  do {
+    const page = session.listSourceUnits({ ...(cursor === undefined ? {} : { cursor }), limit: 200 });
+    for (const item of page.items) {
+      if (item.sourceUnitKey === identifier) return item.sourceUnitKey;
+      if (item.logicalPath === identifier) matches.push(item.sourceUnitKey);
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  if (matches.length === 1) return matches[0]!;
+  if (matches.length > 1) throw new Error(`Source path is ambiguous: ${identifier}`);
+  throw new Error(`Source unit not found: ${identifier}`);
+}
+
+function formatDisassembly(result: PandaInstructionPageV1): string {
+  const lines = [`Function: ${result.displayName}`, `Entity: ${result.functionEntityKey}`,
+    `Instructions: ${result.page.offset}-${result.page.offset + result.page.returned}/${result.page.total}`];
+  for (const instruction of result.instructions) {
+    const operands = instruction.operands.map(operand => operand.reference?.entityKey ??
+      operand.reference?.entityId ?? operand.signedValue ?? operand.value).join(", ");
+    lines.push(`${String(instruction.pc).padStart(8)}  ${instruction.opcode.name}${operands.length === 0 ? "" : ` ${operands}`}`);
+  }
+  if (result.page.hasMore) lines.push(`Next offset: ${result.page.offset + result.page.returned}`);
+  return `${lines.join("\n")}\n`;
+}
+
+function defaultRawWorkerPath(): string {
+  return resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? join(workspaceRoot, "build/dev/native/arkr-raw-inspect"));
 }
 
 function extnameForName(name: string): string {

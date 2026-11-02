@@ -1,6 +1,5 @@
 import { basename } from "node:path";
-import { ProjectService } from "@arkreverse/application";
-import { startWorkbenchServer, type RunningWorkbench } from "@arkreverse/workbench";
+import type { RunningWorkbench } from "@arkreverse/workbench";
 import type { UtilityCommand, UtilityMessage, WorkbenchServiceOptions } from "../shared/protocol.js";
 
 const parentPort = process.parentPort;
@@ -23,11 +22,22 @@ void start().catch((error: unknown) => {
 async function start(): Promise<void> {
   const options = parseOptions(process.argv[2]);
   configureAnalysisRuntime(options.analysisRuntime);
+  // Runtime-backed modules resolve profiles and native tools while they are loaded. In a packaged app
+  // the runtime root must therefore be configured before importing the application dependency graph.
+  const [{ ProjectService }, { startWorkbenchServer }, { loadBackendProfiles }] = await Promise.all([
+    import("@arkreverse/application"),
+    import("@arkreverse/workbench"),
+    import("@arkreverse/abckit"),
+  ]);
+  if (options.analysisRuntime !== undefined) await loadBackendProfiles();
   if (options.createProjectName !== undefined) {
     if (options.projectRoot === undefined) throw new Error("创建项目时缺少项目目录");
     const project = await ProjectService.create(options.projectRoot, {
       name: options.createProjectName || basename(options.projectRoot, ".arkr"),
       createdBy: "arkreverse-desktop",
+      ...(options.createProjectInputPath === undefined ? {} : {
+        settings: { initialInputPath: options.createProjectInputPath },
+      }),
     });
     await project.close();
   }
@@ -63,12 +73,15 @@ function parseOptions(raw: string | undefined): WorkbenchServiceOptions {
   if (value.projectRoot !== undefined && typeof value.projectRoot !== "string") throw new Error("项目目录参数无效");
   if (value.createProjectName !== undefined && typeof value.createProjectName !== "string")
     throw new Error("项目名称参数无效");
+  if (value.createProjectInputPath !== undefined && typeof value.createProjectInputPath !== "string")
+    throw new Error("项目初始输入路径无效");
   const analysisRuntime = parseAnalysisRuntime(value.analysisRuntime);
   return {
     analysesRoot: value.analysesRoot,
     webRoot: value.webRoot,
     ...(value.projectRoot === undefined ? {} : { projectRoot: value.projectRoot }),
     ...(value.createProjectName === undefined ? {} : { createProjectName: value.createProjectName }),
+    ...(value.createProjectInputPath === undefined ? {} : { createProjectInputPath: value.createProjectInputPath }),
     ...(analysisRuntime === undefined ? {} : { analysisRuntime }),
   };
 }

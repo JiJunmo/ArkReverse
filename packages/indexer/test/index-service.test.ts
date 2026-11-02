@@ -8,6 +8,24 @@ import { encodeSourceMappingPack, IndexService, SOURCE_MAPPING_PACK_CODEC,
   type EntityIndexRecord } from "../src/index.js";
 import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7 } from "../src/schema.js";
 
+test("read-only index sessions coexist with a writer and reject writes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arkreverse-index-readonly-"));
+  const path = join(root, "index.sqlite");
+  try {
+    const writer = await IndexService.open(path, { projectId: "shared-project" });
+    writer.upsertArtifact({ artifactId: "sha256:artifact", objectHash: "sha256:artifact", byteSize: 1,
+      mediaKind: "application/vnd.ark.abc" });
+    const reader = await IndexService.open(path, { projectId: "shared-project", readOnly: true });
+    assert.equal(reader.counts().artifacts, 1);
+    assert.throws(() => reader.setProjectMeta("forbidden", "write"));
+    reader.close();
+    writer.setProjectMeta("writer", "active");
+    writer.close();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("SQLite index keeps search and bidirectional references behind completed revisions", async () => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-index-"));
   const path = join(root, "index.sqlite");

@@ -369,6 +369,7 @@ export class ProjectAnalysisPipeline {
       sirDirectory: join(root, "sir"),
       moduleBindingsPath: join(root, "module-bindings.json"),
       recoveryContextPath: join(root, "recovery-context.json"),
+      sourceUnitCatalogPath: join(root, "source-units.json"),
       sourceDirectory: join(root, "source-project"),
       ...(abc.profileId === undefined ? {} : { profileId: abc.profileId }),
     };
@@ -614,7 +615,8 @@ function stagePriority(name: ProjectAnalysisStageName): number {
 
 function stageTimeout(name: ProjectAnalysisStageName): number {
   if (name === "inspect" || name === "profile") return 5 * 60_000;
-  if (name === "application-cfg" || name === "module-bindings") return 15 * 60_000;
+  if (name === "application-cfg") return 15 * 60_000;
+  if (name === "module-bindings") return 30 * 60_000;
   if (name === "recovery-context") return 60 * 60_000;
   return 6 * 60 * 60_000;
 }

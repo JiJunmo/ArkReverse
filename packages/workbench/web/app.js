@@ -1,7 +1,7 @@
 import { syntaxTokens } from "./syntax-highlighter.js";
 
 const elements = Object.fromEntries([
-  "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "summary-status", "summary-title",
+  "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "summary-status", "summary-title",
   "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list",
   "tree-mode-button", "search-mode-button", "navigator-heading", "function-title", "function-meta",
   "xref-button", "copy-button", "download-button", "view-tabs", "content-area",
@@ -20,7 +20,7 @@ const elements = Object.fromEntries([
   "diagnostics-panel", "diagnostic-mode", "diagnostic-refresh-button", "diagnostic-toolbar", "diagnostic-search",
   "diagnostic-severity", "diagnostic-stage", "diagnostic-history", "diagnostic-summary", "diagnostic-list",
   "diagnostic-more-button", "history-list", "error-state", "error-message", "connection-status", "view-status",
-  "tasks-panel", "task-input-path", "task-choose-file-button", "task-through-stage", "task-storage-mode", "task-start-button",
+  "tasks-panel", "task-input-path", "task-choose-file-button", "task-start-button",
   "task-action-message", "task-refresh-button", "task-list",
   "export-panel", "export-output-path", "export-choose-directory-button", "export-contents", "export-start-button", "export-verify-button",
   "export-plan", "export-action-message", "export-result",
@@ -160,7 +160,7 @@ function bindDesktop() {
   const desktop = window.arkreverseDesktop;
   if (!desktop?.isDesktop) return null;
   document.documentElement.dataset.desktop = "true";
-  for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "task-choose-file-button",
+  for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "task-choose-file-button",
     "export-choose-directory-button"]) elements[id].hidden = false;
   elements["connection-status"].textContent = "macOS 本地分析服务";
   elements["desktop-import-application-button"].addEventListener("click", async () => {
@@ -178,6 +178,7 @@ function bindDesktop() {
     try { await desktop.openProject(); }
     catch (error) { elements["connection-status"].textContent = `打开项目失败：${error.message}`; }
   });
+  elements["desktop-delete-project-button"].addEventListener("click", () => { void deleteSelectedProject(desktop); });
   elements["task-choose-file-button"].addEventListener("click", async () => {
     try {
       const path = await desktop.chooseImport();
@@ -301,7 +302,7 @@ async function openTasksPanel() {
   if (!state.capabilities.taskControl) return;
   hideContentStates(); elements["tasks-panel"].hidden = false; elements["view-tabs"].hidden = true;
   elements["function-title"].textContent = "导入与分析任务";
-  elements["function-meta"].replaceChildren(); appendMeta("持久化阶段进度", "一次只运行一个应用分析");
+  elements["function-meta"].replaceChildren(); appendMeta("轻量目录与索引", "源码按打开的文件生成");
   elements["copy-button"].disabled = true; elements["download-button"].disabled = true;
   elements["xref-button"].disabled = true; await loadTasks();
 }
@@ -325,9 +326,7 @@ async function startTask() {
   if (inputPath.length === 0) { setTaskMessage("请输入应用或 ABC 的本地绝对路径", true); return; }
   setTaskBusy(true); setTaskMessage("正在导入文件并创建分析任务…", false);
   try {
-    const throughStage = elements["task-through-stage"].value || undefined;
-    const task = (await mutationApi("/api/tasks/import", { inputPath, throughStage,
-      storageMode: elements["task-storage-mode"].value })).task;
+    const task = (await mutationApi("/api/tasks/import", { inputPath })).task;
     setTaskMessage(`任务已创建：${task.inputName}`, false); await loadTasks();
   } catch (error) { setTaskMessage(`创建失败：${error.message}`, true); }
   finally { setTaskBusy(false); }
@@ -336,8 +335,7 @@ async function startTask() {
 async function taskAction(task, action) {
   setTaskMessage(action === "cancel" ? `正在取消 ${task.inputName}…` : `正在恢复 ${task.inputName}…`, false);
   try {
-    const result = await mutationApi(`/api/tasks/${enc(task.pipelineId)}/${action}`, action === "resume"
-      ? { storageMode: elements["task-storage-mode"].value } : {});
+    const result = await mutationApi(`/api/tasks/${enc(task.pipelineId)}/${action}`, {});
     if (action === "cancel" && !result.accepted) setTaskMessage("任务当前没有可取消的运行阶段", true);
     else setTaskMessage(action === "cancel" ? "已发出取消请求" : "任务已恢复", false);
     await loadTasks();
@@ -994,7 +992,8 @@ function severityName(value) { return value === "error" ? "错误" : value === "
 function stageName(value) { return ({ import: "导入", decode: "解码", semantics: "语义", structure: "结构",
   print: "源码输出", validation: "验证", export: "导出", inspect: "检查", profile: "版本识别",
   raw: "原始字节码", "raw-graph": "原始字节码", cfg: "控制流", "application-cfg": "全应用控制流", sir: "中间表示",
-  "module-bindings": "模块绑定", "recovery-context": "恢复上下文", source: "源码生成", index: "索引" })[value] ?? value; }
+  "module-bindings": "模块绑定", "recovery-context": "恢复上下文", source: "源码生成", catalog: "源码目录",
+  ready: "目录可用", complete: "完成", index: "索引" })[value] ?? value; }
 function pipelineStateName(value) { return ({ pending: "等待中", running: "分析中", cancelling: "取消中",
   completed: "已完成", failed: "失败", cancelled: "已取消" })[value] ?? value; }
 function taskStateName(task) { return task.active && task.state === "pending" ? "启动中" : pipelineStateName(task.state); }
@@ -1026,13 +1025,33 @@ async function loadProjects(refresh) {
 async function loadProject(projectId) {
   setTopBusy(true);
   try {
-    state.project = await api(`/api/projects/${enc(projectId)}`);
+    state.project = await api(`/api/projects/${enc(projectId)}`); updateProjectDeleteButton();
     replaceOptions(elements["unit-select"], state.project.units.map((unit) => [unit.id, unit.name]));
     const preferred = state.unit && state.project.units.some((unit) => unit.id === state.unit.id)
       ? state.unit.id : state.project.units[0]?.id;
     if (preferred) { elements["unit-select"].value = preferred; await selectUnit(preferred); }
   } catch (error) { showGlobalError(error); }
   finally { setTopBusy(false); }
+}
+
+async function deleteSelectedProject(desktop) {
+  const selected = state.project; if (selected === null) return;
+  const button = elements["desktop-delete-project-button"]; button.disabled = true;
+  try {
+    const result = await desktop.deleteProject(selected.id);
+    if (!result.deleted) { elements["connection-status"].textContent = "已取消删除"; return; }
+    elements["connection-status"].textContent = `“${result.name}”已移到废纸篓`;
+    if (result.scope === "analysis") {
+      state.project = null; state.unit = null; state.tree = null;
+      await loadProjects(true);
+    }
+  } catch (error) { elements["connection-status"].textContent = `删除失败：${error.message}`; }
+  finally { updateProjectDeleteButton(); }
+}
+
+function updateProjectDeleteButton() {
+  const button = elements["desktop-delete-project-button"];
+  if (button !== null) button.disabled = state.project === null;
 }
 
 async function selectUnit(unitId) {
@@ -1665,6 +1684,7 @@ function memberKindName(kind) {
 }
 
 function renderNoProjects() {
+  updateProjectDeleteButton();
   const opened = state.capabilities.taskControl;
   replaceOptions(elements["project-select"], [["", opened ? "尚无源码结果" : "没有打开项目"]]);
   replaceOptions(elements["unit-select"], []);

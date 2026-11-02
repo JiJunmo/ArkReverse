@@ -1,0 +1,31 @@
+{
+  "name": "@arkreverse/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "arkreverse-mcp": "./dist/src/main.js"
+  },
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
+  "types": "./dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@arkreverse/application": "workspace:*",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@arkreverse/abckit": "workspace:*",
+    "@arkreverse/index": "workspace:*",
+    "@arkreverse/protocol": "workspace:*",
+    "@arkreverse/recover": "workspace:*",
+    "@arkreverse/sir": "workspace:*",
+    "@arkreverse/source": "workspace:*",
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}

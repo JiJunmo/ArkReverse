@@ -174,21 +174,36 @@ async function moduleBindingsStage() {
 
 async function recoveryContextStage() {
   const output = contained(requiredText(request.recoveryContextPath, "recoveryContextPath"));
-  if (await exists(output)) {
-    const context = JSON.parse(await readFile(output, "utf8"));
-    return { schemaVersion: 1, kind: "project-stage-result", stage, output: portable(output),
-      contextId: context.contextId, functions: context.functions?.length ?? 0,
-      literalArrays: context.literalArrays?.length ?? 0 };
+  let summary = null;
+  if (!(await exists(output))) {
+    const temporary = `${output}.attempt-${attemptId}`;
+    await mkdir(dirname(output), { recursive: true, mode: 0o700 });
+    summary = await runNode([script("build-recovery-context.mjs"),
+      join(contained(requiredText(request.rawDirectory, "rawDirectory")), "manifest.json"),
+      "--sir-manifest", join(contained(requiredText(request.sirDirectory, "sirDirectory")), "manifest.json"),
+      "--module-bindings", contained(requiredText(request.moduleBindingsPath, "moduleBindingsPath")),
+      "--output", temporary]);
+    await publishFile(temporary, output);
   }
-  const temporary = `${output}.attempt-${attemptId}`;
-  await mkdir(dirname(output), { recursive: true, mode: 0o700 });
-  const summary = await runNode([script("build-recovery-context.mjs"),
-    join(contained(requiredText(request.rawDirectory, "rawDirectory")), "manifest.json"),
-    "--sir-manifest", join(contained(requiredText(request.sirDirectory, "sirDirectory")), "manifest.json"),
-    "--module-bindings", contained(requiredText(request.moduleBindingsPath, "moduleBindingsPath")),
-    "--output", temporary]);
-  await publishFile(temporary, output);
-  return { schemaVersion: 1, kind: "project-stage-result", stage, output: portable(output), summary };
+  const sourceUnits = contained(requiredText(request.sourceUnitCatalogPath, "sourceUnitCatalogPath"));
+  let catalogSummary = null;
+  if (!(await exists(sourceUnits))) {
+    const temporary = `${sourceUnits}.attempt-${attemptId}`;
+    catalogSummary = await runNode([script("build-source-unit-catalog.mjs"),
+      join(contained(requiredText(request.rawDirectory, "rawDirectory")), "manifest.json"),
+      "--context", output, "--output", temporary]);
+    await publishFile(temporary, sourceUnits);
+  }
+  const [context, catalog] = await Promise.all([
+    readFile(output, "utf8").then(JSON.parse),
+    readFile(sourceUnits, "utf8").then(JSON.parse),
+  ]);
+  return { schemaVersion: 1, kind: "project-stage-result", stage, output: portable(output),
+    contextId: context.contextId, functions: context.functions?.length ?? 0,
+    literalArrays: context.literalArrays?.length ?? 0, summary,
+    sourceUnits: { output: portable(sourceUnits), catalogId: catalog.catalogId,
+      units: catalog.counts?.sourceUnits ?? 0, classes: catalog.counts?.classes ?? 0,
+      functions: catalog.counts?.functions ?? 0, generated: catalogSummary } };
 }
 
 async function sourceStage() {

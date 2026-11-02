@@ -4,18 +4,21 @@ import {
   type CreateProjectAnalysisOptions,
   type ProjectAnalysisManifest,
   type ProjectAnalysisStageName,
+  type LightweightPreparationStage,
   type ProjectService,
 } from "@arkreverse/application";
 import type { IndexService } from "@arkreverse/index";
 
 export interface WorkbenchTaskStage {
-  readonly name: ProjectAnalysisStageName;
+  readonly name: WorkbenchTaskStageName;
   readonly state: string;
   readonly progress: number;
   readonly startedAt: string | null;
   readonly completedAt: string | null;
   readonly error: { readonly code: string; readonly message: string } | null;
 }
+
+export type WorkbenchTaskStageName = ProjectAnalysisStageName | LightweightPreparationStage;
 
 export interface WorkbenchTaskSummary {
   readonly pipelineId: string;
@@ -25,7 +28,7 @@ export interface WorkbenchTaskSummary {
   readonly state: ProjectAnalysisManifest["state"];
   readonly active: boolean;
   readonly overallProgress: number;
-  readonly currentStage: ProjectAnalysisStageName | null;
+  readonly currentStage: WorkbenchTaskStageName | null;
   readonly completedStages: number;
   readonly totalStages: number;
   readonly abcFiles: number;

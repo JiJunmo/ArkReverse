@@ -38,7 +38,10 @@ const temporary = await mkdtemp(resolve(tmpdir(), "arkreverse-module-bindings-")
 let assembly;
 try {
   const assemblyPath = resolve(temporary, "artifact.pa");
-  await execFileAsync(disassembler, [abcPath, assemblyPath], { timeout: 120_000, maxBuffer: 8 * 1024 * 1024,
+  const disassemblyTimeoutMs = Math.min(12 * 60_000,
+    Math.max(120_000, Math.ceil(abcBytes.length / (1024 * 1024)) * 10_000));
+  await execFileAsync(disassembler, [abcPath, assemblyPath], { timeout: disassemblyTimeoutMs,
+    maxBuffer: 8 * 1024 * 1024,
     env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" } });
   assembly = await readFile(assemblyPath, "utf8");
 } finally {

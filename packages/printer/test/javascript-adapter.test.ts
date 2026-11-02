@@ -131,6 +131,29 @@ test("application edge copies map hidden ABI parameters to runtime names", () =>
   assert.equal(hiddenParameter(null, null, null, marker), marker);
 });
 
+test("application printer applies only explicit raw-key name overlays", () => {
+  const fnId = "overlay-entry"; const block = `${fnId}:entry`;
+  const parameters = [0, 1, 2].map((index) => operation(`overlayP${index}`, block,
+    "Core.Parameter", [], [], index));
+  const returned = operation("overlayReturn", block, "Control.ReturnUndefined", [], []);
+  const fn = functionFixture(fnId, "compilerName", [block], [...parameters, returned], [],
+    ["overlayP0", "overlayP1", "overlayP2"]);
+  const plan = planFixture(fn, []); const { program, ast } = sourceFixture(fn, plan);
+  const context = buildRecoveryContextV1(artifactId, [], [{ rawEntityKey: fnId, entityId: "91", functionId: fnId,
+    moduleName: "entry", name: "compilerName", role: "top-level", target: "dynamic", parameterCount: 3,
+    definitionSites: [], lexicalAccesses: [], environmentEvents: [] }]);
+  const base = printJavaScriptApplication([{ program, ast }], context);
+  const renamed = printJavaScriptApplication([{ program, ast }], context,
+    { nameOverlays: new Map([[fnId, "userChosenName"]]) });
+  assert.match(base.text, /"compilerName"/);
+  assert.match(renamed.text, /"userChosenName"/);
+  assert.doesNotMatch(renamed.text, /"compilerName"/);
+  assert.equal(base.functions[0]?.emittedName, renamed.functions[0]?.emittedName);
+  assert.equal(base.functions[0]?.displayName, "compilerName");
+  assert.equal(renamed.functions[0]?.displayName, "userChosenName");
+  assert.notEqual(base.sourceId, renamed.sourceId);
+});
+
 test("exclusive adjacent property loads recover as direct method calls", () => {
   const fnId = "direct-method-call"; const block = `${fnId}:entry`;
   const parameters = [0, 1, 2, 3, 4].map((index) => operation(`methodP${index}`, block,

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { IndexService } from "@arkreverse/index";
 import {
   ArtifactStore,
+  CodeCacheStore,
   ProjectStore,
   type AnalysisRunRecord,
   type ArtifactOccurrence,
@@ -30,15 +31,18 @@ export interface ImportedArtifact {
 
 export class ProjectService {
   readonly artifacts: ArtifactStore;
+  readonly codeCache: CodeCacheStore;
 
   private constructor(private readonly project: ProjectStore) {
-    this.artifacts = new ArtifactStore(project.layout.root);
+    this.artifacts = new ArtifactStore(project.layout.root, project.readOnly);
+    this.codeCache = new CodeCacheStore(project.layout.root, { readOnly: project.readOnly });
   }
 
   static async create(directory: string, options: CreateProjectOptions = {}): Promise<ProjectService> {
     const project = await ProjectStore.create(directory, options);
     const service = new ProjectService(project);
     await service.artifacts.initialize();
+    await service.codeCache.initialize();
     return service;
   }
 
@@ -46,6 +50,7 @@ export class ProjectService {
     const project = await ProjectStore.open(directory, options);
     const service = new ProjectService(project);
     await service.artifacts.initialize();
+    await service.codeCache.initialize();
     return service;
   }
 
@@ -57,13 +62,19 @@ export class ProjectService {
     return this.project.layout.root;
   }
 
+  get readOnly(): boolean {
+    return this.project.readOnly;
+  }
+
   async importFile(path: string, options: ImportArtifactOptions = {}): Promise<ImportedArtifact> {
+    this.assertWritable();
     const sourcePath = resolve(options.sourcePath ?? path);
     const ref = await this.artifacts.putFile(path);
     return this.commitImport(ref, sourcePath, options);
   }
 
   async importBytes(contents: Uint8Array, sourcePath: string, options: Omit<ImportArtifactOptions, "sourcePath"> = {}): Promise<ImportedArtifact> {
+    this.assertWritable();
     const ref = await this.artifacts.putBytes(contents);
     return this.commitImport(ref, sourcePath, options);
   }
@@ -77,18 +88,22 @@ export class ProjectService {
     readonly artifactIds?: readonly Sha256Hash[];
     readonly config?: Readonly<Record<string, unknown>>;
   }): Promise<AnalysisRunRecord> {
+    this.assertWritable();
     return this.project.beginRun(input);
   }
 
   async completeRun(runId: string, resultArtifactIds: readonly Sha256Hash[] = []): Promise<AnalysisRunRecord> {
+    this.assertWritable();
     return this.project.finishRun(runId, "completed", { resultArtifactIds });
   }
 
   async failRun(runId: string, code: string, message: string): Promise<AnalysisRunRecord> {
+    this.assertWritable();
     return this.project.finishRun(runId, "failed", { failure: { code, message } });
   }
 
   async cancelRun(runId: string): Promise<AnalysisRunRecord> {
+    this.assertWritable();
     return this.project.finishRun(runId, "cancelled");
   }
 
@@ -99,6 +114,7 @@ export class ProjectService {
   async openIndex(): Promise<IndexService> {
     return IndexService.open(join(this.root, "index.sqlite"), {
       projectId: this.manifest.projectId,
+      readOnly: this.readOnly,
       migrationBackupDirectory: this.project.layout.migrationBackups,
     });
   }
@@ -133,5 +149,9 @@ export class ProjectService {
     };
     await this.project.recordArtifact(artifact, occurrence);
     return { artifact, occurrence, deduplicated: before.artifacts[ref.artifactId] !== undefined };
+  }
+
+  private assertWritable(): void {
+    if (this.readOnly) throw new Error("PROJECT_READ_ONLY: Project session is read-only");
   }
 }

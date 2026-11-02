@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "kind": "decompiler-session-t61-validation",
+  "capturedAt": "2026-10-30",
+  "implementation": {
+    "transactionBoundary": "SourceUnit",
+    "persistedIntermediateRepresentations": [],
+    "transientStages": ["RawFunction", "CFG", "SIR", "SourceAst"],
+    "explicitRelease": [
+      "SIR/AST unit array",
+      "referenced literal-array set",
+      "function-name map",
+      "class-name map",
+      "recovery-summary lookup map",
+      "native random-access session"
+    ],
+    "atomicCliOutput": true,
+    "cancellationReleasesWorkset": true,
+    "randomAccessLiteralArrays": true,
+    "moduleRecordIdentitySeparatedFromFunctionRecordIdentity": true
+  },
+  "samples": [
+    {
+      "application": "Huawei Browser",
+      "abcVersion": "13.0.1.0",
+      "profileId": "openharmony-7.0-release-p0-abc13",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "functions": 16,
+      "rawInstructions": 148,
+      "emittedFunctions": 14,
+      "unsupportedFunctions": 2,
+      "failedFunctions": 0,
+      "operations": 259,
+      "representedOperations": 119,
+      "syntax": "valid",
+      "sourceBytes": 9327,
+      "sourceId": "sha256:ca16c83389cc9bfad86dce9821a67f1c96e44cfba0cbe2881be8267fab72db7a",
+      "firstMeasuredDurationMs": 537
+    },
+    {
+      "application": "Huawei Wallet",
+      "abcVersion": "12.0.6.0",
+      "profileId": "openharmony-7.0-release-p0-abc12",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+      "functions": 23,
+      "rawInstructions": 1511,
+      "emittedFunctions": 21,
+      "unsupportedFunctions": 2,
+      "failedFunctions": 0,
+      "operations": 1850,
+      "representedOperations": 1455,
+      "syntax": "valid",
+      "sourceBytes": 60003,
+      "sourceId": "sha256:e74e2875f2080a404416f51e50f7331725397674cf8c14c885da47c6241a9bed",
+      "firstMeasuredDurationMs": 528,
+      "legacyCoverage": {
+        "emittedFunctions": 21,
+        "unsupportedFunctions": 2,
+        "operations": 1850,
+        "representedOperations": 1455
+      }
+    }
+  ],
+  "lifecycle": {
+    "method": "one warm-up followed by 20 measured runs with node --expose-gc; sample process.memoryUsage after the release progress event and two forced collections",
+    "browser": {
+      "measuredRuns": 20,
+      "durationMs": { "min": 417, "median": 422, "max": 506 },
+      "firstPeakRss": 580452352,
+      "firstReleasedRss": 546701312,
+      "lastPeakRss": 559251456,
+      "lastReleasedRss": 547979264,
+      "releasedRssGrowthBytes": 1277952,
+      "releasedHeapGrowthBytes": 1347464,
+      "distinctSourceIds": 1
+    },
+    "wallet": {
+      "measuredRuns": 20,
+      "durationMs": { "min": 506, "median": 510, "max": 526 },
+      "releasedRssGrowthBytes": 6832128,
+      "releasedHeapGrowthBytes": -1192432,
+      "distinctSourceIds": 1,
+      "note": "The small unit did not force the macOS allocator to return reserved pages to the OS; live JavaScript heap decreased and output identity stayed stable. T70 still measures parent and native-worker RSS independently."
+    }
+  },
+  "unsupported": [
+    "MainAbility constructor contains an operation without reviewed semantics (OpaqueOp)",
+    "func_main_0 depends on that unsupported constructor body"
+  ],
+  "notes": [
+    "Both representative files were generated from the ABC and compact source-unit catalog without a persisted Raw, CFG, SIR or AST directory.",
+    "Wallet's old per-file report was used only to rebuild its compact locator catalog after previous cleanup; function bytes and instruction counts were read again from the ABC.",
+    "The Wallet quality denominator and represented-operation count are identical to the old full materialization pipeline.",
+    "The committed lifecycle script is scripts/benchmark-decompiler-session.mjs; T70 remains responsible for end-to-end GUI/CLI/MCP and native-child RSS measurements."
+  ]
+}

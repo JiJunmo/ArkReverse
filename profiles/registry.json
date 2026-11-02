@@ -3,6 +3,7 @@
   "kind": "profile-registry",
   "profiles": [
     "openharmony-7.0-release-p0-abc12/profile.json",
+    "openharmony-7.0-release-p0-abc13/profile.json",
     "openharmony-7.0-release-p0/profile.json"
   ]
 }

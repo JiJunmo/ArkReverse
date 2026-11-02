@@ -49,6 +49,8 @@ export interface RecoveryClassBufferInput {
 
 export interface RecoveryModuleInput {
   readonly moduleName: string;
+  /** Raw ABC module-record identity. Older recovery summaries may omit it. */
+  readonly moduleRecordEntityId?: string;
   readonly imports: readonly { readonly localName: string; readonly importedName: string;
     readonly moduleRequest: string; readonly resolvedModuleName: string | null }[];
   readonly exports: readonly { readonly exportedName: string; readonly localName: string | null;
@@ -175,6 +177,12 @@ interface MutableClass {
   readonly methods: SourceFunctionSummary[];
 }
 
+interface ClassBufferIndex {
+  readonly exact: ReadonlyMap<string, RecoveryClassBufferInput>;
+  readonly byMethod: ReadonlyMap<string, readonly RecoveryClassBufferInput[]>;
+  readonly ordinal: ReadonlyMap<RecoveryClassBufferInput, number>;
+}
+
 export function buildSourceProjectTree(input: SourceProjectBuildInput): SourceProjectTree {
   const contextFunctions = new Map((input.context?.functions ?? []).map((item) => [item.rawEntityKey, item]));
   const debug = new Map(input.debug.map((item) => [item.functionKey, item]));
@@ -183,13 +191,21 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
   const classes = recoverClasses(input.context, functionByKey, contextFunctions);
   const classByConstructor = new Map(classes.map((item) => [item.constructorFunctionId, item]));
   const classByFunction = new Map<string, MutableClass>();
+  const classByDefinition = new Map<string, MutableClass>();
+  const classByOwnerToken = new Map<string, MutableClass>();
+  const classesByModule = new Map<string, MutableClass[]>();
   for (const item of classes) classByFunction.set(item.constructorFunctionId, item);
+  for (const item of classes) {
+    putFirst(classByDefinition, moduleKey(item.moduleName, item.definitionSignature), item);
+    if (item.ownerToken !== null) putFirst(classByOwnerToken, moduleKey(item.moduleName, item.ownerToken), item);
+    const moduleClasses = classesByModule.get(item.moduleName) ?? [];
+    moduleClasses.push(item); classesByModule.set(item.moduleName, moduleClasses);
+  }
 
   for (const fn of input.context?.functions ?? []) {
     const site = fn.definitionSites.find((item) => item.kind === "class-method");
     if (site === undefined) continue;
-    const owner = classes.find((item) => item.moduleName === fn.moduleName &&
-      item.definitionSignature === siteSignature(site));
+    const owner = classByDefinition.get(moduleKey(fn.moduleName, siteSignature(site)));
     if (owner !== undefined) classByFunction.set(fn.rawEntityKey, owner);
   }
 
@@ -198,7 +214,7 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
     const encoded = parseEncodedName(context?.name ?? fn.displayName);
     if (classByFunction.has(fn.id) || context === undefined || encoded === null ||
         encoded.ownerToken === null || encoded.kind === "constructor") continue;
-    const owner = classes.find((item) => item.moduleName === context.moduleName && item.ownerToken === encoded.ownerToken);
+    const owner = classByOwnerToken.get(moduleKey(context.moduleName, encoded.ownerToken));
     if (owner !== undefined && (encoded.kind === "instance" || encoded.kind === "static")) classByFunction.set(fn.id, owner);
   }
 
@@ -227,9 +243,11 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
   const output: SourceFileSummary[] = [];
   for (const file of files.values()) {
     const module = moduleMetadata.get(file.moduleName);
-    const fileClasses = classes.filter((item) => item.moduleName === file.moduleName &&
-      file.functions.some((fn) => fn.id === item.constructorFunctionId)).map((item): SourceClassSummary => {
-        const constructor = file.functions.find((fn) => fn.id === item.constructorFunctionId)!;
+    const fileFunctionsById = new Map(file.functions.map((fn) => [fn.id, fn]));
+    const fileClasses = (classesByModule.get(file.moduleName) ?? [])
+      .filter((item) => fileFunctionsById.has(item.constructorFunctionId))
+      .map((item): SourceClassSummary => {
+        const constructor = fileFunctionsById.get(item.constructorFunctionId)!;
         return { id: item.id, name: item.name, constructorFunctionId: item.constructorFunctionId, constructor,
           methods: normalizeAccessors(uniqueFunctions(item.methods), contextFunctions).sort(compareSourceFunctions),
           confidence: item.methodMetadata.size > 0 ? "exact" : "recovered",
@@ -257,13 +275,22 @@ function recoverClasses(context: RecoveryContextInput | null, functions: Readonl
                         contextFunctions: ReadonlyMap<string, RecoveryFunctionInput>): MutableClass[] {
   if (context === null) return [];
   const buffers = context.classBuffers.filter((item) => item.status === "decoded");
+  const bufferIndex = indexClassBuffers(buffers);
+  const methodKeysBySignature = new Map<string, Set<string>>();
+  for (const fn of context.functions) {
+    for (const site of fn.definitionSites) {
+      if (site.kind !== "class-method") continue;
+      const signature = siteSignature(site);
+      const keys = methodKeysBySignature.get(signature) ?? new Set<string>();
+      keys.add(fn.rawEntityKey); methodKeysBySignature.set(signature, keys);
+    }
+  }
   const output: MutableClass[] = [];
   for (const constructor of context.functions) {
     for (const site of constructor.definitionSites.filter((item) => item.kind === "class-constructor")) {
       const signature = siteSignature(site);
-      const methodKeys = new Set(context.functions.filter((fn) => fn.definitionSites.some((candidate) =>
-        candidate.kind === "class-method" && siteSignature(candidate) === signature)).map((fn) => fn.rawEntityKey));
-      const buffer = bestClassBuffer(buffers, methodKeys);
+      const methodKeys = methodKeysBySignature.get(signature) ?? new Set<string>();
+      const buffer = bestClassBuffer(bufferIndex, methodKeys);
       const encoded = parseEncodedName(constructor.name);
       const name = encoded?.kind === "constructor" && encoded.symbolName.length > 0 ? encoded.symbolName :
         cleanFunctionName(constructor.name, functions.get(constructor.rawEntityKey)?.emittedName ?? `Class_${constructor.entityId}`);
@@ -285,9 +312,30 @@ function sourceBaseClass(evidence: ClassBaseEvidenceInput | null,
     certainty: evidence.certainty, evidenceOperationId: evidence.operationId };
 }
 
-function bestClassBuffer(buffers: readonly RecoveryClassBufferInput[], methodKeys: ReadonlySet<string>): RecoveryClassBufferInput | null {
+function indexClassBuffers(buffers: readonly RecoveryClassBufferInput[]): ClassBufferIndex {
+  const exact = new Map<string, RecoveryClassBufferInput>();
+  const byMethod = new Map<string, RecoveryClassBufferInput[]>();
+  const ordinal = new Map<RecoveryClassBufferInput, number>();
+  buffers.forEach((buffer, index) => {
+    ordinal.set(buffer, index);
+    const keys = [...new Set(buffer.methods.map((item) => item.rawFunctionEntityKey))];
+    putFirst(exact, methodSetSignature(keys), buffer);
+    for (const key of keys) {
+      const values = byMethod.get(key) ?? [];
+      values.push(buffer); byMethod.set(key, values);
+    }
+  });
+  return { exact, byMethod, ordinal };
+}
+
+function bestClassBuffer(index: ClassBufferIndex, methodKeys: ReadonlySet<string>): RecoveryClassBufferInput | null {
+  const exact = index.exact.get(methodSetSignature(methodKeys));
+  if (exact !== undefined) return exact;
+  const candidates = new Set<RecoveryClassBufferInput>();
+  for (const key of methodKeys) for (const buffer of index.byMethod.get(key) ?? []) candidates.add(buffer);
   let best: RecoveryClassBufferInput | null = null; let bestScore = -1;
-  for (const buffer of buffers) {
+  const ordered = [...candidates].sort((left, right) => index.ordinal.get(left)! - index.ordinal.get(right)!);
+  for (const buffer of ordered) {
     const keys = new Set(buffer.methods.map((item) => item.rawFunctionEntityKey));
     let overlap = 0; for (const key of methodKeys) if (keys.has(key)) overlap++;
     const exact = keys.size === methodKeys.size && overlap === keys.size;
@@ -296,6 +344,10 @@ function bestClassBuffer(buffers: readonly RecoveryClassBufferInput[], methodKey
   }
   return best;
 }
+
+function methodSetSignature(keys: Iterable<string>): string { return [...keys].sort().join("\u0000"); }
+function moduleKey(moduleName: string, value: string): string { return `${moduleName}\u0000${value}`; }
+function putFirst<K, V>(map: Map<K, V>, key: K, value: V): void { if (!map.has(key)) map.set(key, value); }
 
 function sourceMemberKind(constructor: boolean, metadata: RecoveryClassMethodInput | undefined,
                           encoded: ReturnType<typeof parseEncodedName>, role: string | undefined): SourceMemberKind {
