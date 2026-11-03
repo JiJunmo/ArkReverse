@@ -63,9 +63,10 @@ export class AnnotationService {
     if (input.kind === "rename") {
       if (!RENAMEABLE.has(entity.kind)) throw new AnnotationError("INVALID_ANNOTATION",
         `这种实体不能重命名：${entity.kind}`);
-      const conflict = this.index.renameConflict(entity.entityKey, value);
+      const conflict = this.index.renameConflict(entity.entityKey, value)?.entityKey ??
+        this.index.baselineRenameConflict(entity.entityKey, value);
       if (conflict !== null) throw new AnnotationError("NAME_CONFLICT",
-        `同一作用域已经存在名称 ${JSON.stringify(value)}：${conflict.entityKey}`);
+        `同一作用域已经存在名称 ${JSON.stringify(value)}：${conflict}`);
     }
     this.index.setAnnotation(identity(entity), input.kind, value);
     return this.detail(input.entityKey);

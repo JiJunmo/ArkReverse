@@ -1,0 +1,227 @@
+import * as ts from "typescript";
+
+export interface SourceSymbolSeed {
+  readonly entityKey: string;
+  readonly start: number;
+  readonly end: number;
+  readonly kind: "function" | "class";
+  readonly aliases?: readonly string[];
+}
+export interface PrintedSymbol {
+  readonly start: number;
+  readonly end: number;
+  readonly role: "definition" | "reference";
+  readonly entityKeys: readonly string[];
+  readonly exact: boolean;
+  readonly reason: string;
+}
+
+/** Seeds come from the renderer's entity-bearing constructs, never from a global name search. */
+export function inspectSourceSymbols(
+  text: string,
+  seeds: readonly SourceSymbolSeed[],
+  imports: ReadonlyMap<string, readonly string[]> = new Map(),
+): readonly PrintedSymbol[] {
+  const file = ts.createSourceFile(
+    "view.js",
+    text,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.JS,
+  );
+  const symbols: PrintedSymbol[] = [];
+  const bindings = new Map<ts.Node, Map<string, string[]>>();
+  const members = new Map<ts.Node, Map<string, string[]>>();
+  const definitions = new Set<ts.Node>();
+  const scopes: { node: ts.Node; locals: Set<string> }[] = [];
+  const addBinding = (
+    table: Map<ts.Node, Map<string, string[]>>,
+    scope: ts.Node,
+    name: string,
+    key: string,
+  ) => {
+    const values = table.get(scope) ?? new Map();
+    const keys = values.get(name) ?? [];
+    if (!keys.includes(key)) keys.push(key);
+    values.set(name, keys);
+    table.set(scope, values);
+  };
+  const functionNode = (
+    node: ts.Node,
+  ): node is
+    | ts.FunctionDeclaration
+    | ts.MethodDeclaration
+    | ts.ConstructorDeclaration
+    | ts.GetAccessorDeclaration
+    | ts.SetAccessorDeclaration =>
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isGetAccessor(node) ||
+    ts.isSetAccessor(node);
+  const scopeFor = (node: ts.Node) => {
+    let parent = node.parent;
+    while (
+      parent !== undefined &&
+      !ts.isSourceFile(parent) &&
+      !ts.isBlock(parent)
+    )
+      parent = parent.parent;
+    return parent ?? file;
+  };
+  const collect = (node: ts.Node) => {
+    const start = node.getStart(file),
+      end = node.end;
+    if (functionNode(node)) {
+      const seed = seeds.find(
+        (seed) =>
+          seed.kind === "function" && seed.start <= start && seed.end === end,
+      );
+      const name = ts.isConstructorDeclaration(node)
+        ? node.getFirstToken(file)
+        : node.name;
+      if (seed !== undefined && name !== undefined) {
+        definitions.add(name);
+        symbols.push({
+          start: name.getStart(file),
+          end: name.end,
+          role: "definition",
+          entityKeys: [seed.entityKey],
+          exact: true,
+          reason: "renderer-function-identity",
+        });
+        if (
+          ts.isMethodDeclaration(node) ||
+          ts.isGetAccessor(node) ||
+          ts.isSetAccessor(node)
+        ) {
+          addBinding(
+            members,
+            node.parent,
+            name.getText(file).replace(/^["']|["']$/g, ""),
+            seed.entityKey,
+          );
+          for (const alias of seed.aliases ?? [])
+            addBinding(members, node.parent, alias, seed.entityKey);
+        } else if (ts.isFunctionDeclaration(node) && node.name)
+          addBinding(bindings, scopeFor(node), node.name.text, seed.entityKey);
+      }
+    }
+    if (ts.isClassDeclaration(node) && node.name) {
+      const seed = seeds.find(
+        (seed) =>
+          seed.kind === "class" &&
+          seed.start === node.name!.getStart(file) &&
+          seed.end === node.name!.end,
+      );
+      if (seed) {
+        definitions.add(node.name);
+        addBinding(bindings, scopeFor(node), node.name.text, seed.entityKey);
+        symbols.push({
+          start: seed.start,
+          end: seed.end,
+          role: "definition",
+          entityKeys: [seed.entityKey],
+          exact: true,
+          reason: "renderer-class-constructor-identity",
+        });
+      }
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(file);
+  for (const [name, keys] of imports)
+    for (const key of keys) addBinding(bindings, file, name, key);
+  const declareName = (name: ts.BindingName, locals: Set<string>) => {
+    if (ts.isIdentifier(name)) locals.add(name.text);
+    else
+      for (const element of name.elements)
+        if (ts.isBindingElement(element)) declareName(element.name, locals);
+  };
+  const scopeLocals = (scope: ts.Node) => {
+    const locals = new Set<string>();
+    if (ts.isFunctionLike(scope))
+      for (const parameter of scope.parameters)
+        declareName(parameter.name, locals);
+    const collectLocals = (node: ts.Node) => {
+      if (
+        (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+        node.name &&
+        !definitions.has(node.name)
+      )
+        locals.add(node.name.text);
+      if (node !== scope && ts.isFunctionLike(node)) return;
+      if (
+        ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isBindingElement(node)
+      )
+        declareName(node.name, locals);
+      ts.forEachChild(node, collectLocals);
+    };
+    collectLocals(scope);
+    return locals;
+  };
+  const visit = (node: ts.Node) => {
+    const scoped =
+      ts.isSourceFile(node) ||
+      ts.isFunctionLike(node) ||
+      ts.isBlock(node) ||
+      ts.isCatchClause(node);
+    if (scoped) scopes.push({ node, locals: scopeLocals(node) });
+    if (ts.isIdentifier(node) && !definitions.has(node)) {
+      let keys: readonly string[] = [];
+      let exact = true;
+      let reason = "lexically-bound-declaration";
+      const parent = node.parent;
+      if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
+        if (parent.expression.kind === ts.SyntaxKind.ThisKeyword) {
+          let owner: ts.Node | undefined = parent;
+          while (owner && !ts.isClassDeclaration(owner)) {
+            // A nested ordinary function owns a different `this`; arrows inherit the method's receiver.
+            if (
+              ts.isFunctionExpression(owner) ||
+              ts.isFunctionDeclaration(owner)
+            ) {
+              owner = undefined;
+              break;
+            }
+            owner = owner.parent;
+          }
+          keys = owner ? (members.get(owner)?.get(node.text) ?? []) : [];
+          exact = false;
+          reason = "class-member-dynamic-dispatch";
+        }
+      } else if (
+        !(ts.isPropertyAssignment(parent) && parent.name === node) &&
+        !(ts.isVariableDeclaration(parent) && parent.name === node) &&
+        !(ts.isParameter(parent) && parent.name === node) &&
+        !(ts.isBindingElement(parent) && parent.name === node) &&
+        !(ts.isMethodDeclaration(parent) && parent.name === node)
+      ) {
+        for (let i = scopes.length - 1; i >= 0; i--) {
+          const scope = scopes[i]!;
+          if (scope.locals.has(node.text)) break;
+          const found = bindings.get(scope.node)?.get(node.text);
+          if (found) {
+            keys = found;
+            break;
+          }
+        }
+      }
+      if (keys.length)
+        symbols.push({
+          start: node.getStart(file),
+          end: node.end,
+          role: "reference",
+          entityKeys: keys,
+          exact: exact && keys.length === 1,
+          reason,
+        });
+    }
+    ts.forEachChild(node, visit);
+    if (scoped) scopes.pop();
+  };
+  visit(file);
+  return symbols.sort((a, b) => a.start - b.start || a.end - b.end);
+}

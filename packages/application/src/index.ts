@@ -23,3 +23,5 @@ export * from "./recovery-gap-report.js";
 export * from "./package-file-service.js";
 export * from "./app-info-service.js";
 export * from "./package-resource-service.js";
+export * from "./navigation-service.js";
+export * from "./source-search-task-service.js";

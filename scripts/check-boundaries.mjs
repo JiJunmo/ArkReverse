@@ -20,7 +20,7 @@ const allowedPackageImports = new Map([
   ["corpus", new Set(["abckit", "printer", "recover", "result", "sir"])],
   ["cli", new Set(["abckit", "application", "corpus", "ingest", "mcp-server", "printer", "protocol", "result", "sir"])],
   ["mcp-server", new Set(["application"])],
-  ["workbench", new Set(["application", "index", "printer", "sir", "source"])],
+  ["workbench", new Set(["application", "index", "printer", "protocol", "sir", "source"])],
   ["desktop", new Set(["application", "workbench"])],
 ]);
 

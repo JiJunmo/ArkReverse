@@ -8,6 +8,7 @@ export const DESKTOP_CHANNELS = {
   deleteProject: "desktop:delete-project",
   importReady: "desktop:import-ready",
   takePendingImport: "desktop:take-pending-import",
+  sourceCommand: "desktop:source-command",
 } as const;
 
 export interface DesktopState {

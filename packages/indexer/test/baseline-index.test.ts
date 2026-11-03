@@ -39,6 +39,14 @@ test("compact baseline index keeps integer identities, packed sites, search and 
       [{ pc: 4, operandIndex: 0 }, { pc: 12, operandIndex: 1 }]);
     assert.equal(index.baselineReferences("baseline:v1:test", "function:target", "incoming")[0]?.sourceKey,
       "function:start");
+    assert.equal(index.baselineRenameConflict("function:start", "target"), "function:target");
+    assert.equal(index.baselineRenameConflict("function:start", "unusedName"), null);
+    const revision = index.baselineQueryRevision(["baseline:v1:test"]);
+    index.setAnnotation({ entityKey: "function:target", artifactId: "sha256:artifact",
+      entityKind: "function", originalEntityId: "20" }, "rename", "renamedTarget");
+    assert.notEqual(index.baselineQueryRevision(["baseline:v1:test"]), revision);
+    assert.equal(index.baselineRenameConflict("function:start", "renamedTarget"), "function:target");
+    assert.equal(index.baselineSearch("baseline:v1:test", "renamedTarget")[0]?.entityKey, "function:target");
     index.close();
 
     const reopened = await IndexService.open(path, { projectId: "baseline-test" });

@@ -237,9 +237,10 @@ export class AnalysisCatalog {
   }
 
   async getFunctionView(projectId: string, unitId: string, functionId: string,
-                        view: WorkbenchView, overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
+                        view: WorkbenchView, overlayNames: ReadonlyMap<string, string> = new Map(), signal?: AbortSignal,
+                        pc?: string): Promise<FunctionView> {
     if (this.#headless?.hasProject(projectId) === true)
-      return this.#headless.getFunctionView(projectId, unitId, functionId, view, overlayNames);
+      return this.#headless.getFunctionView(projectId, unitId, functionId, view, overlayNames, signal, pc);
     const project = this.#project(projectId);
     const unit = this.#unit(projectId, unitId);
     const fn = unit.functionsById.get(functionId);
@@ -299,9 +300,9 @@ export class AnalysisCatalog {
 
   async getSourceFileView(projectId: string, unitId: string, fileId: string,
                           view: "source" | "runtime" = "source",
-                          overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
+                          overlayNames: ReadonlyMap<string, string> = new Map(), signal?: AbortSignal): Promise<FunctionView> {
     if (this.#headless?.hasProject(projectId) === true)
-      return this.#headless.getSourceFileView(projectId, unitId, fileId, view, overlayNames);
+      return this.#headless.getSourceFileView(projectId, unitId, fileId, view, overlayNames, signal);
     const unit = this.#unit(projectId, unitId);
     if (unit.sourceProject !== null) {
       const descriptor = unit.sourceProject.files.get(fileId);
@@ -349,13 +350,15 @@ export class AnalysisCatalog {
   }
 
   async getSourceOrigins(projectId: string, unitId: string, fileId: string,
-                         offset: number): Promise<readonly SourceOriginLocation[]> {
+                         offset: number, sourceId?: string): Promise<readonly SourceOriginLocation[]> {
     if (this.#headless?.hasProject(projectId) === true)
-      return this.#headless.getSourceOrigins(projectId, unitId, fileId, offset);
+      return this.#headless.getSourceOrigins(projectId, unitId, fileId, offset, sourceId);
     const unit = this.#unit(projectId, unitId); const sourceProject = unit.sourceProject;
     if (sourceProject === null) throw new CatalogError(404, "SOURCE_MAPPING_NOT_FOUND", "该分析单元没有生产来源映射");
     const descriptor = sourceProject.files.get(fileId);
     if (descriptor?.sourceId === undefined) throw new CatalogError(404, "SOURCE_MAPPING_NOT_FOUND", "该源码文件没有来源映射");
+    if (sourceId !== undefined && sourceId !== descriptor.sourceId)
+      throw new CatalogError(409, "STALE_SOURCE", "源码版本已变化，请刷新后再读取来源映射");
     const shard = await this.#resultShard(sourceProject, descriptor);
     return mapOriginLocations(shard, descriptor).filter((item) => item.sourceStart <= offset && offset < item.sourceEnd)
       .sort(compareOriginLocations).slice(0, 200);

@@ -79,6 +79,8 @@ export interface DecompilerFunctionFailure {
 }
 
 export interface DecompiledSourceUnitV1 {
+  readonly origins?: readonly { readonly originSetId: string; readonly functionEntityKey: string;
+    readonly precision: "instruction_exact" | "region"; readonly pcRanges: readonly { readonly startPc: string; readonly endPcExclusive: string }[] }[];
   readonly schemaVersion: 1;
   readonly kind: "decompiled-source-unit";
   readonly sourceUnitKey: string;
@@ -223,6 +225,11 @@ export class DecompilerSessionService {
       const text = `${headerText}${printed.text}${printed.text.length > 0 && failedText.length > 0 ? "\n" : ""}${failedText}${
         failedText.length > 0 ? "\n" : ""}`;
       const finalFunctions = shiftFunctionResults(printed.functions, headerText);
+      const usedOrigins = new Set(finalFunctions.flatMap(fn => fn.operationSpans.flatMap(span => span.originSetIds)));
+      const origins = workset.units.flatMap(item => item.program.originSets.filter(origin => usedOrigins.has(origin.originSetId) &&
+        origin.functionEntityKey !== null && ["instruction_exact", "region"].includes(origin.precision) && origin.pcRanges.length > 0)
+        .map(origin => ({ originSetId: origin.originSetId, functionEntityKey: origin.functionEntityKey!,
+          precision: origin.precision as "instruction_exact" | "region", pcRanges: origin.pcRanges })));
       const emittedFunctions = printed.functions.filter((item) => item.status === "emitted").length;
       const unsupportedFunctions = printed.functions.length - emittedFunctions;
       const status = emittedFunctions === functions.length ? "complete" as const : emittedFunctions === 0
@@ -241,6 +248,7 @@ export class DecompilerSessionService {
         syntax: printed.syntax,
         text,
         functions: finalFunctions,
+        origins,
         failures,
         coverage: { functions: functions.length, emittedFunctions, unsupportedFunctions,
           failedFunctions: failures.length, operations: printed.coverage.operations,

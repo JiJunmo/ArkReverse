@@ -14,6 +14,9 @@ export interface SourceTextSearchOptions {
 
 export interface CachedSourceSearchInput extends SourceTextSearchOptions {
   readonly artifacts: readonly StreamingExportArtifactInput[];
+  readonly nameOverlaysBySourceUnit?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly overlayRevision?: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface ProgressiveSourceSearchInput extends CachedSourceSearchInput {
@@ -95,10 +98,13 @@ export class SourceSearchService {
     const collector = new MatchCollector(options.maxMatches);
     const failures: SourceSearchFailure[] = []; let cached = 0;
     for (let index = 0; index < units.length; index += 1) {
+      if (index % 16 === 0) await new Promise<void>(accept => setImmediate(accept));
+      throwIfAborted(input.signal);
       const unit = units[index]!;
       try {
         const hit = await this.views.readCached({ ...unit.artifact, sourceUnitKey: unit.sourceUnitKey,
-          mode: input.sourceMode ?? "readable-js" });
+          mode: input.sourceMode ?? "readable-js", overlayRevision: input.overlayRevision ?? 0,
+          nameOverlays: input.nameOverlaysBySourceUnit?.[unit.sourceUnitKey] ?? {} });
         if (hit !== null) {
           cached++;
           collector.add(searchText(hit.text, hit.sourceId, unit, options, collector.remaining));
@@ -117,13 +123,15 @@ export class SourceSearchService {
     const concurrency = boundedConcurrency(input.concurrency); const collector = new MatchCollector(options.maxMatches);
     const failures: SourceSearchFailure[] = []; let cached = 0; let generated = 0; let searched = 0; let completed = 0;
     await runBounded(units, concurrency, async (unit) => {
+      await new Promise<void>(accept => setImmediate(accept));
       throwIfAborted(input.signal);
       try {
         const overlays = input.nameOverlaysBySourceUnit?.[unit.sourceUnitKey];
         let text: string; let sourceId: string;
         const hit = await this.views.readCached({ ...unit.artifact, sourceUnitKey: unit.sourceUnitKey,
-          mode: input.sourceMode ?? "readable-js", ...(overlays === undefined ? {} : { nameOverlays: overlays }) });
-        if (hit !== null) { text = hit.text; sourceId = hit.sourceId; cached++; await this.onView?.(hit); }
+          mode: input.sourceMode ?? "readable-js", overlayRevision: input.overlayRevision ?? 0, ...(overlays === undefined ? {} : { nameOverlays: overlays }) });
+        if (hit !== null) { text = hit.text; sourceId = hit.sourceId; cached++;
+          if (overlays === undefined || Object.keys(overlays).length === 0) await this.onView?.(hit); }
         else {
           const value = await this.generate(unit, input, overlays, onProgress, completed, units.length,
             collector.total, failures.length);
@@ -152,7 +160,7 @@ export class SourceSearchService {
                          completed: number, total: number, matches: number, failures: number) {
     onProgress?.(searchProgress("generate", completed, total, unit, matches, failures));
     return this.views.getSource({ abcPath: unit.artifact.abcPath, catalog: unit.artifact.catalog,
-      mode: input.sourceMode ?? "readable-js",
+      mode: input.sourceMode ?? "readable-js", overlayRevision: input.overlayRevision ?? 0,
       sourceUnitKey: unit.sourceUnitKey, cacheIdentity: unit.artifact.cacheIdentity,
       ...(unit.artifact.recoveryContext === undefined ? {} : { recoveryContext: unit.artifact.recoveryContext }),
       ...(unit.artifact.workerPath === undefined ? {} : { workerPath: unit.artifact.workerPath }),

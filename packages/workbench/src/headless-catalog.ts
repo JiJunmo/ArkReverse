@@ -1,5 +1,6 @@
 import { basename } from "node:path";
-import type { HeadlessProjectSession } from "@arkreverse/application";
+import { NavigationService, type HeadlessProjectSession } from "@arkreverse/application";
+import type { SourceResultV1, SourceOutputMode } from "@arkreverse/protocol";
 import type { EntityKind, EntityQueryResult } from "@arkreverse/index";
 import type { SourceUnit, SourceUnitFunction } from "@arkreverse/source";
 import { applySourceFileNameOverlays, applySourceTreeNameOverlays, sourceUnitFile } from "@arkreverse/source";
@@ -50,6 +51,14 @@ export class HeadlessWorkbenchCatalog {
   }
 
   packageSourceDirectory() { return this.session?.sourceDirectory() ?? []; }
+  navigation() {
+    const session = this.requireSession();
+    return new NavigationService({ units: () => session.sourceUnits(), source: async (key, mode) =>
+      (await session.getSource({ sourceUnitKey: key, mode })).view });
+  }
+  searchSource(query: string, full: boolean, signal: AbortSignal, progress: Parameters<HeadlessProjectSession["searchSource"]>[1]) {
+    return this.requireSession().searchSource({ query, fullApplication: full, signal, maxMatches: 5000 }, progress);
+  }
 
   async sourceResult(fileId: string, names: ReadonlyMap<string, string> = new Map()) {
     const session = this.requireSession(); const unit = this.sourceUnit(session, fileId);
@@ -109,55 +118,72 @@ export class HeadlessWorkbenchCatalog {
 
   async getSourceFileView(projectId: string, unitId: string, fileId: string,
                           view: "source" | "runtime" = "source",
-                          overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
+                          overlayNames: ReadonlyMap<string, string> = new Map(), signal?: AbortSignal): Promise<FunctionView> {
     const session = this.requireUnit(projectId, unitId); const unit = this.sourceUnit(session, fileId);
     const generated = await session.getSource({ sourceUnitKey: unit.sourceUnitKey,
-      mode: view === "runtime" ? "low-level-js" : "readable-js", nameOverlays: unitOverlays(unit, overlayNames) });
+      mode: view === "runtime" ? "low-level-js" : "readable-js", nameOverlays: unitOverlays(unit, overlayNames),
+      ...(signal === undefined ? {} : { signal }) });
     this.coverage = await session.sourceCoverage();
     const content = generated.result.text;
-    return { view, language: "javascript", content, sourceId: generated.view.sourceId,
+    return { view, language: "javascript", content, sourceId: generated.view.sourceId, navigation: navigationMetadata(generated.view, 0),
       sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: generated.view.diagnostics,
       filename: view === "runtime" ? `${basename(unit.logicalPath)}.runtime.js` : basename(unit.logicalPath),
       mapping: { source: { fileId, contentOffset: 0, exact: view === "runtime" } } };
   }
 
   async getFunctionView(projectId: string, unitId: string, functionId: string,
-                        view: WorkbenchView, overlayNames: ReadonlyMap<string, string> = new Map()): Promise<FunctionView> {
+                        view: WorkbenchView, overlayNames: ReadonlyMap<string, string> = new Map(), signal?: AbortSignal,
+                        pc?: string): Promise<FunctionView> {
     const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionId);
     if (view === "source") {
       const generated = await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey,
-        nameOverlays: unitOverlays(target.unit, overlayNames) });
+        nameOverlays: unitOverlays(target.unit, overlayNames), ...(signal === undefined ? {} : { signal }) });
       this.coverage = await session.sourceCoverage();
       const fn = generated.view.functions.find(item => item.entityKey === functionId);
       const range = fn?.bodyRange;
       const content = range == null ? `// ${fn?.displayName ?? target.fn.displayName}: ${fn?.diagnostics.map(value => value.message).join("; ") || fn?.state}` :
         generated.result.text.slice(range.start, range.end);
       return { view, language: "javascript", content: `${content.trimEnd()}\n`, sourceId: generated.view.sourceId,
+        navigation: navigationMetadata(generated.view, range?.start ?? 0),
         sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: fn?.diagnostics ?? [],
         filename: `${overlayNames.get(functionId) ?? target.fn.displayName}.js`,
         mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: range?.start ?? null, exact: false } } };
     }
     if (view === "runtime") {
       const generated = await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey,
-        mode: "low-level-js", nameOverlays: unitOverlays(target.unit, overlayNames) });
+        mode: "low-level-js", nameOverlays: unitOverlays(target.unit, overlayNames), ...(signal === undefined ? {} : { signal }) });
       const result = generated.result.functions.find(item => item.rawFunctionEntityKey === functionId);
       if (result?.functionSpan === null || result === undefined)
         throw new CatalogError(404, "SOURCE_NOT_FOUND", "该函数没有可定位的底层实现");
       const start = result.functionSpan.start.offset; const end = result.functionSpan.end.offset;
       return { view, language: "javascript", content: `${generated.result.text.slice(start, end).trimEnd()}\n`,
+        sourceId: generated.view.sourceId, navigation: navigationMetadata(generated.view, start),
         filename: `${target.fn.displayName}.runtime.js`,
         mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: start, exact: true } } };
     }
     if (view === "bytecode") {
-      const page = await session.pandaPage({ functionEntityKey: functionId, instructionLimit: 500 });
+      let page = await session.pandaPage({ functionEntityKey: functionId, instructionLimit: 500,
+        ...(signal === undefined ? {} : { signal }) });
+      let pages = 1;
+      while (pc !== undefined && page.page.hasMore &&
+          BigInt(page.instructions.at(-1)!.pc) < BigInt(pc)) {
+        signal?.throwIfAborted();
+        if (pages++ >= 100) throw new CatalogError(422, "BYTECODE_PAGE_BUDGET", "目标位置超过当前 50000 条指令查找预算，请使用无头分页读取");
+        page = await session.pandaPage({ functionEntityKey: functionId, instructionLimit: 500,
+          instructionOffset: page.page.offset + page.page.returned, ...(signal === undefined ? {} : { signal }) });
+      }
+      if (pc !== undefined && !page.instructions.some(instruction => BigInt(instruction.pc) === BigInt(pc)))
+        throw new CatalogError(404, "PC_NOT_FOUND", "函数中没有该地址的指令");
       const formatted = formatRawFunctionWithLocations({ entityId: page.functionEntityId, name: page.displayName,
         code: { decode: { instructions: page.instructions } } });
-      const suffix = page.page.hasMore ? `\n; 仅显示前 ${page.page.returned}/${page.page.total} 条指令\n` : "";
+      const suffix = page.page.hasMore || page.page.offset > 0 ?
+        `\n; 当前显示第 ${page.page.offset + 1}–${page.page.offset + page.page.returned}/${page.page.total} 条指令\n` : "";
       return { view, language: "ark-bytecode", content: `${formatted.content}${suffix}`,
         filename: `${page.functionEntityId}.bytecode.txt`, mapping: { instructions: formatted.instructions } };
     }
     if (view === "cfg") {
-      const cfg = await session.cfgSlice({ functionEntityKey: functionId, maxBlocks: 500, maxEdges: 5_000 });
+      const cfg = await session.cfgSlice({ functionEntityKey: functionId, maxBlocks: 500, maxEdges: 5_000,
+        ...(signal === undefined ? {} : { signal }) });
       return formatCfgFunction({ functionEntityId: cfg.functionEntityId, entryBlockKey: cfg.entryBlockKey,
         blocks: cfg.blocks, edges: cfg.edges, coverage: cfg.coverage, diagnostics: cfg.diagnostics });
     }
@@ -167,13 +193,20 @@ export class HeadlessWorkbenchCatalog {
     throw new CatalogError(404, "VIEW_NOT_AVAILABLE", "按需项目不保存这种中间视图");
   }
 
-  async getSourceOrigins(projectId: string, unitId: string, fileId: string, _offset: number): Promise<readonly never[]> {
-    this.sourceUnit(this.requireUnit(projectId, unitId), fileId); return [];
+  async getSourceOrigins(projectId: string, unitId: string, fileId: string, offset: number, sourceId?: string) {
+    const session = this.requireUnit(projectId, unitId); this.sourceUnit(session, fileId);
+    const view = (await session.getSource({ sourceUnitKey: fileId, mode: "low-level-js" })).view;
+    if (sourceId !== undefined && sourceId !== view.sourceId)
+      throw new CatalogError(409, "STALE_SOURCE", "源码版本已变化，请刷新后再读取来源映射");
+    return originLocations(view).filter(item => item.sourceStart <= offset && offset < item.sourceEnd);
   }
 
   async getGeneratedRanges(projectId: string, unitId: string, functionKey: string,
-                           _pc: string): Promise<readonly never[]> {
-    this.function(this.requireUnit(projectId, unitId), functionKey); return [];
+                           pc: string) {
+    const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionKey);
+    const view = (await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey, mode: "low-level-js" })).view;
+    return originLocations(view).filter(item => item.functionEntityKey === functionKey &&
+      item.pcRanges.some(range => BigInt(range.startPc) <= BigInt(pc) && BigInt(pc) < BigInt(range.endPcExclusive)));
   }
 
   async getFunctionDiagnostics(projectId: string, unitId: string,
@@ -232,6 +265,20 @@ export class HeadlessWorkbenchCatalog {
 
 function sourceFile(unit: SourceUnit): SourceFileSummary {
   return { ...sourceUnitFile(unit), lazy: false };
+}
+
+function navigationMetadata(view: SourceResultV1, offset: number): NonNullable<FunctionView["navigation"]> {
+  return { sourceUnitKey: view.identity.sourceUnitKey, mode: view.identity.sourceMode as SourceOutputMode,
+    offset, sourceId: view.sourceId, symbols: view.symbols, functions: view.functions, origins: view.origins };
+}
+function originLocations(view: SourceResultV1) {
+  return view.origins.flatMap(origin => "range" in origin ? origin.locations.map(location => ({
+    sourceId: view.sourceId, sourcePath: view.logicalPath, functionKey: location.functionEntityKey,
+    spanId: `${view.sourceId}:${origin.range.start}:${origin.range.end}`, sourceEntityId: location.functionEntityKey, originSetIds: [],
+    functionEntityKey: location.functionEntityKey, sourceStart: origin.range.start, sourceEnd: origin.range.end,
+    precision: origin.precision === "instruction" ? "instruction_exact" as const : "region" as const,
+    originSetId: `${view.sourceId}:${origin.range.start}:${location.startPc}`, instructionEntityKeys: [],
+    pcRanges: [{ startPc: location.startPc, endPcExclusive: location.endPcExclusive }] })) : []);
 }
 
 function unitOverlays(unit: SourceUnit, overlays: ReadonlyMap<string, string>): Readonly<Record<string, string>> {

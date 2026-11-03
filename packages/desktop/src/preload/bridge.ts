@@ -11,6 +11,7 @@ export interface ArkReverseDesktopBridge {
     readonly scope: "analysis" | "workspace"; readonly name: string }>;
   takePendingImport(): Promise<string | null>;
   onImportReady(callback: () => void): () => void;
+  onSourceCommand(callback: (command: string) => void): () => void;
 }
 
 declare global {

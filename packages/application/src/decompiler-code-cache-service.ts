@@ -105,7 +105,7 @@ export class DecompilerCodeCacheService {
 
 export function createDecompilerCodeCacheKey(sourceUnitKey: string,
                                              identity: DecompilerCacheIdentity): CodeCacheKey {
-  return createCodeCacheKey({ sourceUnitKey, ...identity, coreBuildId: `${identity.coreBuildId}/m1-context-v1` });
+  return createCodeCacheKey({ sourceUnitKey, ...identity, coreBuildId: `${identity.coreBuildId}/m1-context-v1/m3-origins-v1` });
 }
 
 export function createNameOverlayId(overlays?: Readonly<Record<string, string>>): string | null {

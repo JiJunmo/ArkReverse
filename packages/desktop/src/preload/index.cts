@@ -11,6 +11,7 @@ const channels = {
   deleteProject: "desktop:delete-project",
   importReady: "desktop:import-ready",
   takePendingImport: "desktop:take-pending-import",
+  sourceCommand: "desktop:source-command",
 } as const;
 
 const bridge: ArkReverseDesktopBridge = {
@@ -27,6 +28,11 @@ const bridge: ArkReverseDesktopBridge = {
     const listener = () => { callback(); };
     ipcRenderer.on(channels.importReady, listener);
     return () => ipcRenderer.removeListener(channels.importReady, listener);
+  },
+  onSourceCommand(callback) {
+    const listener = (_event: unknown, command: unknown) => { if (typeof command === "string") callback(command); };
+    ipcRenderer.on(channels.sourceCommand, listener);
+    return () => ipcRenderer.removeListener(channels.sourceCommand, listener);
   },
 };
 

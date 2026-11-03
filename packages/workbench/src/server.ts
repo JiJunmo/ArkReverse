@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANALYSIS_STAGES, ProjectExportService,
   ProjectQueryError, ProjectQueryService, ProjectService,
   PackageFileService, PackageResourceService, AppInfoService, PackageContentError, imageMime,
+  SourceSearchTaskService, NavigationError,
   verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
   type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
 import type { EntityQueryResult, IndexService } from "@arkreverse/index";
@@ -53,6 +54,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       async () => catalog.refresh());
   const annotations = index === null ? null : new AnnotationService(index,
     entityKey => headless?.queryEntity(entityKey) ?? null);
+  const sourceSearch = headless === null ? null : new SourceSearchTaskService((query, full, signal, progress) =>
+    headless.searchSource(query, full, signal, progress));
   const packageFiles = project === null ? null : new PackageFileService(project);
   const appInfo = packageFiles === null ? null : new AppInfoService(packageFiles, () => headless?.packageSourceDirectory() ?? []);
   const packageResources = packageFiles === null || appInfo === null ? null : new PackageResourceService(packageFiles, appInfo);
@@ -63,6 +66,34 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       setSecurityHeaders(response);
       const url = new URL(request.url ?? "/", "http://localhost");
       const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+      if (parts[0] === "api" && parts[1] === "source-search") {
+        if (sourceSearch === null) throw new CatalogError(409, "SOURCE_SEARCH_UNAVAILABLE", "请打开按需项目");
+        if (request.method === "POST") {
+          requireMutationToken(request, mutationToken ?? ""); const body = await readJsonRequest(request);
+          try {
+            if (parts.length === 3 && parts[2] === "start") {
+              if (body.scope !== "cached" && body.scope !== "full") throw new Error("需要指定 cached 或 full 搜索范围");
+              return json(response, 202, sourceSearch.start(stringBody(body, "query"), body.scope));
+            }
+            if (parts.length === 4 && parts[3] === "cancel") return json(response, 200, sourceSearch.cancel(parts[2]!));
+          } catch (error) { throw new CatalogError(400, "SOURCE_SEARCH_REQUEST", error instanceof Error ? error.message : String(error)); }
+        }
+        if (request.method === "GET" && parts.length === 3) {
+          try { return json(response, 200, sourceSearch.get(parts[2]!)); }
+          catch { throw new CatalogError(404, "SOURCE_SEARCH_NOT_FOUND", "源码搜索任务不存在或已淘汰"); }
+        }
+        throw new CatalogError(404, "API_NOT_FOUND", "源码搜索接口不存在");
+      }
+      if (request.method === "GET" && parts[0] === "api" && parts[1] === "navigation" &&
+          parts.length === 3 && (parts[2] === "resolve" || parts[2] === "locate")) {
+        if (headless === null) throw new CatalogError(409, "NAVIGATION_UNAVAILABLE", "请打开按需项目");
+        const navigation = headless.navigation(); const mode = optionalParameter(url, "mode") ?? "readable-js";
+        if (mode !== "readable-js" && mode !== "low-level-js") throw new CatalogError(400, "INVALID_MODE", "源码模式无效");
+        if (parts[2] === "resolve") return json(response, 200, await navigation.resolve({
+          sourceUnitKey: requiredParameter(url, "file"), sourceId: requiredParameter(url, "sourceId"), mode,
+          offset: Number(requiredParameter(url, "offset")) }));
+        if (parts[2] === "locate") return json(response, 200, { targets: await navigation.locate(requiredParameter(url, "entity"), mode, optionalParameter(url, "pc")) });
+      }
       if (request.method === "GET" && parts[0] === "api" && (parts[1] === "package" || parts[1] === "app-info" || parts[1] === "resources")) {
         if (packageFiles === null || appInfo === null || packageResources === null)
           throw new PackageContentError("PACKAGE_PROJECT_REQUIRED", "请先打开保存原包的项目", 409);
@@ -190,6 +221,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       if (url.pathname === "/api/capabilities") return json(response, 200, {
         projectQueries: queries !== null, taskControl: taskManager !== null, exportControl: project !== null,
         annotationControl: annotations !== null, packageContent: packageFiles !== null,
+        sourceNavigation: headless !== null, sourceSearch: sourceSearch !== null,
         projectId: project?.manifest.projectId ?? null, mutationToken,
       });
       if (url.pathname === "/api/exports/plan") {
@@ -401,7 +433,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       if (parts[0] === "api" && parts[1] === "projects" && parts[3] === "units" &&
           parts.length === 8 && parts[5] === "files" && parts[7] === "origins") {
         const offset = boundedInteger(url.searchParams.get("offset"), 0, 2_147_483_647, 0);
-        return json(response, 200, { origins: await catalog.getSourceOrigins(parts[2]!, parts[4]!, parts[6]!, offset) });
+        return json(response, 200, { origins: await catalog.getSourceOrigins(parts[2]!, parts[4]!, parts[6]!, offset,
+          optionalParameter(url, "sourceId")) });
       }
       if (parts[0] === "api" && parts[1] === "projects" && parts[3] === "units" &&
           parts.length === 9 && parts[5] === "files" && parts[7] === "view") {
@@ -409,7 +442,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         if (view !== "source" && view !== "runtime")
           throw new CatalogError(404, "VIEW_NOT_FOUND", "文件不支持这种查看方式");
         return json(response, 200, await catalog.getSourceFileView(parts[2]!, parts[4]!, parts[6]!, view,
-          annotations?.renameMap()));
+          annotations?.renameMap(), requestAbortSignal(request, response)));
       }
       if (parts[0] === "api" && parts[1] === "projects" && parts[3] === "units" && parts[5] === "functions") {
         const projectId = parts[2]!;
@@ -423,8 +456,11 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         if (parts.length === 9 && parts[7] === "view") {
           const view = parts[8] as WorkbenchView;
           if (!VIEWS.has(view)) throw new CatalogError(404, "VIEW_NOT_FOUND", "未知的查看方式");
+          const pc = optionalParameter(url, "pc");
+          if (pc !== undefined && !/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(pc))
+            throw new CatalogError(400, "INVALID_PC", "需要十进制或十六进制指令地址");
           return json(response, 200, await catalog.getFunctionView(projectId, unitId, parts[6]!, view,
-            annotations?.renameMap()));
+            annotations?.renameMap(), requestAbortSignal(request, response), pc));
         }
         if (parts.length === 8 && parts[7] === "generated") {
           const pc = url.searchParams.get("pc");
@@ -439,6 +475,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       if (url.pathname.startsWith("/api/")) throw new CatalogError(404, "API_NOT_FOUND", "接口不存在");
       return await serveStatic(response, webRoot, url.pathname);
     } catch (error) {
+      if (error instanceof NavigationError) return json(response, error.code === "STALE_SOURCE" ? 409 : error.code === "ENTITY_NOT_FOUND" ? 404 : 400,
+        { error: { code: error.code, message: error.message } });
       if (error instanceof PackageContentError) return json(response, error.status, { error: { code: error.code, message: error.message } });
       if (error instanceof Error && "code" in error && /^ARCHIVE_/.test(String(error.code)))
         return json(response, 422, { error: { code: String(error.code), message: error.message } });
@@ -473,6 +511,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   let closed = false;
   return { server, url, close: async () => {
     if (closed) return; closed = true;
+    await sourceSearch?.close();
     try {
       await new Promise<void>((accept, reject) =>
         server.close((error) => error === undefined ? accept() : reject(error)));
@@ -622,6 +661,14 @@ function setSecurityHeaders(response: ServerResponse): void {
   response.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Referrer-Policy", "no-referrer");
+}
+
+function requestAbortSignal(request: IncomingMessage, response: ServerResponse): AbortSignal {
+  const abort = new AbortController();
+  const cancel = () => { if (!response.writableEnded) abort.abort(new Error("源码请求已取消")); };
+  request.once("aborted", cancel); response.once("close", cancel);
+  response.once("finish", () => { request.removeListener("aborted", cancel); response.removeListener("close", cancel); });
+  return abort.signal;
 }
 
 function boundedInteger(value: string | null, min: number, max: number, fallback: number): number {

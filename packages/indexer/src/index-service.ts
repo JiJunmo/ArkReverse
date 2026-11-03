@@ -313,16 +313,17 @@ export class IndexService {
     const terms = mode === "fulltext" ? text.trim().split(/\s+/).filter(Boolean) : [text];
     const patterns = terms.map(term => mode === "exact" ? escapeLike(term) : mode === "prefix" ? `${escapeLike(term)}%` : `%${escapeLike(term)}%`);
     const kindClause = kind === undefined ? "" : " AND e.kind=?";
-    const predicate = patterns.map(() => `(coalesce(e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
+    const predicate = patterns.map(() => `(coalesce(a.value,e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
         coalesce(s.display_text,'') LIKE ? ESCAPE '\\' COLLATE NOCASE)`).join(" AND ") || "0";
     const parameters: (string | number)[] = [baselineId, ...patterns.flatMap(pattern => [pattern, pattern])];
     if (kind !== undefined) parameters.push(kind);
     parameters.push(boundedLimit(limit), offset);
     return (this.database.prepare(`SELECT e.local_id AS localId,e.entity_key AS entityKey,e.kind,
-      e.display_name AS displayName,coalesce(e.source_path,p.source_path,g.source_path) AS sourcePath,
+      coalesce(a.value,e.display_name) AS displayName,coalesce(e.source_path,p.source_path,g.source_path) AS sourcePath,
       s.display_text AS stringValue
       FROM baseline_entities e LEFT JOIN baseline_strings s
         ON s.baseline_id=e.baseline_id AND s.entity_id=e.local_id
+      LEFT JOIN annotation_state a ON a.entity_key=e.entity_key AND a.kind='rename'
       LEFT JOIN baseline_entities p ON p.baseline_id=e.baseline_id AND p.local_id=e.parent_id
       LEFT JOIN baseline_entities g ON g.baseline_id=e.baseline_id AND g.local_id=p.parent_id
       WHERE e.baseline_id=? AND ${predicate}${kindClause}
@@ -381,7 +382,7 @@ export class IndexService {
     const rows = keys.map(key => this.database.prepare(`SELECT baseline_key,state,indexed_functions,
       checkpoint_ordinal,updated_at FROM baselines WHERE baseline_key=?`).get(key));
     const token = this.database.prepare("SELECT value FROM project_meta WHERE key='query_revision'").get();
-    return `sha256:${createHash("sha256").update(JSON.stringify([rows, token])).digest("hex")}`;
+    return `sha256:${createHash("sha256").update(JSON.stringify([rows, token, this.annotationRevision()])).digest("hex")}`;
   }
 
   setProjectMeta(key: string, value: string): void {
@@ -515,6 +516,18 @@ export class IndexService {
       ORDER BY e.entity_key LIMIT 1`).all(entityKey, target.artifactId, target.parentKey, target.parentKey,
         target.parentKey, target.sourcePath, value) as { entityKey: string }[];
     const conflict = rows[0]; return conflict === undefined ? null : this.entity(conflict.entityKey);
+  }
+
+  /** Compact projects do not populate legacy entity_facts; check their actual structural parent. */
+  baselineRenameConflict(entityKey: string, value: string): string | null {
+    const row = this.database.prepare(`SELECT e.entity_key AS entityKey FROM baseline_entities t
+      JOIN baselines b ON b.baseline_id=t.baseline_id AND b.structure_complete=1
+      JOIN baseline_entities e ON e.baseline_id=t.baseline_id AND e.parent_id IS t.parent_id
+      LEFT JOIN annotation_state a ON a.entity_key=e.entity_key AND a.kind='rename'
+      WHERE t.entity_key=? AND e.entity_key<>t.entity_key AND e.kind=t.kind AND
+        coalesce(a.value,e.display_name)=? COLLATE NOCASE ORDER BY b.baseline_id DESC,e.local_id LIMIT 1`)
+      .get(entityKey, value) as { entityKey: string } | undefined;
+    return row?.entityKey ?? null;
   }
 
   private nextAnnotationRevision(): number {

@@ -1,4 +1,5 @@
 import type { FunctionSummary, SourceFileSummary, SourceFunctionSummary } from "@arkreverse/source";
+import type { SourceResultV1 } from "@arkreverse/protocol";
 
 export type WorkbenchView = "source" | "runtime" | "bytecode" | "cfg" | "ir" | "details";
 
@@ -71,6 +72,8 @@ export interface GraphRegion {
 }
 
 export interface FunctionView {
+  readonly navigation?: Pick<SourceResultV1, "sourceId" | "symbols" | "functions" | "origins"> & {
+    readonly sourceUnitKey: string; readonly mode: "readable-js" | "low-level-js"; readonly offset: number };
   readonly sourceId?: string;
   readonly sourceMode?: import("@arkreverse/protocol").SourceOutputMode;
   readonly quality?: import("@arkreverse/protocol").SourceCoverageV1;

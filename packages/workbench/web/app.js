@@ -1,4 +1,5 @@
-import { syntaxTokens } from "./syntax-highlighter.js";
+import { createSourceEditor } from "./editor.js";
+import { createSourceWorkflow } from "./source-workflow.js";
 import { createPackageBrowser } from "./package-browser.js";
 
 const elements = Object.fromEntries([
@@ -44,6 +45,26 @@ const state = {
   initialized: false,
 };
 
+const sourceEditor = createSourceEditor(elements["code-panel"], event => {
+  workflow.pointer(event); if (!event.command && !event.context) void handleCodeMappingClick(event);
+});
+const workflow = createSourceWorkflow({ state, editor: sourceEditor, api, mutate: mutationApi,
+  details: openIndexedEntity, empty() { state.viewRequest?.abort(); state.selectedFile=null;state.selectedFunction=null;
+    state.viewResult=null;renderSelectionHeader();renderEmpty(); },
+  refresh: async () => { await refreshSourceTreeNames(); renderSelectionHeader();
+    if (state.selectedFunction) await loadFunctionView(); else if (state.selectedFile) await loadFileView(); },
+  async open(target) {
+    const file = state.tree?.files.find(file => file.id === target.file);
+    if (!file) throw new Error("当前项目没有该源码文件，请刷新目录");
+    setNavigationMode("tree");
+    if (target.fn) {
+      const detail = file.lazy ? await api(`/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/files/${enc(file.id)}`) : file;
+      const fn = sourceFileFunctions(detail).find(fn => fn.id === target.fn); if (!fn) throw new Error("函数已不存在");
+      await selectFunction(detail, fn, target.view);
+    } else await selectFile(file, false, target.view ?? "source");
+  },
+});
+
 const packageBrowser = createPackageBrowser({ api, panel: elements["package-panel"], sidebar: elements["function-list"],
   count: elements["function-count"],
   enter(mode) {
@@ -78,6 +99,8 @@ state.initialized = true;
 if (consumePendingDesktopImport !== null) await consumePendingDesktopImport();
 
 function bindEvents() {
+  document.getElementById("source-search-scope").addEventListener("change", () => { state.searchPage=null;renderSearchResults(); });
+  document.getElementById("source-search-start").addEventListener("click", () => { void runGlobalSearch(false); });
   elements["project-select"].addEventListener("change", () => loadProject(elements["project-select"].value));
   elements["unit-select"].addEventListener("change", () => selectUnit(elements["unit-select"].value));
   elements["refresh-button"].addEventListener("click", () => loadProjects(true));
@@ -93,7 +116,7 @@ function bindEvents() {
     if (state.navMode === "tree") {
       state.query = elements["function-search"].value.trim().toLocaleLowerCase(); renderSourceTree();
     } else if (state.navMode === "package") void packageBrowser.search(elements["function-search"].value.trim());
-    else void runGlobalSearch(false);
+    else if (document.getElementById("source-search-scope").value === "index") void runGlobalSearch(false);
   }, 180));
   elements["function-search"].addEventListener("keydown", (event) => {
     if (event.key === "Enter" && state.navMode === "search") { event.preventDefault(); void runGlobalSearch(false); }
@@ -101,7 +124,7 @@ function bindEvents() {
   elements["view-tabs"].addEventListener("click", (event) => {
     const button = event.target.closest("button[data-view]");
     if (button === null || button.hidden) return;
-    state.view = button.dataset.view; updateTabs();
+    workflow.beforeSelect(); state.view = button.dataset.view; updateTabs();
     if (state.selectedFunction !== null) void loadFunctionView();
     else if (state.selectedFile !== null) void loadFileView();
   });
@@ -170,7 +193,6 @@ function bindEvents() {
   elements["export-output-path"].addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); void startExport(); }
   });
-  elements["code-content"].addEventListener("click", (event) => { void handleCodeMappingClick(event); });
   elements["mapping-prev-button"].addEventListener("click", () => moveMapping(-1));
   elements["mapping-next-button"].addEventListener("click", () => moveMapping(1));
   elements["mapping-source-button"].addEventListener("click", () => { void openMappingSource(); });
@@ -269,6 +291,7 @@ async function loadCapabilities() {
 function setNavigationMode(mode) {
   if (mode === "search" && !state.capabilities.projectQueries) return;
   state.navMode = mode; state.query = ""; elements["function-search"].value = "";
+  document.getElementById("source-search-controls").hidden = mode !== "search";
   packageBrowser.suspend();
   for (const id of ["package-mode-button", "app-info-button", "resources-button"]) {
     elements[id].classList.remove("active"); elements[id].setAttribute("aria-selected", "false");
@@ -288,6 +311,8 @@ function setNavigationMode(mode) {
 async function runGlobalSearch(append) {
   if (!state.capabilities.projectQueries || state.project === null) return;
   const text = elements["function-search"].value.trim();
+  const scope = document.getElementById("source-search-scope").value;
+  if (scope !== "index") { if (!append && text) await workflow.startSearch(scope, text); return; }
   if (text.length === 0) { state.searchPage = null; renderSearchResults(); return; }
   if (!append) { state.searchRequest?.abort(); state.searchRequest = new AbortController(); }
   const cursor = append ? state.searchPage?.nextCursor : null;
@@ -308,6 +333,7 @@ async function runGlobalSearch(append) {
 }
 
 function renderSearchResults() {
+  if (document.getElementById("source-search-scope").value !== "index") { workflow.renderSearch(); return; }
   const container = elements["function-list"]; container.replaceChildren();
   if (state.searchPage === null) {
     container.append(messageNode("输入名称或字符串，查询完整项目索引。"));
@@ -909,6 +935,10 @@ function xrefRow(item) {
   path.append(source, arrow, target);
   const site = document.createElement("div"); site.className = "xref-site";
   site.textContent = `PC ${item.pc ?? "?"} · ${item.siteId}`;
+  if (state.unit?.id === "on-demand" && item.pc !== null) {
+    const jump = document.createElement("button"); jump.textContent = "打开调用位置";
+    jump.addEventListener("click", () => { void workflow.navigateEntity(item.sourceKey, item.pc); }); site.append(jump);
+  }
   row.append(badges, path, site); return row;
 }
 
@@ -918,6 +948,7 @@ function entityButton(entityKey, label) {
 }
 
 async function openIndexedSource(entityKey) {
+  if (state.unit?.id === "on-demand") { await workflow.navigateEntity(entityKey); return; }
   if (state.project === null) return;
   try {
     const location = await api(`/api/navigation/functions/${enc(entityKey)}?project=${enc(state.project.id)}`);
@@ -934,7 +965,7 @@ async function openIndexedSource(entityKey) {
 async function handleCodeMappingClick(event) {
   const result = state.viewResult;
   if (result === null || state.project === null || state.unit === null) return;
-  const offset = codeOffsetAtPoint(event);
+  const offset = event.offset;
   if (offset === null) return;
   const source = result.mapping?.source;
   const instructions = result.mapping?.instructions ?? [];
@@ -942,7 +973,7 @@ async function handleCodeMappingClick(event) {
   if (source?.exact === true && source.contentOffset !== null) {
     const absoluteOffset = source.contentOffset + offset;
     const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}`;
-    path = `${base}/files/${enc(source.fileId)}/origins?offset=${absoluteOffset}`;
+    path = `${base}/files/${enc(source.fileId)}/origins?offset=${absoluteOffset}${result.sourceId ? `&sourceId=${enc(result.sourceId)}` : ""}`;
   } else if (instructions.length > 0 && state.selectedFunction !== null) {
     const instruction = instructions.find((item) => item.start <= offset && offset <= item.end);
     if (instruction === undefined) return;
@@ -1242,15 +1273,16 @@ function treeSummary(kind, label, count, depth) {
   summary.append(icon, text, badge); return summary;
 }
 
-function selectFile(file, preserveMapping = false) {
+function selectFile(file, preserveMapping = false, view = "source") {
+  workflow.beforeSelect();
   if (!preserveMapping) clearMapping(false);
   state.indexedEntity = null; state.functionDetail = null; state.xrefPage = null; state.callGraph = null;
   state.functionDiagnostics = [];
   elements["view-tabs"].hidden = false;
-  state.selectedFile = file; state.selectedFunction = null; state.view = "source"; state.viewResult = null;
+  state.selectedFile = file; state.selectedFunction = null; state.view = view; state.viewResult = null;
   renderSourceTree(); renderSelectionHeader(); updateTabs();
   if (file.lazy) void loadFileDetails(file);
-  void loadFileView();
+  return loadFileView();
 }
 
 async function loadFileDetails(file) {
@@ -1269,12 +1301,13 @@ async function loadFileDetails(file) {
 }
 
 function selectFunction(file, fn, view = state.view, preserveMapping = false) {
+  workflow.beforeSelect();
   if (!preserveMapping) clearMapping(false);
   state.indexedEntity = null; state.functionDetail = null; state.xrefPage = null; state.callGraph = null;
   state.functionDiagnostics = [];
   elements["view-tabs"].hidden = false;
   state.selectedFile = file; state.selectedFunction = fn; state.view = view; state.viewResult = null;
-  renderSourceTree(); renderSelectionHeader(); updateTabs(); void loadFunctionView();
+  renderSourceTree(); renderSelectionHeader(); updateTabs(); return loadFunctionView();
 }
 
 async function loadFileView() {
@@ -1291,7 +1324,9 @@ async function loadFunctionView() {
   state.viewRequest?.abort(); state.viewRequest = new AbortController(); showLoading();
   try {
     const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/functions/${enc(state.selectedFunction.id)}`;
-    state.viewResult = await api(`${base}/view/${state.view}`, state.viewRequest.signal); renderView();
+    const mapping = currentMapping();
+    const pc = state.view === "bytecode" && mapping?.functionKey === state.selectedFunction.id ? mapping.pcRanges[0]?.startPc : undefined;
+    state.viewResult = await api(`${base}/view/${state.view}${pc === undefined ? "" : `?pc=${enc(pc)}`}`, state.viewRequest.signal); renderView();
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
 
@@ -1352,8 +1387,8 @@ function updateTabs() {
 function renderView() {
   hideContentStates(); const result = state.viewResult; renderMappingPanel(); renderCodeWithMapping(result);
   const lineCount = result.content.length === 0 ? 0 : result.content.split("\n").length - (result.content.endsWith("\n") ? 1 : 0);
-  elements["line-numbers"].textContent = Array.from({ length: lineCount }, (_, index) => String(index + 1)).join("\n");
   elements["code-panel"].hidden = false;
+  workflow.render();
   if (result.graph) { elements["graph-panel"].hidden = false; prepareCfgGraph(result.graph); renderCfgGraph(result.graph); }
   elements["view-status"].textContent = `${result.language} · ${lineCount.toLocaleString()} 行 · ${formatBytes(new Blob([result.content]).size)}`;
   elements["content-area"].scrollTo({ top: 0, left: 0 });
@@ -1365,7 +1400,8 @@ function renderView() {
       renderSummary();
     }).catch(() => {});
   }
-  requestAnimationFrame(() => elements["code-content"].querySelector(".mapping-active")?.scrollIntoView({ block: "center" }));
+  const active = mappingIntervals(result).find(item => item.active);
+  if (active) sourceEditor.reveal(active.start, active.end);
 }
 
 function renderMappingPanel() {
@@ -1407,35 +1443,7 @@ function renderMappingPanel() {
 }
 
 function renderCodeWithMapping(result) {
-  const content = result.content; const code = elements["code-content"];
-  const intervals = mappingIntervals(result); const highlighting = syntaxTokens(content, result.language); code.replaceChildren();
-  code.dataset.language = result.language;
-  code.classList.toggle("mapping-clickable", result.mapping?.source?.exact === true ||
-    (result.mapping?.instructions?.length ?? 0) > 0);
-  if (intervals.length === 0 && highlighting.length === 0) { code.textContent = content; return; }
-  const points = [...new Set([0, content.length, ...intervals.flatMap((item) => [item.start, item.end]),
-    ...highlighting.flatMap((item) => [item.start, item.end])])]
-    .filter((value) => value >= 0 && value <= content.length).sort((left, right) => left - right);
-  const starts = new Map(), ends = new Map();
-  for (const interval of intervals) {
-    starts.set(interval.start, [...starts.get(interval.start) ?? [], interval]);
-    ends.set(interval.end, [...ends.get(interval.end) ?? [], interval]);
-  }
-  const activeMappings = new Set(); let syntaxIndex = 0;
-  for (let index = 0; index < points.length - 1; index++) {
-    const start = points[index], end = points[index + 1]; if (end <= start) continue;
-    for (const item of ends.get(start) ?? []) activeMappings.delete(item);
-    for (const item of starts.get(start) ?? []) activeMappings.add(item);
-    while (syntaxIndex < highlighting.length && highlighting[syntaxIndex].end <= start) syntaxIndex += 1;
-    const syntax = highlighting[syntaxIndex]?.start <= start && highlighting[syntaxIndex]?.end >= end ?
-      highlighting[syntaxIndex].className : null;
-    const mapping = [...activeMappings].some((item) => item.active) ? "mapping-active" :
-      activeMappings.size > 0 ? "mapping-related" : null;
-    const classes = [syntax, mapping].filter(Boolean);
-    if (classes.length === 0) { code.append(document.createTextNode(content.slice(start, end))); continue; }
-    const span = document.createElement("span"); span.textContent = content.slice(start, end);
-    span.className = classes.join(" "); code.append(span);
-  }
+  sourceEditor.set(result.content, result.language, mappingIntervals(result));
 }
 
 function mappingIntervals(result) {
@@ -1459,21 +1467,6 @@ function mappingIntervals(result) {
 function pcInside(pc, range) {
   try { const value = BigInt(pc); return BigInt(range.startPc) <= value && value < BigInt(range.endPcExclusive); }
   catch { return false; }
-}
-
-function codeOffsetAtPoint(event) {
-  const code = elements["code-content"]; let node; let offset;
-  if (document.caretPositionFromPoint) {
-    const position = document.caretPositionFromPoint(event.clientX, event.clientY);
-    node = position?.offsetNode; offset = position?.offset;
-  } else if (document.caretRangeFromPoint) {
-    const position = document.caretRangeFromPoint(event.clientX, event.clientY);
-    node = position?.startContainer; offset = position?.startOffset;
-  }
-  if (node === undefined || node === null || offset === undefined || !code.contains(node)) return null;
-  const range = document.createRange(); range.selectNodeContents(code);
-  try { range.setEnd(node, offset); } catch { return null; }
-  return range.toString().length;
 }
 
 function precisionName(value) {

@@ -12,7 +12,7 @@ import { LowLevelViewService, type BytecodeCfgSliceV1, type CfgSliceInput,
   type PandaInstructionPageInput, type PandaInstructionPageV1 } from "./low-level-view-service.js";
 import { ProjectService } from "./project-service.js";
 import { SourceSearchService, type SourceSearchResultV1,
-  type SourceTextSearchOptions } from "./source-search-service.js";
+  type SourceTextSearchOptions, type SourceSearchProgress } from "./source-search-service.js";
 import { SourceViewService, SOURCE_VIEW_BUILD, type ViewedSource } from "./source-view-service.js";
 import { DiagnosticService, type DiagnosticQuery } from "./diagnostic-service.js";
 import { canonicalHash } from "@arkreverse/sir";
@@ -221,6 +221,9 @@ export class HeadlessProjectSession {
     readonly overlayRevision?: number; readonly signal?: AbortSignal;
     readonly nameOverlays?: Readonly<Record<string, string>> }): Promise<ViewedSource> {
     const target = this.sourceUnit(input.sourceUnitKey);
+    const snapshot = this.sourceAnnotationState();
+    input = { ...input, nameOverlays: input.nameOverlays ?? this.unitAnnotationNames(target.unit, snapshot.names),
+      overlayRevision: input.overlayRevision ?? snapshot.revision };
     const tracksBase = (input.mode ?? "readable-js") === "readable-js" &&
       (input.nameOverlays === undefined || Object.keys(input.nameOverlays).length === 0);
     const end = tracksBase ? this.#quality.begin(target.unit, this.qualityScope(target.artifact)) : () => {};
@@ -446,18 +449,35 @@ export class HeadlessProjectSession {
   }
 
   async searchSource(options: SourceTextSearchOptions & { readonly fullApplication?: boolean;
-    readonly signal?: AbortSignal }): Promise<SourceSearchResultV1> {
+    readonly signal?: AbortSignal }, onProgress?: (progress: SourceSearchProgress) => void): Promise<SourceSearchResultV1> {
     const artifacts = this.exportArtifacts();
+    const annotations = this.sourceAnnotationState();
+    const nameOverlaysBySourceUnit = Object.fromEntries(this.sourceUnits().map(unit => [unit.sourceUnitKey,
+      this.unitAnnotationNames(unit, annotations.names)]));
     return options.fullApplication === true
       ? this.#sourceSearch.searchFullApplication({ ...options, artifacts,
-        writeProjectCache: !this.project.readOnly })
-      : this.#sourceSearch.searchCached({ ...options, artifacts });
+        nameOverlaysBySourceUnit, overlayRevision: annotations.revision, writeProjectCache: !this.project.readOnly }, onProgress)
+      : this.#sourceSearch.searchCached({ ...options, artifacts, nameOverlaysBySourceUnit, overlayRevision: annotations.revision }, onProgress);
+  }
+
+  private sourceAnnotationState() {
+    const snapshot = this.index.annotationSnapshot();
+    return { revision: snapshot.revision, names: new Map(snapshot.annotations.filter(item => item.kind === "rename").map(item => [item.entityKey, item.value])) };
+  }
+  private unitAnnotationNames(unit: SourceUnit, names: ReadonlyMap<string, string>) {
+    const keys = [...unit.classes.flatMap(cls => [cls.classUnitKey, cls.constructor.entityKey, ...cls.methods.map(fn => fn.entityKey)]),
+      ...unit.functions.map(fn => fn.entityKey), ...unit.internalFunctions.map(fn => fn.entityKey)];
+    return Object.fromEntries(keys.flatMap(key => names.has(key) ? [[key, names.get(key)!]] : []));
   }
 
   async exportSources(input: Omit<StreamingSourceExportInput, "artifacts" | "writeProjectCache">,
                       onProgress?: (progress: StreamingSourceExportProgress) => void):
   Promise<StreamingSourceExportResult> {
+    const annotations = this.sourceAnnotationState();
+    const names = input.nameOverlaysBySourceUnit ?? Object.fromEntries(this.sourceUnits().map(unit => [unit.sourceUnitKey,
+      this.unitAnnotationNames(unit, annotations.names)]));
     return new StreamingSourceExportService(this.#decompiler).export({ ...input,
+      nameOverlaysBySourceUnit: names, overlayRevision: annotations.revision,
       artifacts: this.exportArtifacts(), writeProjectCache: !this.project.readOnly,
       onSourceView: view => this.recordView(view) }, onProgress);
   }

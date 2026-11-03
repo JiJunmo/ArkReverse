@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-03T02:30:31.874Z",
+  "packagedRuntime": true,
+  "cwdOutsideRepository": true,
+  "applicationModulesLoadedFromAsar": true,
+  "originalTemporaryInputRemoved": true,
+  "nodeVersion": "v24.22.0",
+  "sourceUnits": 14,
+  "entrySource": "entry/src/main/ets/entryability/EntryAbility.ts",
+  "exactDefinition": true,
+  "instructionOrigins": true,
+  "pcToSourcePrecision": "instruction",
+  "unicodeRename": true,
+  "scopeNameConflictRejected": true,
+  "indexSearchFindsRenamedEntity": true,
+  "cachedSearchIdentityMatches": true,
+  "renameUndo": true,
+  "packagedWebTestScripts": 0,
+  "scope": "Development-machine runtime isolation; native Electron menu and clean-machine installation not claimed"
+}

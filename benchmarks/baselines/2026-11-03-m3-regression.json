@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-03T02:32:15.540052+00:00",
+  "milestone": "M3",
+  "baseCommit": "974e688197af83a4edf9e58a4b7023468640fe77",
+  "regression": {
+    "workspace": {
+      "tests": 297,
+      "pass": 294,
+      "fail": 0,
+      "skipped": 3
+    },
+    "afterRenameConflictFix": {
+      "tests": 72,
+      "pass": 72,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "build": "passed",
+  "boundaries": "passed",
+  "locks": "passed",
+  "diffWhitespace": "passed",
+  "workerRecycleUnits": 256,
+  "editor": "native read-only selection with visible-line presentation",
+  "realSmallHap": {
+    "sourceUnits": 14,
+    "functions": 160,
+    "browserChecks": [
+      "quick file open",
+      "in-file find",
+      "definition across resolved modules",
+      "references",
+      "Chinese rename",
+      "rename undo",
+      "back to source",
+      "cached coverage 3/14",
+      "explicit full search coverage 14/14"
+    ],
+    "consoleErrors": 0
+  },
+  "knownLimits": [
+    "No clean-machine or native-menu end-to-end acceptance",
+    "Readable JS has function-level origins only",
+    "Unknown local variables and receivers remain unresolved",
+    "Search tasks and navigation history are session-bound"
+  ],
+  "fullWalletOrBrowserAnalysis": false,
+  "packagedProof": "2026-11-03-m3-packaged-runtime.json"
+}

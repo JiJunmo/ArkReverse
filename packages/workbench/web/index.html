@@ -92,6 +92,11 @@
           <input id="function-search" type="search" autocomplete="off" spellcheck="false"
                  placeholder="搜索文件、类、方法  ⌘K">
         </div>
+        <div id="source-search-controls" class="source-search-controls" hidden>
+          <select id="source-search-scope" aria-label="搜索范围"><option value="index">符号 / 字符串索引</option>
+            <option value="cached">已生成源码</option><option value="full">全应用源码（显式启动）</option></select>
+          <button id="source-search-start">开始搜索</button>
+        </div>
         <div id="function-list" class="function-list source-tree" aria-label="源码目录树"></div>
       </aside>
 
@@ -108,6 +113,12 @@
           </div>
         </div>
 
+        <div id="source-navigation" class="source-navigation">
+          <button id="source-back" title="返回 Ctrl+-">←</button><button id="source-forward" title="前进 Ctrl+Shift+-">→</button>
+          <button id="source-quick-open">打开文件 ⌘P</button><button id="source-symbols">符号 ⌘⇧O</button>
+          <span id="source-command-status" class="muted" role="status"></span>
+        </div>
+        <div id="source-tabs" class="source-tabs" role="tablist" aria-label="源码文件标签"></div>
         <nav id="view-tabs" class="tabs" aria-label="函数视图">
           <button data-view="source" class="active">反编译源码</button>
           <button data-view="runtime">底层实现</button>
@@ -352,6 +363,12 @@
       <span id="view-status"></span>
     </footer>
   </div>
+  <dialog id="source-command-dialog" class="source-command-dialog">
+    <form method="dialog"><button aria-label="关闭命令窗口">关闭</button></form>
+    <h2 id="source-command-title">源码命令</h2>
+    <input id="source-command-input" autocomplete="off" aria-label="命令内容">
+    <div id="source-command-results"></div>
+  </dialog>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

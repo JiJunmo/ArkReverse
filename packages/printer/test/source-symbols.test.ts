@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  inspectSourceSymbols,
+  type SourceSymbolSeed,
+} from "../src/source-symbols.js";
+test("renderer identities bind lexical references; comments, literal text, shadowed locals and other receivers stay unbound", () => {
+  const text =
+    '// 中文 😀 foo\nfunction foo(){ return foo(); }\nfunction caller(foo){ return foo(); }\nconst value="foo"; foo();\nclass A { same(){ return this.same(); } }\nclass B { same(){ return this.same(); } }\nunknown.same();';
+  const seed = (key: string, source: string): SourceSymbolSeed => ({
+    entityKey: key,
+    start: text.indexOf(source),
+    end: text.indexOf(source) + source.length,
+    kind: "function",
+  });
+  const seeds = [
+    seed("foo", "function foo(){ return foo(); }"),
+    seed("caller", "function caller(foo){ return foo(); }"),
+    seed("a", "same(){ return this.same(); }"),
+    {
+      ...seed("b", "same(){ return this.same(); }"),
+      start: text.lastIndexOf("same(){"),
+      end: text.lastIndexOf("same(){") + "same(){ return this.same(); }".length,
+    },
+  ];
+  const symbols = inspectSourceSymbols(text, seeds);
+  assert.equal(
+    symbols.filter(
+      (item) => item.entityKeys.includes("foo") && item.role === "reference",
+    ).length,
+    2,
+  );
+  const a = symbols.find(
+    (item) => item.start === text.indexOf("this.same") + 5,
+  )!;
+  assert.deepEqual(a.entityKeys, ["a"]);
+  assert.equal(a.exact, false);
+  assert.deepEqual(
+    symbols.find((item) => item.start === text.lastIndexOf("this.same") + 5)!
+      .entityKeys,
+    ["b"],
+  );
+  assert.ok(!symbols.some((item) => item.start === text.indexOf('"foo"') + 1));
+  assert.ok(
+    !symbols.some((item) => item.start >= text.indexOf("unknown.same")),
+  );
+  assert.equal(text.slice(symbols[0]!.start, symbols[0]!.end), "foo");
+});
+test("an explicitly resolved module import binds only unshadowed identifier uses", () => {
+  const text =
+    'new Imported(); function f(Imported){ return Imported; } const s="Imported";';
+  const symbols = inspectSourceSymbols(
+    text,
+    [],
+    new Map([["Imported", ["module-target"]]]),
+  );
+  assert.equal(symbols.length, 1);
+  assert.equal(symbols[0]!.start, 4);
+  assert.equal(symbols[0]!.exact, true);
+});
+
+test("nested functions never borrow outer identities or receivers; renamed members retain evidence-backed candidates", () => {
+  const text =
+    "function outer(){ function inner(){ return 1; } return inner(); }\nclass A { renamed(){ function nested(){ return this.original(); } const arrow=()=>this.original(); return this.original(); } }";
+  const start = text.indexOf("renamed(){"),
+    end = text.lastIndexOf(" }");
+  const symbols = inspectSourceSymbols(text, [
+    { entityKey: "outer", start: 0, end: text.indexOf("\n"), kind: "function" },
+    {
+      entityKey: "member",
+      start,
+      end,
+      kind: "function",
+      aliases: ["original"],
+    },
+  ]);
+  assert.equal(symbols.filter((item) => item.role === "definition").length, 2);
+  assert.equal(
+    symbols.filter(
+      (item) => item.entityKeys.includes("member") && item.role === "reference",
+    ).length,
+    2,
+  );
+  assert.ok(
+    !symbols.some((item) => item.start === text.indexOf("this.original") + 5),
+  );
+  assert.ok(
+    !symbols.some((item) => text.slice(item.start, item.end) === "inner"),
+  );
+});

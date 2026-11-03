@@ -23,7 +23,8 @@ export function readableClosureReferences(file: SourceFileSummary,
 
 export function renderReadableSourceFile(file: SourceFileSummary, runtimeSource: string,
                                          overrides: ReadableNameOverrides = new Map(),
-                                         onFunction?: (entityKey: string, start: number, end: number) => void): string {
+                                         onFunction?: (entityKey: string, start: number, end: number) => void,
+                                         onClass?: (constructorKey: string, start: number, end: number) => void): string {
   const lines = [
     `// ArkReverse 可读源码视图`,
     `// 原始模块：${file.moduleName}`,
@@ -44,7 +45,9 @@ export function renderReadableSourceFile(file: SourceFileSummary, runtimeSource:
     if (className !== sourceClass.name) lines.push(`// 原始类名：${JSON.stringify(sourceClass.name)}`);
     const inheritance = readableInheritance(sourceClass, names);
     if (inheritance.note !== null) lines.push(inheritance.note);
+    const classStart = lines.join("\n").length + 1;
     lines.push(`class ${className}${inheritance.clause} {`);
+    onClass?.(sourceClass.constructor.id, classStart + 6, classStart + 6 + className.length);
     appendFunction(sourceClass.constructor, indent(renderReadableMember(sourceClass.constructor, runtimeSource, className,
       names.closureReferences, names.memberNames.get(sourceClass.constructor.id))));
     for (const method of sourceClass.methods) {
@@ -655,7 +658,7 @@ function identifierCount(source: string, identifier: string): number {
 }
 
 function sourceIdentifier(value: string): boolean {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(value) && !reserved(value);
+  return /^[$_\p{ID_Start}][$\u200c\u200d_\p{ID_Continue}]*$/u.test(value) && !reserved(value);
 }
 
 function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
@@ -832,9 +835,10 @@ function functionIdentifier(fn: SourceFunctionSummary, anonymousIndex: number): 
   return safeIdentifier(readableSymbol(fn.symbolName, anonymousIndex), fallback);
 }
 function propertyName(value: string): string {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(value) && !reserved(value) ? value : `[${JSON.stringify(value)}]`;
+  return sourceIdentifier(value) ? value : `[${JSON.stringify(value)}]`;
 }
 function safeIdentifier(value: string, fallback: string): string {
+  if (sourceIdentifier(value)) return value;
   const normalized = value.replace(/[^A-Za-z0-9_$]/g, "_");
   return /^[A-Za-z_$]/.test(normalized) && normalized.length > 0 && !reserved(normalized) ? normalized : fallback;
 }
