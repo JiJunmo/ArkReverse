@@ -22,11 +22,11 @@ test("formal profiles have verified component digests and distinct exact epochs"
   const abc13 = await backendProfileForVersion("13.0.1.0");
   const abc24 = await backendProfileForVersion("24.0.0.0");
   assert.equal(abc12?.manifest.buildId,
-    "sha256:8abae6c07209505a0b5527c901d1a8d47c49ef00b62e6e1b8f2d938d4ed5a821");
+    "sha256:5cab07df7665c3c0fc9d4e3dec9cee042a5ae0276640f9ed1f56b73b0622c17d");
   assert.equal(abc24?.manifest.buildId,
-    "sha256:59446e4da452a3895972334caa1c7a1934657e780a0ad53aebc7b58a905dc3be");
+    "sha256:9667617149791199a9030cc188e770552081d4d62ab14426210f9af489a6b8fa");
   assert.equal(abc13?.manifest.buildId,
-    "sha256:532a7a0c5e1c518a8f08b947dc6a6b3d9d7dc81275d379b9f226384bec20f481");
+    "sha256:247c523caf259df526f0947ba0c6a963ac06ae0812468c04c0b0dc701677a1b6");
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc24?.manifest.components.semantics.sha256);
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc13?.manifest.components.semantics.sha256);
   assert.equal(abc12?.compatibility.analysisPolicy.selection, "exact-epoch-only");
@@ -58,7 +58,7 @@ test("doctor accepts matching capability handshakes and reports missing backends
     const raw = await worker(root, "raw", ["raw.metadata", "raw.instructions", "raw.exceptions", "mapping.entity"]);
     const graph = await worker(root, "graph", ["graph.ssa", "mapping.instruction"]);
     const ready = await doctorAbcProfile(abc, { rawBackendPath: raw, graphBackendPath: graph });
-    assert.equal(ready.status, "ready");
+    assert.equal(ready.status, "ready", JSON.stringify(ready.backends));
     assert.deepEqual(ready.backends.map((backend) => backend.status), ["ready", "ready"]);
     assert.deepEqual(ready.capabilityCounts, { unsupported: 2, experimental: 4, verified: 8 });
     const rawOnly = await doctorAbcProfile(abc, { rawBackendPath: raw,
@@ -74,8 +74,9 @@ test("doctor accepts matching capability handshakes and reports missing backends
 
 async function worker(root: string, backend: "raw" | "graph", capabilities: readonly string[]): Promise<string> {
   const path = join(root, backend);
-  const body = `#!${process.execPath}\nprocess.stdout.write(JSON.stringify({schemaVersion:1,kind:"backend-capabilities",` +
-    `backend:${JSON.stringify(backend)},protocolVersion:1,apiVersion:0,status:"ready",` +
-    `capabilities:${JSON.stringify(capabilities)}}));\n`;
+  // The handshake contract should not depend on a separate Node startup fitting its 2 s budget under test load.
+  const payload = JSON.stringify({ schemaVersion: 1, kind: "backend-capabilities", backend,
+    protocolVersion: 1, apiVersion: 0, status: "ready", capabilities });
+  const body = `#!/bin/sh\nprintf '%s' '${payload.replaceAll("'", "'\\''")}'\n`;
   await writeFile(path, body, { mode: 0o700 }); await chmod(path, 0o700); return path;
 }

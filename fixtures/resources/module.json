@@ -1,0 +1,4 @@
+{
+  "app": { "bundleName": "org.arkreverse.resources", "vendor": "ArkReverse", "versionCode": 1, "versionName": "1.0" },
+  "module": { "name": "entry", "type": "entry", "deviceTypes": ["phone"], "deliveryWithInstall": true, "installationFree": false }
+}

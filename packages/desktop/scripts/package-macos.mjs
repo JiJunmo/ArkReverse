@@ -14,10 +14,13 @@ const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const temporaryRoot = await mkdtemp(join(tmpdir(), "arkreverse-desktop-package-"));
 const applicationStage = join(temporaryRoot, "application");
 const runtimeStage = join(temporaryRoot, "analysis-runtime");
+const webStage = join(temporaryRoot, "web");
 try {
   const icon = await buildMacOSIcon();
   await prepareProductionStage(applicationStage);
   await prepareAnalysisRuntime(runtimeStage);
+  await cp(join(desktopRoot, "../workbench/web"), webStage,
+    { recursive: true, filter: input => !input.endsWith(".test.js") });
   const outputPaths = await packager({
     dir: applicationStage,
     out: join(desktopRoot, "out"),
@@ -34,7 +37,7 @@ try {
     prune: false,
     ...(process.env.ARKREVERSE_ELECTRON_ZIP_DIR === undefined ? {}
       : { electronZipDir: process.env.ARKREVERSE_ELECTRON_ZIP_DIR }),
-    extraResource: [join(desktopRoot, "../workbench/web"), runtimeStage],
+    extraResource: [webStage, runtimeStage],
   });
 
   if (outputPaths.length !== 1) throw new Error(`Expected one macOS package, received ${outputPaths.length}`);
@@ -63,7 +66,7 @@ async function prepareProductionStage(target) {
   delete desktopManifest.scripts;
   delete desktopManifest.files;
   await writeFile(join(target, "package.json"), `${JSON.stringify(desktopManifest, null, 2)}\n`);
-  await cp(join(desktopRoot, "dist"), join(target, "dist"), { recursive: true });
+  await copyRuntimeDist(desktopRoot, target);
 
   const packages = await collectWorkspaceDependencyClosure(workspaceDependencies);
   for (const entry of packages)
@@ -140,7 +143,12 @@ async function findNativeBackend(name) {
 async function copyRuntimePackage(source, destination) {
   await mkdir(destination, { recursive: true });
   await cp(join(source, "package.json"), join(destination, "package.json"));
-  await cp(join(source, "dist"), join(destination, "dist"), { recursive: true });
+  await copyRuntimeDist(source, destination);
+}
+
+async function copyRuntimeDist(source, destination) {
+  const tests = join(source, "dist", "test");
+  await cp(join(source, "dist"), join(destination, "dist"), { recursive: true, filter: input => input !== tests });
 }
 
 async function collectWorkspaceDependencyClosure(rootNames) {

@@ -62,6 +62,15 @@
         <button id="search-mode-button" class="activity-button" title="全局搜索" aria-label="全局搜索" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
         </button>
+        <button id="package-mode-button" class="activity-button" title="原包文件" aria-label="原包文件" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 7 8.5-4 8.5 4v10L12 21l-8.5-4zM3.5 7 12 11l8.5-4M12 11v10"/></svg>
+        </button>
+        <button id="app-info-button" class="activity-button" title="应用信息与组件" aria-label="应用信息与组件" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
+        </button>
+        <button id="resources-button" class="activity-button" title="资源表与引用" aria-label="资源表与引用" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 9v11M9 14h12M15 9v11"/></svg>
+        </button>
         <button id="tasks-button" class="activity-button" title="导入与分析任务" aria-label="导入与分析任务">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h5M8 16h7"/></svg>
         </button>
@@ -109,6 +118,7 @@
         </nav>
 
         <div id="content-area" class="content-area">
+          <section id="package-panel" class="package-panel" aria-label="原包与资源" hidden></section>
           <section id="mapping-panel" class="mapping-panel" aria-label="源码与字节码定位" hidden>
             <div class="mapping-summary">
               <span id="mapping-precision" class="mapping-precision">来源映射</span>

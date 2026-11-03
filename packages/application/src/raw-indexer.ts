@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { open, readFile, stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createEntityKey, RawFunctionShardReader, type StableEntityKind } from "@arkreverse/abckit";
 import { IndexService, type EntityIdentityRecord, type EntityIndexRecord, type ReferenceIndexRecord,

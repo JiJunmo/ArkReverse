@@ -221,7 +221,7 @@ export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV
     recoveredExpressionToJavaScript(expression.value, requiredIntrinsics, factory)]);
 }
 
-export function createLexicalRuntimeHelpers(factory: ts.NodeFactory = ts.factory): readonly ts.Statement[] {
+export function createLexicalRuntimeHelpers(): readonly ts.Statement[] {
   const parse = (source: string): readonly ts.Statement[] => ts.createSourceFile("lexical-runtime.js", source,
     ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
   return parse(`
@@ -258,7 +258,7 @@ const ${DEFINED_LEXICAL_INTRINSIC_HELPER} = (value, name) => {
 `);
 }
 
-export function createClosureRuntimeHelpers(factory: ts.NodeFactory = ts.factory): readonly ts.Statement[] {
+export function createClosureRuntimeHelpers(): readonly ts.Statement[] {
   const source = `
 const ${FUNCTION_BODY_REGISTRY} = Object.create(null);
 const ${CREATE_CLOSURE_INTRINSIC_HELPER} = (key, env, name, length) => {
@@ -273,7 +273,7 @@ const ${CREATE_CLOSURE_INTRINSIC_HELPER} = (key, env, name, length) => {
   return ts.createSourceFile("closure-runtime.js", source, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
 }
 
-export function createClassRuntimeHelpers(factory: ts.NodeFactory = ts.factory): readonly ts.Statement[] {
+export function createClassRuntimeHelpers(): readonly ts.Statement[] {
   const source = `
 const ${CLASS_OBJECT_REGISTRY} = new WeakSet();
 const __ark_classConstructors = new WeakSet();
@@ -369,8 +369,7 @@ const ${SUPER_CORRECT_CALL_INTRINSIC_HELPER} = (value, mode) => {
   return ts.createSourceFile("class-runtime.js", source, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
 }
 
-export function createModuleRuntimeHelpers(bindings: readonly ModuleRuntimeImportBinding[] = [],
-                                           factory: ts.NodeFactory = ts.factory): readonly ts.Statement[] {
+export function createModuleRuntimeHelpers(bindings: readonly ModuleRuntimeImportBinding[] = []): readonly ts.Statement[] {
   const table: Record<string, Array<Omit<ModuleRuntimeImportBinding, "ownerModuleName" | "recordIndex"> | null>> = {};
   for (const binding of bindings) {
     const slots = table[binding.ownerModuleName] ??= [];

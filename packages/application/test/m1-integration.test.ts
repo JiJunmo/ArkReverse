@@ -6,8 +6,6 @@ import test from "node:test";
 import { DiagnosticService, HeadlessProjectSession, LightweightProjectPreparationService, ProjectService, recoveryGapReport } from "../src/index.js";
 import { assertSourceResult } from "@arkreverse/protocol";
 
-const fixture = resolve("artifacts/fixtures/p1/basic-control-flow.abc");
-const worker = resolve("build/dev/native/arkr-raw-inspect");
 // Package tests run with cwd=packages/application; direct node --test may run at workspace root.
 const rootPath = resolve(new URL("../../../../", import.meta.url).pathname);
 const input = join(rootPath, "artifacts/fixtures/p1/basic-control-flow.abc");

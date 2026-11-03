@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-03T01:38:51.375Z",
+  "packagedRuntime": true,
+  "cwdOutsideRepository": true,
+  "originalInputRemoved": true,
+  "nodeVersion": "v24.22.0",
+  "sourceUnits": 14,
+  "bundleName": "com.jihe.neu.HarmonyDemo",
+  "entrySource": "entry/src/main/ets/entryability/EntryAbility.ts",
+  "resourceFormat": "restool-v2",
+  "resourceIdCount": 14,
+  "colorVariants": 2,
+  "pngPreview": "image",
+  "configurationReferences": 48,
+  "signaturesVerifiedByPackager": true,
+  "packagedTestDirectories": 0,
+  "packagedWebTestScripts": 0
+}

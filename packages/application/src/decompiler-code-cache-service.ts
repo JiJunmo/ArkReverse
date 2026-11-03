@@ -66,7 +66,7 @@ export class DecompilerCodeCacheService {
       const inFlightKey = `overlay:${cacheKey}:${overlayId}`;
       const existing = share ? this.inFlight.get(inFlightKey) : undefined;
       if (existing !== undefined) return existing;
-      const generated = this.generateOverlay(cacheKey, overlayId, input, generator, startedAt);
+      const generated = this.generateOverlay(cacheKey, overlayId, generator, startedAt);
       if (!share) return generated;
       this.inFlight.set(inFlightKey, generated);
       try { return await generated; }
@@ -95,7 +95,6 @@ export class DecompilerCodeCacheService {
   }
 
   private async generateOverlay(cacheKey: CodeCacheKey, overlayId: string,
-                                input: CachedDecompileSourceUnitInput,
                                 generator: DecompilerSourceGenerator,
                                 startedAt: number): Promise<CachedDecompiledSourceUnit> {
     const result = await generator();

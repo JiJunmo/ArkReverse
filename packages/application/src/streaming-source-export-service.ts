@@ -145,7 +145,7 @@ export class StreamingSourceExportService {
     validateArtifacts(input.artifacts);
     const destination = resolve(input.destination);
     const exportId = exportIdentity(input);
-    const plans = buildPlans(destination, input.artifacts);
+    const plans = buildPlans(input.artifacts);
     const checkpointPath = join(destination, ".arkreverse-export", "checkpoint.json");
     await prepareDestination(destination, checkpointPath, input.resume === true);
     let checkpoint = await loadCheckpoint(checkpointPath, exportId, plans.length, input.resume === true);
@@ -354,7 +354,7 @@ function stronglyConnected(keys: readonly string[], dependencies: ReadonlyMap<st
   return output;
 }
 
-function buildPlans(destination: string, artifacts: readonly StreamingExportArtifactInput[]): UnitPlan[] {
+function buildPlans(artifacts: readonly StreamingExportArtifactInput[]): UnitPlan[] {
   const used = new Set<string>(); const plans: UnitPlan[] = [];
   for (const artifact of artifacts) for (const unit of artifact.catalog.units) {
     let relativePath = sourceOutputPath(unit.logicalPath);
@@ -523,13 +523,12 @@ class StreamingDecompilerWorkerPool {
 class ArtifactDecompilerWorkers {
   readonly #workers: DecompilerWorkerClient[];
   readonly #recovery: RecoveryContextSlicer;
-  readonly #artifact: StreamingExportArtifactInput;
   readonly #initialization: WorkerInitialization;
 
   constructor(artifact: StreamingExportArtifactInput, count: number) {
     const initialization = createWorkerInitialization(artifact);
-    this.#artifact = artifact; this.#initialization = initialization;
-    this.#workers = Array.from({ length: count }, () => new DecompilerWorkerClient(artifact, initialization));
+    this.#initialization = initialization;
+    this.#workers = Array.from({ length: count }, () => new DecompilerWorkerClient(initialization));
     this.#recovery = new RecoveryContextSlicer(artifact.recoveryContext);
   }
 
@@ -550,7 +549,7 @@ class ArtifactDecompilerWorkers {
     if (index < 0 || target.load !== 0) return;
     await target.close();
     if (this.#workers[index] === target) {
-      this.#workers[index] = new DecompilerWorkerClient(this.#artifact, this.#initialization);
+      this.#workers[index] = new DecompilerWorkerClient(this.#initialization);
     }
   }
 }
@@ -569,7 +568,7 @@ class DecompilerWorkerClient {
   #closePromise: Promise<void> | null = null;
   #acceptClosed: (() => void) | null = null;
 
-  constructor(artifact: StreamingExportArtifactInput, initialization: WorkerInitialization) {
+  constructor(initialization: WorkerInitialization) {
     this.#ready = new Promise<void>((accept, reject) => {
       this.#acceptReady = accept; this.#rejectReady = reject;
     });

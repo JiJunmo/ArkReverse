@@ -4,7 +4,7 @@ import { totalmem } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readArtifact, type ArtifactInfo, type PackageKind } from "@arkreverse/ingest";
-import { type IndexService, type JobItemRecord, type JobRecord } from "@arkreverse/index";
+import { type IndexService, type JobItemRecord } from "@arkreverse/index";
 import { atomicWriteJson, type ArtifactOccurrence, type Sha256Hash } from "@arkreverse/storage";
 import { ProjectService } from "./project-service.js";
 import {

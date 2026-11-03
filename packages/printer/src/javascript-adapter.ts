@@ -171,7 +171,7 @@ export function printJavaScriptSource(program: SirProgramV1, ast: SirAstV1,
   const originsByOperation = new Map(program.functions.flatMap((fn) =>
     fn.operations.map((operation) => [operation.operationId, operation.originSetIds] as const)));
   const emittedResults = new Map<string, JavaScriptFunctionResult>();
-  built.forEach((item, index) => {
+  built.forEach((item) => {
     const node = parsedFunctions.get(item.emittedName);
     if (node === undefined || node.body === undefined || item.declaration.body === undefined) return;
     const functionSpan = spanFromNode(parsed, node, "function", item.functionId, null,
@@ -1860,15 +1860,15 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     statements.push(declare(name, undefined, ts.NodeFlags.Let,
       operation?.kind === "Core.Phi" || operation?.kind === "Core.CatchPhi" ? [operation.operationId] : []));
   }
-  if (acyclicControlFlow !== null) statements.push(...emitAcyclicControlFlow(fn, plan, blockById,
+  if (acyclicControlFlow !== null) statements.push(...emitAcyclicControlFlow(fn, blockById,
     astOperationByNode, operationById, transferById, nameByValue, emitOperation, emitCopies, conditionFor, record,
     declaredNames, asyncProtocol.branchOverridesByBlockId, implicitAsyncRejection.exceptionEdgeIds,
     acyclicControlFlow, f));
-  else if (naturalLoopControlFlow !== null) statements.push(...emitNaturalLoopControlFlow(fn, plan, blockById,
+  else if (naturalLoopControlFlow !== null) statements.push(...emitNaturalLoopControlFlow(fn, blockById,
     astOperationByNode, operationById, transferById, nameByValue, emitOperation, emitCopies, conditionFor, record,
     declaredNames, asyncProtocol.branchOverridesByBlockId, implicitAsyncRejection.exceptionEdgeIds,
     naturalLoopControlFlow, f));
-  else if (dispatch) statements.push(...emitControlFlowDispatcher(fn, plan, blockById, astOperationByNode, operationById,
+  else if (dispatch) statements.push(...emitControlFlowDispatcher(fn, blockById, astOperationByNode, operationById,
     transferById, nameByValue, emitOperation, emitCopies, conditionFor, record, declaredNames,
     asyncProtocol.branchOverridesByBlockId, implicitAsyncRejection.exceptionEdgeIds, f));
   else for (const item of plan.rootItems) {
@@ -1898,7 +1898,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     requiredIntrinsics };
 }
 
-function emitAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
+function emitAcyclicControlFlow(fn: SirFunction,
                                 blockById: ReadonlyMap<string, AstFunctionPlan["blockNodes"][number]>,
                                 astOperationByNode: ReadonlyMap<string, string>,
                                 operationById: ReadonlyMap<string, SirOperation>,
@@ -1999,7 +1999,7 @@ function emitAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
   return emitPath(fn.entryBlockId, null);
 }
 
-function emitNaturalLoopControlFlow(fn: SirFunction, plan: AstFunctionPlan,
+function emitNaturalLoopControlFlow(fn: SirFunction,
                                     blockById: ReadonlyMap<string, AstFunctionPlan["blockNodes"][number]>,
                                     astOperationByNode: ReadonlyMap<string, string>,
                                     operationById: ReadonlyMap<string, SirOperation>,
@@ -2140,7 +2140,7 @@ function emitNaturalLoopControlFlow(fn: SirFunction, plan: AstFunctionPlan,
   return emitOuterPath(fn.entryBlockId, null);
 }
 
-function emitControlFlowDispatcher(fn: SirFunction, plan: AstFunctionPlan,
+function emitControlFlowDispatcher(fn: SirFunction,
                                    blockById: ReadonlyMap<string, AstFunctionPlan["blockNodes"][number]>,
                                    astOperationByNode: ReadonlyMap<string, string>,
                                    operationById: ReadonlyMap<string, SirOperation>,

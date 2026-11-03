@@ -6,6 +6,7 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANALYSIS_STAGES, ProjectExportService,
   ProjectQueryError, ProjectQueryService, ProjectService,
+  PackageFileService, PackageResourceService, AppInfoService, PackageContentError, imageMime,
   verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
   type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
 import type { EntityQueryResult, IndexService } from "@arkreverse/index";
@@ -52,6 +53,9 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       async () => catalog.refresh());
   const annotations = index === null ? null : new AnnotationService(index,
     entityKey => headless?.queryEntity(entityKey) ?? null);
+  const packageFiles = project === null ? null : new PackageFileService(project);
+  const appInfo = packageFiles === null ? null : new AppInfoService(packageFiles, () => headless?.packageSourceDirectory() ?? []);
+  const packageResources = packageFiles === null || appInfo === null ? null : new PackageResourceService(packageFiles, appInfo);
   const mutationToken = taskManager === null ? null : randomBytes(32).toString("base64url");
   const webRoot = resolve(options.webRoot ?? fileURLToPath(new URL("../../web", import.meta.url)));
   const server = createServer(async (request, response) => {
@@ -59,6 +63,50 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       setSecurityHeaders(response);
       const url = new URL(request.url ?? "/", "http://localhost");
       const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+      if (request.method === "GET" && parts[0] === "api" && (parts[1] === "package" || parts[1] === "app-info" || parts[1] === "resources")) {
+        if (packageFiles === null || appInfo === null || packageResources === null)
+          throw new PackageContentError("PACKAGE_PROJECT_REQUIRED", "请先打开保存原包的项目", 409);
+        if (url.pathname === "/api/package/roots") return json(response, 200, { roots: await packageFiles.roots() });
+        if (url.pathname === "/api/package/files") {
+          const rootId = optionalParameter(url, "root"); const containerId = optionalParameter(url, "container") ??
+            (rootId === undefined ? undefined : packageFiles.rootContainerId(rootId));
+          if (containerId === undefined) throw new PackageContentError("PACKAGE_CONTAINER_REQUIRED", "请选择原包");
+          return json(response, 200, await packageFiles.list({ containerId, limit: queryLimit(url),
+            prefix: url.searchParams.get("prefix") ?? "", recursive: url.searchParams.get("recursive") === "1",
+            ...(url.searchParams.has("q") ? { query: url.searchParams.get("q")! } : {}),
+            ...(url.searchParams.has("kind") ? { kind: url.searchParams.get("kind")! } : {}),
+            ...(url.searchParams.has("cursor") ? { cursor: url.searchParams.get("cursor")! } : {}) }));
+        }
+        if (parts[1] === "package" && parts[2] === "files" && parts.length === 5) {
+          if (parts[4] === "preview") return json(response, 200, await packageFiles.preview(parts[3]!));
+          if (["image", "content"].includes(parts[4]!)) {
+            const value = await packageFiles.read(parts[3]!, parts[4] === "image" ? 2 * 1024 * 1024 : undefined);
+            const mime = parts[4] === "image" ? imageMime(value.bytes) : "application/octet-stream";
+            if (mime === null) throw new PackageContentError("PACKAGE_IMAGE_UNSUPPORTED", "当前文件不是支持的图片", 415);
+            response.writeHead(200, { "content-type": mime, "content-length": value.bytes.length,
+              "content-disposition": parts[4] === "image" ? "inline" : `attachment; filename*=UTF-8''${encodeURIComponent(value.file.name)}`,
+              "etag": `"${value.contentHash}"`, "cache-control": "private, max-age=3600" });
+            response.end(value.bytes); return;
+          }
+        }
+        if (url.pathname === "/api/app-info") return json(response, 200, await appInfo.get(optionalParameter(url, "root")));
+        if (url.pathname === "/api/resources") return json(response, 200, await packageResources.list({ limit: queryLimit(url),
+          ...(url.searchParams.has("root") ? { rootId: url.searchParams.get("root")! } : {}),
+          ...(url.searchParams.has("index") ? { indexFileId: url.searchParams.get("index")! } : {}),
+          ...(url.searchParams.has("q") ? { query: url.searchParams.get("q")! } : {}),
+          ...(url.searchParams.has("type") ? { type: url.searchParams.get("type")! } : {}),
+          ...(url.searchParams.has("qualifier") ? { qualifier: url.searchParams.get("qualifier")! } : {}),
+          ...(url.searchParams.has("cursor") ? { cursor: url.searchParams.get("cursor")! } : {}) }));
+        if (url.pathname === "/api/resources/references") return json(response, 200, await packageResources.configurationReferences(optionalParameter(url, "root")));
+        if (url.pathname === "/api/resources/source-references") {
+          if (headless === null) throw new PackageContentError("SOURCE_UNAVAILABLE", "当前没有按需源码目录", 409);
+          const view = await headless.sourceResult(requiredParameter(url, "file"), annotations?.renameMap());
+          if (view.sourceId !== requiredParameter(url, "sourceId")) throw new PackageContentError("STALE_SOURCE", "源码版本已变化，请重新读取", 409);
+          return json(response, 200, await packageResources.sourceReferences(view));
+        }
+        if (parts[1] === "resources" && parts.length === 3) return json(response, 200, await packageResources.get(parts[2]!));
+        throw new PackageContentError("PACKAGE_API_NOT_FOUND", "没有该包内容接口", 404);
+      }
       if (request.method === "POST" && parts[0] === "api" && parts[1] === "tasks") {
         if (taskManager === null || mutationToken === null) throw new CatalogError(409, "TASK_CONTROL_UNAVAILABLE",
           "请使用 --project 打开 .arkr 项目后再管理分析任务");
@@ -141,7 +189,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       }
       if (url.pathname === "/api/capabilities") return json(response, 200, {
         projectQueries: queries !== null, taskControl: taskManager !== null, exportControl: project !== null,
-        annotationControl: annotations !== null,
+        annotationControl: annotations !== null, packageContent: packageFiles !== null,
         projectId: project?.manifest.projectId ?? null, mutationToken,
       });
       if (url.pathname === "/api/exports/plan") {
@@ -391,6 +439,9 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       if (url.pathname.startsWith("/api/")) throw new CatalogError(404, "API_NOT_FOUND", "接口不存在");
       return await serveStatic(response, webRoot, url.pathname);
     } catch (error) {
+      if (error instanceof PackageContentError) return json(response, error.status, { error: { code: error.code, message: error.message } });
+      if (error instanceof Error && "code" in error && /^ARCHIVE_/.test(String(error.code)))
+        return json(response, 422, { error: { code: String(error.code), message: error.message } });
       if (error instanceof CatalogError) return json(response, error.status, { error: { code: error.code, message: error.message } });
       if (error instanceof ProjectQueryError) return json(response, error.code === "STALE_CURSOR" ? 409 : 400,
         { error: { code: error.code, message: error.message } });

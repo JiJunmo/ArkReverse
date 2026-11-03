@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-03",
+  "scope": "Read-only package metadata and resource tables; no new whole-application analysis or JS export",
+  "controlled": { "producer": "RestoolV2 6.1.0.003", "formats": ["restool-v1", "restool-v2"], "idsPerFormat": 5, "variantsPerFormat": 10,
+    "checks": ["independent ResourceTable ID/name list", "en_US", "zh_CN", "dark", "density:320", "media path", "raw byte ranges"] },
+  "browser": { "bundleName": "com.huawei.hmos.browser", "format": "restool-v2", "version": "RestoolV2 6.1.0.003", "status": "decoded",
+    "resourceIds": 4769, "valueVariants": 79496, "scopeComplete": false,
+    "modules": 1, "components": 12, "permissions": 41, "configurationFiles": 17, "profileRoutes": 8,
+    "source": "existing project-owned original HAP", "fullAnalysisPerformed": false },
+  "wallet": { "format": "restool-v1", "version": "Restool 6.1.0.003", "status": "decoded", "resourceTableBytes": 12853299,
+    "resourceIds": 5583, "valueVariants": 102611, "scopeComplete": false, "unsupportedValueTypes": ["plural"],
+    "source": "original Wallet.hap via seekable archive reader", "fullAnalysisPerformed": false },
+  "notes": ["Decoded layout does not mean all complex resource values are decoded", "No proprietary resource text is retained in this report"]
+}

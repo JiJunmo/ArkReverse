@@ -11,7 +11,7 @@ const allowedPackageImports = new Map([
   ["indexer", new Set()],
   ["source", new Set(["protocol"])],
   ["application", new Set(["abckit", "index", "ingest", "printer", "protocol", "recover", "sir", "source", "storage"])],
-  ["ingest", new Set()],
+  ["ingest", new Set(["protocol"])],
   ["abckit", new Set(["ingest"])],
   ["sir", new Set(["abckit"])],
   ["recover", new Set(["sir"])],

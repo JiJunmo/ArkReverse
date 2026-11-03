@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0-abc12",
-  "buildId": "sha256:8abae6c07209505a0b5527c901d1a8d47c49ef00b62e6e1b8f2d938d4ed5a821",
+  "buildId": "sha256:5cab07df7665c3c0fc9d4e3dec9cee042a5ae0276640f9ed1f56b73b0622c17d",
   "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
@@ -40,7 +40,7 @@
         "packages/recover/src/context.ts",
         "packages/recover/src/expression.ts"
       ],
-      "sha256": "bb1141319fba8a2f9be6ef5a196f4e887c4187112e763218c31cf8ff80efb45b"
+      "sha256": "8dafe78b8c887e8d7b4f3270999c02038ebe56403103dcde1476c6f4767d4174"
     }
   },
   "backendRequirements": [

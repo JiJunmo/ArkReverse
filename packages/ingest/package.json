@@ -7,6 +7,7 @@
     ".": "./dist/src/index.js"
   },
   "types": "./dist/src/index.d.ts",
+  "dependencies": { "@arkreverse/protocol": "workspace:*" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --test dist/test/*.test.js"

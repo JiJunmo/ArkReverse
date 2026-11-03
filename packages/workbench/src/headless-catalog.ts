@@ -49,6 +49,13 @@ export class HeadlessWorkbenchCatalog {
     return this.session === null ? [] : [this.projectSummary(this.session)];
   }
 
+  packageSourceDirectory() { return this.session?.sourceDirectory() ?? []; }
+
+  async sourceResult(fileId: string, names: ReadonlyMap<string, string> = new Map()) {
+    const session = this.requireSession(); const unit = this.sourceUnit(session, fileId);
+    return (await session.getSource({ sourceUnitKey: unit.sourceUnitKey, nameOverlays: unitOverlays(unit, names) })).view;
+  }
+
   getProject(projectId: string): ProjectSummary {
     const session = this.requireProject(projectId); return this.projectSummary(session);
   }

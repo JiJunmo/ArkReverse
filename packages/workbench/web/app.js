@@ -1,7 +1,8 @@
 import { syntaxTokens } from "./syntax-highlighter.js";
+import { createPackageBrowser } from "./package-browser.js";
 
 const elements = Object.fromEntries([
-  "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "summary-status", "summary-title",
+  "package-mode-button", "app-info-button", "resources-button", "package-panel", "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "summary-status", "summary-title",
   "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list",
   "tree-mode-button", "search-mode-button", "navigator-heading", "function-title", "function-meta",
   "xref-button", "copy-button", "download-button", "view-tabs", "content-area",
@@ -43,6 +44,31 @@ const state = {
   initialized: false,
 };
 
+const packageBrowser = createPackageBrowser({ api, panel: elements["package-panel"], sidebar: elements["function-list"],
+  count: elements["function-count"],
+  enter(mode) {
+    state.viewRequest?.abort(); state.navMode = "package"; hideContentStates(); elements["package-panel"].hidden = false;
+    elements["view-tabs"].hidden = true;
+    elements["function-title"].textContent = { files: "原包文件", app: "应用信息与组件", resources: "资源表与引用" }[mode];
+    elements["navigator-heading"].textContent = "原包目录"; elements["function-meta"].textContent = "项目内保存的原始文件";
+    elements["function-list"].setAttribute("aria-label", "原包目录树"); elements["view-status"].textContent = "原包浏览 · 按需读取";
+    elements["function-search"].placeholder = "筛选当前包内文件  ⌘K";
+    for (const id of ["copy-button", "download-button", "xref-button"]) elements[id].disabled = true;
+    for (const [id, active] of [["tree-mode-button", false], ["search-mode-button", false],
+      ["package-mode-button", mode === "files"], ["app-info-button", mode === "app"], ["resources-button", mode === "resources"]]) {
+      elements[id].classList.toggle("active", active); elements[id].setAttribute("aria-selected", String(active));
+    }
+  },
+  resetSearch() { elements["function-search"].value = ""; },
+  openSource(key) {
+    const file = state.tree?.files.find(file => file.id === key);
+    if (!file) throw new Error("当前源码目录没有该文件，请先完成分析并刷新目录");
+    setNavigationMode("tree"); selectFile(file);
+  },
+  sourceContext() { return state.view === "source" && state.selectedFunction === null && state.viewResult?.sourceId
+    ? { file: state.selectedFile.id, sourceId: state.viewResult.sourceId } : null; },
+});
+
 initializeTheme();
 bindEvents();
 const consumePendingDesktopImport = bindDesktop();
@@ -61,10 +87,13 @@ function bindEvents() {
   elements["diagnostics-button"].addEventListener("click", () => { void openDiagnosticsPanel(); });
   elements["tree-mode-button"].addEventListener("click", () => setNavigationMode("tree"));
   elements["search-mode-button"].addEventListener("click", () => setNavigationMode("search"));
+  for (const [id, mode] of [["package-mode-button", "files"], ["app-info-button", "app"], ["resources-button", "resources"]])
+    elements[id].addEventListener("click", () => { void packageBrowser.open(mode); });
   elements["function-search"].addEventListener("input", debounce(() => {
     if (state.navMode === "tree") {
       state.query = elements["function-search"].value.trim().toLocaleLowerCase(); renderSourceTree();
-    } else void runGlobalSearch(false);
+    } else if (state.navMode === "package") void packageBrowser.search(elements["function-search"].value.trim());
+    else void runGlobalSearch(false);
   }, 180));
   elements["function-search"].addEventListener("keydown", (event) => {
     if (event.key === "Enter" && state.navMode === "search") { event.preventDefault(); void runGlobalSearch(false); }
@@ -226,6 +255,7 @@ async function loadCapabilities() {
   elements["tasks-button"].disabled = !state.capabilities.taskControl;
   elements["export-button"].disabled = !state.capabilities.exportControl;
   elements["diagnostics-button"].disabled = !state.capabilities.projectQueries;
+  for (const id of ["package-mode-button", "app-info-button", "resources-button"]) elements[id].disabled = !state.capabilities.packageContent;
   elements["search-mode-button"].title = state.capabilities.projectQueries ? "搜索完整项目索引" :
     "使用 --project 打开 .arkr 项目后可用";
   elements["diagnostics-button"].title = state.capabilities.projectQueries ? "查看分析诊断与历史" :
@@ -239,11 +269,17 @@ async function loadCapabilities() {
 function setNavigationMode(mode) {
   if (mode === "search" && !state.capabilities.projectQueries) return;
   state.navMode = mode; state.query = ""; elements["function-search"].value = "";
+  packageBrowser.suspend();
+  for (const id of ["package-mode-button", "app-info-button", "resources-button"]) {
+    elements[id].classList.remove("active"); elements[id].setAttribute("aria-selected", "false");
+  }
+  if (!elements["package-panel"].hidden) renderEmpty();
   elements["tree-mode-button"].classList.toggle("active", mode === "tree");
   elements["search-mode-button"].classList.toggle("active", mode === "search");
   elements["tree-mode-button"].setAttribute("aria-selected", String(mode === "tree"));
   elements["search-mode-button"].setAttribute("aria-selected", String(mode === "search"));
   elements["navigator-heading"].textContent = mode === "tree" ? "源码" : "项目索引";
+  elements["function-list"].setAttribute("aria-label", mode === "tree" ? "源码目录树" : "项目搜索结果");
   elements["function-search"].placeholder = mode === "tree" ? "筛选文件、类、方法  ⌘K" : "搜索函数名、类名、字符串  ⌘K";
   if (mode === "tree") renderSourceTree();
   else { state.searchPage = null; renderSearchResults(); elements["function-search"].focus(); }
@@ -1087,6 +1123,7 @@ function renderTreeLoading() {
 }
 
 function renderSourceTree() {
+  if (state.navMode === "package") return;
   if (state.navMode !== "tree") return renderSearchResults();
   const container = elements["function-list"]; container.replaceChildren(); state.visibleFunctions = [];
   if (state.tree === null) { elements["function-count"].textContent = "0"; return; }
@@ -1713,7 +1750,7 @@ function renderEmpty() { hideContentStates(); elements["empty-state"].hidden = f
 function showLoading() { hideContentStates(); elements["loading-state"].hidden = false; }
 function renderError(message) { hideContentStates(); elements["error-state"].hidden = false; elements["error-message"].textContent = message; elements["view-status"].textContent = "读取失败"; }
 function hideContentStates() { for (const id of ["empty-state", "loading-state", "graph-panel", "code-panel", "query-panel",
-  "diagnostics-panel", "tasks-panel", "export-panel", "error-state", "mapping-panel"]) elements[id].hidden = true; }
+  "diagnostics-panel", "tasks-panel", "export-panel", "package-panel", "error-state", "mapping-panel"]) elements[id].hidden = true; }
 function setTopBusy(busy) { elements["refresh-button"].disabled = busy; elements["refresh-button"].textContent = busy ? "…" : "↻"; }
 function showGlobalError(error) { renderError(error.message); elements["connection-status"].textContent = "本地服务读取失败"; }
 

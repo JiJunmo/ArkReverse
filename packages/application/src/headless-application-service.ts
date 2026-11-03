@@ -6,7 +6,7 @@ import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
 import type { RecoveryContextV1 } from "@arkreverse/recover";
 import type { SourceUnit, SourceUnitCatalogV1 } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
-import { DecompilerCodeCacheService, type CachedDecompiledSourceUnit,
+import { DecompilerCodeCacheService,
   type DecompilerCacheIdentity } from "./decompiler-code-cache-service.js";
 import { LowLevelViewService, type BytecodeCfgSliceV1, type CfgSliceInput,
   type PandaInstructionPageInput, type PandaInstructionPageV1 } from "./low-level-view-service.js";
@@ -213,6 +213,9 @@ export class HeadlessProjectSession {
   sourceUnits(): readonly SourceUnit[] {
     return this.artifacts.flatMap(artifact => artifact.catalog.units);
   }
+
+  sourceDirectory() { return this.artifacts.flatMap(artifact => artifact.catalog.units.map(unit => ({
+    artifactId: artifact.catalog.artifactId, unit }))); }
 
   async getSource(input: { readonly sourceUnitKey: string; readonly mode?: SourceOutputMode;
     readonly overlayRevision?: number; readonly signal?: AbortSignal;

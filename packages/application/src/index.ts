@@ -20,3 +20,6 @@ export * from "./legacy-project-migration-service.js";
 export * from "./source-view-service.js";
 export * from "./diagnostic-service.js";
 export * from "./recovery-gap-report.js";
+export * from "./package-file-service.js";
+export * from "./app-info-service.js";
+export * from "./package-resource-service.js";

@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-03T01:44:01.606Z",
+  "counts": {
+    "tests": 288,
+    "pass": 285,
+    "fail": 0,
+    "skipped": 3
+  },
+  "fullApplicationAnalysisRerun": false,
+  "checks": {
+    "workspaceBuild": "passed",
+    "packageBoundaries": "passed",
+    "locks": "passed",
+    "controlledResourcesRebuild": "passed",
+    "bytecodeSemanticsAndProfiles": "passed",
+    "generatedAbckitMap": "passed",
+    "rawFixtures": "passed",
+    "sirFixtures": "passed",
+    "unusedCodeInApplicationPrinterIngestWorkbench": "passed",
+    "orphanedDistFiles": 0,
+    "packagedRuntime": "passed",
+    "packagedInternalTestDirectories": 0,
+    "packagedWebTestScripts": 0
+  },
+  "cleanup": {
+    "temporaryEntriesRemoved": 14,
+    "temporaryBytesRemoved": 91608,
+    "retainedResourceCorpusKiBApprox": 52,
+    "retainedApplicationMiBApprox": 334,
+    "removedEntries": [
+      "arkreverse-m2-ResourceTable.js",
+      "arkreverse-m2-audit.mjs",
+      "arkreverse-m2-package-result.json",
+      "arkreverse-m2-package-smoke.mjs",
+      "arkreverse-m2-resource-build",
+      "arkreverse-m2-resource-source",
+      "arkreverse-m2-resources.index",
+      "arkreverse-m2-restool.json",
+      "arkreverse-m2-tests.log",
+      "arkreverse-m2-ui.mjs",
+      "arkreverse-m2-v1.index",
+      "arkreverse-m2-review-build.log",
+      "arkreverse-m2-review-tests.log",
+      "arkreverse-m2-review-package.log"
+    ]
+  },
+  "notes": [
+    "Three compiler-dependent corpus/CLI tests skipped because the complete OpenHarmony compiler is unavailable",
+    "Recovery source cleanup changes source digests: three profile recovery hashes/build IDs and pinned tests were updated",
+    "Handshake mock avoids Node startup contention; production backend timeout unchanged"
+  ]
+}
