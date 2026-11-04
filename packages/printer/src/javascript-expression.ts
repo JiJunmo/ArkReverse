@@ -191,6 +191,12 @@ export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV
       factory.createArrayLiteralExpression(expression.arguments.map((argument) =>
         recoveredExpressionToJavaScript(argument, requiredIntrinsics, factory))),
     ]);
+  if (expression.kind === "intrinsic-super-forward-all") return factory.createCallExpression(
+    factory.createIdentifier(SUPER_CALL_INTRINSIC_HELPER), undefined, [
+      recoveredExpressionToJavaScript(expression.functionObject, requiredIntrinsics, factory),
+      recoveredExpressionToJavaScript(expression.newTarget, requiredIntrinsics, factory),
+      recoveredExpressionToJavaScript(expression.argumentsList, requiredIntrinsics, factory),
+    ]);
   if (expression.kind === "intrinsic-super-get") return factory.createCallExpression(
     factory.createIdentifier(SUPER_GET_INTRINSIC_HELPER), undefined, [
       recoveredExpressionToJavaScript(expression.functionObject, requiredIntrinsics, factory),
@@ -553,5 +559,11 @@ function binaryOperator(operator: RecoveredBinaryOperator, factory: ts.NodeFacto
   if (operator === "===") return factory.createToken(ts.SyntaxKind.EqualsEqualsEqualsToken);
   if (operator === "!==") return factory.createToken(ts.SyntaxKind.ExclamationEqualsEqualsToken);
   if (operator === "in") return factory.createToken(ts.SyntaxKind.InKeyword);
+  if (operator === "&") return factory.createToken(ts.SyntaxKind.AmpersandToken);
+  if (operator === "|") return factory.createToken(ts.SyntaxKind.BarToken);
+  if (operator === "^") return factory.createToken(ts.SyntaxKind.CaretToken);
+  if (operator === "<<") return factory.createToken(ts.SyntaxKind.LessThanLessThanToken);
+  if (operator === ">>") return factory.createToken(ts.SyntaxKind.GreaterThanGreaterThanToken);
+  if (operator === ">>>") return factory.createToken(ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken);
   return factory.createToken(ts.SyntaxKind.InstanceOfKeyword);
 }

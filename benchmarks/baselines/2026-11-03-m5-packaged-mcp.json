@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "kind": "m4-packaged-mcp-validation",
+  "startedAt": "2026-11-03T12:44:51.637Z",
+  "completedAt": "2026-11-03T12:44:56.250Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "24.22.0",
+  "version": "0.2.0",
+  "profiles": [
+    "openharmony-7.0-release-p0-abc12",
+    "openharmony-7.0-release-p0-abc13",
+    "openharmony-7.0-release-p0"
+  ],
+  "cwdOutsideRepository": true,
+  "pathContainsSystemNode": false,
+  "isolatedRuntime": "app-owned-modules-profiles-native-workers",
+  "transports": [
+    "stdio",
+    "streamable-http"
+  ],
+  "generatedFunctions": 7,
+  "totalFunctions": 7,
+  "exportedSourceUnits": 1,
+  "stdoutProtocolOnly": true,
+  "stdioHttpTextEqual": true,
+  "sourceSha256": "192946485fc53b1ea1725bb7362a0322782d6b8115c4fcc9125e7cbcd4a9909d",
+  "gracefulHttpExit": true,
+  "limitations": [
+    "Development Mac isolation; not a clean-machine test",
+    "Linux and other architectures not tested",
+    "No wallet/browser full reanalysis"
+  ]
+}

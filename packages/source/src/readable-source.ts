@@ -148,6 +148,9 @@ function readableBody(body: string, functionName: string, constructor: boolean, 
   let output = replaceIdentifiers(body, new Map([
     ["__ark_thisValue", "this"], ["__ark_newTarget", "new.target"], ["__ark_funcObj", functionName],
   ]));
+  // Readable declarations omit the four implementation ABI arguments.
+  // This exact generated prologue captures actual user arguments, including extras.
+  output = output.replace(/^(\s*const __ark_args = Array\.prototype\.slice\.call\(arguments), 4(\);)$/gm, "$1$2");
   output = replaceRuntimeFunctionReferences(output, closureReferences);
   output = recoverReadableBindings(output);
   output = recoverInlineBindings(output);

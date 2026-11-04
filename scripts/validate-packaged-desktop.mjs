@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { constants } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+
+// Exercise a temporary copy of the shipped app. A bootstrap isolates userData before loading
+// its unchanged production main, preload, utility process and web files. The original app is untouched.
+const workspace = fileURLToPath(new URL("../", import.meta.url));
+const childMarker = process.argv.indexOf("--electron-child");
+const failed = error => { console.error(error); process.exitCode = 1; };
+if (childMarker >= 0) void desktopCheck(JSON.parse(process.argv[childMarker + 1])).catch(failed);
+else void main().catch(failed);
+
+async function main() {
+  const options = {};
+  for (let i = 2; i < process.argv.length; i += 2) {
+    const key = process.argv[i];
+    if (!["--app", "--input", "--report", "--screenshot"].includes(key) || !process.argv[i + 1])
+      throw new Error("usage: validate-packaged-desktop.mjs --input SMALL.hap [--app APP] [--report JSON] [--screenshot PNG]");
+    options[key.slice(2)] = resolve(process.argv[i + 1]);
+  }
+  assert.ok(options.input, "A small controlled HAP is required");
+  options.app ??= join(workspace, "packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app");
+  const temporary = await mkdtemp(join(tmpdir(), "ArkReverse desktop isolated "));
+  const project = join(temporary, "Controlled.arkr"), input = join(temporary, "Controlled.hap");
+  const childReport = join(temporary, "desktop.json");
+  try {
+    await cp(options.input, input);
+    await promisify(execFile)(process.execPath, [join(workspace, "packages/cli/dist/src/main.js"), "project", "create", project]);
+    const isolatedApp = join(temporary, "ArkReverse.app");
+    await cp(options.app, isolatedApp, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+    const resources = join(isolatedApp, "Contents/Resources");
+    await rename(join(resources, "app.asar"), join(resources, "product.asar"));
+    await mkdir(join(resources, "app"));
+    await writeFile(join(resources, "app/package.json"), JSON.stringify({ name: "arkreverse-acceptance", version: "0.2.0", main: "bootstrap.mjs", type: "module" }));
+    await writeFile(join(resources, "app/bootstrap.mjs"), `import ${JSON.stringify(import.meta.url)};\n`);
+    const { createPackage } = await import("@electron/asar");
+    await createPackage(join(resources, "app"), join(resources, "app.asar"));
+    await rm(join(resources, "app"), { recursive: true });
+    // Only the temporary acceptance bootstrap replaces the signed main archive.
+    await promisify(execFile)("/usr/libexec/PlistBuddy", ["-c", "Delete :ElectronAsarIntegrity", join(isolatedApp, "Contents/Info.plist")]);
+    await promisify(execFile)("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", isolatedApp]);
+    const environment = { ...process.env, PATH: "/usr/bin:/bin" };
+    for (const key of Object.keys(environment)) if (key.startsWith("ARKREVERSE_") || key === "ELECTRON_RUN_AS_NODE") delete environment[key];
+    const child = spawn(join(isolatedApp, "Contents/MacOS/ArkReverse"), ["--electron-child", JSON.stringify({
+      ...options, app: isolatedApp, temporary, project, input, childReport,
+    })], { cwd: temporary, env: environment, stdio: ["ignore", "pipe", "pipe"] });
+    child.stdout.pipe(process.stdout); child.stderr.pipe(process.stderr);
+    const exit = await new Promise((accept, reject) => {
+      const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("Desktop acceptance timeout")); }, 180000);
+      child.once("error", error => { clearTimeout(timer); reject(error); });
+      child.once("exit", (code, signal) => { clearTimeout(timer); accept({ code, signal }); });
+    });
+    const record = JSON.parse(await readFile(childReport, "utf8"));
+    assert.deepEqual(exit, { code: 0, signal: null }, JSON.stringify(record));
+    assert.equal(record.ok, true, JSON.stringify(record));
+    // CLI reopens the GUI-created project after its writer was released.
+    const { stdout } = await promisify(execFile)(process.execPath, [join(workspace, "packages/cli/dist/src/main.js"),
+      "source", record.sourceUnitKey, "--project", project], { maxBuffer: 8 * 1024 * 1024 });
+    assert.equal(hash(stdout), record.sourceSha256, "CLI and desktop text differ");
+    const { Client } = await import("@modelcontextprotocol/client");
+    const { StdioClientTransport } = await import("@modelcontextprotocol/client/stdio");
+    const client = new Client({ name: "m5-desktop-cross-entry", version: "1" });
+    try {
+      await client.connect(new StdioClientTransport({ command: join(options.app, "Contents/MacOS/arkreverse-mcp"),
+        args: ["--stdio", "--project-root", temporary], cwd: temporary, env: environment, stderr: "pipe" }));
+      const call = async (name, args) => {
+        const result = await client.callTool({ name: `arkreverse_${name}`, arguments: args });
+        assert.notEqual(result.isError, true, JSON.stringify(result)); return result.structuredContent;
+      };
+      await call("project_open", { projectPath: project });
+      const source = await call("get_source", { projectId: record.projectId, sourceUnitKey: record.sourceUnitKey });
+      const item = (await client.readResource({ uri: source.resourceUri })).contents[0];
+      assert.equal(hash(item.text), record.sourceSha256, "MCP and desktop text differ");
+    } finally { await client.close(); }
+    record.crossEntryTextEqual = ["desktop", "workbench-http", "cli", "packaged-stdio-mcp", "source-export"];
+    record.originalTemporaryInputRemoved = true;
+    record.gracefulExit = true;
+    record.limitations = ["Same development Mac; temporary app copy with an acceptance bootstrap; product modules unchanged",
+      "Native system file picker and independent-machine installation require manual verification"];
+    if (options.report) await writeFile(options.report, `${JSON.stringify(record, null, 2)}\n`);
+    console.log(JSON.stringify(record, null, 2));
+  } finally { await rm(temporary, { recursive: true, force: true }); }
+}
+
+async function desktopCheck(options) {
+  console.log("desktop: acceptance bootstrap started");
+  const { app, Menu } = await import("electron");
+  const resources = await realpath(join(options.app, "Contents/Resources"));
+  const record = { kind: "m5-packaged-desktop-validation", date: new Date().toISOString(), ok: false,
+    node: process.version, electron: process.versions.electron, cwdOutsideRepository: true,
+    productionMainPreloadUtilityWeb: true, consoleErrors: [], checks: [] };
+  let window;
+  const started = Date.now();
+  const wait = async (predicate, label, timeout = 60000) => {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) { if (await predicate()) { console.log(`desktop: ${label}`); return; } await new Promise(resolve => setTimeout(resolve, 50)); }
+    const state = window ? await window.webContents.executeJavaScript(`({status:document.getElementById('source-command-status')?.textContent,
+      dialog:document.getElementById('source-command-title')?.textContent,error:document.getElementById('error-message')?.textContent})`).catch(() => null) : null;
+    throw new Error(`Timed out: ${label}; ${JSON.stringify(state)}`);
+  };
+  try {
+    await mkdir(join(options.temporary, "userData"));
+    await mkdir(join(options.temporary, "userData", "Shared Dictionary/cache"), { recursive: true });
+    await mkdir(join(options.temporary, "userData", "Cache/Cache_Data"), { recursive: true });
+    app.setPath("userData", join(options.temporary, "userData"));
+    assert.equal(process.resourcesPath, resources);
+    assert.equal(app.isPackaged, true);
+    process.argv = [process.execPath, "--project", options.project];
+    app.on("browser-window-created", (_event, created) => {
+      window = created;
+      window.webContents.on("console-message", event => {
+        if (event.level === "error") record.consoleErrors.push(event.message);
+      });
+    });
+    await import(pathToFileURL(join(resources, "product.asar/dist/src/main/main.js")).href);
+    await wait(() => window && window.webContents.getURL().startsWith("http://127.0.0.1:"), "production window");
+    const js = source => window.webContents.executeJavaScript(source, true);
+    await wait(() => js('Boolean(window.arkreverseDesktop && !document.getElementById("tasks-button").hidden)'), "preload and startup");
+    assert.equal((await js("window.arkreverseDesktop.getState()")).projectRoot, options.project);
+    record.checks.push("production main/preload/utility startup"); record.startupMs = Date.now() - started;
+    await js(`document.getElementById("tasks-button").click(); document.getElementById("task-input-path").value=${JSON.stringify(options.input)}; document.getElementById("task-start-button").click()`);
+    await wait(() => js('Boolean(document.querySelector(".task-card.completed"))'), "UI import");
+    await rm(options.input);
+    await js('document.querySelector(".task-card.completed .task-card-actions button").click()');
+    await wait(() => js('document.querySelectorAll(".source-file").length > 0'), "source directory");
+    const title = "entry/src/main/ets/entryability/EntryAbility.ts";
+    await js(`document.getElementById('tree-mode-button').click();document.querySelector('summary[title=${JSON.stringify(title)}]').click()`);
+    await wait(() => js('Boolean(document.querySelector(".source-editor-input")?.value.includes("onCreate"))'), "JS source");
+    const firstText = await js('document.querySelector(".source-editor-input").value');
+    const base = await js(`(async()=>{const p=await (await fetch('/api/projects')).json();const id=p.projects[0].id;
+      const v=await (await fetch('/api/projects/'+encodeURIComponent(id))).json();return {projectId:id,unitId:v.units[0].id}})()`);
+    record.projectId = base.projectId;
+    const tree = await js(`fetch('/api/projects/${base.projectId}/units/${base.unitId}/tree').then(r=>r.json())`);
+    const file = tree.files.find(file => file.path === title); assert.ok(file);
+    record.sourceUnitKey = file.id; record.logicalPath = title; record.sourceUnits = tree.files.length;
+    const view = await js(`fetch('/api/projects/${base.projectId}/units/${base.unitId}/files/'+encodeURIComponent(${JSON.stringify(file.id)})+'/view/source').then(r=>r.json())`);
+    assert.equal(firstText, view.content); record.sourceSha256 = hash(firstText);
+    record.checks.push("UI import and source tree", "saved input after original removal", "desktop/API text equality");
+    // Drive real editor shortcuts and native menu callbacks, not the service methods directly.
+    const offset = firstText.indexOf("onCreate("); assert.ok(offset >= 0);
+    const caret = async () => js(`{const t=document.querySelector('.source-editor-input');t.focus();t.setSelectionRange(${offset},${offset});}`);
+    const key = async (code, modifiers = []) => {
+      window.webContents.sendInputEvent({ type: "keyDown", keyCode: code, modifiers });
+      window.webContents.sendInputEvent({ type: "keyUp", keyCode: code, modifiers });
+    };
+    await caret(); await key("F12");
+    await wait(() => js('document.getElementById("source-command-status").textContent.includes("已定位")'), "F12 definition");
+    await caret(); await key("F12", ["shift"]);
+    await wait(() => js('!document.getElementById("query-panel").hidden'), "references");
+    await js('document.getElementById("source-back").click()');
+    await wait(() => js('!document.getElementById("code-panel").hidden'), "back navigation");
+    await caret(); await key("F2");
+    await wait(() => js('document.getElementById("source-command-dialog").open && document.getElementById("source-command-title").textContent.includes("重命名")'), "F2 rename");
+    await js('document.getElementById("source-command-input").value="onCreate验收";document.getElementById("source-command-input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
+    await wait(() => js('document.querySelector(".source-editor-input").value.includes("onCreate验收")'), "persistent rename");
+    const renamed = await js('document.querySelector(".source-editor-input").value');
+    assert.notEqual(hash(renamed), record.sourceSha256);
+    await js(`{const t=document.querySelector('.source-editor-input');t.focus();const n=t.value.indexOf('onCreate验收(');t.setSelectionRange(n,n);}`);
+    const menuItems = menu => menu.items.flatMap(item => [item, ...(item.submenu ? menuItems(item.submenu) : [])]);
+    const undo = menuItems(Menu.getApplicationMenu()).find(item => item.label.includes("撤销该实体")); assert.ok(undo);
+    undo.click();
+    await wait(() => js(`document.querySelector('.source-editor-input').value===${JSON.stringify(firstText)}`), "rename undo");
+    record.checks.push("F12 definition", "Shift+F12 references", "back history", "F2 Unicode rename", "native-menu annotation undo");
+    for (const [id, text] of [["app-info-button", "com.jihe.neu.HarmonyDemo"], ["resources-button", "app_name"], ["package-mode-button", "module.json"]]) {
+      await js(`document.getElementById(${JSON.stringify(id)}).click()`);
+      await wait(() => js(`(document.getElementById('package-panel').textContent+document.getElementById('function-list').textContent).includes(${JSON.stringify(text)})`), id);
+      record.checks.push(id);
+    }
+    const ai = menuItems(Menu.getApplicationMenu()).find(item => item.label === "AI / MCP 设置…"); assert.ok(ai); ai.click();
+    await wait(() => js('Boolean(document.querySelector("dialog[open] [data-config]"))'), "native MCP menu");
+    await js('document.querySelector("dialog[open] [data-check]").click()');
+    await wait(() => js(`document.querySelector('dialog[open] [data-status]').textContent.includes('"ok": true')`), "packaged MCP self-check");
+    await js('document.querySelector("dialog[open]").close()'); record.checks.push("native MCP menu and self-check");
+    await js('document.getElementById("cleanup-button").click()');
+    await wait(() => js('Boolean(document.querySelector("dialog[open] [data-preview]"))'), "cleanup dialog");
+    await js('document.querySelector("dialog[open] [data-preview]").click()');
+    await wait(() => js('document.querySelector("dialog[open] [data-status]").textContent.includes("可清理")'), "cleanup preview");
+    await js('document.querySelector("dialog[open]").close()'); record.checks.push("cleanup preview");
+    await js(`document.getElementById("export-button").click();document.getElementById("export-output-path").value=${JSON.stringify(join(options.temporary, "export"))}`);
+    await wait(() => js('!document.getElementById("export-start-button").disabled'), "export ready");
+    await js('document.getElementById("export-start-button").click()');
+    await wait(() => js('document.getElementById("export-action-message").textContent.includes("导出完成，哈希和文件清单校验通过")'), "source export");
+    const { readdir } = await import("node:fs/promises");
+    const exported = [];
+    const walk = async path => { for (const entry of await readdir(path, { withFileTypes: true })) {
+      const file = join(path, entry.name); if (entry.isDirectory()) await walk(file);
+      else if (entry.name.endsWith(".js")) exported.push(await readFile(file, "utf8"));
+    } };
+    await walk(join(options.temporary, "export"));
+    assert.ok(exported.some(text => hash(text) === record.sourceSha256), "Export and desktop text differ");
+    record.exportedFiles = exported.length; record.checks.push("UI export and integrity verification");
+    await js(`document.getElementById('tree-mode-button').click();document.querySelector('summary[title=${JSON.stringify(title)}]').click()`);
+    await wait(() => js('!document.getElementById("code-panel").hidden'), "restore source");
+    if (options.screenshot) await writeFile(options.screenshot, (await window.webContents.capturePage()).toPNG());
+    assert.deepEqual(record.consoleErrors, []);
+    record.ok = true;
+  } catch (error) { record.error = error.stack ?? String(error); process.exitCode = 1; }
+  finally {
+    await writeFile(options.childReport, `${JSON.stringify(record, null, 2)}\n`);
+    if (!record.ok) console.error(record.error);
+    app.quit();
+  }
+}
+function hash(text) { return createHash("sha256").update(text).digest("hex"); }

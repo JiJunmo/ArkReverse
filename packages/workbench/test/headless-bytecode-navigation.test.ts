@@ -8,6 +8,7 @@ test("bytecode navigation opens the page containing a callsite after instruction
   const controller = new AbortController();
   const session = {
     summary: { projectId: "project" },
+    close: async () => {},
     sourceCoverage: async () => null,
     sourceUnits: () => [
       {
@@ -22,7 +23,7 @@ test("bytecode navigation opens the page containing a callsite after instruction
       instructionOffset?: number;
       signal?: AbortSignal;
     }) => {
-      assert.equal(input.signal, controller.signal);
+      assert.ok(input.signal); assert.equal(input.signal.aborted, false);
       const offset = input.instructionOffset ?? 0;
       offsets.push(offset);
       return {
@@ -72,4 +73,14 @@ test("bytecode navigation opens the page containing a callsite after instruction
     ),
     /没有该地址/,
   );
+  const cancellation = new AbortController(); let observed: AbortSignal | undefined;
+  let started!: () => void; const entered = new Promise<void>(resolve => { started = resolve; });
+  session.pandaPage = async input => {
+    observed = input.signal; started();
+    return new Promise<never>((_resolve, reject) => input.signal!.addEventListener("abort", () => reject(input.signal!.reason), { once: true }));
+  };
+  const cancelled = catalog.getFunctionView("project", "on-demand", "fn", "bytecode", new Map(), cancellation.signal);
+  await entered; cancellation.abort(new Error("test cancellation"));
+  await assert.rejects(cancelled, /test cancellation/); assert.equal(observed?.aborted, true);
+  await catalog.close();
 });

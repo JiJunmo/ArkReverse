@@ -1,6 +1,8 @@
 import { createSourceEditor } from "./editor.js";
 import { createSourceWorkflow } from "./source-workflow.js";
 import { createPackageBrowser } from "./package-browser.js";
+import { installMcpPanel } from "./mcp-panel.js";
+import { installCleanupPanel } from "./cleanup-panel.js";
 
 const elements = Object.fromEntries([
   "package-mode-button", "app-info-button", "resources-button", "package-panel", "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "summary-status", "summary-title",
@@ -92,6 +94,7 @@ const packageBrowser = createPackageBrowser({ api, panel: elements["package-pane
 
 initializeTheme();
 bindEvents();
+installCleanupPanel({ api, mutationApi, refreshed: async () => { await loadProjects(true); await loadTasks(); } });
 const consumePendingDesktopImport = bindDesktop();
 await loadCapabilities();
 await loadProjects(false);
@@ -210,6 +213,7 @@ function bindEvents() {
 function bindDesktop() {
   const desktop = window.arkreverseDesktop;
   if (!desktop?.isDesktop) return null;
+  installMcpPanel(desktop);
   document.documentElement.dataset.desktop = "true";
   for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "task-choose-file-button",
     "export-choose-directory-button"]) elements[id].hidden = false;
@@ -444,7 +448,8 @@ function taskCard(task) {
   if (task.canCancel) { const cancel = document.createElement("button"); cancel.className = "small-button danger-button";
     cancel.textContent = "取消"; cancel.addEventListener("click", () => { void taskAction(task, "cancel"); }); actions.append(cancel); }
   if (task.state === "completed") { const open = document.createElement("button"); open.className = "small-button";
-    open.textContent = "打开结果"; open.addEventListener("click", () => { void openTaskResult(task.pipelineId); }); actions.append(open); }
+    open.textContent = task.resultProjectId ? "打开当前结果" : "打开结果";
+    open.addEventListener("click", () => { void openTaskResult(task.resultProjectId ?? task.pipelineId); }); actions.append(open); }
   footer.append(meta, actions); card.append(footer); return card;
 }
 
@@ -1108,7 +1113,7 @@ async function deleteSelectedProject(desktop) {
   try {
     const result = await desktop.deleteProject(selected.id);
     if (!result.deleted) { elements["connection-status"].textContent = "已取消删除"; return; }
-    elements["connection-status"].textContent = `“${result.name}”已移到废纸篓`;
+    elements["connection-status"].textContent = result.scope === "analysis" ? `“${result.name}”的历史结果已按计划清理` : `“${result.name}”已移到废纸篓`;
     if (result.scope === "analysis") {
       state.project = null; state.unit = null; state.tree = null;
       await loadProjects(true);

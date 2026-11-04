@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
-  BaselineSearchResult } from "@arkreverse/index";
+  BaselineSearchResult, EntityQueryResult } from "@arkreverse/index";
 import type { RecoveryContextV1 } from "@arkreverse/recover";
 import type { SourceUnit, SourceUnitCatalogV1 } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
@@ -11,6 +11,12 @@ import { DecompilerCodeCacheService,
 import { LowLevelViewService, type BytecodeCfgSliceV1, type CfgSliceInput,
   type PandaInstructionPageInput, type PandaInstructionPageV1 } from "./low-level-view-service.js";
 import { ProjectService } from "./project-service.js";
+import { PackageFileService } from "./package-file-service.js";
+import { AppInfoService } from "./app-info-service.js";
+import { PackageResourceService } from "./package-resource-service.js";
+import { AnnotationService } from "./annotation-service.js";
+import { NavigationService } from "./navigation-service.js";
+import { ProjectCleanupService } from "./project-cleanup-service.js";
 import { SourceSearchService, type SourceSearchResultV1,
   type SourceTextSearchOptions, type SourceSearchProgress } from "./source-search-service.js";
 import { SourceViewService, SOURCE_VIEW_BUILD, type ViewedSource } from "./source-view-service.js";
@@ -159,6 +165,12 @@ export class HeadlessProjectSession {
   readonly #sourceSearch: SourceSearchService;
   readonly #views: SourceViewService;
   readonly #quality: DiagnosticService;
+  readonly files: PackageFileService;
+  readonly appInfo: AppInfoService;
+  readonly packageResources: PackageResourceService;
+  readonly navigation: NavigationService;
+  readonly annotations: AnnotationService;
+  readonly cleanup: ProjectCleanupService;
 
   private constructor(readonly project: ProjectService, private readonly index: IndexService,
                       private readonly artifacts: readonly LoadedArtifact[],
@@ -166,12 +178,19 @@ export class HeadlessProjectSession {
     this.#decompiler = new DecompilerCodeCacheService(project.codeCache);
     this.#views = new SourceViewService(project.codeCache, this.#decompiler);
     this.#quality = new DiagnosticService(project);
+    this.files = new PackageFileService(project);
+    this.appInfo = new AppInfoService(this.files, () => this.sourceDirectory());
+    this.packageResources = new PackageResourceService(this.files, this.appInfo);
+    this.navigation = new NavigationService({ units: () => this.sourceUnits(),
+      source: async (key, mode) => (await this.getSource({ sourceUnitKey: key, mode })).view });
+    this.annotations = new AnnotationService(index, key => this.queryEntity(key));
+    this.cleanup = new ProjectCleanupService(project, index);
     this.#sourceSearch = new SourceSearchService(project.codeCache, this.#decompiler, view => this.recordView(view));
     this.summary = summarize(project, artifacts);
   }
 
   static async open(root: string, options: HeadlessProjectOpenOptions = {}): Promise<HeadlessProjectSession> {
-    const project = await ProjectService.open(root, { readOnly: options.readOnly ?? false });
+    const project = await ProjectService.openForAnalysis(root, { readOnly: options.readOnly ?? false });
     let index: IndexService | undefined;
     try {
       const artifacts = await loadArtifacts(project, options.workerPath);
@@ -216,6 +235,41 @@ export class HeadlessProjectSession {
 
   sourceDirectory() { return this.artifacts.flatMap(artifact => artifact.catalog.units.map(unit => ({
     artifactId: artifact.catalog.artifactId, unit }))); }
+
+  sourceFile(sourceUnitKey: string) { return this.sourceUnit(sourceUnitKey).unit; }
+
+  functionInfo(entityKey: string) {
+    const entries = this.sourceUnits().flatMap(unit => [
+      ...unit.classes.flatMap(cls => [cls.constructor, ...cls.methods]), ...unit.functions, ...unit.internalFunctions,
+    ].filter(fn => fn.entityKey === entityKey).map(fn => ({ sourceUnitKey: unit.sourceUnitKey,
+      logicalPath: unit.logicalPath, function: fn })));
+    if (entries.length !== 1) throw new Error(entries.length ? "AMBIGUOUS_ENTITY: function has multiple owners" :
+      `ENTITY_NOT_FOUND: ${entityKey}`);
+    return entries[0]!;
+  }
+
+  queryEntity(entityKey: string): EntityQueryResult | null {
+    const indexed = this.indexedEntity(entityKey); if (indexed === null) return null;
+    const raw = indexed.entity;
+    const kind = raw.kind === "record" ? "module-record" : raw.kind === "class" ? "class" :
+      raw.kind === "function" ? "function" : raw.kind === "field" ? "field" : raw.kind === "string" ? "string" : "module";
+    return { snapshotId: indexed.baselineKey, artifactId: indexed.artifactId, entityKey, kind,
+      originalEntityId: raw.rawEntityId ?? String(raw.localId), parentKey: null, parentName: null,
+      originalDisplayName: raw.displayName, overlayName: null, displayName: raw.displayName,
+      sourcePath: raw.sourcePath, codeSize: null, hasBody: raw.kind === "function", status: "decoded",
+      indexedAt: this.project.manifest.createdAt };
+  }
+
+  setAnnotation(input: { entityKey: string; kind: "rename" | "comment"; value: string; expectedRevision: number }) {
+    this.assertAnnotationRevision(input.expectedRevision); return this.annotations.set(input);
+  }
+  undoAnnotation(entityKey: string, expectedRevision: number, kind?: "rename" | "comment") {
+    this.assertAnnotationRevision(expectedRevision); return this.annotations.undo(entityKey, kind);
+  }
+  private assertAnnotationRevision(expected: number): void {
+    if (this.project.readOnly) throw new Error("PROJECT_READ_ONLY: Project is read-only");
+    if (this.annotations.snapshot().revision !== expected) throw new Error("CONFLICT: annotation revision changed");
+  }
 
   async getSource(input: { readonly sourceUnitKey: string; readonly mode?: SourceOutputMode;
     readonly overlayRevision?: number; readonly signal?: AbortSignal;
@@ -449,7 +503,8 @@ export class HeadlessProjectSession {
   }
 
   async searchSource(options: SourceTextSearchOptions & { readonly fullApplication?: boolean;
-    readonly signal?: AbortSignal }, onProgress?: (progress: SourceSearchProgress) => void): Promise<SourceSearchResultV1> {
+    readonly signal?: AbortSignal; readonly schedule?: import("./task-scheduler.js").WorkSchedule },
+    onProgress?: (progress: SourceSearchProgress) => void): Promise<SourceSearchResultV1> {
     const artifacts = this.exportArtifacts();
     const annotations = this.sourceAnnotationState();
     const nameOverlaysBySourceUnit = Object.fromEntries(this.sourceUnits().map(unit => [unit.sourceUnitKey,

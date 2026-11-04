@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { basename, extname } from "node:path";
-import { LightweightProjectPreparationService, type LightweightPreparationStage,
+import { LightweightProjectPreparationService, ProjectImportService, type LightweightPreparationStage,
   type LightweightProjectPreparationProgress, type ProjectService } from "@arkreverse/application";
 import type { ImportWorkbenchTaskInput, WorkbenchTaskList, WorkbenchTaskStage,
   WorkbenchTaskSummary } from "./task-manager.js";
@@ -8,6 +9,7 @@ import { WorkbenchTaskError } from "./task-manager.js";
 const STAGES: readonly LightweightPreparationStage[] = ["inspect", "import", "catalog", "ready", "index", "complete"];
 
 interface ActiveTask {
+  readonly taskId: string;
   readonly inputPath: string;
   readonly createdAt: string;
   readonly abort: AbortController;
@@ -27,57 +29,60 @@ export class LightweightWorkbenchTaskManager {
               private readonly refreshCatalog: () => Promise<void>) {}
 
   async list(): Promise<WorkbenchTaskList> {
-    if (this.active !== null) {
-      const task = this.activeSummary(this.active);
-      return { schemaVersion: 1, kind: "workbench-task-list", tasks: [task], activeTaskId: task.pipelineId };
-    }
-    const run = (await this.project.runs()).find(item => item.kind === "lightweight-baseline-v1");
-    if (run === undefined) return { schemaVersion: 1, kind: "workbench-task-list", tasks: [], activeTaskId: null };
+    const runs = (await this.project.runs()).filter(item => item.kind === "lightweight-baseline-v1");
+    const tasks = await Promise.all(runs.filter(run => this.active === null || run.config.taskId !== this.active.taskId)
+      .map(run => this.historicalSummary(run)));
+    if (this.active !== null) tasks.unshift(this.activeSummary(this.active));
+    return { schemaVersion: 1, kind: "workbench-task-list", tasks, activeTaskId: this.active?.taskId ?? null };
+  }
+
+  private async historicalSummary(run: Awaited<ReturnType<ProjectService["runs"]>>[number]): Promise<WorkbenchTaskSummary> {
     const inputPath = typeof run.config.inputPath === "string" ? run.config.inputPath : "<unknown>";
     const completed = run.status === "completed";
-    const artifacts = completed ? (await this.project.state()).artifacts : {};
-    const abcFiles = (run.resultArtifactIds ?? []).filter(id =>
-      artifacts[id]?.mediaKind === "application/vnd.arkreverse.source-unit-catalog+json").length;
     const failure = run.failure ?? (run.status === "interrupted" ? {
-      code: "ANALYSIS_INTERRUPTED", message: "上次分析进程未正常结束，任务已中断。可点击重试重新建立目录和索引，已导入的原包保留。",
+      code: "ANALYSIS_INTERRUPTED", message: "分析已中断；重试将重新准备目录并复用匹配的索引检查点。原始输入和批注保留。",
     } : undefined);
-    const stages = STAGES.map((name): WorkbenchTaskStage => ({ name,
-      state: completed ? "completed" : name === "complete" && run.failure !== undefined ? "failed" : "pending",
-      progress: completed ? 1 : 0, startedAt: run.createdAt,
-      completedAt: completed ? run.completedAt ?? run.updatedAt : null,
-      error: name === "complete" && run.failure !== undefined ? run.failure : null }));
-    const task: WorkbenchTaskSummary = { pipelineId: this.project.manifest.projectId,
+    return { pipelineId: typeof run.config.taskId === "string" ? run.config.taskId : run.runId,
+      resultProjectId: this.project.manifest.projectId, retryKind: "restart-preparation-with-index-checkpoints",
       inputName: basename(inputPath), inputPath, inputKind: inputKind(inputPath),
       state: run.status === "interrupted" ? "failed" : run.status, active: false,
-      overallProgress: completed ? 1 : 0, currentStage: null,
-      completedStages: completed ? STAGES.length : 0, totalStages: STAGES.length, abcFiles,
+      overallProgress: completed ? 1 : 0, currentStage: null, completedStages: completed ? STAGES.length : 0,
+      totalStages: STAGES.length, abcFiles: (run.resultArtifactIds?.length ?? 0) / 2,
       createdAt: run.createdAt, updatedAt: run.updatedAt,
-      failure: failure === undefined ? null : { stage: run.status === "interrupted" ? "process" : "complete", ...failure },
-      canResume: !completed, canCancel: false, stages };
-    return { schemaVersion: 1, kind: "workbench-task-list", tasks: [task], activeTaskId: null };
+      failure: failure === undefined ? null : { stage: "preparation", ...failure },
+      canResume: !completed && !this.project.readOnly, canCancel: false,
+      stages: STAGES.map(name => ({ name, state: completed ? "completed" : "pending", progress: completed ? 1 : 0,
+        startedAt: run.createdAt, completedAt: run.completedAt ?? null, error: null })) };
   }
 
   async import(input: ImportWorkbenchTaskInput): Promise<WorkbenchTaskSummary> {
     const inputPath = validateInputPath(input.inputPath); await this.ensureAvailable();
+    await new ProjectImportService(this.project).assertInput(inputPath);
     return this.start(inputPath);
   }
 
   async resume(pipelineId: string, _throughStage?: unknown, _storageMode?: unknown): Promise<WorkbenchTaskSummary> {
-    if (pipelineId !== this.project.manifest.projectId)
-      throw new WorkbenchTaskError(404, "TASK_NOT_FOUND", "找不到该分析任务");
     await this.ensureAvailable();
-    const run = (await this.project.runs()).find(item => item.kind === "lightweight-baseline-v1");
+    const runs = (await this.project.runs()).filter(item => item.kind === "lightweight-baseline-v1");
+    const run = runs.find(item => item.runId === pipelineId || item.config.taskId === pipelineId) ??
+      (pipelineId === this.project.manifest.projectId ? runs[0] : undefined);
     if (run === undefined) throw new WorkbenchTaskError(404, "TASK_NOT_FOUND", "找不到该分析任务");
-    if (run.status === "completed") throw new WorkbenchTaskError(409, "TASK_ALREADY_COMPLETE", "该分析已经完成，无需恢复");
-    const inputPath = typeof run.config.inputPath === "string" ? run.config.inputPath : null;
-    if (inputPath === null) throw new WorkbenchTaskError(409, "TASK_NOT_RESUMABLE", "任务缺少原始输入路径");
-    return this.start(validateInputPath(inputPath));
+    if (run.status === "completed") throw new WorkbenchTaskError(409, "TASK_ALREADY_COMPLETE", "该分析已经完成");
+    const state = await this.project.state();
+    const root = state.occurrences.find(item => item.parentOccurrenceId === undefined &&
+      item.artifactId === run.config.inputIdentity);
+    const original = typeof run.config.inputPath === "string" ? run.config.inputPath : null;
+    if (original === null) throw new WorkbenchTaskError(409, "TASK_NOT_RESUMABLE", "任务缺少输入身份");
+    if (root === undefined) await new ProjectImportService(this.project).assertInput(original);
+    return this.start(validateInputPath(original), run.runId, root?.artifactId);
+
   }
 
   async cancel(pipelineId: string): Promise<{ readonly accepted: boolean; readonly task: WorkbenchTaskSummary }> {
-    if (pipelineId !== this.project.manifest.projectId)
+    if (pipelineId !== this.active?.taskId && pipelineId !== this.project.manifest.projectId &&
+        !(await this.list()).tasks.some(task => task.pipelineId === pipelineId))
       throw new WorkbenchTaskError(404, "TASK_NOT_FOUND", "找不到该分析任务");
-    if (this.active === null) {
+    if (this.active === null || (pipelineId !== this.active.taskId && pipelineId !== this.project.manifest.projectId)) {
       const task = (await this.list()).tasks[0];
       if (task === undefined) throw new WorkbenchTaskError(404, "TASK_NOT_FOUND", "找不到该分析任务");
       return { accepted: false, task };
@@ -95,11 +100,12 @@ export class LightweightWorkbenchTaskManager {
     await active.completion;
   }
 
-  private start(inputPath: string): WorkbenchTaskSummary {
-    const active: ActiveTask = { inputPath, createdAt: new Date().toISOString(), abort: new AbortController(),
+  private start(inputPath: string, retryOf?: string, inputArtifactId?: `sha256:${string}`): WorkbenchTaskSummary {
+    const active: ActiveTask = { taskId: randomUUID(), inputPath, createdAt: new Date().toISOString(), abort: new AbortController(),
       stage: "inspect", progress: 0, artifacts: 0, cancelling: false, completion: Promise.resolve() };
     active.completion = new LightweightProjectPreparationService(this.project).prepare({ inputPath,
-      workerPath: this.workerPath, buildIndex: true, signal: active.abort.signal }, progress => {
+      workerPath: this.workerPath, buildIndex: true, signal: active.abort.signal, taskId: active.taskId,
+      ...(retryOf === undefined ? {} : { retryOf }), ...(inputArtifactId === undefined ? {} : { inputArtifactId }) }, progress => {
         this.update(active, progress);
         if (progress.stage === "ready" && !this.closing) void this.refreshCatalog();
       }).then(() => undefined, () => undefined).finally(async () => {
@@ -121,7 +127,8 @@ export class LightweightWorkbenchTaskManager {
       state: index < currentIndex ? "completed" : index === currentIndex ? active.cancelling ? "cancelling" : "running" : "pending",
       progress: index < currentIndex ? 1 : index === currentIndex ? active.progress : 0,
       startedAt: index <= currentIndex ? active.createdAt : null, completedAt: null, error: null }));
-    return { pipelineId: this.project.manifest.projectId, inputName: basename(active.inputPath),
+    return { pipelineId: active.taskId, resultProjectId: this.project.manifest.projectId,
+      retryKind: "restart-preparation-with-index-checkpoints", inputName: basename(active.inputPath),
       inputPath: active.inputPath, inputKind: inputKind(active.inputPath),
       state: active.cancelling ? "cancelling" : "running", active: true,
       overallProgress: Math.max(0, Math.min(1, (Math.max(0, currentIndex) + active.progress) / STAGES.length)),
@@ -131,6 +138,7 @@ export class LightweightWorkbenchTaskManager {
   }
 
   private async ensureAvailable(): Promise<void> {
+    if (this.project.readOnly) throw new WorkbenchTaskError(409, "PROJECT_READ_ONLY", "旧混合项目仅允许只读浏览，请新建独立项目");
     if (this.closing) throw new WorkbenchTaskError(409, "TASK_MANAGER_CLOSING", "工作台正在关闭");
     if (this.active !== null) throw new WorkbenchTaskError(409, "TASK_BUSY", "已有分析任务正在运行");
   }

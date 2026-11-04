@@ -1,18 +1,20 @@
 # ArkReverse
 
-当前版本：**0.1.0（预览版，2026-11-02）**。版本变更见 [CHANGELOG.md](CHANGELOG.md)，当前实现边界与后续工作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+当前版本：**0.2.0（macOS arm64 预览版，2026-11-04）**。安装与 MCP 使用见 [发布说明](RELEASE-0.2.0.zh-CN.md)，支持范围见 [支持矩阵](SUPPORT-MATRIX.zh-CN.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
-下一版本：[0.2.0 需求与实现规划](ROADMAP-0.2.0.zh-CN.md)，M1、M2、M3 已完成，交付边界与验证见 [M1 记录](M1-DELIVERY.zh-CN.md)、[M2 记录](M2-DELIVERY.zh-CN.md)、[M3 记录](M3-DELIVERY.zh-CN.md)。软件版本暂保持 0.1.0。
+[0.2.0 规划](ROADMAP-0.2.0.zh-CN.md)的 M1–M4 已实现，M5 按本机预览分发范围收口。验收、性能、跳过与未执行的独立设备检查见 [M5 记录](M5-DELIVERY.zh-CN.md)，开发状态与遗留工作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
+M4 的 V02-19 已单独完成：补齐命名词法环境、父类全实参转发、共享条件结果及位运算；同一小型真实样本新增 30 个函数体，128/160 → 158/160，不外推为通用支持率。验证与边界见 [V02-19 记录](V02-19-DELIVERY.zh-CN.md)。其余 V02-20 至 V02-24 的 MCP、项目和任务生命周期闭环也已完成。
 
 正在开发的鸿蒙应用静态分析与反编译工具。当前开发与发布验证范围为 macOS arm64。
 
-设计采用 C++ 原生分析进程、TypeScript 应用服务与 CLI、stdio MCP，以及 Electron 桌面工作台（当前渲染层为原生 JavaScript/CSS）。优先验证动态 ArkTS/JavaScript ABC；ArkUI 高级语法和静态 ArkTS 仍待扩展。
+设计采用 C++ 原生分析进程、TypeScript 应用服务与 CLI、独立 stdio/HTTP MCP，以及 Electron 桌面工作台（当前渲染层为原生 JavaScript/CSS）。优先验证动态 ArkTS/JavaScript ABC；ArkUI 高级语法和静态 ArkTS 仍待扩展。
 
 ## 当前默认流程
 
 新项目使用轻量基线与按需反编译：导入原包/ABC，建立源码文件、类、函数目录和紧凑引用索引；打开文件时生成 JS，原始指令和控制流按函数读取。默认不落盘保存全应用 Raw/CFG/SIR/AST。批量导出逐文件写出结果并释放工作集，每个线程完成 256 个单元后回收。
 
-桌面顶部“打开 HAP / APP”会为输入文件创建或选择独立 `.arkr` 项目；同名但来源路径不同的文件不会混入同一项目。“反编译源码”展示类、方法与可读函数，“底层实现”展示同一生成结果中的辅助代码。未支持函数保留具体原因；不会猜测变量名。项目选择框右侧提供移到 macOS 废纸篓的删除入口，并有范围确认。
+桌面顶部“打开 HAP / APP”会为输入文件创建或选择独立 `.arkr` 项目；输入以内容身份绑定；同路径更新或同名不同内容会选择新项目，旧结果不会被覆盖。“反编译源码”展示类、方法与可读函数，“底层实现”展示同一生成结果中的辅助代码。未支持函数保留具体原因；不会猜测变量名。项目选择框右侧可将整个项目移到废纸篓；侧栏“清理产物”提供历史结果/无引用对象的预览与执行。
 
 桌面、CLI、MCP 和流式导出统一使用 SourceViewService，默认输出可读 JS；CLI 的 `--source-mode low-level-js`、MCP 的 `mode: "low-level-js"` 可选择底层实现。两种模式具有独立缓存身份和位置。源码统计区分未生成、生成中、已生成、未支持、失败、无函数体；全局诊断不会把尚未读取的文件算作无错误。
 
@@ -20,12 +22,15 @@
 pnpm install --frozen-lockfile
 pnpm build
 pnpm cli -- --version
+pnpm cli -- project create /path/to/MyApp.arkr
 pnpm cli -- import /path/to/application.hap --project /path/to/MyApp.arkr
 pnpm cli -- files --project /path/to/MyApp.arkr --json
 pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr
 pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr --source-mode low-level-js
 pnpm mcp -- --stdio --project-root /path/to/projects --access read-only
 ```
+
+M4 已提供 33 个 MCP 工具，以及可独立于 GUI 运行的本地 stdio / 可信多人共享 HTTP 服务。包内命令为 `ArkReverse.app/Contents/MacOS/arkreverse-mcp`，支持 `--self-check`；桌面菜单“AI / MCP 设置…”可复制配置和启动命令。共享服务使用 `--http --listen HOST:PORT --data-dir PATH --access manage`。完整使用、任务/清理语义和范围见 [M4 交付记录](M4-DELIVERY.zh-CN.md)。当前仍只交付 macOS arm64。
 
 支持的动态 ABC 精确纪元为 `12.0.6.0`、`13.0.1.0`、`24.0.0.0`，分别使用独立 profile/buildId；共享锁定 ISA 来源不等于全部指令语义都已支持。未知纪元拒绝自动回退。
 
@@ -39,7 +44,7 @@ pnpm mcp -- --stdio --project-root /path/to/projects --access read-only
 
 M3 新增源码内定义/引用导航、候选选择、F2 重命名与分析批注、文件标签和浏览历史、文件内查找/快速打开/符号/行号，以及三层搜索。底层实现支持按需源码与原始指令双向定位；可读源码只承诺函数级来源。字符串、注释和未知局部变量不会通过同名猜测跳转。操作方式和范围见 [M3 交付记录](M3-DELIVERY.zh-CN.md)。
 
-M2 新增侧栏“原包文件”“应用信息与组件”“资源表与引用”：从项目保存的原包浏览配置、资源文本、常用图片和本地库；查看权限、组件/profile 页面入口并跳到已匹配源码；按名称/ID/类型/语言/深色/密度等筛选资源。原包移走后仍可使用，不用全量生成源码。支持已验证的 Restool V1/V2 标量值；复杂值、未知格式和超限内容明确说明，详见 [资源说明](M2-RESOURCES.zh-CN.md)。新 MCP 工具接入属于后续 M4。
+M2 新增侧栏“原包文件”“应用信息与组件”“资源表与引用”：从项目保存的原包浏览配置、资源文本、常用图片和本地库；查看权限、组件/profile 页面入口并跳到已匹配源码；按名称/ID/类型/语言/深色/密度等筛选资源。原包移走后仍可使用，不用全量生成源码。支持已验证的 Restool V1/V2 标量值；复杂值、未知格式和超限内容明确说明，详见 [资源说明](M2-RESOURCES.zh-CN.md)。这些能力已通过 M4 接入 MCP，见 [M4 交付记录](M4-DELIVERY.zh-CN.md)。
 
 首版 Electron 桌面工作台既可以直接读取 `artifacts/analyses` 下的旧式分析结果，也可以打开正式 `.arkr`
 项目。它按源码目录、文件、类和方法组织逆向结果，并提供项目级实体/字符串搜索、函数详情、入向/出向引用、
@@ -72,6 +77,8 @@ pnpm desktop:dev -- --project /path/to/app.arkr
 pnpm desktop:package:mac
 open packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app
 ```
+
+生成带校验和及版本清单的预览分发 ZIP：`pnpm release:mac`。输出位于 `packages/desktop/out/releases/`；分发脚本会解压重验签名和 MCP 自检。
 
 该 `.app` 携带 Electron、应用模块、版本配置、原生解析器、脚本和动态库。打包按运行时依赖递归收集内部模块；服务先配置资源目录，再加载分析模块，并在启动时校验版本配置。
 当前产物使用临时签名，已在开发机验证启动及真实 HAP 的目录/源码浏览；Developer ID 签名、公证、DMG 与干净机器安装验证仍属于发行阶段。

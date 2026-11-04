@@ -1,0 +1,324 @@
+{
+  "schemaVersion": 1,
+  "kind": "headless-release-gate-sample",
+  "capturedAt": "2026-11-03T12:45:51.731Z",
+  "label": "Browser-0.2.0",
+  "input": "/Users/jixiaokui/Documents/projects/hap/browser/com.huawei.hmos.browser/entry.hap",
+  "projectRoot": "/private/tmp/ArkReverse-M5-Browser-20261103.arkr",
+  "inputBytes": 90948328,
+  "worker": "/Users/jixiaokui/Documents/projects/MyProjectInGithub/ArkReverse/build/release/native/arkr-raw-inspect",
+  "firstUsableElapsedMs": 116264,
+  "preparation": {
+    "metrics": {
+      "durationMs": 269151,
+      "peakCoreRssBytes": 2670247936,
+      "peakNativeCombinedRssBytes": 257179648,
+      "peakNativeWorkerRssBytes": 257179648,
+      "peakNativeWorkers": 1
+    },
+    "artifacts": [
+      {
+        "occurrencePath": "ets/modules.abc",
+        "sourceUnits": 10266,
+        "classes": 11336,
+        "functions": 203985,
+        "baseline": {
+          "baselineKey": "baseline:v1:sha256:82f70cd9fe35c73a665a5087b23f6ed91cbcdd60201465b734f071fd8b04c17f",
+          "completedFunctions": 203985,
+          "totalFunctions": 203985,
+          "entities": 634721,
+          "strings": 284032,
+          "usageEdges": 1748956,
+          "usageSites": 2404919,
+          "resumedAt": 0
+        }
+      },
+      {
+        "occurrencePath": "ets/widgets.abc",
+        "sourceUnits": 787,
+        "classes": 859,
+        "functions": 10234,
+        "baseline": {
+          "baselineKey": "baseline:v1:sha256:b55efe91652c8024bf37c2125ed7031f2c4365d9e8be1bcf6546d3e23ff54bf6",
+          "completedFunctions": 10234,
+          "totalFunctions": 10234,
+          "entities": 40096,
+          "strings": 21250,
+          "usageEdges": 80490,
+          "usageSites": 108837,
+          "resumedAt": 0
+        }
+      }
+    ],
+    "reusedPreparedProject": false
+  },
+  "summary": {
+    "schemaVersion": 1,
+    "kind": "headless-project-summary",
+    "projectId": "b76779a9-7c3e-47dd-8f13-44b795afd8df",
+    "name": "Browser-0.2.0",
+    "readOnly": false,
+    "artifacts": 2,
+    "sourceUnits": 11053,
+    "classes": 12195,
+    "functions": 214219,
+    "baselines": [
+      "baseline:v1:sha256:82f70cd9fe35c73a665a5087b23f6ed91cbcdd60201465b734f071fd8b04c17f",
+      "baseline:v1:sha256:b55efe91652c8024bf37c2125ed7031f2c4365d9e8be1bcf6546d3e23ff54bf6"
+    ]
+  },
+  "projectBytes": 764458440,
+  "representative": {
+    "logicalPath": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+    "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+    "function": {
+      "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+      "displayName": "handleOnCreate",
+      "instructionCount": 547
+    },
+    "sourceId": "sha256:85c060f80751e3a4a48d17c2d4ce60000f21d7225684c1f734ba59603c56d484",
+    "sourceSha256": "sha256:e80fe74f9518a561153d9c7f0cbaf5203603a22dd62f95e3c88ba620ad04b534",
+    "coverage": {
+      "functions": 35,
+      "emittedFunctions": 32,
+      "unsupportedFunctions": 3,
+      "failedFunctions": 0,
+      "operations": 4162,
+      "representedOperations": 2547
+    }
+  },
+  "interactive": {
+    "coldProjectOpen": {
+      "durationMs": 794,
+      "peakCoreRssBytes": 1681047552,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "hotProjectOpen": {
+      "durationMs": 666,
+      "peakCoreRssBytes": 2054127616,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "coldSource": {
+      "durationMs": 3595,
+      "peakCoreRssBytes": 2054127616,
+      "peakNativeCombinedRssBytes": 7225344,
+      "peakNativeWorkerRssBytes": 7225344,
+      "peakNativeWorkers": 1,
+      "cacheStatus": "generated",
+      "lookupDurationMs": 2242
+    },
+    "hotSource": {
+      "durationMs": 9,
+      "peakCoreRssBytes": 1860812800,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "cacheStatus": "memory-hit",
+      "lookupDurationMs": 0
+    },
+    "panda": {
+      "durationMs": 92,
+      "peakCoreRssBytes": 1862057984,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 200,
+      "totalInstructions": 547
+    },
+    "search": {
+      "durationMs": 594,
+      "peakCoreRssBytes": 1862057984,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "query": "MainAbility",
+      "results": 100,
+      "truncated": true
+    },
+    "xref": {
+      "durationMs": 107,
+      "peakCoreRssBytes": 1862074368,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "results": 91,
+      "truncated": false
+    }
+  },
+  "packageInvestigation": {
+    "roots": 1,
+    "tree": {
+      "durationMs": 29,
+      "peakCoreRssBytes": 1865089024,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 8,
+      "hasMore": false
+    },
+    "appInfo": {
+      "durationMs": 62,
+      "peakCoreRssBytes": 1865089024,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "modules": [
+        {
+          "name": "entry",
+          "bundleName": "com.huawei.hmos.browser",
+          "mainElement": "MainAbility",
+          "components": 12
+        }
+      ],
+      "scopeComplete": true,
+      "diagnostics": []
+    },
+    "configurationPreview": {
+      "durationMs": 25,
+      "peakCoreRssBytes": 1744764928,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "path": "module.json",
+      "bytes": 11434
+    },
+    "resources": {
+      "durationMs": 93,
+      "peakCoreRssBytes": 1738506240,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 20,
+      "total": 79496,
+      "scopeComplete": false,
+      "indexes": [
+        {
+          "format": "restool-v2",
+          "status": "decoded",
+          "resourceCount": 4769
+        }
+      ],
+      "diagnostics": []
+    }
+  },
+  "hotSamples": {
+    "source": {
+      "samples": 20,
+      "p50Ms": 6,
+      "p95Ms": 8,
+      "maxMs": 9
+    },
+    "search": {
+      "samples": 20,
+      "p50Ms": 233,
+      "p95Ms": 246,
+      "maxMs": 288
+    },
+    "references": {
+      "samples": 20,
+      "p50Ms": 73,
+      "p95Ms": 74,
+      "maxMs": 155
+    }
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "25.6.0",
+    "cpu": "Apple M3",
+    "memoryBytes": 25769803776,
+    "node": "v26.4.0"
+  },
+  "fullExport": null,
+  "rssSampling": {
+    "intervalMs": 250,
+    "psAvailable": true,
+    "peakCoreRssBytes": 2670247936,
+    "peakNativeCombinedRssBytes": 257179648,
+    "peakNativeWorkerRssBytes": 257179648,
+    "peakNativeWorkers": 1,
+    "phases": {
+      "preparation": {
+        "peakCoreRssBytes": 2670247936,
+        "peakNativeCombinedRssBytes": 257179648,
+        "peakNativeWorkerRssBytes": 257179648,
+        "peakNativeWorkers": 1
+      },
+      "cold-project-open": {
+        "peakCoreRssBytes": 1681047552,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "hot-project-open": {
+        "peakCoreRssBytes": 2054127616,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "cold-source": {
+        "peakCoreRssBytes": 2054127616,
+        "peakNativeCombinedRssBytes": 7225344,
+        "peakNativeWorkerRssBytes": 7225344,
+        "peakNativeWorkers": 1
+      },
+      "hot-source": {
+        "peakCoreRssBytes": 1860812800,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "panda-page": {
+        "peakCoreRssBytes": 1862057984,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "index-search": {
+        "peakCoreRssBytes": 1862057984,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "xref": {
+        "peakCoreRssBytes": 1862074368,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "package-tree": {
+        "peakCoreRssBytes": 1865089024,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "app-info": {
+        "peakCoreRssBytes": 1865089024,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "resource-page": {
+        "peakCoreRssBytes": 1738506240,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "configuration-preview": {
+        "peakCoreRssBytes": 1744764928,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      }
+    }
+  },
+  "invariants": {
+    "coldHotSourceIdentityEqual": true,
+    "noLegacyAnalysisDirectory": true,
+    "directoryReadyBeforeIndex": true
+  }
+}

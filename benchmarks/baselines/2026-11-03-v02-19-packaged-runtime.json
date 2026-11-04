@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-03T06:52:32.768Z",
+  "packagedRuntime": true,
+  "cwdOutsideRepository": true,
+  "nodeVersion": "v24.22.0",
+  "modulesLoadedFromAsar": true,
+  "originalTemporaryInputRemoved": true,
+  "fixtureId": "debug",
+  "abcVersion": "13.0.1.0",
+  "generatedFunctions": 7,
+  "unsupportedFunctions": 0,
+  "bitwise": true,
+  "lexicalClosure": true,
+  "sharedCondition": true,
+  "superActualArguments": true,
+  "readableAbiAdjustment": true,
+  "viewBuildId": "source-view@0.2-v02-19-1",
+  "limitations": [
+    "Development-machine runtime isolation, no clean-machine or native-menu acceptance",
+    "Original Ark VM was not executed"
+  ]
+}

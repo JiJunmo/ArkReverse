@@ -22,6 +22,8 @@ export type WorkbenchTaskStageName = ProjectAnalysisStageName | LightweightPrepa
 
 export interface WorkbenchTaskSummary {
   readonly pipelineId: string;
+  readonly resultProjectId?: string;
+  readonly retryKind?: "restart-preparation-with-index-checkpoints";
   readonly inputName: string;
   readonly inputPath: string;
   readonly inputKind: string;

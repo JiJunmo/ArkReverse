@@ -208,18 +208,28 @@ class DesktopApplication {
     if (projectRoot === null || window === null) throw new Error("请先打开包含该分析结果的 ArkReverse 项目");
     const target = await resolveProjectDeletionTarget(projectRoot, projectId);
     const workspace = target.scope === "workspace";
+    let cleanupPlan: { planId: string; digest: string; reclaimableBytes: number; files: readonly unknown[] } | undefined;
+    const mutate = async (path: string, body: unknown) => {
+      const serviceUrl = this.#service.url; if (serviceUrl === null) throw new Error("本地分析服务未运行");
+      const capabilities = await (await fetch(new URL("/api/capabilities", serviceUrl))).json() as { mutationToken: string };
+      const response = await fetch(new URL(path, serviceUrl), { method: "POST", headers: {
+        "Content-Type": "application/json", "x-arkreverse-token": capabilities.mutationToken }, body: JSON.stringify(body) });
+      const value: unknown = await response.json();
+      if (!response.ok) throw new Error((value as { error?: { message: string } }).error?.message ?? "清理失败"); return value;
+    };
+    if (!workspace) cleanupPlan = await mutate("/api/cleanup/preview", { scope: "analysis", analysisId: projectId }) as typeof cleanupPlan;
     const confirmation = await dialog.showMessageBox(window, {
       type: "warning",
       title: workspace ? "删除 ArkReverse 项目" : "删除分析结果",
-      message: workspace ? `将整个“${target.name}”项目移到废纸篓？` : `将“${target.name}”移到废纸篓？`,
+      message: workspace ? `将整个“${target.name}”项目移到废纸篓？` : `移除“${target.name}”的历史分析结果？`,
       detail: workspace
         ? "该项目中的分析结果、索引、批注和缓存都会被移走。原始 HAP / APP 文件不会删除。"
-        : "该条分析结果的源码、原始快照和中间产物会从当前项目移除。原始 HAP / APP 文件不会删除。",
-      buttons: ["移到废纸篓", "取消"], defaultId: 1, cancelId: 1, noLink: true,
+        : `按预览计划移除 ${cleanupPlan!.files.length} 个文件，可回收 ${(cleanupPlan!.reclaimableBytes / 1024 ** 2).toFixed(2)} MiB。仍被引用的文件、原始输入和批注保留。该清理不进入废纸篓。`,
+      buttons: [workspace ? "移到废纸篓" : "执行清理", "取消"], defaultId: 1, cancelId: 1, noLink: true,
     });
     if (confirmation.response !== 0) return { deleted: false, scope: target.scope, name: target.name };
     if (!workspace) {
-      await shell.trashItem(target.path);
+      await mutate("/api/cleanup/execute", { planId: cleanupPlan!.planId, digest: cleanupPlan!.digest });
       return { deleted: true, scope: target.scope, name: target.name };
     }
     setImmediate(() => {

@@ -1,5 +1,6 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
+import { inputContentIdentity, projectInputIdentities } from "@arkreverse/application";
 
 export interface AutomaticProjectPlan {
   readonly path: string;
@@ -31,6 +32,16 @@ export async function automaticProjectForImport(inputPath: string, documentsRoot
 }
 
 async function projectContainsInput(projectRoot: string, inputPath: string): Promise<boolean> {
+  try {
+    const state = JSON.parse(await readFile(join(projectRoot, "state.json"), "utf8"));
+    const identities = projectInputIdentities(state);
+    if (identities.length === 1) return identities[0] === await inputContentIdentity(inputPath);
+    if (identities.length > 1 || state.occurrences.length > 0) return false;
+  } catch (error) {
+    // Historical path-only records cannot prove content equality. Allocate a new project instead.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
+    return false;
+  }
   const expected = resolve(inputPath);
   try {
     const manifest = JSON.parse(await readFile(join(projectRoot, "project.json"), "utf8")) as {

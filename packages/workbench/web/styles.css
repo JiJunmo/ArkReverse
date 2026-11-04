@@ -496,6 +496,11 @@ select { height: var(--control-height); max-width: 240px; border: 1px solid var(
 .source-command-dialog h2 {font-size:13px;margin:6px 0 14px;}
 .source-command-dialog form {float:right;}
 .source-command-dialog input {width:100%;margin-bottom:10px;}
+.service-dialog label {display:block;margin:10px 0;font-size:12px;}
+.service-dialog select {display:block;width:100%;margin-top:6px;}
+.service-dialog pre {max-height:36vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 var(--font-mono,monospace);background:var(--background);padding:10px;}
+.service-dialog p {font-size:12px;line-height:1.6;}
+.dialog-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
 #source-command-results {display:grid;gap:4px;}
 #source-command-results button {text-align:left;height:auto;min-height:28px;white-space:normal;overflow-wrap:anywhere;}
 .source-search-controls {padding:6px;display:flex;gap:4px;flex-wrap:wrap;}

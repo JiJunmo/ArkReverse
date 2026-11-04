@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import * as ts from "typescript";
-import type { RecoveredExpressionV1, RecoveredIntrinsic } from "@arkreverse/recover";
+import { recoverOperationExpressionV1, type RecoveredExpressionV1, type RecoveredIntrinsic } from "@arkreverse/recover";
+import type { SirOperation } from "@arkreverse/sir";
 import { createApplyIntrinsicHelper, createCallIntrinsicHelper, createConstructIntrinsicHelper,
   createAssertObjectIntrinsicHelper, createClassRuntimeHelpers, createClosureRuntimeHelpers, createDefineOwnIntrinsicHelper,
   createGetIteratorIntrinsicHelper, createLexicalRuntimeHelpers, createLoadGlobalIntrinsicHelper,
@@ -11,6 +12,57 @@ import { createApplyIntrinsicHelper, createCallIntrinsicHelper, createConstructI
 
 const member = (property: string): RecoveredExpressionV1 => ({ kind: "member",
   object: { kind: "identifier", name: "source" }, property: { kind: "string-literal", value: property } });
+
+test("bitwise recovery preserves signedness, operand roles, coercion order and BigInt exceptions", () => {
+  const kinds = new Map([
+    ["Dyn.BitAnd", "&"], ["Dyn.BitOr", "|"], ["Dyn.BitXor", "^"],
+    ["Dyn.ShiftLeft", "<<"], ["Dyn.ShiftRightSigned", ">>"], ["Dyn.ShiftRight", ">>>"],
+  ]);
+  for (const [kind, operator] of kinds) {
+    // Deliberately reversed storage order: semantics follow roles, including graph input order.
+    const operation = { kind, operationId: kind, operandRoles: ["right", "left"], operandValueIds: ["b", "a"] } as unknown as SirOperation;
+    const expression = recoverOperationExpressionV1(operation, name => ({ kind: "identifier", name }));
+    const rendered = recoveredExpressionToJavaScript(expression, new Set());
+    const text = ts.createPrinter().printNode(ts.EmitHint.Expression, rendered,
+      ts.createSourceFile("bits.js", "", ts.ScriptTarget.ES2022));
+    const expected = (a: unknown, b: unknown) => runInNewContext(`a ${operator} b`, { a, b });
+    for (const [a, b] of [[-1, 1], [2147483648, 33], [NaN, -1], [1n, 2n], [1n, 1]]) {
+      let value: unknown, failed = false;
+      try { value = expected(a, b); } catch { failed = true; }
+      if (failed) assert.throws(() => runInNewContext(text, { a, b }), /TypeError|BigInt/);
+      else assert.equal(runInNewContext(text, { a, b }), value);
+    }
+    const order: string[] = [];
+    runInNewContext(text, { a: { valueOf() { order.push("left"); return -1; } }, b: { valueOf() { order.push("right"); return 2; } } });
+    assert.deepEqual(order, ["left", "right"]);
+  }
+});
+
+test("super forwarding keeps actual argument count and new.target, including parent replacement and exceptions", () => {
+  const expression = recoveredExpressionToJavaScript({ kind: "intrinsic-super-forward-all", intrinsic: "class-runtime",
+    functionObject: { kind: "identifier", name: "__ark_funcObj" }, newTarget: { kind: "identifier", name: "__ark_newTarget" },
+    argumentsList: { kind: "identifier", name: "__ark_args" } }, new Set());
+  const call = ts.createPrinter().printNode(ts.EmitHint.Expression, expression, ts.createSourceFile("forward.js", "", ts.ScriptTarget.ES2022));
+  const helpers = ts.createPrinter().printList(ts.ListFormat.MultiLine, ts.factory.createNodeArray(createClassRuntimeHelpers()),
+    ts.createSourceFile("helpers.js", "", ts.ScriptTarget.ES2022));
+  const forward = runInNewContext(`${helpers}\n(function body(env, __ark_funcObj, __ark_newTarget, initialThis, declaredArg) {
+    const __ark_args = Array.prototype.slice.call(arguments, 4);
+    return ${call};
+  })`);
+  function Parent(this: any, ...args: unknown[]) { this.args = args; this.target = new.target; }
+  function Child() {} Object.setPrototypeOf(Child, Parent); Child.prototype = Object.create(Parent.prototype);
+  function Grandchild() {} Grandchild.prototype = Object.create(Child.prototype);
+  for (const args of [[], [undefined], [1, 2, 3]]) {
+    const instance = forward(null, Child, Grandchild, undefined, ...args);
+    assert.deepEqual(instance.args, args);
+    assert.equal(instance.target, Grandchild);
+    assert.equal(Object.getPrototypeOf(instance), Grandchild.prototype);
+  }
+  const replacement = {}; Object.setPrototypeOf(Child, function() { return replacement; });
+  assert.equal(forward(null, Child, Child, undefined, 1), replacement);
+  const marker = new Error("parent"); Object.setPrototypeOf(Child, function() { throw marker; });
+  assert.throws(() => forward(null, Child, Child, undefined), error => error === marker);
+});
 
 test("call intrinsic preserves callee, receiver, argument order and ignores an overridden call property", () => {
   const required = new Set<RecoveredIntrinsic>();

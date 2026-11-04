@@ -1,0 +1,324 @@
+{
+  "schemaVersion": 1,
+  "kind": "headless-release-gate-sample",
+  "capturedAt": "2026-11-03T12:42:00.252Z",
+  "label": "Wallet-0.2.0",
+  "input": "/Users/jixiaokui/Documents/projects/hap/HwWallet/Wallet.hap",
+  "projectRoot": "/private/tmp/ArkReverse-M5-Wallet-20261103.arkr",
+  "inputBytes": 75769196,
+  "worker": "/Users/jixiaokui/Documents/projects/MyProjectInGithub/ArkReverse/build/release/native/arkr-raw-inspect",
+  "firstUsableElapsedMs": 83584,
+  "preparation": {
+    "metrics": {
+      "durationMs": 191259,
+      "peakCoreRssBytes": 1955610624,
+      "peakNativeCombinedRssBytes": 166625280,
+      "peakNativeWorkerRssBytes": 166625280,
+      "peakNativeWorkers": 1
+    },
+    "artifacts": [
+      {
+        "occurrencePath": "ets/modules.abc",
+        "sourceUnits": 9364,
+        "classes": 10187,
+        "functions": 155311,
+        "baseline": {
+          "baselineKey": "baseline:v1:sha256:f96eada20dc6416e70357b8320d4dedf6f18aeca54416cc0c8808c9952621729",
+          "completedFunctions": 155311,
+          "totalFunctions": 155311,
+          "entities": 504497,
+          "strings": 214166,
+          "usageEdges": 1346018,
+          "usageSites": 1847359,
+          "resumedAt": 0
+        }
+      },
+      {
+        "occurrencePath": "ets/widgets.abc",
+        "sourceUnits": 14,
+        "classes": 15,
+        "functions": 392,
+        "baseline": {
+          "baselineKey": "baseline:v1:sha256:65b3773f5e4d19fbc216c6cff0927fd49ed60936e53b349429d42a383184d93f",
+          "completedFunctions": 392,
+          "totalFunctions": 392,
+          "entities": 1629,
+          "strings": 1009,
+          "usageEdges": 3026,
+          "usageSites": 4157,
+          "resumedAt": 0
+        }
+      }
+    ],
+    "reusedPreparedProject": false
+  },
+  "summary": {
+    "schemaVersion": 1,
+    "kind": "headless-project-summary",
+    "projectId": "e2065636-8d8a-4f30-9112-afddf7156d00",
+    "name": "Wallet-0.2.0",
+    "readOnly": false,
+    "artifacts": 2,
+    "sourceUnits": 9378,
+    "classes": 10202,
+    "functions": 155703,
+    "baselines": [
+      "baseline:v1:sha256:f96eada20dc6416e70357b8320d4dedf6f18aeca54416cc0c8808c9952621729",
+      "baseline:v1:sha256:65b3773f5e4d19fbc216c6cff0927fd49ed60936e53b349429d42a383184d93f"
+    ]
+  },
+  "projectBytes": 577561630,
+  "representative": {
+    "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+    "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+    "function": {
+      "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "displayName": "onCreate",
+      "instructionCount": 199
+    },
+    "sourceId": "sha256:747f2e86c4c7b960e258e71e6aff7bb8fd05827bdc66f149642d058fa6229f4d",
+    "sourceSha256": "sha256:6e89e6889c72981bf24fce5b85783d14d10fadcc380f623342ee0f77b746f2eb",
+    "coverage": {
+      "functions": 23,
+      "emittedFunctions": 21,
+      "unsupportedFunctions": 2,
+      "failedFunctions": 0,
+      "operations": 1850,
+      "representedOperations": 1455
+    }
+  },
+  "interactive": {
+    "coldProjectOpen": {
+      "durationMs": 626,
+      "peakCoreRssBytes": 1948516352,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "hotProjectOpen": {
+      "durationMs": 492,
+      "peakCoreRssBytes": 2390310912,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0
+    },
+    "coldSource": {
+      "durationMs": 1443,
+      "peakCoreRssBytes": 2651406336,
+      "peakNativeCombinedRssBytes": 4505600,
+      "peakNativeWorkerRssBytes": 4505600,
+      "peakNativeWorkers": 1,
+      "cacheStatus": "generated",
+      "lookupDurationMs": 1283
+    },
+    "hotSource": {
+      "durationMs": 29,
+      "peakCoreRssBytes": 2651488256,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "cacheStatus": "memory-hit",
+      "lookupDurationMs": 0
+    },
+    "panda": {
+      "durationMs": 51,
+      "peakCoreRssBytes": 2651602944,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 199,
+      "totalInstructions": 199
+    },
+    "search": {
+      "durationMs": 411,
+      "peakCoreRssBytes": 2652684288,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "query": "MainAbility",
+      "results": 48,
+      "truncated": false
+    },
+    "xref": {
+      "durationMs": 57,
+      "peakCoreRssBytes": 2652684288,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "results": 34,
+      "truncated": false
+    }
+  },
+  "packageInvestigation": {
+    "roots": 1,
+    "tree": {
+      "durationMs": 3,
+      "peakCoreRssBytes": 2654175232,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 8,
+      "hasMore": false
+    },
+    "appInfo": {
+      "durationMs": 98,
+      "peakCoreRssBytes": 2654175232,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "modules": [
+        {
+          "name": "phone",
+          "bundleName": "com.huawei.hmos.wallet",
+          "mainElement": "MainAbility",
+          "components": 40
+        }
+      ],
+      "scopeComplete": true,
+      "diagnostics": []
+    },
+    "configurationPreview": {
+      "durationMs": 26,
+      "peakCoreRssBytes": 2301263872,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "path": "module.json",
+      "bytes": 18329
+    },
+    "resources": {
+      "durationMs": 163,
+      "peakCoreRssBytes": 2301263872,
+      "peakNativeCombinedRssBytes": 0,
+      "peakNativeWorkerRssBytes": 0,
+      "peakNativeWorkers": 0,
+      "returned": 20,
+      "total": 102611,
+      "scopeComplete": false,
+      "indexes": [
+        {
+          "format": "restool-v1",
+          "status": "decoded",
+          "resourceCount": 5583
+        }
+      ],
+      "diagnostics": []
+    }
+  },
+  "hotSamples": {
+    "source": {
+      "samples": 20,
+      "p50Ms": 3,
+      "p95Ms": 4,
+      "maxMs": 5
+    },
+    "search": {
+      "samples": 20,
+      "p50Ms": 180,
+      "p95Ms": 192,
+      "maxMs": 205
+    },
+    "references": {
+      "samples": 20,
+      "p50Ms": 57,
+      "p95Ms": 63,
+      "maxMs": 66
+    }
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "25.6.0",
+    "cpu": "Apple M3",
+    "memoryBytes": 25769803776,
+    "node": "v26.4.0"
+  },
+  "fullExport": null,
+  "rssSampling": {
+    "intervalMs": 250,
+    "psAvailable": true,
+    "peakCoreRssBytes": 2654175232,
+    "peakNativeCombinedRssBytes": 166625280,
+    "peakNativeWorkerRssBytes": 166625280,
+    "peakNativeWorkers": 1,
+    "phases": {
+      "preparation": {
+        "peakCoreRssBytes": 1955610624,
+        "peakNativeCombinedRssBytes": 166625280,
+        "peakNativeWorkerRssBytes": 166625280,
+        "peakNativeWorkers": 1
+      },
+      "cold-project-open": {
+        "peakCoreRssBytes": 1948516352,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "hot-project-open": {
+        "peakCoreRssBytes": 2390310912,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "cold-source": {
+        "peakCoreRssBytes": 2651406336,
+        "peakNativeCombinedRssBytes": 4505600,
+        "peakNativeWorkerRssBytes": 4505600,
+        "peakNativeWorkers": 1
+      },
+      "hot-source": {
+        "peakCoreRssBytes": 2651488256,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "panda-page": {
+        "peakCoreRssBytes": 2651602944,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "index-search": {
+        "peakCoreRssBytes": 2652684288,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "xref": {
+        "peakCoreRssBytes": 2652684288,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "package-tree": {
+        "peakCoreRssBytes": 2654175232,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "app-info": {
+        "peakCoreRssBytes": 2654175232,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "resource-page": {
+        "peakCoreRssBytes": 2301263872,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      },
+      "configuration-preview": {
+        "peakCoreRssBytes": 2301263872,
+        "peakNativeCombinedRssBytes": 0,
+        "peakNativeWorkerRssBytes": 0,
+        "peakNativeWorkers": 0
+      }
+    }
+  },
+  "invariants": {
+    "coldHotSourceIdentityEqual": true,
+    "noLegacyAnalysisDirectory": true,
+    "directoryReadyBeforeIndex": true
+  }
+}

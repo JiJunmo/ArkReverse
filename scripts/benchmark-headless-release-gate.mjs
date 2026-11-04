@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { access, lstat, mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
+import { cpus, platform, arch, release, totalmem } from "node:os";
 import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 import { HeadlessProjectSession, LightweightProjectPreparationService,
@@ -73,6 +74,26 @@ async function main() {
   const search = await measure(sampler, "index-search", async () => session.searchIndex(searchTerm, { limit: 100 }));
   const xref = await measure(sampler, "xref", async () =>
     session.findReferences(selectedFunction.entityKey, "both", 200));
+  // Repeat only cheap interactive operations, never whole-application generation.
+  const hotSamples = {};
+  for (const [name, action] of Object.entries({
+    source: () => session.getSource({ sourceUnitKey: representative.sourceUnitKey }),
+    search: () => session.searchIndex(searchTerm, { limit: 100 }),
+    references: () => session.findReferences(selectedFunction.entityKey, "both", 200),
+  })) {
+    const values = [];
+    for (let i = 0; i < 20; i++) { const start = performance.now(); await action(); values.push(performance.now() - start); }
+    values.sort((a, b) => a - b);
+    hotSamples[name] = { samples: values.length, p50Ms: rounded(values[9]), p95Ms: rounded(values[18]), maxMs: rounded(values[19]) };
+  }
+  const packageRoots = await session.files.roots();
+  const packageTree = await measure(sampler, "package-tree", () => session.files.list({
+    containerId: session.files.rootContainerId(packageRoots[0].rootId), limit: 100 }));
+  const appInfo = await measure(sampler, "app-info", () => session.appInfo.get());
+  const resourcePage = await measure(sampler, "resource-page", () => session.packageResources.list({ limit: 20 }));
+  const config = appInfo.value.configurations.find(item => item.status === "parsed");
+  if (config === undefined || !appInfo.value.modules.length) throw new Error("Representative package configuration is missing");
+  const configPreview = await measure(sampler, "configuration-preview", () => session.files.read(config.fileId));
   let fullExport = null;
   if (options.exportDirectory !== undefined) {
     let lastExportAt = 0;
@@ -107,6 +128,20 @@ async function main() {
       search: { ...search.metrics, query: searchTerm, results: search.value.items.length,
         truncated: search.value.truncated },
       xref: { ...xref.metrics, results: xref.value.items.length, truncated: xref.value.truncated } },
+    packageInvestigation: {
+      roots: packageRoots.length,
+      tree: { ...packageTree.metrics, returned: packageTree.value.items.length, hasMore: packageTree.value.hasMore },
+      appInfo: { ...appInfo.metrics, modules: appInfo.value.modules.map(item => ({ name: item.name,
+        bundleName: item.app.bundleName, mainElement: item.mainElement, components: item.components.length })),
+        scopeComplete: appInfo.value.scopeComplete, diagnostics: appInfo.value.diagnostics },
+      configurationPreview: { ...configPreview.metrics, path: config.path, bytes: configPreview.value.bytes.length },
+      resources: { ...resourcePage.metrics, returned: resourcePage.value.items.length,
+        total: resourcePage.value.total, scopeComplete: resourcePage.value.scopeComplete,
+        indexes: resourcePage.value.indexes.map(item => ({ format: item.format, status: item.status, resourceCount: item.resourceCount })),
+        diagnostics: resourcePage.value.diagnostics },
+    },
+    hotSamples, host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model,
+      memoryBytes: totalmem(), node: process.version },
     fullExport, rssSampling: sampler.summary(),
     invariants: { coldHotSourceIdentityEqual: true,
       noLegacyAnalysisDirectory: !(await exists(resolve(options.project, "analyses"))),

@@ -51,6 +51,13 @@ export function normalizeMcpAdapterError(error: unknown): McpAdapterErrorBody {
 export function asMcpAdapterError(error: unknown): McpAdapterError {
   if (error instanceof McpAdapterError) return error;
   const message = error instanceof Error ? error.message : String(error);
+  const reasonCode = error instanceof Error && "code" in error ? String(error.code) : message.split(":", 1)[0] ?? "";
+  if (/STALE|CONFLICT|BUSY|LOCKED|REVISION|MIXED|PROTECTED|QUEUE_FULL|SERVICE_CLOSING/.test(reasonCode)) {
+    return new McpAdapterError("CONFLICT", message, { details: { reasonCode }, cause: error,
+      retryable: /BUSY|QUEUE_FULL/.test(reasonCode) });
+  }
+  if (/NOT_FOUND|MISSING|RESOURCE_EXPIRED/.test(reasonCode)) return new McpAdapterError("NOT_FOUND", message, { details: { reasonCode }, cause: error });
+  if (/INVALID_|READ_LIMIT|UNSUPPORTED_INPUT/.test(reasonCode)) return new McpAdapterError("INVALID_ARGUMENT", message, { details: { reasonCode }, cause: error });
   if (/not found|missing|absent/i.test(message)) return new McpAdapterError("NOT_FOUND", message, { cause: error });
   if (/read.?only|permission|outside the configured|requires (analysis-write|manage)/i.test(message)) {
     return new McpAdapterError("PERMISSION_DENIED", message, { cause: error });

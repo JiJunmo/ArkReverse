@@ -14,9 +14,9 @@ export class McpTextResourceStore {
   constructor(private readonly maximumEntries = 32,
               private readonly maximumBytes = 128 * 1024 * 1024) {}
 
-  put(value: StoredTextResource): void {
+  put(value: StoredTextResource): boolean {
     const bytes = Buffer.byteLength(value.text, "utf8");
-    if (bytes > this.maximumBytes) return;
+    if (bytes > this.maximumBytes) return false;
     const prior = this.#values.get(value.uri);
     if (prior !== undefined) { this.#values.delete(value.uri); this.#bytes -= prior.bytes; }
     this.#values.set(value.uri, { value, bytes });
@@ -26,6 +26,7 @@ export class McpTextResourceStore {
       if (oldest === undefined) break;
       this.#values.delete(oldest[0]); this.#bytes -= oldest[1].bytes;
     }
+    return true;
   }
 
   get(uri: string): StoredTextResource | null {

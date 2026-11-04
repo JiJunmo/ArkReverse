@@ -110,6 +110,10 @@ function visit(expression: RecoveredExpressionV1, errors: string[], path: string
     visit(expression.functionObject, errors, `${path}.functionObject`);
     visit(expression.newTarget, errors, `${path}.newTarget`);
     expression.arguments.forEach((argument, index) => visit(argument, errors, `${path}.arguments[${index}]`));
+  } else if (expression.kind === "intrinsic-super-forward-all") {
+    visit(expression.functionObject, errors, `${path}.functionObject`);
+    visit(expression.newTarget, errors, `${path}.newTarget`);
+    visit(expression.argumentsList, errors, `${path}.argumentsList`);
   } else if (expression.kind === "intrinsic-super-get") {
     visit(expression.functionObject, errors, `${path}.functionObject`);
     visit(expression.receiver, errors, `${path}.receiver`);

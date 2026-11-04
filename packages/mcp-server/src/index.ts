@@ -4,4 +4,7 @@ export * from "./server.js";
 export * from "./project-registry.js";
 export * from "./jobs.js";
 export * from "./resource-store.js";
+export * from "./service-runtime.js";
+export * from "./artifact-store.js";
+export * from "./http-server.js";
 export { parseMainOptions, runMain } from "./main.js";

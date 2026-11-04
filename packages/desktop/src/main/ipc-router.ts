@@ -1,4 +1,7 @@
-import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildMcpSetup, checkMcpSetup } from "./mcp-setup.js";
 import { DESKTOP_CHANNELS, type DesktopProjectDeletionResult, type DesktopState } from "../shared/protocol.js";
 import { chooseExportDirectory, chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
 
@@ -13,6 +16,17 @@ export interface DesktopIpcActions {
 }
 
 export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
+  const setup = (options: unknown) => {
+    const value = options as { root?: unknown; permission?: unknown } | undefined;
+    if (value !== undefined && (typeof value !== "object" || value === null ||
+      value.root !== undefined && typeof value.root !== "string" || value.permission !== undefined && typeof value.permission !== "string"))
+      throw new Error("MCP 设置参数无效");
+    return buildMcpSetup({ packaged: app.isPackaged, executable: process.execPath, resourcesPath: process.resourcesPath,
+      desktopRoot: fileURLToPath(new URL("../../../", import.meta.url)),
+      defaultRoot: actions.state().projectRoot === null ? actions.defaultProjectRoot() : dirname(actions.state().projectRoot!),
+      ...(typeof value?.root === "string" ? { root: value.root } : {}),
+      ...(typeof value?.permission === "string" ? { permission: value.permission } : {}) });
+  };
   const trusted = (event: IpcMainInvokeEvent) => {
     const window = actions.window();
     if (window === null || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame)
@@ -22,6 +36,8 @@ export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
       throw new Error("拒绝来自非本地工作台的桌面请求");
   };
   ipcMain.handle(DESKTOP_CHANNELS.getState, (event) => { trusted(event); return actions.state(); });
+  ipcMain.handle(DESKTOP_CHANNELS.mcpSetup, (event, options: unknown) => { trusted(event); return setup(options); });
+  ipcMain.handle(DESKTOP_CHANNELS.mcpSelfCheck, async (event) => { trusted(event); return checkMcpSetup(setup(undefined)); });
   ipcMain.handle(DESKTOP_CHANNELS.openProject, async (event) => {
     trusted(event); const window = actions.window(); if (window === null) return null;
     const path = await chooseProject(window);
@@ -53,6 +69,7 @@ export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
   });
   return () => { for (const channel of [DESKTOP_CHANNELS.getState, DESKTOP_CHANNELS.openProject,
     DESKTOP_CHANNELS.createProject, DESKTOP_CHANNELS.importApplication, DESKTOP_CHANNELS.chooseImport,
-    DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.deleteProject, DESKTOP_CHANNELS.takePendingImport])
+    DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.deleteProject, DESKTOP_CHANNELS.takePendingImport,
+    DESKTOP_CHANNELS.mcpSetup, DESKTOP_CHANNELS.mcpSelfCheck])
     ipcMain.removeHandler(channel); };
 }

@@ -252,8 +252,16 @@ test("assigns every locked dynamic opcode either a reviewed rule or opaque fallb
   const capabilities = listOpcodeLoweringCapabilities(catalog);
   assert.equal(capabilities.length, 332);
   assert.equal(new Set(capabilities.map((item) => item.opcode)).size, 332);
-  assert.equal(capabilities.filter((item) => item.status === "lowered").length, 221);
-  assert.equal(capabilities.filter((item) => item.status === "opaque").length, 111);
+  assert.equal(capabilities.filter((item) => item.status === "lowered").length, 224);
+  assert.equal(capabilities.filter((item) => item.status === "opaque").length, 108);
+  const namedEnvironments = capabilities.filter(item => item.opcodeName.includes("NEWLEXENVWITHNAME"));
+  assert.equal(namedEnvironments.length, 2);
+  assert.ok(namedEnvironments.every(item => item.kind === "Environment.Push" && item.effects.allocatesIdentity));
+  const forward = capabilities.find(item => item.opcodeName.includes("SUPERCALLFORWARDALLARGS"))!;
+  assert.equal(forward.kind, "Dyn.SuperCallForwardAllArgs");
+  assert.equal(forward.effects.mayInvokeUserCode, true);
+  assert.equal(forward.effects.mayThrow, true);
+  assert.equal(forward.effects.allocatesIdentity, true);
   const zeroBranches = capabilities.filter((item) => item.opcodeName.startsWith("JEQZ_") ||
     item.opcodeName.startsWith("JNEZ_"));
   assert.equal(zeroBranches.length, 6);

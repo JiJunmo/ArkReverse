@@ -1,6 +1,7 @@
 /** Target-language-neutral expressions recovered from reviewed SIR semantics. */
 export type RecoveredBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" |
-  "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
+  "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof" |
+  "&" | "|" | "^" | "<<" | ">>" | ">>>";
 export type RecoveredUnaryOperator = "-" | "~" | "!" | "typeof";
 export type RecoveredIntrinsic = "call" | "apply" | "load-global" | "construct" | "define-own" |
   "get-iterator" | "assert-object" | "lexical-runtime" | "create-closure" | "hole" | "module-runtime" |
@@ -69,6 +70,9 @@ export type RecoveredExpressionV1 =
   | { readonly kind: "intrinsic-super-call"; readonly intrinsic: "class-runtime";
       readonly functionObject: RecoveredExpressionV1; readonly newTarget: RecoveredExpressionV1;
       readonly arguments: readonly RecoveredExpressionV1[] }
+  | { readonly kind: "intrinsic-super-forward-all"; readonly intrinsic: "class-runtime";
+      readonly functionObject: RecoveredExpressionV1; readonly newTarget: RecoveredExpressionV1;
+      readonly argumentsList: RecoveredExpressionV1 }
   | { readonly kind: "intrinsic-super-get"; readonly intrinsic: "class-runtime";
       readonly functionObject: RecoveredExpressionV1; readonly receiver: RecoveredExpressionV1;
       readonly property: RecoveredExpressionV1 }

@@ -29,6 +29,7 @@ import { formatBytes, HeadlessProjectSession, LegacyProjectMigrationService, Lig
 import { inspectPackage, type AnalysisSession, type ArtifactKind } from "@arkreverse/ingest";
 import { PROTOCOL_VERSION } from "@arkreverse/protocol";
 import { runMain as runMcpMain } from "@arkreverse/mcp-server";
+import { runCleanupCommand } from "./cleanup.js";
 import { printJavaScriptSource, printLowLevelSource, type JavaScriptSourceV1,
   type LowLevelSourceV1 } from "@arkreverse/printer";
 import { analyzeSir, buildSirAst, graphSnapshotToSir, lowerSirWithDefaultCatalog, scheduleSir, structureSir,
@@ -49,7 +50,7 @@ export interface VersionInfo {
 export function getVersionInfo(): VersionInfo {
   return {
     name: "ArkReverse",
-    version: "0.1.0",
+    version: "0.2.0",
     protocol: PROTOCOL_VERSION,
     status: "engineering-baseline",
   };
@@ -67,12 +68,13 @@ export async function runCli(args: readonly string[]): Promise<number> {
   }
 
   if (commandArgs[0] === "mcp") {
-    try { runMcpMain(commandArgs.slice(1)); return 0; }
+    try { await runMcpMain(commandArgs.slice(1)); return 0; }
     catch (error) {
       process.stderr.write(`arkreverse mcp: ${error instanceof Error ? error.message : String(error)}\n`);
       return 2;
     }
   }
+  if (commandArgs[0] === "cleanup") return runCleanupCommand(commandArgs.slice(1));
 
   if (commandArgs[0] === "project" && commandArgs[1] === "create") {
     try {

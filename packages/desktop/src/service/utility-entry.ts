@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import type { RunningWorkbench } from "@arkreverse/workbench";
 import type { UtilityCommand, UtilityMessage, WorkbenchServiceOptions } from "../shared/protocol.js";
+import { configureAnalysisRuntime } from "../shared/runtime-paths.js";
 
 const parentPort = process.parentPort;
 if (parentPort === null) throw new Error("ArkReverse utility service requires an Electron parent port");
@@ -93,15 +94,6 @@ function parseAnalysisRuntime(value: WorkbenchServiceOptions["analysisRuntime"])
     if (typeof value[key] !== "string" || value[key].length === 0) throw new Error(`分析运行时缺少 ${key}`);
   }
   return value;
-}
-
-function configureAnalysisRuntime(value: WorkbenchServiceOptions["analysisRuntime"]): void {
-  if (value === undefined) return;
-  process.env.ARKREVERSE_RUNTIME_ROOT = value.rootPath;
-  process.env.ARKREVERSE_ANALYSIS_STAGE_WORKER = value.stageWorkerPath;
-  process.env.ARKREVERSE_RAW_INSPECTOR = value.rawInspectorPath;
-  process.env.ARKREVERSE_ABCKIT_INSPECTOR = value.graphInspectorPath;
-  process.env.ARKREVERSE_ARK_DISASSEMBLER = value.disassemblerPath;
 }
 
 function post(message: UtilityMessage): void { parentPort.postMessage(message); }

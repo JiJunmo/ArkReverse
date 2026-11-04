@@ -1,6 +1,6 @@
 {
   "name": "arkreverse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "HarmonyOS application static analysis and decompilation workspace",
   "license": "UNLICENSED",
@@ -14,6 +14,7 @@
     "test": "pnpm -r --if-present test",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:locks": "node scripts/verify-locks.mjs",
+    "check:release-version": "node scripts/check-release-version.mjs",
     "native:configure": "cmake --preset dev",
     "native:configure:release": "cmake --preset release",
     "native:generate:abckit": "node scripts/generate-abckit-opcode-map.mjs",
@@ -81,7 +82,8 @@
     "ui": "node packages/workbench/dist/src/main.js",
     "desktop:dev": "pnpm --filter @arkreverse/desktop dev",
     "desktop:package:mac": "pnpm build && pnpm native:configure:release && pnpm native:build:release && pnpm --filter @arkreverse/desktop package:mac",
-    "check": "pnpm build && pnpm test && pnpm check:boundaries && pnpm check:locks && pnpm check:bytecode-semantics && pnpm check:abckit-generated && pnpm native:configure && pnpm native:build && pnpm native:test && pnpm check:raw-fixtures && pnpm check:sir-fixtures && pnpm check:corpus"
+    "release:mac": "pnpm desktop:package:mac && node scripts/package-release-macos.mjs",
+    "check": "pnpm check:release-version && pnpm build && pnpm test && pnpm check:boundaries && pnpm check:locks && pnpm check:bytecode-semantics && pnpm check:abckit-generated && pnpm native:configure && pnpm native:build && pnpm native:test && pnpm check:raw-fixtures && pnpm check:sir-fixtures && pnpm check:corpus"
   },
   "devDependencies": {
     "@types/node": "24.3.1",

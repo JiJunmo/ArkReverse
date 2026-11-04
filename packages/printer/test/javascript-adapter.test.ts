@@ -10,6 +10,37 @@ const artifactId = `sha256:${"a".repeat(64)}`;
 const sirId = `sha256:${"b".repeat(64)}`;
 const origin = makeOrigin();
 
+test("shared non-adjacent comparison results are evaluated once and remain available to both branches", () => {
+  const id = "shared-condition", entry = `${id}:entry`, yes = `${id}:yes`, no = `${id}:no`;
+  const parameters = Array.from({ length: 6 }, (_, i) => operation(`sharedP${i}`, entry, "Core.Parameter", [], [], i));
+  const comparison: SirOperation = { ...operation("sharedCompare", entry, "Dyn.LessThan", ["sharedP3", "sharedP4"], ["left", "right"]),
+    effects: { reads: ["unknown"], writes: ["unknown"], mayInvokeUserCode: true, mayThrow: true,
+      maySuspend: false, allocatesIdentity: false, orderBarrier: true } };
+  const call: SirOperation = { ...operation("observeCompare", entry, "Dyn.Callarg1", ["sharedP5", "sharedCompare"], ["callee", "argument0"]),
+    effects: { reads: ["unknown"], writes: ["unknown"], mayInvokeUserCode: true, mayThrow: true,
+      maySuspend: false, allocatesIdentity: false, orderBarrier: true } };
+  const branch = operation("sharedBranch", entry, "Control.If", ["sharedCompare"], ["condition"], undefined, 2);
+  const fn = functionFixture(id, "sharedCondition", [entry, yes, no], [...parameters, comparison, call, branch,
+    operation("sharedYes", yes, "Control.Return", ["sharedCompare"], ["value"]),
+    operation("sharedNo", no, "Control.Return", ["sharedCompare"], ["value"])],
+    [edge("sharedTrue", entry, yes, 0, "true"), edge("sharedFalse", entry, no, 1, "false")],
+    parameters.map(op => op.resultValueIds[0]!));
+  const plan = planFixture(fn, [{ edgeId: "sharedTrue", kind: "if-true" }, { edgeId: "sharedFalse", kind: "if-false" }],
+    [{ bindingId: "binding:comparison", name: "comparison", valueId: "sharedCompare", kind: "temporary", declarationScopeId: "scope" }]);
+  const { program, ast } = sourceFixture(fn, plan), source = printJavaScriptSource(program, ast);
+  assert.equal(source.functions[0]?.status, "emitted", source.functions[0]?.reasons.join("; "));
+  const restored = runInNewContext(`${source.text}\nsharedCondition`);
+  for (const [left, right] of [[1, 2], [3, 2]]) {
+    const order: string[] = [];
+    const result = restored({ valueOf() { order.push("left"); return left; } },
+      { valueOf() { order.push("right"); return right; } }, (value: boolean) => order.push(`observe:${value}`));
+    assert.equal(result, left! < right!);
+    assert.deepEqual(order, ["left", "right", `observe:${left! < right!}`]);
+  }
+  const marker = new Error("conversion");
+  assert.throws(() => restored({ valueOf() { throw marker; } }, 2, () => assert.fail("observer ran after throw")), error => error === marker);
+});
+
 test("acyclic recovery executes degraded two-way branches", () => {
   const fnId = "dispatcher-branch";
   const entry = `${fnId}:entry`; const yes = `${fnId}:yes`; const no = `${fnId}:no`;

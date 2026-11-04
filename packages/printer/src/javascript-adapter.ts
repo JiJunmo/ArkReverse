@@ -1,6 +1,6 @@
 import * as ts from "typescript";
 import { RECOVERABLE_EXPRESSION_KINDS_V1, recoverOperationExpressionV1,
-  FUNCTION_OBJECT_PARAMETER, NEW_TARGET_PARAMETER, THIS_VALUE_PARAMETER,
+  FUNCTION_OBJECT_PARAMETER, NEW_TARGET_PARAMETER, THIS_VALUE_PARAMETER, FORWARDED_ARGUMENTS,
   type RecoveredExpressionV1, type RecoveredIntrinsic, type RecoveryContextV1 } from "@arkreverse/recover";
 import { canonicalHash, compareText, type AstFunctionPlan, type AstRegionNode, type SirAstV1,
   type SirFunction, type SirOperation, type SirProgramV1 } from "@arkreverse/sir";
@@ -60,7 +60,7 @@ const SUPPORTED_KINDS = new Set([
     "Binding.LexicalStore", "Guard.DefinedLexical", "Definition.Function", "Binding.LocalModuleLoad",
     "Binding.ModuleStore", "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad", "Definition.Class",
     "Definition.Method", "Dyn.DefineGetterSetterByValue", "Dyn.Supercallthisrange",
-    "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall"].includes(kind)),
+    "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"].includes(kind)),
   "Core.Parameter", "Core.Nop", "Dyn.ToNumeric", "Dyn.Increment", "Control.If",
   "Core.CatchPhi", "Control.Jump", "Control.Return", "Control.ReturnUndefined", "Control.Throw",
 ]);
@@ -72,7 +72,7 @@ const APPLICATION_RUNTIME_KINDS = new Set(["Literal.Hole", "Binding.LexicalLoad"
   "Binding.LocalModuleLoad", "Binding.ModuleStore", "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad"]);
 for (const kind of ["Definition.Class", "Definition.Method", "Dyn.DefineGetterSetterByValue",
   "Dyn.Supercallthisrange", "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname",
-  "Guard.SuperCorrectCall"]) APPLICATION_RUNTIME_KINDS.add(kind);
+  "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"]) APPLICATION_RUNTIME_KINDS.add(kind);
 const CONTEXTUAL_JAVASCRIPT_KINDS = new Set(["Core.Phi", "Core.CatchPhi", "Control.If", "Control.Jump",
   "Dyn.ToNumeric", "Dyn.Increment", ...ASYNC_PROTOCOL_KINDS]);
 
@@ -444,8 +444,7 @@ function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, applicationRu
     const rawUnaryCondition = operation.operandValueIds.length === 1;
     if ((operation.conditionCode !== 1 && operation.conditionCode !== 2) || left === undefined ||
         !CONDITION_KINDS.has(left.kind) || (!rawUnaryCondition && (right === undefined || !isI64Zero(right))) ||
-        !onlyControlAndDeadPhiUses(fn, left.resultValueIds[0]!, operation.operationId) ||
-        block === undefined || block.operationIds[controlIndex - 1] !== left.operationId)
+        block === undefined || controlIndex < 0)
       reasons.push(`Control.If ${operation.operationId} is not the reviewed comparison-versus-zero pattern.`);
     else if (right !== undefined) sentinels.add(right.operationId);
   }
@@ -1473,7 +1472,11 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   }
   const conditionProducers = new Set<string>(); const conditionSentinels = new Set<string>();
   for (const operation of fn.operations.filter((item) => item.kind === "Control.If")) {
-    conditionProducers.add(definitions.get(operation.operandValueIds[0]!)!.operationId);
+    const producer = definitions.get(operation.operandValueIds[0]!)!;
+    const block = fn.blocks.find(item => item.blockId === operation.blockId)!;
+    if (onlyControlAndDeadPhiUses(fn, producer.resultValueIds[0]!, operation.operationId) &&
+        block.operationIds[block.operationIds.indexOf(operation.operationId) - 1] === producer.operationId)
+      conditionProducers.add(producer.operationId);
     const sentinel = operation.operandValueIds[1] === undefined ? undefined : definitions.get(operation.operandValueIds[1]);
     if (sentinel !== undefined) conditionSentinels.add(sentinel.operationId);
   }
@@ -1618,10 +1621,11 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       if (!applicationRuntime) throw new Error(`Environment push ${operation.operationId} requires application recovery.`);
       requiredIntrinsics.add("lexical-runtime");
       const slotCount = unsignedImmediate(operation, 0, "environment slot count");
-      return [record(f.createExpressionStatement(f.createAssignment(f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
+      const assignment = f.createAssignment(f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
         f.createCallExpression(f.createIdentifier(PUSH_LEXICAL_ENVIRONMENT_HELPER), undefined,
-          [f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER), f.createNumericLiteral(slotCount)]))),
-      [operation.operationId])];
+          [f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER), f.createNumericLiteral(slotCount)]));
+      return operation.resultValueIds.some(id => nameByValue.has(id)) ? emitAssigned(operation, assignment)
+        : [record(f.createExpressionStatement(assignment), [operation.operationId])];
     }
     if (operation.kind === "Environment.Pop") {
       if (!applicationRuntime) throw new Error(`Environment pop ${operation.operationId} requires application recovery.`);
@@ -1779,6 +1783,13 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       control.conditionCode === 2;
     const selectProducerTruth = trueEdge === comparisonSelectsTrue;
     let expression: ts.Expression;
+    if (!conditionProducers.has(producer.operationId)) {
+      // Keep shared/non-adjacent boolean results at their original scheduled location.
+      // Recomputing a comparison here could repeat coercion, getters or exceptions.
+      const input = value(control.operandValueIds[0]!);
+      expression = selectProducerTruth ? input : f.createPrefixUnaryExpression(ts.SyntaxKind.ExclamationToken, input);
+      return { expression, ids: [...(sentinel === undefined ? [] : [sentinel.operationId]), control.operationId] };
+    }
     if (producer.kind === "Dyn.IsTrue" || producer.kind === "Dyn.IsFalse") {
       const input = value(roleValue(producer, "input"));
       const negateInput = producer.kind === "Dyn.IsFalse" ? selectProducerTruth : !selectProducerTruth;
@@ -1845,6 +1856,14 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     throw new Error(`Region ${region.regionId} is outside the JavaScript adapter.`);
   };
   const statements: ts.Statement[] = [];
+  if (fn.operations.some(operation => operation.kind === "Dyn.SuperCallForwardAllArgs")) {
+    // The implementation ABI has four extra arguments; never forward these or pad
+    // missing user arguments to the bytecode's declared parameter count.
+    statements.push(declare(FORWARDED_ARGUMENTS, f.createCallExpression(
+      f.createPropertyAccessExpression(f.createPropertyAccessExpression(
+        f.createPropertyAccessExpression(f.createIdentifier("Array"), "prototype"), "slice"), "call"),
+      undefined, [f.createIdentifier("arguments"), f.createNumericLiteral(4)]), ts.NodeFlags.Const, []));
+  }
   const declaredBindings = dispatch ? plan.bindings.filter((item) => item.kind !== "parameter" &&
     (item.valueId === null || (reachableBlocks.has(definitions.get(item.valueId)?.blockId ?? "") &&
       !locallyDeclaredValueIds.has(item.valueId) &&

@@ -1,0 +1,461 @@
+{
+  "date": "2026-11-03T06:53:55.530911+00:00",
+  "task": "V02-19",
+  "baseCommit": "813bd2c62e4ba743a79ed4a66fc98bab163a1e79",
+  "sample": {
+    "name": "HarmonyAppAnalyzerDemo",
+    "abcVersion": "13.0.1.0",
+    "selection": "All 14 source units of the same small HAP; unchanged function identities"
+  },
+  "before": {
+    "totalSourceUnits": 14,
+    "inspectedSourceUnits": 14,
+    "complete": true,
+    "uniqueFunctions": 160,
+    "generated": 128,
+    "unsupported": 32,
+    "failed": 0,
+    "no-body": 0
+  },
+  "after": {
+    "totalSourceUnits": 14,
+    "inspectedSourceUnits": 14,
+    "complete": true,
+    "uniqueFunctions": 160,
+    "generated": 158,
+    "unsupported": 2,
+    "failed": 0,
+    "no-body": 0
+  },
+  "newUniqueGeneratedFunctions": 30,
+  "regressions": [],
+  "workPackages": [
+    {
+      "id": "unreviewed-semantics",
+      "beforeAffectedFunctions": 24,
+      "beforeSinglePackageFunctions": 24,
+      "nowGenerated": 24
+    },
+    {
+      "id": "conditional-branches",
+      "beforeAffectedFunctions": 4,
+      "beforeSinglePackageFunctions": 3,
+      "nowGenerated": 3
+    },
+    {
+      "id": "bitwise",
+      "beforeAffectedFunctions": 1,
+      "beforeSinglePackageFunctions": 0,
+      "nowGenerated": 0
+    }
+  ],
+  "newlyGenerated": [
+    {
+      "key": "sha256:d86a7cb60a492af083086d9592b1fef8c840fa928c198cdd3a3d0718786bada0",
+      "path": "entry/src/main/ets/database/KnowledgeDatabase.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6",
+      "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:28de3283b27e3edf280ddd77ee32d0a21a7f08c93517e3c6b06d6a9b1b3c16cb",
+      "path": "entry/src/main/ets/entryability/AdminConsoleAbility.ts",
+      "name": "匿名函数 1",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "Referenced function body sha256:866e1c7c375189a25a3f0ff5bb26fd75bb61084a94fad0182d8e381af6bed9e6 cannot be emitted."
+      ]
+    },
+    {
+      "key": "sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f",
+      "path": "entry/src/main/ets/entryability/AutomationEventManager.ts",
+      "name": "registerPublicEvents",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:1c2c33c40ac995e998d50e269a0fa2e3c16c826788c600d95b245e3fe450e244",
+      "path": "entry/src/main/ets/entryability/AutomationEventManager.ts",
+      "name": "registerApprovedPurge",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:0ffd78e7a029894e923d1842fc40b1fcb0b051e3f73ef015e128a0e6d4a41e0c",
+      "path": "entry/src/main/ets/entryability/AutomationEventManager.ts",
+      "name": "匿名函数 5",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "Referenced function body sha256:be6ef4bc24c617d6bdfbb9426df6f7cccfad44615d65a94ab85d06c5b6123d0f cannot be emitted."
+      ]
+    },
+    {
+      "key": "sha256:d392bd8a7ce241b8e7bbb2af0e77d7bf0d8b5afa63892dc7a9dcb5f6f2472740",
+      "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:88daaed2cb782ab577f3da5f3cc06107fb1c10de53e70a7d408a0c2af9f92169",
+      "path": "entry/src/main/ets/entryability/BackupServiceExtension.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:a2e911cfc384e634ef0e0117f5a40171bb9f77758bd9cfa3deef0eef2eace6c0",
+      "path": "entry/src/main/ets/entryability/DocumentAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d",
+      "path": "entry/src/main/ets/entryability/DocumentAbility.ts",
+      "name": "normalizePath",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "Control.If sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d@pc:114:op is not the reviewed comparison-versus-zero pattern.",
+        "Control.If sha256:14c71814cd3ec9ca7602062e12fbb4c0ff08f6be17697eb7969f13725ef7233d@pc:129:op is not the reviewed comparison-versus-zero pattern."
+      ]
+    },
+    {
+      "key": "sha256:552539ea1e4c1068e3d295675a404e3ef727ceb20353cb92e0dc8190754c87a1",
+      "path": "entry/src/main/ets/entryability/DocumentAbility.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:b982d8fcb0c439586d737feb183fa03a863b66173548ccce3c665e19b73bae9b",
+      "path": "entry/src/main/ets/entryability/EntryAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a",
+      "path": "entry/src/main/ets/entryability/HelpWebAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:7b5de07561871b571a8f5ecb0baa54a998f1307857c446ffd5b7e7a2e276e52a",
+      "path": "entry/src/main/ets/entryability/HelpWebAbility.ts",
+      "name": "匿名函数 1",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "Referenced function body sha256:d98eab96817ecacf7c9537608b5b5909eb372ed33a71e8b3e30ee280e3551f0a cannot be emitted."
+      ]
+    },
+    {
+      "key": "sha256:b5d13ed58a2a24badf3374fa90215db38ff904beffe2bf092b2acdeda04532c7",
+      "path": "entry/src/main/ets/entryability/RouteAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:5766beee184074e47e9549e28e03f58294ad2be1031e29ea2402ad09bd23f1e8",
+      "path": "entry/src/main/ets/entryability/RouteAbility.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:5aa4d32d9170f1f4bc20ed33592a60164f0681c0ee45507f227df529b3d5a609",
+      "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:7b9080030a392647cf391dad9e0dd7e1841831103267d3608c011f93673a7039",
+      "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+      "name": "onCreate",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1",
+      "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+      "name": "readParameter",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "Control.If sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1@pc:310:op is not the reviewed comparison-versus-zero pattern.",
+        "Control.If sha256:fedfc414a91ca9f08c287f5c6cb0ebc38bedf784cf28206fbc768ae816639ca1@pc:353:op is not the reviewed comparison-versus-zero pattern."
+      ]
+    },
+    {
+      "key": "sha256:bbe16898f7db1481273a5cbd93046a8cb217727d50f15dc4c859bb00d7d45d70",
+      "path": "entry/src/main/ets/entryability/SearchAbility.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:e410436edd92f8b7b0b2c35680e585c690083f766c6933c446cbd567f17264e4",
+      "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:cc74a09f74a60759eb19d693e0dcb2a736ade0dffc2eaee9957f69d5244427ff",
+      "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+      "name": "onCreate",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26",
+      "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+      "name": "normalizePath",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "Control.If sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26@pc:114:op is not the reviewed comparison-versus-zero pattern.",
+        "Control.If sha256:8256cdfdb45b0f541514bda027be065e24b0785b4d2262f66df1215782c58e26@pc:129:op is not the reviewed comparison-versus-zero pattern."
+      ]
+    },
+    {
+      "key": "sha256:1f1aa575841917fd8cb23daabc82b1c0ed672399cbc43a7c800d01d51d67e02a",
+      "path": "entry/src/main/ets/entryability/WorkspaceDataShareExtension.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:c85382fac6a9b490903727001bf3a1da9fb7fcb1c4b6ac394ac7adf9822a3f9e",
+      "path": "entry/src/main/ets/entrybackupability/EntryBackupAbility.ts",
+      "name": "constructor",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:e7259f44b6ea4d36a42672273a8bf2ea12b812bf44b2dcfb03650cc055df96f6",
+      "path": "entry/src/main/ets/entrybackupability/EntryBackupAbility.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:3e130d40d8c9c0bd74e4c019cb1e5a0c67b256342bd34c090ab4177f652aff16",
+      "path": "entry/src/main/ets/pages/HelpWebView.ts",
+      "name": "initialRender",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:ef373ee374bec7f556514fe23aa2ba7e4394659024eb83f5bbafe3fdfbc0fd6c",
+      "path": "entry/src/main/ets/pages/HelpWebView.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:28559c4ee869f7272214ee05a21e4654df16f10580f14ba0a2cd34643d506915",
+      "path": "entry/src/main/ets/pages/Index.ts",
+      "name": "initialRender",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    },
+    {
+      "key": "sha256:5eb81565176db2cb2229c1765eb4101a56b2f07edd384feac7e9849db41b673b",
+      "path": "entry/src/main/ets/pages/Index.ts",
+      "name": "func_main_0",
+      "state": "generated",
+      "reasons": [],
+      "beforeReasons": [
+        "At least one operation lacks reviewed semantics.",
+        "Unsupported JavaScript operation kinds: OpaqueOp."
+      ]
+    }
+  ],
+  "remaining": [
+    {
+      "key": "sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b",
+      "path": "entry/src/main/ets/entryability/EntryAbility.ts",
+      "name": "writeTestFile",
+      "state": "unsupported",
+      "reasons": [
+        "Block sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b@block:136 has more than one exception handler."
+      ]
+    },
+    {
+      "key": "sha256:53986417bbfa247024908895336430870044c68ed29a9f1e2a1b88765ef6411a",
+      "path": "entry/src/main/ets/entryability/EntryAbility.ts",
+      "name": "匿名函数 1",
+      "state": "unsupported",
+      "reasons": [
+        "Referenced function body sha256:464d3a2516d0a76e237ef0043d2baf833cb2d84078dfd00ae2f41565603d167b cannot be emitted."
+      ]
+    }
+  ],
+  "loweringInventory": {
+    "total": 332,
+    "reviewed": 224,
+    "opaque": 108,
+    "newOpcodes": [
+      "NEWLEXENVWITHNAME_IMM8_ID16",
+      "WIDE_NEWLEXENVWITHNAME_PREF_IMM16_ID16",
+      "CALLRUNTIME_SUPERCALLFORWARDALLARGS_PREF_V8"
+    ]
+  },
+  "controlledCompilerPairs": {
+    "manifest": "fixtures/v02-19/compiled.json",
+    "sourceSha256": "3ec0b6f01b1d17e599459a64cd991173736a0393efe7a287445735126eb2e5bb",
+    "compilerSha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca",
+    "outputs": [
+      {
+        "id": "release",
+        "abcVersion": "13.0.1.0",
+        "sha256": "1b1c71645c40c625a09dad4353dfd614a72987d02760979260ff3e4d1bb23407"
+      },
+      {
+        "id": "debug",
+        "abcVersion": "13.0.1.0",
+        "sha256": "eae8114f9eec2fde3681ddcb232748bc0e1d5c4c543b7a22b5c22de25ec517d7"
+      }
+    ],
+    "originalArkVmExecuted": false
+  },
+  "workspaceTests": {
+    "tests": 301,
+    "pass": 298,
+    "fail": 0,
+    "skipped": 3
+  },
+  "checks": {
+    "build": "passed",
+    "rawFixtures": "passed",
+    "sirFixtures": "passed",
+    "boundaries": "passed",
+    "locks": "passed",
+    "semanticsCatalog": "internal consistency; upstream source tree unavailable",
+    "abckitGenerated": "matches lightweight SDK"
+  },
+  "profileBuildIds": {
+    "openharmony-7.0-release-p0": "sha256:24301d4813d5add8ae528fffcee77f8fac793a8b91076b9e2f9c28a4171e4431",
+    "openharmony-7.0-release-p0-abc12": "sha256:79915481cabaf0277e10dd8b416ba443c74769c5691cbe6942743207713a110d",
+    "openharmony-7.0-release-p0-abc13": "sha256:0307cd1c990c3f6518c69da4221697f1ccc5664c4a4dec7c033d14ab169766aa"
+  },
+  "cacheNamespaces": {
+    "coreSuffix": "v02-19-semantics-v1",
+    "viewBuildId": "source-view@0.2-v02-19-1"
+  },
+  "workerRecycleUnits": 256,
+  "fullWalletOrBrowserAnalysis": false,
+  "limitations": [
+    "Small-sample gain is not a universal support rate",
+    "Release/debug pair verifies ABC13, not all ABC12/24 compiler shapes",
+    "Wide named environment mapped but no >255-slot execution fixture",
+    "Multiple exception-handler targets remain unsupported"
+  ]
+}

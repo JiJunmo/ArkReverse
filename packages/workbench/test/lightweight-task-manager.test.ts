@@ -20,7 +20,7 @@ test("desktop default task uses the lightweight baseline and publishes the proje
   const manager = new LightweightWorkbenchTaskManager(project, worker, async () => { refreshes += 1; });
   try {
     const started = await manager.import({ inputPath: fixture });
-    assert.equal(started.pipelineId, project.manifest.projectId); assert.equal(started.active, true);
+    assert.notEqual(started.pipelineId, project.manifest.projectId); assert.equal(started.resultProjectId, project.manifest.projectId); assert.equal(started.active, true);
     const completed = await waitForCompletion(manager);
     assert.equal(completed.state, "completed"); assert.equal(completed.overallProgress, 1);
     assert.equal(completed.abcFiles, 1);

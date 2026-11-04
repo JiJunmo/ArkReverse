@@ -3,13 +3,24 @@ import { asMcpAdapterError, normalizeMcpAdapterError } from "./errors.js";
 import type { McpJobRegistry } from "./jobs.js";
 import type { McpProjectRegistry } from "./project-registry.js";
 import { cfgUri, disassemblyUri, McpTextResourceStore, sourceUri } from "./resource-store.js";
+import type { McpServiceRuntime } from "./service-runtime.js";
 
 export function registerArkReverseResources(server: McpServer, dependencies: {
   readonly projects: McpProjectRegistry;
   readonly jobs: McpJobRegistry;
   readonly resources: McpTextResourceStore;
+  readonly runtime: McpServiceRuntime;
 }): void {
-  const { projects, jobs, resources } = dependencies;
+  const { projects, jobs, resources, runtime } = dependencies;
+
+  server.registerResource("arkreverse-investigation-data",
+    new ResourceTemplate("arkreverse://project/{projectId}/data/{resourceId}", { list: undefined }),
+    { title: "Bounded investigation data", mimeType: "application/json" },
+    async uri => resourceResult(uri.href, () => {
+      const value = resources.get(uri.href);
+      if (value === null) throw new Error("RESOURCE_EXPIRED: repeat the originating tool query");
+      return value.text;
+    }));
 
   server.registerResource("arkreverse-project-manifest",
     new ResourceTemplate("arkreverse://project/{projectId}/manifest", { list: async () => ({
@@ -26,10 +37,12 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
     new ResourceTemplate("arkreverse://project/{projectId}/source/{sourceUnitKey}", { list: undefined }),
     { title: "ArkReverse JavaScript source", description: "Final JavaScript pseudocode for one source unit.",
       mimeType: "text/javascript" },
-    async (uri, { projectId, sourceUnitKey }) => resourceResult(uri.href, async () => {
+    async (uri, { projectId, sourceUnitKey }, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href);
       if (cached !== null) return cached.text;
-      const source = await projects.require(String(projectId)).getSource({ sourceUnitKey: String(sourceUnitKey) });
+      const id = String(projectId), key = String(sourceUnitKey), session = projects.require(id);
+      const source = await runtime.query(id, `source:${key}:readable-js:${session.annotations.snapshot().revision}`,
+        signal => session.getSource({ sourceUnitKey: key, signal }), context.mcpReq.signal);
       const normalizedUri = sourceUri(String(projectId), String(sourceUnitKey));
       resources.put({ uri: normalizedUri, mimeType: "text/javascript", text: source.result.text });
       return source.result.text;
@@ -38,11 +51,12 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
   server.registerResource("arkreverse-source-view",
     new ResourceTemplate("arkreverse://project/{projectId}/source/{sourceUnitKey}/view/{mode}/{sourceId}", { list: undefined }),
     { title: "Versioned source view", mimeType: "text/javascript" },
-    async (uri, values) => resourceResult(uri.href, async () => {
+    async (uri, values, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;
       if (values.mode !== "readable-js" && values.mode !== "low-level-js") throw new Error("Unknown source mode");
-      const generated = await projects.require(String(values.projectId)).getSource({
-        sourceUnitKey: String(values.sourceUnitKey), mode: values.mode });
+      const id = String(values.projectId), key = String(values.sourceUnitKey), mode = values.mode, session = projects.require(id);
+      const generated = await runtime.query(id, `source:${key}:${mode}:${session.annotations.snapshot().revision}`,
+        signal => session.getSource({ sourceUnitKey: key, mode, signal }), context.mcpReq.signal);
       if (generated.result.sourceId !== values.sourceId) throw new Error("STALE_SOURCE: source view identity changed");
       resources.put({ uri: uri.href, mimeType: "text/javascript", text: generated.result.text });
       return generated.result.text;
@@ -53,12 +67,13 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       { list: undefined }),
     { title: "ArkReverse Panda disassembly", description: "Bounded Panda instruction page.",
       mimeType: "application/json" },
-    async (uri, values) => resourceResult(uri.href, async () => {
+    async (uri, values, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;
       const offset = integerVariable(values.offset, 0, Number.MAX_SAFE_INTEGER, "offset");
       const limit = integerVariable(values.limit, 1, 500, "limit");
-      const page = await projects.require(String(values.projectId)).pandaPage({
-        functionEntityKey: String(values.functionKey), instructionOffset: offset, instructionLimit: limit });
+      const id = String(values.projectId), key = String(values.functionKey);
+      const page = await runtime.query(id, `panda:${key}:${offset}:${limit}`, signal => projects.require(id).pandaPage({
+        functionEntityKey: key, instructionOffset: offset, instructionLimit: limit, signal }), context.mcpReq.signal);
       const text = JSON.stringify(page);
       resources.put({ uri: disassemblyUri(String(values.projectId), String(values.functionKey), offset, limit),
         mimeType: "application/json", text });
@@ -70,12 +85,13 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       { list: undefined }),
     { title: "ArkReverse CFG slice", description: "Bounded transient control-flow graph slice.",
       mimeType: "application/json" },
-    async (uri, values) => resourceResult(uri.href, async () => {
+    async (uri, values, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;
       const maxBlocks = integerVariable(values.maxBlocks, 1, 500, "maxBlocks");
       const maxEdges = integerVariable(values.maxEdges, 1, 5000, "maxEdges");
-      const graph = await projects.require(String(values.projectId)).cfgSlice({
-        functionEntityKey: String(values.functionKey), maxBlocks, maxEdges });
+      const id = String(values.projectId), key = String(values.functionKey);
+      const graph = await runtime.query(id, `cfg:${key}:${maxBlocks}:${maxEdges}`, signal => projects.require(id).cfgSlice({
+        functionEntityKey: key, maxBlocks, maxEdges, signal }), context.mcpReq.signal);
       const text = JSON.stringify(graph);
       resources.put({ uri: cfgUri(String(values.projectId), String(values.functionKey), maxBlocks, maxEdges),
         mimeType: "application/json", text });

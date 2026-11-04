@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { ArkReverseDesktopBridge } from "./bridge.js";
 
 const channels = {
+  mcpSetup: "desktop:mcp-setup",
+  mcpSelfCheck: "desktop:mcp-self-check",
   getState: "desktop:get-state",
   openProject: "desktop:open-project",
   createProject: "desktop:create-project",
@@ -16,6 +18,8 @@ const channels = {
 
 const bridge: ArkReverseDesktopBridge = {
   isDesktop: true,
+  mcpSetup: options => ipcRenderer.invoke(channels.mcpSetup, options),
+  mcpSelfCheck: () => ipcRenderer.invoke(channels.mcpSelfCheck),
   getState: () => ipcRenderer.invoke(channels.getState),
   openProject: () => ipcRenderer.invoke(channels.openProject),
   createProject: () => ipcRenderer.invoke(channels.createProject),

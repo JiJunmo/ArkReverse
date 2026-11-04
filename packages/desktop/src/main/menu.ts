@@ -35,6 +35,7 @@ export function installApplicationMenu(actions: MenuActions): void {
       label: app.name,
       submenu: [
         { role: "about" },
+        { label: "AI / MCP 设置…", accelerator: "CmdOrCtrl+,", click: command("mcp-settings") },
         { type: "separator" },
         { role: "services" },
         { type: "separator" },

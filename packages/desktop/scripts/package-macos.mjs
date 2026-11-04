@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -11,7 +10,8 @@ import { buildMacOSIcon } from "./build-macos-icon.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const temporaryRoot = await mkdtemp(join(tmpdir(), "arkreverse-desktop-package-"));
+await mkdir(join(desktopRoot, "out"), { recursive: true });
+const temporaryRoot = await mkdtemp(join(desktopRoot, "out", ".package-"));
 const applicationStage = join(temporaryRoot, "application");
 const runtimeStage = join(temporaryRoot, "analysis-runtime");
 const webStage = join(temporaryRoot, "web");
@@ -23,7 +23,7 @@ try {
     { recursive: true, filter: input => !input.endsWith(".test.js") });
   const outputPaths = await packager({
     dir: applicationStage,
-    out: join(desktopRoot, "out"),
+    out: join(temporaryRoot, "packaged"),
     overwrite: true,
     platform: "darwin",
     arch: "arm64",
@@ -42,6 +42,8 @@ try {
 
   if (outputPaths.length !== 1) throw new Error(`Expected one macOS package, received ${outputPaths.length}`);
   const appPath = join(outputPaths[0], "ArkReverse.app");
+  const launcher = join(appPath, "Contents", "MacOS", "arkreverse-mcp");
+  await writeFile(launcher, '#!/bin/sh\nset -eu\nARKREVERSE_BIN_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexport ELECTRON_RUN_AS_NODE=1\nexec "$ARKREVERSE_BIN_DIR/ArkReverse" "$ARKREVERSE_BIN_DIR/../Resources/analysis-runtime/desktop/headless/main.js" "$@"\n', { mode: 0o755 });
   await access(join(appPath, "Contents", "MacOS", "ArkReverse"));
   await access(join(appPath, "Contents", "Resources", "web", "index.html"));
   await access(join(appPath, "Contents", "Resources", "analysis-runtime", "scripts", "workers",
@@ -52,7 +54,14 @@ try {
     "arkr-raw-inspect"), constants.X_OK);
   await promisify(execFile)("codesign", ["--force", "--deep", "--sign", "-", appPath]);
   await promisify(execFile)("codesign", ["--verify", "--deep", "--strict", appPath]);
-  process.stdout.write(`ArkReverse macOS application: ${appPath}\n`);
+  const destination = join(desktopRoot, "out", "ArkReverse-darwin-arm64");
+  const backup = join(temporaryRoot, "previous-package"); let hadPrevious = false;
+  try { await rename(destination, backup); hadPrevious = true; }
+  catch (error) { if (error?.code !== "ENOENT") throw error; }
+  try { await rename(outputPaths[0], destination); }
+  catch (error) { if (hadPrevious) await rename(backup, destination); throw error; }
+  await rm(backup, { recursive: true, force: true });
+  process.stdout.write(`ArkReverse macOS application: ${join(destination, "ArkReverse.app")}\n`);
 } finally {
   await rm(temporaryRoot, { recursive: true, force: true });
 }
@@ -92,6 +101,7 @@ async function prepareAnalysisRuntime(target) {
   const runtimeRoots = [
     "@arkreverse/abckit", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
     "@arkreverse/printer", "@arkreverse/recover", "@arkreverse/result", "@arkreverse/sir", "@arkreverse/storage",
+    "@arkreverse/mcp-server",
   ];
   const packages = await collectWorkspaceDependencyClosure(runtimeRoots);
   for (const entry of packages) {
@@ -100,6 +110,8 @@ async function prepareAnalysisRuntime(target) {
   }
   await copyExternalProductionDependencies(packages, join(target, "node_modules"));
   await validateWorkspaceDependencyClosure(join(target, "node_modules"), packages);
+  await cp(join(desktopRoot, "dist", "src", "headless"), join(target, "desktop", "headless"), { recursive: true });
+  await cp(join(desktopRoot, "dist", "src", "shared"), join(target, "desktop", "shared"), { recursive: true });
 
   const recoverySources = [
     "packages/sir/src/lower.ts",
@@ -205,7 +217,15 @@ async function copyExternalProductionDependencies(packages, nodeModulesRoot) {
     const require = createRequire(join(source, "package.json"));
     for (const name of Object.keys(manifest.dependencies ?? {})) {
       if (name.startsWith("@arkreverse/")) continue;
-      const manifestPath = require.resolve(`${name}/package.json`);
+      // SDK packages may deliberately hide package.json behind exports. Packaging needs the
+      // installed manifest, not a public JS subpath; follow Node's dependency search directories.
+      let manifestPath;
+      for (const directory of require.resolve.paths(name) ?? []) {
+        const candidate = join(directory, ...name.split("/"), "package.json");
+        try { await access(candidate); manifestPath = candidate; break; }
+        catch (error) { if (error?.code !== "ENOENT") throw error; }
+      }
+      if (manifestPath === undefined) throw new Error(`Cannot locate production dependency manifest: ${name}`);
       const dependency = JSON.parse(await readFile(manifestPath, "utf8"));
       const prior = versions.get(name);
       if (prior !== undefined) {

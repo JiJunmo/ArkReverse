@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { McpAdapterError } from "./errors.js";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { TaskScheduler } from "@arkreverse/application";
 
-export type McpJobState = "queued" | "running" | "completed" | "failed" | "cancelled";
+export type McpJobState = "queued" | "running" | "cancelling" | "completed" | "failed" | "cancelled";
 
 export interface McpJobSnapshot {
   readonly schemaVersion: 1;
@@ -21,18 +24,30 @@ interface JobRecord {
   snapshot: McpJobSnapshot;
   readonly abort: AbortController;
   result: unknown;
+  completion: Promise<void>;
+  executing: boolean;
 }
 
 export interface McpJobRegistryOptions {
   /** Completed/failed/cancelled jobs retained for later report reads. */
   readonly maxRetainedTerminalJobs?: number;
+  readonly directory?: string;
+  readonly scheduler?: TaskScheduler;
+  readonly maximumRunningJobs?: number;
+  readonly maximumQueuedJobs?: number;
 }
 
 export class McpJobRegistry {
   readonly #jobs = new Map<string, JobRecord>();
   readonly #maxRetainedTerminalJobs: number;
+  private persistence = Promise.resolve();
+  private readonly dirty = new Set<string>();
+  private timer: NodeJS.Timeout | undefined;
+  private running = 0;
+  private readonly queue: { record: JobRecord; action: (signal: AbortSignal, progress: (value: unknown) => void) => Promise<unknown>;
+    settled: () => void }[] = [];
 
-  constructor(options: McpJobRegistryOptions = {}) {
+  constructor(private readonly options: McpJobRegistryOptions = {}) {
     const maximum = options.maxRetainedTerminalJobs ?? 256;
     if (!Number.isSafeInteger(maximum) || maximum < 0) {
       throw new Error("maxRetainedTerminalJobs must be a non-negative safe integer");
@@ -40,15 +55,64 @@ export class McpJobRegistry {
     this.#maxRetainedTerminalJobs = maximum;
   }
 
+  async initialize(): Promise<void> {
+    const directory = this.options.directory; if (directory === undefined) return;
+    await mkdir(directory, { recursive: true });
+    for (const name of (await readdir(directory)).filter(name => /^[0-9a-f-]{36}\.json$/.test(name)).slice(0, 1024)) {
+      const saved = JSON.parse(await readFile(join(directory, name), "utf8")) as { snapshot: McpJobSnapshot; result: unknown };
+      if (saved.snapshot?.kind !== "arkreverse-job" || saved.snapshot.jobId !== name.slice(0, -5)) continue;
+      const snapshot = ["running", "queued", "cancelling"].includes(saved.snapshot.state) ? { ...saved.snapshot,
+        state: "failed" as const, updatedAt: new Date().toISOString(), error: {
+          code: "SERVICE_INTERRUPTED", message: "Service stopped during this task; retry from project history/checkpoints." } } : saved.snapshot;
+      this.#jobs.set(snapshot.jobId, { snapshot, result: saved.result, abort: new AbortController(),
+        executing: false, completion: Promise.resolve() }); this.markDirty(snapshot.jobId);
+    }
+    this.pruneTerminalJobs(); await this.flush();
+  }
+  list(projectId?: string) { return [...this.#jobs.values()].map(record => record.snapshot)
+    .filter(snapshot => projectId === undefined || snapshot.projectId === projectId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
+  active(projectId?: string): boolean { return [...this.#jobs.values()].some(record => record.executing &&
+    (projectId === undefined || record.snapshot.projectId === projectId)); }
+  async settled(): Promise<void> {
+    await Promise.allSettled([...this.#jobs.values()].map(record => record.completion)); await this.flush();
+  }
+  async flush(): Promise<void> {
+    if (this.timer !== undefined) { clearTimeout(this.timer); this.timer = undefined; }
+    const ids = [...this.dirty]; this.dirty.clear(); const directory = this.options.directory;
+    if (directory === undefined) return;
+    this.persistence = this.persistence.then(async () => {
+      for (const id of ids) {
+        const path = join(directory, `${id}.json`); const record = this.#jobs.get(id);
+        if (record === undefined) { await rm(path, { force: true }); continue; }
+        const partial = `${path}.partial`;
+        await writeFile(partial, JSON.stringify({ snapshot: record.snapshot, result: record.result }), { mode: 0o600 });
+        await rename(partial, path);
+      }
+    });
+    await this.persistence;
+  }
+  private markDirty(id: string): void {
+    if (this.options.directory === undefined) return;
+    this.dirty.add(id);
+    this.timer ??= setTimeout(() => { this.timer = undefined;
+      void this.flush().catch(error => process.stderr.write(`MCP job persistence: ${String(error)}\n`)); }, 100).unref();
+  }
+
   start(projectId: string, jobKind: McpJobSnapshot["jobKind"],
         action: (signal: AbortSignal, progress: (value: unknown) => void) => Promise<unknown>): McpJobSnapshot {
+    if (this.active(projectId)) throw new McpAdapterError("CONFLICT", "Project already has an active or cancelling background task");
+    if (this.queue.length >= (this.options.maximumQueuedJobs ?? 64))
+      throw new McpAdapterError("CONFLICT", "Background task queue is full", { retryable: true });
     const jobId = randomUUID();
     const now = new Date().toISOString();
-    const record: JobRecord = { abort: new AbortController(), result: null,
+    const record: JobRecord = { abort: new AbortController(), result: null, executing: true, completion: Promise.resolve(),
       snapshot: { schemaVersion: 1, kind: "arkreverse-job", jobId, projectId, jobKind, state: "queued",
         progress: null, createdAt: now, updatedAt: now, error: null, reportUri: jobReportUri(projectId, jobId) } };
     this.#jobs.set(jobId, record);
-    void this.run(record, action);
+    this.markDirty(jobId);
+    record.completion = new Promise<void>(settled => { this.queue.push({ record, action, settled }); });
+    this.pump();
     return record.snapshot;
   }
 
@@ -69,7 +133,8 @@ export class McpJobRegistry {
     const record = this.require(projectId, jobId);
     if (record.snapshot.state === "queued" || record.snapshot.state === "running") {
       record.abort.abort(new Error("ArkReverse MCP job cancelled"));
-      this.update(record, { state: "cancelled" });
+      this.update(record, { state: record.snapshot.state === "running" ? "cancelling" : "cancelled" });
+      this.pump();
     }
     return record.snapshot;
   }
@@ -78,19 +143,40 @@ export class McpJobRegistry {
     for (const record of this.#jobs.values()) {
       if (record.snapshot.state !== "queued" && record.snapshot.state !== "running") continue;
       record.abort.abort(reason);
-      this.update(record, { state: "cancelled" });
+      this.update(record, { state: record.snapshot.state === "running" ? "cancelling" : "cancelled" });
     }
     this.pruneTerminalJobs();
+    this.pump();
+  }
+
+  private pump(): void {
+    for (let index = this.queue.length - 1; index >= 0; index--) {
+      if (this.queue[index]!.record.abort.signal.aborted) {
+        const [item] = this.queue.splice(index, 1); item!.record.executing = false; item!.settled();
+      }
+    }
+    this.queue.sort((a, b) => Number(b.record.snapshot.jobKind === "project-import") - Number(a.record.snapshot.jobKind === "project-import"));
+    while (this.running < (this.options.maximumRunningJobs ?? 2) && this.queue.length) {
+      const item = this.queue.shift()!; this.running++;
+      void this.run(item.record, item.action).finally(() => { this.running--; item.settled(); this.pump(); });
+    }
   }
 
   private async run(record: JobRecord,
                     action: (signal: AbortSignal, progress: (value: unknown) => void) => Promise<unknown>): Promise<void> {
     if (record.snapshot.state === "cancelled") return;
-    this.update(record, { state: "running" });
     try {
-      const result = await action(record.abort.signal, progress => {
-        if (record.snapshot.state === "running") this.update(record, { progress });
-      });
+      const execute = async (signal: AbortSignal) => {
+        signal.throwIfAborted(); this.update(record, { state: "running" });
+        return action(signal, progress => {
+          if (record.snapshot.state === "running") this.update(record, { progress });
+        });
+      };
+      let result: unknown;
+      const scheduler = this.options.scheduler, key = `job:${record.snapshot.jobId}`;
+      try { result = await (scheduler === undefined || record.snapshot.jobKind !== "project-import" ? execute(record.abort.signal) :
+        scheduler.run(key, record.snapshot.projectId, 1, execute, record.abort.signal)); }
+      finally { await scheduler?.waitFor(key); }
       if (record.abort.signal.aborted) { this.update(record, { state: "cancelled" }); return; }
       record.result = result;
       this.update(record, { state: "completed", progress: null });
@@ -102,12 +188,14 @@ export class McpJobRegistry {
           message: error instanceof Error ? error.message : String(error) } });
       }
     } finally {
+      record.executing = false;
       this.pruneTerminalJobs();
     }
   }
 
   private update(record: JobRecord, patch: Partial<Pick<McpJobSnapshot, "state" | "progress" | "error">>): void {
     record.snapshot = { ...record.snapshot, ...patch, updatedAt: new Date().toISOString() };
+    this.markDirty(record.snapshot.jobId);
   }
 
   private require(projectId: string, jobId: string): JobRecord {
@@ -122,12 +210,13 @@ export class McpJobRegistry {
   private pruneTerminalJobs(): void {
     let terminalCount = 0;
     for (const record of this.#jobs.values()) {
-      if (isTerminal(record.snapshot.state)) terminalCount += 1;
+      if (isTerminal(record.snapshot.state) && !record.executing) terminalCount += 1;
     }
     for (const [jobId, record] of this.#jobs) {
       if (terminalCount <= this.#maxRetainedTerminalJobs) break;
-      if (!isTerminal(record.snapshot.state)) continue;
+      if (!isTerminal(record.snapshot.state) || record.executing) continue;
       this.#jobs.delete(jobId);
+      this.markDirty(jobId);
       terminalCount -= 1;
     }
   }

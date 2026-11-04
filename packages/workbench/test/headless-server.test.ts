@@ -41,12 +41,20 @@ test("workbench HTTP API serves a lightweight project and streaming export end t
     assert.ok(projects.projects.some(item => item.id === projectId));
     const summary = await get<{ units: { id: string }[] }>(running.url, `api/projects/${projectId}`);
     const unitId = summary.units[0]!.id;
+    const initialPlan = await get<{ estimatedBytes: number; quality: { emittedFunctions: number; functions: number } }>(
+      running.url, `api/exports/plan?pipeline=${projectId}&contents=source`);
+    assert.ok(Number.isSafeInteger(initialPlan.estimatedBytes) && initialPlan.estimatedBytes > 0);
+    assert.ok(initialPlan.quality.functions > 0);
+    assert.equal(initialPlan.quality.emittedFunctions, 0, "an unopened project must not claim successful decompilation");
     const tree = await get<{ files: { id: string }[] }>(running.url,
       `api/projects/${projectId}/units/${unitId}/tree`);
     const fileId = tree.files[0]!.id;
     const source = await get<{ content: string; sourceId: string; quality: unknown }>(running.url,
       `api/projects/${projectId}/units/${unitId}/files/${encodeURIComponent(fileId)}/view/source`);
     assert.match(source.content, /function|class|return/);
+    const generatedPlan = await get<{ quality: { emittedFunctions: number } }>(running.url,
+      `api/exports/plan?pipeline=${projectId}&contents=source`);
+    assert.ok(generatedPlan.quality.emittedFunctions > 0);
     const directSession = await HeadlessProjectSession.open(projectRoot, { readOnly: true, workerPath: worker });
     try {
       const direct = await directSession.getSource({ sourceUnitKey: fileId });

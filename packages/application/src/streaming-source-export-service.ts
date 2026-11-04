@@ -32,6 +32,7 @@ export interface StreamingExportArtifactInput {
 }
 
 export interface StreamingSourceExportInput {
+  readonly schedule?: import("./task-scheduler.js").WorkSchedule;
   readonly onSourceView?: (view: SourceResultV1) => Promise<void>;
   readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number;
@@ -195,7 +196,7 @@ export class StreamingSourceExportService {
             ...(input.nameOverlaysBySourceUnit?.[plan.unit.sourceUnitKey] === undefined ? {} :
               { nameOverlays: input.nameOverlaysBySourceUnit[plan.unit.sourceUnitKey] }),
           };
-          const core = parallelDecompiler.supports(plan.artifact)
+          const generate = async () => parallelDecompiler.supports(plan.artifact)
             ? await this.decompiler.getSourceWithGenerator(sourceInput, () => parallelDecompiler.decompile(
               plan.artifact, plan.unit,
               input.nameOverlaysBySourceUnit?.[plan.unit.sourceUnitKey]))
@@ -203,6 +204,7 @@ export class StreamingSourceExportService {
               randomAccessSession: await randomAccess.get(plan.artifact) },
               (item) => onProgress?.(sessionProgress(exportId, completed.size, plans.length,
                 plan, resumedUnits, item)));
+          const core = input.schedule === undefined ? await generate() : await input.schedule(plan.unit.sourceUnitKey, generate);
           throwIfAborted(input.signal);
           const generated = await new SourceViewService(this.decompiler.cacheStore).fromCore(core, { ...sourceInput,
             mode: input.mode ?? "readable-js", overlayRevision: input.overlayRevision ?? 0 });

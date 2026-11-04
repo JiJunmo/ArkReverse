@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { IndexService } from "@arkreverse/index";
+import { projectInputIdentities } from "./project-import-service.js";
 import {
   ArtifactStore,
   CodeCacheStore,
@@ -30,6 +31,7 @@ export interface ImportedArtifact {
 }
 
 export class ProjectService {
+  private mutation: string | null = null;
   readonly artifacts: ArtifactStore;
   readonly codeCache: CodeCacheStore;
 
@@ -51,7 +53,18 @@ export class ProjectService {
     const service = new ProjectService(project);
     await service.artifacts.initialize();
     await service.codeCache.initialize();
+    if (!service.readOnly) {
+      try { const { recoverProjectCleanup } = await import("./project-cleanup-service.js"); await recoverProjectCleanup(service.root); }
+      catch (error) { await project.close(); throw error; }
+    }
     return service;
+  }
+  static async openForAnalysis(directory: string, options: OpenProjectOptions = {}): Promise<ProjectService> {
+    if (options.readOnly === true) return this.open(directory, options);
+    const probe = await this.open(directory, { readOnly: true });
+    let mixed: boolean;
+    try { mixed = projectInputIdentities(await probe.state()).length > 1; } finally { await probe.close(); }
+    return this.open(directory, { ...options, readOnly: mixed });
   }
 
   get manifest(): ProjectManifest {
@@ -66,6 +79,13 @@ export class ProjectService {
     return this.project.readOnly;
   }
 
+  beginMutation(kind: string): () => void {
+    this.assertWritable();
+    if (this.mutation !== null) throw Object.assign(new Error(`PROJECT_BUSY: ${this.mutation} is active`), { code: "PROJECT_BUSY" });
+    this.mutation = kind; let released = false;
+    return () => { if (!released) { released = true; this.mutation = null; } };
+  }
+
   async importFile(path: string, options: ImportArtifactOptions = {}): Promise<ImportedArtifact> {
     this.assertWritable();
     const sourcePath = resolve(options.sourcePath ?? path);
@@ -77,6 +97,11 @@ export class ProjectService {
     this.assertWritable();
     const ref = await this.artifacts.putBytes(contents);
     return this.commitImport(ref, sourcePath, options);
+  }
+  /** Register a ref returned by this project's ArtifactStore after staging an immutable input. */
+  async registerStoredArtifact(ref: ArtifactRef, sourcePath: string,
+    options: Omit<ImportArtifactOptions, "sourcePath"> = {}): Promise<ImportedArtifact> {
+    this.assertWritable(); return this.commitImport(ref, sourcePath, options);
   }
 
   async state(): Promise<ProjectState> {
@@ -109,6 +134,10 @@ export class ProjectService {
 
   async runs(): Promise<readonly AnalysisRunRecord[]> {
     return this.project.listRuns();
+  }
+
+  async pruneUnreferencedArtifacts(expectedRevision: number, ids: readonly Sha256Hash[]): Promise<void> {
+    await this.project.pruneUnreferencedArtifacts(expectedRevision, ids);
   }
 
   async openIndex(): Promise<IndexService> {

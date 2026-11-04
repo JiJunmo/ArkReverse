@@ -17,7 +17,7 @@ test("selects the first recent directory that is an ArkReverse project", async (
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("plans a dedicated project for a directly opened HAP and reuses only the matching input", async () => {
+test("does not reuse a historical project based only on an input path without content evidence", async () => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-direct-import-"));
   try {
     const first = await automaticProjectForImport("/samples/Wallet.hap", root);
@@ -28,7 +28,7 @@ test("plans a dedicated project for a directly opened HAP and reuses only the ma
     await writeFile(join(first.path, "runs", "completed.json"), JSON.stringify({
       config: { inputPath: "/samples/Wallet.hap" },
     }));
-    assert.deepEqual(await automaticProjectForImport("/samples/Wallet.hap", root), { ...first, create: false });
+    assert.deepEqual(await automaticProjectForImport("/samples/Wallet.hap", root), { path: join(root, "ArkReverse Projects", "Wallet-2.arkr"), name: "Wallet-2", create: true });
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

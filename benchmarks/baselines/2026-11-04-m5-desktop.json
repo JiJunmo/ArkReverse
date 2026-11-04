@@ -1,0 +1,47 @@
+{
+  "kind": "m5-packaged-desktop-validation",
+  "date": "2026-11-04T01:08:54.029Z",
+  "ok": true,
+  "node": "v24.22.0",
+  "electron": "45.0.0",
+  "cwdOutsideRepository": true,
+  "productionMainPreloadUtilityWeb": true,
+  "consoleErrors": [],
+  "checks": [
+    "production main/preload/utility startup",
+    "UI import and source tree",
+    "saved input after original removal",
+    "desktop/API text equality",
+    "F12 definition",
+    "Shift+F12 references",
+    "back history",
+    "F2 Unicode rename",
+    "native-menu annotation undo",
+    "app-info-button",
+    "resources-button",
+    "package-mode-button",
+    "native MCP menu and self-check",
+    "cleanup preview",
+    "UI export and integrity verification"
+  ],
+  "startupMs": 933,
+  "projectId": "acf4eb16-193b-446d-ac0d-d2dcc40514bd",
+  "sourceUnitKey": "source-unit:v1:sha256:2c0c85f33895e9cfe2c1e09bbd61ca934ec1ddae638f0f108086f57816ad1002",
+  "logicalPath": "entry/src/main/ets/entryability/EntryAbility.ts",
+  "sourceUnits": 14,
+  "sourceSha256": "0a922ff09e533faa55feabe98e654aa4aa6995e2dede4459c950a10eaa492e69",
+  "exportedFiles": 14,
+  "crossEntryTextEqual": [
+    "desktop",
+    "workbench-http",
+    "cli",
+    "packaged-stdio-mcp",
+    "source-export"
+  ],
+  "originalTemporaryInputRemoved": true,
+  "gracefulExit": true,
+  "limitations": [
+    "Same development Mac; temporary app copy with an acceptance bootstrap; product modules unchanged",
+    "Native system file picker and independent-machine installation require manual verification"
+  ]
+}

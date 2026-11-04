@@ -129,6 +129,35 @@ export class IndexService {
     this.database.exec("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA optimize");
   }
 
+  /** Conservative GC roots: retain identities from every index/annotation table, including history. */
+  artifactReferences(): readonly string[] {
+    const values = new Set<string>();
+    const tables = this.database.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+    for (const { name } of tables) {
+      const quoted = `"${name.replaceAll('"', '""')}"`;
+      const columns = this.database.prepare(`PRAGMA table_info(${quoted})`).all() as { name: string }[];
+      for (const column of columns.filter(item => ["artifact_id", "catalog_id", "sha256"].includes(item.name) || /_(?:object|hash|sha256)$/.test(item.name))) {
+        for (const row of this.database.prepare(`SELECT DISTINCT "${column.name}" AS value FROM ${quoted} WHERE "${column.name}" IS NOT NULL`).iterate()) {
+          if (typeof row.value === "string" && /^(?:sha256:)?[0-9a-f]{64}$/.test(row.value))
+            values.add(row.value.startsWith("sha256:") ? row.value : `sha256:${row.value}`);
+        }
+      }
+    }
+    return [...values].sort();
+  }
+  referencedFilePaths(): readonly string[] {
+    const paths = new Set<string>();
+    const tables = this.database.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+    for (const { name } of tables) {
+      const quoted = `"${name.replaceAll('"', '""')}"`;
+      const columns = this.database.prepare(`PRAGMA table_info(${quoted})`).all() as { name: string }[];
+      for (const column of columns.filter(item => /_(?:path|object)$/.test(item.name)))
+        for (const row of this.database.prepare(`SELECT DISTINCT "${column.name}" AS path FROM ${quoted} WHERE "${column.name}" IS NOT NULL`).iterate())
+          if (typeof row.path === "string" && !/^(?:sha256:)?[0-9a-f]{64}$/.test(row.path)) paths.add(row.path);
+    }
+    return [...paths].sort();
+  }
+
   resetBaseline(record: BaselineIndexRecord): void {
     validateBaselineRecord(record);
     const now = new Date().toISOString();

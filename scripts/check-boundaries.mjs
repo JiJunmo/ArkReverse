@@ -21,7 +21,7 @@ const allowedPackageImports = new Map([
   ["cli", new Set(["abckit", "application", "corpus", "ingest", "mcp-server", "printer", "protocol", "result", "sir"])],
   ["mcp-server", new Set(["application"])],
   ["workbench", new Set(["application", "index", "printer", "protocol", "sir", "source"])],
-  ["desktop", new Set(["application", "workbench"])],
+  ["desktop", new Set(["abckit", "application", "mcp-server", "workbench"])],
 ]);
 
 for (const [packageName, allowed] of allowedPackageImports) {

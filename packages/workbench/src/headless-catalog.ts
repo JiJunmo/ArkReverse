@@ -1,5 +1,6 @@
 import { basename } from "node:path";
-import { NavigationService, type HeadlessProjectSession } from "@arkreverse/application";
+import { randomUUID } from "node:crypto";
+import { createNameOverlayId, NavigationService, TaskScheduler, type WorkSchedule, type HeadlessProjectSession } from "@arkreverse/application";
 import type { SourceResultV1, SourceOutputMode } from "@arkreverse/protocol";
 import type { EntityKind, EntityQueryResult } from "@arkreverse/index";
 import type { SourceUnit, SourceUnitFunction } from "@arkreverse/source";
@@ -17,6 +18,25 @@ export class HeadlessWorkbenchCatalog {
   private coverage: Awaited<ReturnType<HeadlessProjectSession["sourceCoverage"]>> | null = null;
 
   constructor(private readonly openSession: () => Promise<HeadlessProjectSession>) {}
+  private readonly scheduler = new TaskScheduler(2);
+  async close(): Promise<void> { await this.scheduler.close(); await this.session?.close(); this.session = null; }
+  bulkSchedule(signal: AbortSignal): WorkSchedule {
+    return (key, action) => this.scheduler.run(`bulk:${randomUUID()}:${key}`, this.requireSession().summary.projectId,
+      2, async combined => { combined.throwIfAborted(); return action(); }, signal);
+  }
+  private getSource(session: HeadlessProjectSession, input: Parameters<HeadlessProjectSession["getSource"]>[0]) {
+    const key = `source:${input.sourceUnitKey}:${input.mode ?? "readable-js"}:${createNameOverlayId(input.nameOverlays)}:${session.annotations.snapshot().revision}`;
+    return this.scheduler.run(key, session.summary.projectId, 0,
+      signal => session.getSource({ ...input, signal }), input.signal);
+  }
+  private pandaPage(session: HeadlessProjectSession, input: Parameters<HeadlessProjectSession["pandaPage"]>[0]) {
+    return this.scheduler.run(`panda:${input.functionEntityKey}:${input.instructionOffset ?? 0}:${input.instructionLimit ?? 200}`,
+      session.summary.projectId, 0, signal => session.pandaPage({ ...input, signal }), input.signal);
+  }
+  private cfgSlice(session: HeadlessProjectSession, input: Parameters<HeadlessProjectSession["cfgSlice"]>[0]) {
+    return this.scheduler.run(`cfg:${input.functionEntityKey}:${input.maxBlocks}:${input.maxEdges}`, session.summary.projectId,
+      0, signal => session.cfgSlice({ ...input, signal }), input.signal);
+  }
 
   async refresh(): Promise<void> {
     await this.session?.close();
@@ -54,15 +74,16 @@ export class HeadlessWorkbenchCatalog {
   navigation() {
     const session = this.requireSession();
     return new NavigationService({ units: () => session.sourceUnits(), source: async (key, mode) =>
-      (await session.getSource({ sourceUnitKey: key, mode })).view });
+      (await this.getSource(session, { sourceUnitKey: key, mode })).view });
   }
   searchSource(query: string, full: boolean, signal: AbortSignal, progress: Parameters<HeadlessProjectSession["searchSource"]>[1]) {
-    return this.requireSession().searchSource({ query, fullApplication: full, signal, maxMatches: 5000 }, progress);
+    return this.requireSession().searchSource({ query, fullApplication: full, signal, maxMatches: 5000,
+      schedule: this.bulkSchedule(signal) }, progress);
   }
 
   async sourceResult(fileId: string, names: ReadonlyMap<string, string> = new Map()) {
     const session = this.requireSession(); const unit = this.sourceUnit(session, fileId);
-    return (await session.getSource({ sourceUnitKey: unit.sourceUnitKey, nameOverlays: unitOverlays(unit, names) })).view;
+    return (await this.getSource(session, { sourceUnitKey: unit.sourceUnitKey, nameOverlays: unitOverlays(unit, names) })).view;
   }
 
   getProject(projectId: string): ProjectSummary {
@@ -120,7 +141,7 @@ export class HeadlessWorkbenchCatalog {
                           view: "source" | "runtime" = "source",
                           overlayNames: ReadonlyMap<string, string> = new Map(), signal?: AbortSignal): Promise<FunctionView> {
     const session = this.requireUnit(projectId, unitId); const unit = this.sourceUnit(session, fileId);
-    const generated = await session.getSource({ sourceUnitKey: unit.sourceUnitKey,
+    const generated = await this.getSource(session, { sourceUnitKey: unit.sourceUnitKey,
       mode: view === "runtime" ? "low-level-js" : "readable-js", nameOverlays: unitOverlays(unit, overlayNames),
       ...(signal === undefined ? {} : { signal }) });
     this.coverage = await session.sourceCoverage();
@@ -136,7 +157,7 @@ export class HeadlessWorkbenchCatalog {
                         pc?: string): Promise<FunctionView> {
     const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionId);
     if (view === "source") {
-      const generated = await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey,
+      const generated = await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey,
         nameOverlays: unitOverlays(target.unit, overlayNames), ...(signal === undefined ? {} : { signal }) });
       this.coverage = await session.sourceCoverage();
       const fn = generated.view.functions.find(item => item.entityKey === functionId);
@@ -150,7 +171,7 @@ export class HeadlessWorkbenchCatalog {
         mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: range?.start ?? null, exact: false } } };
     }
     if (view === "runtime") {
-      const generated = await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey,
+      const generated = await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey,
         mode: "low-level-js", nameOverlays: unitOverlays(target.unit, overlayNames), ...(signal === undefined ? {} : { signal }) });
       const result = generated.result.functions.find(item => item.rawFunctionEntityKey === functionId);
       if (result?.functionSpan === null || result === undefined)
@@ -162,14 +183,14 @@ export class HeadlessWorkbenchCatalog {
         mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: start, exact: true } } };
     }
     if (view === "bytecode") {
-      let page = await session.pandaPage({ functionEntityKey: functionId, instructionLimit: 500,
+      let page = await this.pandaPage(session, { functionEntityKey: functionId, instructionLimit: 500,
         ...(signal === undefined ? {} : { signal }) });
       let pages = 1;
       while (pc !== undefined && page.page.hasMore &&
           BigInt(page.instructions.at(-1)!.pc) < BigInt(pc)) {
         signal?.throwIfAborted();
         if (pages++ >= 100) throw new CatalogError(422, "BYTECODE_PAGE_BUDGET", "目标位置超过当前 50000 条指令查找预算，请使用无头分页读取");
-        page = await session.pandaPage({ functionEntityKey: functionId, instructionLimit: 500,
+        page = await this.pandaPage(session, { functionEntityKey: functionId, instructionLimit: 500,
           instructionOffset: page.page.offset + page.page.returned, ...(signal === undefined ? {} : { signal }) });
       }
       if (pc !== undefined && !page.instructions.some(instruction => BigInt(instruction.pc) === BigInt(pc)))
@@ -182,7 +203,7 @@ export class HeadlessWorkbenchCatalog {
         filename: `${page.functionEntityId}.bytecode.txt`, mapping: { instructions: formatted.instructions } };
     }
     if (view === "cfg") {
-      const cfg = await session.cfgSlice({ functionEntityKey: functionId, maxBlocks: 500, maxEdges: 5_000,
+      const cfg = await this.cfgSlice(session, { functionEntityKey: functionId, maxBlocks: 500, maxEdges: 5_000,
         ...(signal === undefined ? {} : { signal }) });
       return formatCfgFunction({ functionEntityId: cfg.functionEntityId, entryBlockKey: cfg.entryBlockKey,
         blocks: cfg.blocks, edges: cfg.edges, coverage: cfg.coverage, diagnostics: cfg.diagnostics });
@@ -195,7 +216,7 @@ export class HeadlessWorkbenchCatalog {
 
   async getSourceOrigins(projectId: string, unitId: string, fileId: string, offset: number, sourceId?: string) {
     const session = this.requireUnit(projectId, unitId); this.sourceUnit(session, fileId);
-    const view = (await session.getSource({ sourceUnitKey: fileId, mode: "low-level-js" })).view;
+    const view = (await this.getSource(session, { sourceUnitKey: fileId, mode: "low-level-js" })).view;
     if (sourceId !== undefined && sourceId !== view.sourceId)
       throw new CatalogError(409, "STALE_SOURCE", "源码版本已变化，请刷新后再读取来源映射");
     return originLocations(view).filter(item => item.sourceStart <= offset && offset < item.sourceEnd);
@@ -204,7 +225,7 @@ export class HeadlessWorkbenchCatalog {
   async getGeneratedRanges(projectId: string, unitId: string, functionKey: string,
                            pc: string) {
     const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionKey);
-    const view = (await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey, mode: "low-level-js" })).view;
+    const view = (await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey, mode: "low-level-js" })).view;
     return originLocations(view).filter(item => item.functionEntityKey === functionKey &&
       item.pcRanges.some(range => BigInt(range.startPc) <= BigInt(pc) && BigInt(pc) < BigInt(range.endPcExclusive)));
   }
@@ -212,7 +233,7 @@ export class HeadlessWorkbenchCatalog {
   async getFunctionDiagnostics(projectId: string, unitId: string,
                                functionKey: string) {
     const session = this.requireUnit(projectId, unitId); const target = this.function(session, functionKey);
-    await session.getSource({ sourceUnitKey: target.unit.sourceUnitKey });
+    await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey });
     const result = await session.diagnostics({ functionKey });
     return result.items.map(item => ({ ...item, functionKey,
       ...(item.location === null ? {} : { originalPc: item.location.startPc }),

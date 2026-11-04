@@ -7,6 +7,7 @@ export interface RecoveryScopeV1 { readonly moduleName: string }
 export const FUNCTION_OBJECT_PARAMETER = "__ark_funcObj";
 export const NEW_TARGET_PARAMETER = "__ark_newTarget";
 export const THIS_VALUE_PARAMETER = "__ark_thisValue";
+export const FORWARDED_ARGUMENTS = "__ark_args";
 
 export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
   "Core.ConstantBits", "Core.Move", "Core.Phi", "Literal.Integer", "Literal.Float", "Literal.String", "Literal.Null",
@@ -14,6 +15,7 @@ export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
   "Dyn.Multiply", "Dyn.Divide", "Dyn.Remainder", "Dyn.Exponentiate", "Dyn.LessThan", "Dyn.LessThanOrEqual",
   "Dyn.GreaterThan", "Dyn.GreaterThanOrEqual", "Dyn.Equal", "Dyn.NotEqual", "Dyn.StrictEqual",
   "Dyn.StrictNotEqual", "Dyn.Negate", "Dyn.BitwiseNot", "Dyn.TypeOf", "Dyn.Ldobjbyname", "Dyn.Stobjbyname",
+  "Dyn.BitAnd", "Dyn.BitOr", "Dyn.BitXor", "Dyn.ShiftLeft", "Dyn.ShiftRight", "Dyn.ShiftRightSigned",
   "Dyn.IsTrue", "Dyn.IsFalse", "Dyn.Tryldglobalbyname", "Dyn.Ldglobalvar", "Dyn.Ldglobalbyname",
   "Dyn.Callarg0", "Dyn.Callarg1", "Dyn.Callargs2", "Dyn.Callargs3", "Dyn.Callrange", "Dyn.Apply",
   "Dyn.Callthis0", "Dyn.Callthis1", "Dyn.Callthis2", "Dyn.Callthis3", "Dyn.Callthisrange",
@@ -28,6 +30,7 @@ export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
   "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad",
   "Definition.Class", "Definition.Method", "Dyn.DefineGetterSetterByValue", "Dyn.Supercallthisrange",
   "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall",
+  "Dyn.SuperCallForwardAllArgs",
 ]);
 
 const CALL_WITH_RECEIVER = new Set(["Dyn.Callthis0", "Dyn.Callthis1", "Dyn.Callthis2", "Dyn.Callthis3",
@@ -42,6 +45,8 @@ const BINARY_OPERATORS: Readonly<Record<string, RecoveredBinaryOperator>> = {
   "Dyn.GreaterThanOrEqual": ">=", "Dyn.Equal": "==", "Dyn.NotEqual": "!=", "Dyn.StrictEqual": "===",
   "Dyn.StrictNotEqual": "!==",
   "Dyn.In": "in", "Dyn.InstanceOf": "instanceof",
+  "Dyn.BitAnd": "&", "Dyn.BitOr": "|", "Dyn.BitXor": "^", "Dyn.ShiftLeft": "<<",
+  "Dyn.ShiftRight": ">>>", "Dyn.ShiftRightSigned": ">>",
 };
 
 export function recoverOperationExpressionV1(operation: SirOperation, value: RecoveredValue,
@@ -177,6 +182,12 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
     functionObject: { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER },
     newTarget: { kind: "identifier", name: NEW_TARGET_PARAMETER },
     arguments: callArguments(operation, value),
+  };
+  if (operation.kind === "Dyn.SuperCallForwardAllArgs") return {
+    kind: "intrinsic-super-forward-all", intrinsic: "class-runtime",
+    functionObject: value(roleValue(operation, "functionObject")),
+    newTarget: { kind: "identifier", name: NEW_TARGET_PARAMETER },
+    argumentsList: { kind: "identifier", name: FORWARDED_ARGUMENTS },
   };
   if (operation.kind === "Dyn.Ldsuperbyname") return {
     kind: "intrinsic-super-get", intrinsic: "class-runtime",

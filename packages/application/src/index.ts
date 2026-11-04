@@ -25,3 +25,7 @@ export * from "./app-info-service.js";
 export * from "./package-resource-service.js";
 export * from "./navigation-service.js";
 export * from "./source-search-task-service.js";
+export * from "./project-import-service.js";
+export * from "./task-scheduler.js";
+export * from "./source-export-archive.js";
+export * from "./project-cleanup-service.js";

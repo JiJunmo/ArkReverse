@@ -72,6 +72,7 @@ export class SourceSearchTaskService {
     if (!task) throw new Error("搜索任务不存在");
     return task.value;
   }
+  get busy(): boolean { return [...this.tasks.values()].some(task => ["running", "cancelling"].includes(task.value.state)); }
   cancel(id: string) {
     const task = this.tasks.get(id);
     if (!task) throw new Error("搜索任务不存在");

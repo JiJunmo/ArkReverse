@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { extname, resolve } from "node:path";
+import { link, mkdir, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { basename, extname, join, resolve } from "node:path";
 import { doctorAbcProfile } from "@arkreverse/abckit";
 import { inspectPackage, readArtifact, type PackageKind } from "@arkreverse/ingest";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
@@ -12,11 +14,13 @@ import { publishHeadlessProjectContext, type HeadlessProjectArtifactV1,
   type HeadlessProjectContextV1 } from "./headless-application-service.js";
 import { LightweightCatalogService } from "./lightweight-catalog-service.js";
 import type { ImportedArtifact, ProjectService } from "./project-service.js";
+import { ProjectImportError, ProjectImportService } from "./project-import-service.js";
 
 const CORE_BUILD_ID = "arkreverse-core@0.4-t68";
 const PARSER_PROTOCOL_ID = "raw-random-access-catalog@3";
 const PRINTER_BUILD_ID = "arkreverse-printer@0.4-t68";
 const PASS_CONFIG_HASH = canonicalHash({ kind: "on-demand-pass-config", version: 1, mode: "readable-js" });
+const preparing = new WeakSet<ProjectService>();
 
 export type LightweightPreparationStage = "inspect" | "import" | "catalog" | "ready" | "index" | "complete";
 
@@ -25,6 +29,11 @@ export interface LightweightProjectPreparationInput {
   readonly workerPath: string;
   readonly buildIndex?: boolean;
   readonly signal?: AbortSignal;
+  readonly taskId?: string;
+  readonly retryOf?: string;
+  readonly inputArtifactId?: Sha256Hash;
+  readonly recordedInputPath?: string;
+  readonly inputSourcePath?: string;
 }
 
 export interface LightweightProjectPreparationProgress {
@@ -84,13 +93,39 @@ export class LightweightProjectPreparationService {
                 onProgress?: (value: LightweightProjectPreparationProgress) => void):
   Promise<LightweightProjectPreparationResult> {
     if (this.project.readOnly) throw new Error("PROJECT_READ_ONLY: Cannot prepare a read-only project");
+    if (preparing.has(this.project)) throw new ProjectImportError("IMPORT_BUSY", "Project preparation is already running");
+    const release = this.project.beginMutation("project preparation");
+    preparing.add(this.project);
+    let temporary: string | undefined;
+    try {
+      if (input.inputArtifactId !== undefined) {
+        const state = await this.project.state();
+        const occurrence = state.occurrences.find(item => item.artifactId === input.inputArtifactId && item.parentOccurrenceId === undefined);
+        const artifact = state.artifacts[input.inputArtifactId];
+        if (occurrence === undefined || artifact === undefined) throw new Error("Stored input artifact is missing");
+        await this.project.artifacts.verify(artifact);
+        temporary = join(this.project.root, "tmp", `retry-${randomUUID()}`); await mkdir(temporary, { recursive: true });
+        const path = join(temporary, basename(occurrence.sourcePath));
+        await link(this.project.artifacts.objectPath(input.inputArtifactId), path);
+        input = { ...input, inputPath: path, recordedInputPath: input.inputPath };
+      }
+      return await this.prepareExclusive(input, onProgress);
+    } finally { preparing.delete(this.project); release(); if (temporary !== undefined) await rm(temporary, { recursive: true, force: true }); }
+  }
+
+  private async prepareExclusive(input: LightweightProjectPreparationInput,
+    onProgress?: (value: LightweightProjectPreparationProgress) => void): Promise<LightweightProjectPreparationResult> {
     const inputPath = resolve(input.inputPath); const workerPath = resolve(input.workerPath);
+    const decision = await new ProjectImportService(this.project).assertInput(inputPath, input.signal);
     const run = await this.project.beginRun({ kind: "lightweight-baseline-v1",
-      config: { inputPath, buildIndex: input.buildIndex !== false } });
+      config: { inputPath: input.recordedInputPath ?? inputPath, inputSourcePath: input.inputSourcePath ?? input.recordedInputPath ?? inputPath,
+        inputIdentity: decision.inputIdentity, buildIndex: input.buildIndex !== false,
+        retryKind: "restart-preparation-with-index-checkpoints", taskId: input.taskId ?? null, retryOf: input.retryOf ?? null } });
     try {
       onProgress?.(progress("inspect", 0, 0, 0, 1, "Inspecting package"));
       throwIfAborted(input.signal);
-      const abcs = await this.importAbcs(inputPath, input.signal, onProgress);
+      const abcs = await this.importAbcs(inputPath, decision.inputIdentity,
+        input.inputSourcePath ?? input.recordedInputPath ?? inputPath, input.signal, onProgress);
       if (abcs.length === 0) throw new Error("Imported package contains no ABC artifacts");
       const parserBuildId = await hashParser(workerPath);
       const pending: PendingArtifact[] = [];
@@ -179,23 +214,27 @@ export class LightweightProjectPreparationService {
     }
   }
 
-  private async importAbcs(inputPath: string, signal: AbortSignal | undefined,
+  private async importAbcs(inputPath: string, expectedIdentity: Sha256Hash, sourcePath: string, signal: AbortSignal | undefined,
                            onProgress?: (value: LightweightProjectPreparationProgress) => void): Promise<AbcInput[]> {
     const extension = extname(inputPath).toLowerCase();
+    const staged = await this.project.artifacts.putFile(inputPath);
+    throwIfAborted(signal);
+    if (staged.artifactId !== expectedIdentity) throw Object.assign(new Error("INPUT_CHANGED: 输入在导入过程中发生变化，请重新导入；已有项目结果保持不变。"), { code: "INPUT_CHANGED" });
+    const immutablePath = this.project.artifacts.objectPath(staged.artifactId);
     if (extension === ".abc") {
       throwIfAborted(signal);
-      const imported = await this.project.importFile(inputPath, { mediaKind: "application/vnd.ark.abc" });
+      const imported = await this.project.registerStoredArtifact(staged, sourcePath, { mediaKind: "application/vnd.ark.abc" });
       onProgress?.(progress("import", 1, 1, 1, 1, "Imported ABC"));
-      return [{ occurrencePath: inputPath.split("/").at(-1) ?? "input.abc", imported }];
+      return [{ occurrencePath: basename(sourcePath), imported }];
     }
     const packageKind = inputPackageKind(extension);
-    const inspection = await inspectPackage(inputPath, { packageKind });
+    const inspection = await inspectPackage(immutablePath, { packageKind });
     const descriptors = inspection.package.artifacts.filter(item => item.kind === "abc");
-    const root = await this.project.importFile(inputPath, { mediaKind: mediaKind(packageKind) });
+    const root = await this.project.registerStoredArtifact(staged, sourcePath, { mediaKind: mediaKind(packageKind) });
     const output: AbcInput[] = [];
     for (let index = 0; index < descriptors.length; index += 1) {
       throwIfAborted(signal); const descriptor = descriptors[index]!;
-      const bytes = await readArtifact(inputPath, descriptor);
+      const bytes = await readArtifact(immutablePath, descriptor);
       const imported = await this.project.importBytes(bytes, descriptor.path, {
         parentOccurrenceId: root.occurrence.occurrenceId, entryOrdinal: index,
         mediaKind: "application/vnd.ark.abc",

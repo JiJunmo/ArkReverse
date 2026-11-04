@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANALYSIS_STAGES, ProjectExportService,
   ProjectQueryError, ProjectQueryService, ProjectService,
   PackageFileService, PackageResourceService, AppInfoService, PackageContentError, imageMime,
-  SourceSearchTaskService, NavigationError,
+  SourceSearchTaskService, NavigationError, ProjectCleanupService, ProjectCleanupError, ProjectImportError,
   verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
   type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
 import type { EntityQueryResult, IndexService } from "@arkreverse/index";
@@ -36,10 +36,11 @@ const MIME = new Map([[".html", "text/html; charset=utf-8"], [".css", "text/css;
   [".js", "text/javascript; charset=utf-8"], [".svg", "image/svg+xml"]]);
 
 export async function startWorkbenchServer(options: WorkbenchServerOptions): Promise<RunningWorkbench> {
+  const shutdown = new AbortController();
   let project: ProjectService | null = null; let index: IndexService | null = null;
   let queries: ProjectQueryService | null = null;
   if (options.projectRoot !== undefined) {
-    project = await ProjectService.open(options.projectRoot);
+    project = await ProjectService.openForAnalysis(options.projectRoot);
     try { index = await project.openIndex(); queries = new ProjectQueryService(project, index); }
     catch (error) { await project.close(); throw error; }
   }
@@ -60,12 +61,30 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   const appInfo = packageFiles === null ? null : new AppInfoService(packageFiles, () => headless?.packageSourceDirectory() ?? []);
   const packageResources = packageFiles === null || appInfo === null ? null : new PackageResourceService(packageFiles, appInfo);
   const mutationToken = taskManager === null ? null : randomBytes(32).toString("base64url");
+  const cleanup = project === null || index === null ? null : new ProjectCleanupService(project, index);
   const webRoot = resolve(options.webRoot ?? fileURLToPath(new URL("../../web", import.meta.url)));
   const server = createServer(async (request, response) => {
     try {
       setSecurityHeaders(response);
       const url = new URL(request.url ?? "/", "http://localhost");
       const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+      if (parts[0] === "api" && parts[1] === "cleanup") {
+        if (cleanup === null || project === null || mutationToken === null) throw new CatalogError(409, "PROJECT_REQUIRED", "请先打开正式项目");
+        if (request.method === "GET" && parts[2] === "history") return json(response, 200, { items: await project.runs() });
+        if (request.method !== "POST") throw new CatalogError(405, "METHOD_NOT_ALLOWED", "清理操作需要 POST");
+        if (project.readOnly) throw new CatalogError(403, "PROJECT_READ_ONLY", "当前项目仅允许只读浏览，不能执行清理");
+        requireMutationToken(request, mutationToken);
+        if ((await taskManager!.list()).activeTaskId !== null || sourceSearch?.busy) throw new CatalogError(409, "PROJECT_BUSY", "请先结束或取消分析/搜索任务");
+        const body = await readJsonRequest(request);
+        if (parts[2] === "preview") {
+          const scope = body.scope ?? "unreferenced";
+          if (scope !== "unreferenced" && scope !== "analysis") throw new CatalogError(400, "INVALID_SCOPE", "清理范围无效");
+          const analysisId = optionalBodyString(body, "analysisId");
+          return json(response, 200, await cleanup.preview({ scope, ...(analysisId === undefined ? {} : { analysisId }) }));
+        }
+        if (parts[2] === "execute") return json(response, 200, await cleanup.execute(stringBody(body, "planId"), stringBody(body, "digest")));
+        throw new CatalogError(404, "NOT_FOUND", "清理接口不存在");
+      }
       if (parts[0] === "api" && parts[1] === "source-search") {
         if (sourceSearch === null) throw new CatalogError(409, "SOURCE_SEARCH_UNAVAILABLE", "请打开按需项目");
         if (request.method === "POST") {
@@ -178,7 +197,9 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             if (contents === "analysis") throw new Error("按需项目不保存完整中间分析层，只能导出最终源码和紧凑元数据");
             const session = await openHeadless();
             const overlays = sourceUnitOverlays(session, annotations?.renameMap() ?? new Map());
-            const result = await session.exportSources({ destination: outputPath, concurrency: 4,
+            const signal = requestAbortSignal(request, response, shutdown.signal);
+            const result = await session.exportSources({ destination: outputPath, concurrency: 1, signal,
+              schedule: headless.bulkSchedule(signal),
               resume: false, nameOverlaysBySourceUnit: overlays });
             const verification = await verifyStreamingSourceExport(result.destination);
             return json(response, 201, { outputDirectory: result.destination, snapshotId: result.exportId,
@@ -219,8 +240,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         return json(response, 200, { projects: catalog.listProjects() });
       }
       if (url.pathname === "/api/capabilities") return json(response, 200, {
-        projectQueries: queries !== null, taskControl: taskManager !== null, exportControl: project !== null,
-        annotationControl: annotations !== null, packageContent: packageFiles !== null,
+        projectQueries: queries !== null, taskControl: taskManager !== null && project?.readOnly !== true, exportControl: project !== null,
+        annotationControl: annotations !== null && project?.readOnly !== true, packageContent: packageFiles !== null,
         sourceNavigation: headless !== null, sourceSearch: sourceSearch !== null,
         projectId: project?.manifest.projectId ?? null, mutationToken,
       });
@@ -236,14 +257,17 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           const bytecodeBytes = units.flatMap(unit => [...unit.classes.flatMap(item =>
             [item.constructor, ...item.methods]), ...unit.functions, ...unit.internalFunctions])
             .reduce((sum, fn) => sum + BigInt(fn.totalCodeBytes), 0n);
-          const estimatedBytes = Number(bytecodeBytes > BigInt(Number.MAX_SAFE_INTEGER / 5)
-            ? BigInt(Number.MAX_SAFE_INTEGER) : bytecodeBytes * 5n) + units.length * 1024;
+          const estimate = bytecodeBytes * 5n + BigInt(units.length) * 1024n;
+          const estimatedBytes = Number(estimate > BigInt(Number.MAX_SAFE_INTEGER)
+            ? BigInt(Number.MAX_SAFE_INTEGER) : estimate);
+          const coverage = await session.sourceCoverage();
           return json(response, 200, { schemaVersion: 1, kind: "arkreverse-export-plan",
             pipelineId: project.manifest.projectId, pipelineState: "ready", contents: "source",
             estimatedFiles: units.length * 2 + 3, estimatedBytes,
             quality: { modules: session.summary.artifacts, sourceFiles: units.length,
-              functions: session.summary.functions, emittedFunctions: session.summary.functions, unsupportedFunctions: 0,
-              failedFunctions: 0, operations: 0, representedOperations: 0 }, missing: [] });
+              functions: session.summary.functions, emittedFunctions: coverage.counts.generated,
+              unsupportedFunctions: coverage.counts.unsupported, failedFunctions: coverage.counts.failed,
+              operations: 0, representedOperations: 0 }, missing: [] });
         }
         return json(response, 200, await new ProjectExportService(project).plan({ contents,
           ...(pipelineId === undefined ? {} : { pipelineId }) }));
@@ -407,7 +431,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               pipelines: tasks.tasks.map(task => ({ pipelineId: task.pipelineId, inputName: task.inputName,
                 inputKind: task.inputKind, state: task.state, createdAt: task.createdAt, updatedAt: task.updatedAt,
                 abcFiles: task.abcFiles, completedStages: task.completedStages, totalStages: task.totalStages,
-                currentStage: task.currentStage, failure: task.failure, selected: true })),
+                currentStage: task.currentStage, failure: task.failure, selected: task === tasks.tasks[0] })),
               projectRuns: runs.map(run => ({ runId: run.runId, kind: run.kind, status: run.status,
                 artifactIds: run.artifactIds, createdAt: run.createdAt, updatedAt: run.updatedAt,
                 completedAt: run.completedAt ?? null, failure: run.failure ?? null })), analysisRuns: [] });
@@ -442,7 +466,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
         if (view !== "source" && view !== "runtime")
           throw new CatalogError(404, "VIEW_NOT_FOUND", "文件不支持这种查看方式");
         return json(response, 200, await catalog.getSourceFileView(parts[2]!, parts[4]!, parts[6]!, view,
-          annotations?.renameMap(), requestAbortSignal(request, response)));
+          annotations?.renameMap(), requestAbortSignal(request, response, shutdown.signal)));
       }
       if (parts[0] === "api" && parts[1] === "projects" && parts[3] === "units" && parts[5] === "functions") {
         const projectId = parts[2]!;
@@ -460,7 +484,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           if (pc !== undefined && !/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(pc))
             throw new CatalogError(400, "INVALID_PC", "需要十进制或十六进制指令地址");
           return json(response, 200, await catalog.getFunctionView(projectId, unitId, parts[6]!, view,
-            annotations?.renameMap(), requestAbortSignal(request, response), pc));
+            annotations?.renameMap(), requestAbortSignal(request, response, shutdown.signal), pc));
         }
         if (parts.length === 8 && parts[7] === "generated") {
           const pc = url.searchParams.get("pc");
@@ -475,6 +499,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
       if (url.pathname.startsWith("/api/")) throw new CatalogError(404, "API_NOT_FOUND", "接口不存在");
       return await serveStatic(response, webRoot, url.pathname);
     } catch (error) {
+      if (error instanceof ProjectCleanupError || error instanceof ProjectImportError) return json(response,
+        /BUSY|STALE|PROTECTED|REVISION|MIXED/.test(error.code) ? 409 : 400, { error: { code: error.code, message: error.message } });
       if (error instanceof NavigationError) return json(response, error.code === "STALE_SOURCE" ? 409 : error.code === "ENTITY_NOT_FOUND" ? 404 : 400,
         { error: { code: error.code, message: error.message } });
       if (error instanceof PackageContentError) return json(response, error.status, { error: { code: error.code, message: error.message } });
@@ -508,15 +534,15 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
     throw new Error("Workbench server did not bind a TCP address");
   }
   const url = `http://${host}:${address.port}/`;
-  let closed = false;
-  return { server, url, close: async () => {
-    if (closed) return; closed = true;
-    await sourceSearch?.close();
+  let closePromise: Promise<void> | undefined;
+  return { server, url, close: () => closePromise ??= (async () => {
+    shutdown.abort(new Error("Workbench service is closing"));
+    const stopped = new Promise<void>((accept, reject) =>
+      server.close(error => error === undefined ? accept() : reject(error)));
     try {
-      await new Promise<void>((accept, reject) =>
-        server.close((error) => error === undefined ? accept() : reject(error)));
-    } finally { await taskManager?.close(); index?.close(); await project?.close(); }
-  } };
+      await taskManager?.close(); await sourceSearch?.close(); await headless?.close(); await stopped;
+    } finally { index?.close(); await project?.close(); }
+  })() };
 }
 
 function json(response: ServerResponse, status: number, value: unknown): void {
@@ -663,12 +689,12 @@ function setSecurityHeaders(response: ServerResponse): void {
   response.setHeader("Referrer-Policy", "no-referrer");
 }
 
-function requestAbortSignal(request: IncomingMessage, response: ServerResponse): AbortSignal {
+function requestAbortSignal(request: IncomingMessage, response: ServerResponse, shutdown?: AbortSignal): AbortSignal {
   const abort = new AbortController();
   const cancel = () => { if (!response.writableEnded) abort.abort(new Error("源码请求已取消")); };
   request.once("aborted", cancel); response.once("close", cancel);
   response.once("finish", () => { request.removeListener("aborted", cancel); response.removeListener("close", cancel); });
-  return abort.signal;
+  return shutdown === undefined ? abort.signal : AbortSignal.any([abort.signal, shutdown]);
 }
 
 function boundedInteger(value: string | null, min: number, max: number, fallback: number): number {

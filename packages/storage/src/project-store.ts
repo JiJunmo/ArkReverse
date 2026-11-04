@@ -183,6 +183,21 @@ export class ProjectStore {
     return run;
   }
 
+  async pruneUnreferencedArtifacts(expectedRevision: number, ids: readonly Sha256Hash[]): Promise<void> {
+    this.assertWritable(); const state = await this.readState();
+    if (state.revision !== expectedRevision) throw new StorageError("CLEANUP_STALE", "Project state changed since cleanup preview");
+    const remove = new Set(ids);
+    const retainedOccurrences = state.occurrences.filter(item => !remove.has(item.artifactId));
+    const retainedIds = new Set(retainedOccurrences.map(item => item.occurrenceId));
+    if (retainedOccurrences.some(item => item.parentOccurrenceId !== undefined && !retainedIds.has(item.parentOccurrenceId)))
+      throw new StorageError("CLEANUP_REFERENCED", "Cleanup would detach a retained input occurrence");
+    if (state.occurrences.some(item => remove.has(item.artifactId) && !item.sourcePath.startsWith("arkreverse:")))
+      throw new StorageError("CLEANUP_INPUT_PROTECTED", "Imported input occurrences cannot be reclaimed");
+    await atomicWriteJson(this.layout.state, { ...state, revision: state.revision + 1,
+      artifacts: Object.fromEntries(Object.entries(state.artifacts).filter(([id]) => !remove.has(id as Sha256Hash))),
+      occurrences: retainedOccurrences });
+  }
+
   async finishRun(
     runId: string,
     status: Exclude<RunStatus, "running" | "interrupted">,

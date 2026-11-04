@@ -4,16 +4,16 @@ import { ProjectRootAuthorizer, type McpPermissionMode } from "./authorization.j
 import { McpJobRegistry } from "./jobs.js";
 import { McpProjectRegistry } from "./project-registry.js";
 import { registerArkReverseResources } from "./resources.js";
-import { McpTextResourceStore } from "./resource-store.js";
 import { registerArkReverseTools } from "./tools.js";
+import { McpServiceRuntime, type ServiceRuntimeOptions } from "./service-runtime.js";
+import { registerInvestigationTools } from "./investigation-tools.js";
 
-export const ARKREVERSE_MCP_VERSION = "0.1.0";
+export const ARKREVERSE_MCP_VERSION = "0.2.0";
 export const ARKREVERSE_SERVER_INFO_URI = "arkreverse://server/info";
 
-export interface ArkReverseMcpServerOptions {
-  readonly allowedProjectRoots?: readonly string[];
-  readonly permission?: McpPermissionMode;
-  readonly workerPath?: string;
+export interface ArkReverseMcpServerOptions extends ServiceRuntimeOptions {
+  readonly runtime?: McpServiceRuntime;
+  readonly transport?: "stdio" | "streamable-http";
 }
 
 export interface ArkReverseMcpServerInstance {
@@ -21,6 +21,7 @@ export interface ArkReverseMcpServerInstance {
   readonly authorizer: ProjectRootAuthorizer;
   readonly projects: McpProjectRegistry;
   readonly jobs: McpJobRegistry;
+  readonly runtime: McpServiceRuntime;
   close(): Promise<void>;
 }
 
@@ -29,7 +30,7 @@ export interface ArkReverseServerInfo {
   readonly kind: "arkreverse-server-info";
   readonly name: "ArkReverse";
   readonly version: string;
-  readonly transport: "stdio";
+  readonly transport: "stdio" | "streamable-http";
   readonly permission: McpPermissionMode;
   readonly allowedProjectRoots: readonly string[];
   readonly capabilities: {
@@ -44,10 +45,9 @@ export interface ArkReverseServerInfo {
 export async function createArkReverseMcpServer(
   options: ArkReverseMcpServerOptions = {},
 ): Promise<ArkReverseMcpServerInstance> {
-  const authorizer = await ProjectRootAuthorizer.create({
-    allowedRoots: options.allowedProjectRoots ?? [],
-    permission: options.permission ?? "read-only",
-  });
+  const ownsRuntime = options.runtime === undefined;
+  const runtime = options.runtime ?? await McpServiceRuntime.create(options);
+  const { authorizer, projects, jobs, resources } = runtime;
   const server = new McpServer({ name: "arkreverse", version: ARKREVERSE_MCP_VERSION }, {
     instructions: "Use ArkReverse project IDs and resource URIs. Host filesystem paths are accepted only by explicitly authorized project operations.",
   });
@@ -56,7 +56,7 @@ export async function createArkReverseMcpServer(
     kind: "arkreverse-server-info",
     name: "ArkReverse",
     version: ARKREVERSE_MCP_VERSION,
-    transport: "stdio",
+    transport: options.transport ?? "stdio",
     permission: authorizer.permission,
     allowedProjectRoots: authorizer.allowedRoots,
     capabilities: {
@@ -79,7 +79,7 @@ export async function createArkReverseMcpServer(
         kind: z.literal("arkreverse-server-info"),
         name: z.literal("ArkReverse"),
         version: z.string(),
-        transport: z.literal("stdio"),
+        transport: z.enum(["stdio", "streamable-http"]),
         permission: z.enum(["read-only", "analysis-write", "manage"]),
         allowedProjectRoots: z.array(z.string()),
         capabilities: z.object({
@@ -117,23 +117,15 @@ export async function createArkReverseMcpServer(
     }),
   );
 
-  const projects = new McpProjectRegistry(authorizer, options.workerPath);
-  const jobs = new McpJobRegistry();
-  const resources = new McpTextResourceStore();
-  registerArkReverseTools(server, { authorizer, projects, jobs, resources });
-  registerArkReverseResources(server, { projects, jobs, resources });
+  registerArkReverseTools(server, { authorizer, projects, jobs, resources, runtime });
+  registerInvestigationTools(server, runtime, options.transport ?? "stdio");
+  registerArkReverseResources(server, { projects, jobs, resources, runtime });
 
-  let cleanedUp = false;
-  const cleanup = async (): Promise<void> => {
-    if (cleanedUp) return;
-    cleanedUp = true;
-    jobs.cancelAll();
-    resources.clear();
-    await projects.close();
-  };
+  let cleanupPromise: Promise<void> | undefined;
+  const cleanup = (): Promise<void> => cleanupPromise ??= ownsRuntime ? runtime.close() : Promise.resolve();
   server.server.onclose = () => { void cleanup(); };
 
-  return { server, authorizer, projects, jobs, close: async () => {
+  return { server, authorizer, projects, jobs, runtime, close: async () => {
     await server.close();
     await cleanup();
   } };

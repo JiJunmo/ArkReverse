@@ -1,4 +1,6 @@
 export const DESKTOP_CHANNELS = {
+  mcpSetup: "desktop:mcp-setup",
+  mcpSelfCheck: "desktop:mcp-self-check",
   getState: "desktop:get-state",
   openProject: "desktop:open-project",
   createProject: "desktop:create-project",

@@ -1,11 +1,11 @@
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
-import { LightweightProjectPreparationService, ProjectService } from "@arkreverse/application";
 import type { ProjectRootAuthorizer } from "./authorization.js";
 import { asMcpAdapterError, toolErrorResult } from "./errors.js";
 import type { McpJobRegistry } from "./jobs.js";
 import type { McpProjectRegistry } from "./project-registry.js";
 import { cfgUri, disassemblyUri, McpTextResourceStore, projectManifestUri, sourceUri } from "./resource-store.js";
+import type { McpServiceRuntime } from "./service-runtime.js";
 
 const projectId = z.string().min(1).max(256);
 const identity = z.string().min(1).max(1024);
@@ -15,46 +15,29 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   readonly projects: McpProjectRegistry;
   readonly jobs: McpJobRegistry;
   readonly resources: McpTextResourceStore;
+  readonly runtime: McpServiceRuntime;
 }): void {
-  const { authorizer, projects, jobs, resources } = dependencies;
+  const { projects, jobs, resources, runtime } = dependencies;
 
   server.registerTool("arkreverse_artifact_import", {
     title: "Import HarmonyOS artifact",
     description: "Create a new authorized ArkReverse project from ABC/HAP/APP/HSP/ZIP using the lightweight baseline pipeline.",
-    inputSchema: z.object({ inputPath: z.string().min(1).max(4096),
-      projectPath: z.string().min(1).max(4096), projectName: z.string().min(1).max(256).optional(),
+    inputSchema: z.object({ inputPath: z.string().min(1).max(4096).optional(), artifactId: z.string().max(128).optional(),
+      projectPath: z.string().min(1).max(4096).optional(), projectName: z.string().min(1).max(256).optional(),
       buildIndex: z.boolean().default(true) }).strict(),
-  }, async ({ inputPath, projectPath, projectName, buildIndex }) => toolResult(async () => {
-    authorizer.assertPermission("analysis-write");
-    const input = await authorizer.authorizeExistingFile(inputPath, "analysis-write");
-    const destination = await authorizer.authorizeCreatableProject(projectPath, "analysis-write");
-    const workerPath = projects.rawWorkerPath;
-    if (workerPath === undefined) throw new Error("MCP artifact import requires a configured --worker path");
-    const project = await ProjectService.create(destination.realPath,
-      projectName === undefined ? {} : { name: projectName });
-    const id = project.manifest.projectId;
-    const job = jobs.start(id, "project-import", async (signal, onProgress) => {
-      try {
-        const result = await new LightweightProjectPreparationService(project).prepare({
-          inputPath: input.realPath, workerPath, buildIndex, signal,
-        }, onProgress);
-        await project.close();
-        const summary = await projects.open(destination.realPath);
-        return { ...result, summary };
-      } catch (error) {
-        await project.close(); throw error;
-      }
-    });
-    return jsonResult({ ...job, projectPath: destination.realPath },
+  }, async (input) => toolResult(async () => {
+    const job = await runtime.importArtifact({ ...input, ...(input.inputPath === undefined ? {} : { inputPath: input.inputPath }) } as Parameters<McpServiceRuntime["importArtifact"]>[0]);
+    return jsonResult(job,
       [{ uri: job.reportUri, name: `Import job ${job.jobId}`, mimeType: "application/json" }]);
   }));
 
   server.registerTool("arkreverse_project_open", {
     title: "Open ArkReverse project",
     description: "Open an authorized local ArkReverse project and load its lightweight baseline context.",
-    inputSchema: z.object({ projectPath: z.string().min(1).max(4096) }).strict(),
-  }, async ({ projectPath }) => toolResult(async () => {
-    const summary = await projects.open(projectPath);
+    inputSchema: z.object({ projectPath: z.string().min(1).max(4096).optional(), projectId: projectId.optional() }).strict(),
+  }, async ({ projectPath, projectId: id }) => toolResult(async () => {
+    if ((projectPath === undefined) === (id === undefined)) throw new Error("Provide exactly one projectPath or projectId");
+    const summary = await projects.open(projectPath ?? await runtime.projectPath(id!));
     return jsonResult(summary, [{ uri: projectManifestUri(summary.projectId), name: `${summary.name} manifest`,
       mimeType: "application/json" }]);
   }));
@@ -73,8 +56,9 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
     description: "Generate or read one final JavaScript source unit. The large source text is returned by resource URI.",
     inputSchema: z.object({ projectId, sourceUnitKey: identity,
       mode: z.enum(["readable-js", "low-level-js"]).default("readable-js") }).strict(),
-  }, async ({ projectId: id, sourceUnitKey, mode }) => toolResult(async () => {
-    const generated = await projects.require(id).getSource({ sourceUnitKey, mode });
+  }, async ({ projectId: id, sourceUnitKey, mode }, context) => toolResult(async () => {
+    const generated = await runtime.query(id, `source:${sourceUnitKey}:${mode}:${projects.require(id).annotations.snapshot().revision}`,
+      signal => projects.require(id).getSource({ sourceUnitKey, mode, signal }), context.mcpReq.signal);
     const uri = sourceUri(id, sourceUnitKey, mode, generated.result.sourceId);
     resources.put({ uri, mimeType: "text/javascript", text: generated.result.text });
     return jsonResult({ schemaVersion: 1, kind: "arkreverse-source-result", projectId: id, sourceUnitKey,
@@ -90,9 +74,9 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
     description: "Decode one bounded page of Panda instructions and return it through a JSON resource URI.",
     inputSchema: z.object({ projectId, functionEntityKey: identity,
       offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(500).optional() }).strict(),
-  }, async ({ projectId: id, functionEntityKey, offset = 0, limit = 200 }) => toolResult(async () => {
-    const page = await projects.require(id).pandaPage({ functionEntityKey,
-      instructionOffset: offset, instructionLimit: limit });
+  }, async ({ projectId: id, functionEntityKey, offset = 0, limit = 200 }, context) => toolResult(async () => {
+    const page = await runtime.query(id, `panda:${functionEntityKey}:${offset}:${limit}`, signal =>
+      projects.require(id).pandaPage({ functionEntityKey, instructionOffset: offset, instructionLimit: limit, signal }), context.mcpReq.signal);
     const uri = disassemblyUri(id, functionEntityKey, offset, limit);
     resources.put({ uri, mimeType: "application/json", text: JSON.stringify(page) });
     return jsonResult({ schemaVersion: 1, kind: "arkreverse-disassembly-result", projectId: id,
@@ -119,8 +103,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
       ...(mode === undefined ? {} : { mode }),
       maxMatches: scope === "cached-source" ? Math.min(requestedMatches, 500) : requestedMatches };
     if (scope === "cached-source") return jsonResult(await session.searchSource(searchOptions));
-    const job = jobs.start(id, "full-source-search", signal =>
-      session.searchSource({ ...searchOptions, fullApplication: true, signal }));
+    const job = jobs.start(id, "full-source-search", (signal, progress) =>
+      session.searchSource({ ...searchOptions, fullApplication: true, signal, schedule: runtime.bulkSchedule(id, signal) }, progress));
     return jsonResult(job, [{ uri: job.reportUri, name: `Search job ${job.jobId}`, mimeType: "application/json" }]);
   }));
 
@@ -146,14 +130,15 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
       z.object({ graph: z.literal("cfg"), projectId, functionEntityKey: identity,
         maxBlocks: z.number().int().min(1).max(500).optional(), maxEdges: z.number().int().min(1).max(5000).optional() }),
     ]),
-  }, async (input) => toolResult(async () => {
+  }, async (input, context) => toolResult(async () => {
     const session = projects.require(input.projectId);
     if (input.graph === "call") return jsonResult(session.callGraph(input.functionEntityKey, {
       ...(input.direction === undefined ? {} : { direction: input.direction }),
       ...(input.depth === undefined ? {} : { depth: input.depth }),
       ...(input.maxNodes === undefined ? {} : { maxNodes: input.maxNodes }) }));
     const maxBlocks = input.maxBlocks ?? 100; const maxEdges = input.maxEdges ?? 1000;
-    const graph = await session.cfgSlice({ functionEntityKey: input.functionEntityKey, maxBlocks, maxEdges });
+    const graph = await runtime.query(input.projectId, `cfg:${input.functionEntityKey}:${maxBlocks}:${maxEdges}`, signal =>
+      session.cfgSlice({ functionEntityKey: input.functionEntityKey, maxBlocks, maxEdges, signal }), context.mcpReq.signal);
     const uri = cfgUri(input.projectId, input.functionEntityKey, maxBlocks, maxEdges);
     resources.put({ uri, mimeType: "application/json", text: JSON.stringify(graph) });
     return jsonResult({ schemaVersion: 1, kind: "arkreverse-cfg-result", projectId: input.projectId,
@@ -165,17 +150,11 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   server.registerTool("arkreverse_export_sources", {
     title: "Export all sources",
     description: "Start a resumable streaming full-source export job. Requires manage access and an existing authorized destination directory.",
-    inputSchema: z.object({ projectId, destination: z.string().min(1).max(4096),
+    inputSchema: z.object({ projectId, destination: z.string().min(1).max(4096).optional(),
       mode: z.enum(["readable-js", "low-level-js"]).default("readable-js"),
       concurrency: z.number().int().min(1).max(16).optional(), resume: z.boolean().optional() }).strict(),
   }, async ({ projectId: id, destination, concurrency, resume, mode }) => toolResult(async () => {
-    authorizer.assertPermission("manage");
-    const authorized = await authorizer.authorizeExistingProject(destination, "manage");
-    const session = projects.require(id);
-    const job = jobs.start(id, "source-export", (signal, onProgress) => session.exportSources({
-      destination: authorized.realPath, signal, mode,
-      ...(concurrency === undefined ? {} : { concurrency }), ...(resume === undefined ? {} : { resume })
-    }, onProgress));
+    const job = await runtime.exportSources({ projectId: id, destination, mode, concurrency, resume });
     return jsonResult(job, [{ uri: job.reportUri, name: `Export job ${job.jobId}`, mimeType: "application/json" }]);
   }));
 
@@ -192,12 +171,12 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }, async ({ projectId: id, jobId }) => toolResult(async () => jsonResult(jobs.cancel(id, jobId))));
 }
 
-async function toolResult(action: () => Promise<CallToolResult> | CallToolResult): Promise<CallToolResult> {
+export async function toolResult(action: () => Promise<CallToolResult> | CallToolResult): Promise<CallToolResult> {
   try { return await action(); }
   catch (error) { return toolErrorResult(asMcpAdapterError(error)); }
 }
 
-function jsonResult(value: unknown,
+export function jsonResult(value: unknown,
                     links: readonly { readonly uri: string; readonly name: string; readonly mimeType: string }[] = []):
 CallToolResult {
   return { content: [

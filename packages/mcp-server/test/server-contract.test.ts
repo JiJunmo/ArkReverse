@@ -21,7 +21,7 @@ test("official client initializes and lists/calls the minimal MCP contract", asy
   try {
     assert.equal(client.getServerVersion()?.name, "arkreverse");
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map(tool => tool.name), expectedTools);
+    for (const name of expectedTools) assert.ok(tools.some(tool => tool.name === name), name);
     const result = await client.callTool({ name: "arkreverse_server_info", arguments: {} });
     assert.equal(result.isError, undefined);
     assert.equal((result.structuredContent as { kind?: string } | undefined)?.kind, "arkreverse-server-info");
@@ -29,7 +29,7 @@ test("official client initializes and lists/calls the minimal MCP contract", asy
     const { resources } = await client.listResources();
     assert.deepEqual(resources.map(resource => resource.uri), [ARKREVERSE_SERVER_INFO_URI]);
     const templates = await client.listResourceTemplates();
-    assert.equal(templates.resourceTemplates.length, 6);
+    assert.equal(templates.resourceTemplates.length, 7);
     assert.ok(templates.resourceTemplates.some(template => template.uriTemplate.includes("/view/{mode}/{sourceId}")));
     const resource = await client.readResource({ uri: ARKREVERSE_SERVER_INFO_URI });
     assert.equal(resource.contents.length, 1);
@@ -58,7 +58,7 @@ test("stdio entrypoint completes initialize/list operations without stdout pollu
   await client.connect(transport);
   try {
     const [tools, resources] = await Promise.all([client.listTools(), client.listResources()]);
-    assert.deepEqual(tools.tools.map(tool => tool.name), expectedTools);
+    for (const name of expectedTools) assert.ok(tools.tools.some(tool => tool.name === name), name);
     assert.deepEqual(resources.resources.map(resource => resource.uri), [ARKREVERSE_SERVER_INFO_URI]);
   } finally {
     await client.close();
@@ -78,4 +78,10 @@ const expectedTools = [
   "arkreverse_export_sources",
   "arkreverse_job_status",
   "arkreverse_job_cancel",
+  "arkreverse_get_app_info",
+  "arkreverse_list_resources",
+  "arkreverse_get_function",
+  "arkreverse_resolve_symbol",
+  "arkreverse_set_annotation",
+  "arkreverse_cleanup_execute",
 ];

@@ -160,6 +160,9 @@ function classify(name: string): RuleResult | null {
     return rule("call.super", `Dyn.${camel(name)}`, effect(UNKNOWN, UNKNOWN, true, true, false, true, true),
       "Invokes the resolved super constructor with consecutive register arguments and may mutate arbitrary state.");
   }
+  if (name === "CALLRUNTIMESUPERCALLFORWARDALLARGS") return rule("call.super-forward-all",
+    "Dyn.SuperCallForwardAllArgs", effect(UNKNOWN, UNKNOWN, true, true, false, true, true),
+    "Constructs the prototype of the supplied function with the current newTarget and all actual user arguments.");
   if (name === "GETITERATOR") return rule("iteration.get", "Dyn.GetIterator",
     effect(UNKNOWN, UNKNOWN, true, true, false, true, true),
     "Iterator lookup may invoke user code, throw, and return a fresh identity.");
@@ -200,7 +203,7 @@ function classify(name: string): RuleResult | null {
   if (name === "STMODULEVAR") return rule("binding.module-write", "Binding.ModuleStore",
     effect(MODULE, MODULE, false, false, false, false, false),
     "Writes the accumulator value to a module binding slot.");
-  if (name === "NEWLEXENV") return rule("environment.push", "Environment.Push",
+  if (name === "NEWLEXENV" || name === "NEWLEXENVWITHNAME") return rule("environment.push", "Environment.Push",
     effect(ENVIRONMENT, ENVIRONMENT, false, false, false, true, true),
     "Creates and installs a lexical environment linked to the current environment.");
   if (name === "POPLEXENV") return rule("environment.pop", "Environment.Pop",
@@ -286,14 +289,14 @@ function validArity(name: string, count: number): boolean {
   if (["PARAMETER", "CONSTANT", "TRY", "RETURNUNDEFINED", "LOADSTRING", "LDNULL", "LDTRUE", "LDFALSE",
        "LDUNDEFINED", "LDHOLE", "LDNAN", "LDINFINITY", "LDSYMBOL", "LDBIGINT",
        "LDAI", "FLDAI", "CREATEEMPTYARRAY", "CREATEARRAYWITHBUFFER", "CREATEEMPTYOBJECT",
-       "CREATEOBJECTWITHBUFFER", "DEFINEFUNC", "JMP", "NOP", "NEWLEXENV", "POPLEXENV",
+       "CREATEOBJECTWITHBUFFER", "DEFINEFUNC", "JMP", "NOP", "NEWLEXENV", "NEWLEXENVWITHNAME", "POPLEXENV",
        "ASYNCFUNCTIONENTER"]
       .includes(name)) return count === 0;
   if (name === "PHI" || name === "CATCHPHI") return count > 0;
   if (["RETURN", "THROW", "NEG", "INC", "DEC", "TONUMBER", "TONUMERIC", "NOT", "TYPEOF", "ISTRUE", "ISFALSE",
        "CALLRUNTIMEISTRUE", "CALLRUNTIMEISFALSE", "THROWIFSUPERNOTCORRECTCALL",
        "THROWUNDEFINEDIFHOLEWITHNAME", "THROWIFNOTOBJECT", "DEFINEMETHOD", "GETITERATOR",
-       "RESUMEGENERATOR", "GETRESUMEMODE"]
+       "RESUMEGENERATOR", "GETRESUMEMODE", "CALLRUNTIMESUPERCALLFORWARDALLARGS"]
       .includes(name)) return count === 1;
   if (name === "LDA" || name === "STA" || name === "MOV") return count === 1;
   if (["LDTHIS", "LDNEWTARGET", "LDFUNCTION"].includes(name)) return count === 0;
@@ -352,6 +355,7 @@ function rolesFor(name: string, count: number, sourceKind: SirProgramV1["sourceK
   if (name === "NEWOBJRANGE" && count >= 1) return ["constructor", ...indexed("argument", count - 1)];
   if (name === "SUPERCALLTHISRANGE") return indexed("argument", count);
   if (name === "SUPERCALLARROWRANGE" && count >= 1) return ["function", ...indexed("argument", count - 1)];
+  if (name === "CALLRUNTIMESUPERCALLFORWARDALLARGS") return ["functionObject"];
   if (name === "NEWOBJAPPLY" && count === 2) return ["argumentsList", "constructor"];
   if (name === "RETURN" || name === "THROW") return count === 1 ? ["value"] : indexed("input", count);
   if (name === "TYPEOF" || name === "ISTRUE" || name === "ISFALSE" ||

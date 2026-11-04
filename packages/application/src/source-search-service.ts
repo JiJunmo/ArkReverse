@@ -20,6 +20,7 @@ export interface CachedSourceSearchInput extends SourceTextSearchOptions {
 }
 
 export interface ProgressiveSourceSearchInput extends CachedSourceSearchInput {
+  readonly schedule?: import("./task-scheduler.js").WorkSchedule;
   readonly concurrency?: number;
   readonly writeProjectCache?: boolean;
   readonly nameOverlaysBySourceUnit?: Readonly<Record<string, Readonly<Record<string, string>>>>;
@@ -159,7 +160,7 @@ export class SourceSearchService {
                          onProgress: ((progress: SourceSearchProgress) => void) | undefined,
                          completed: number, total: number, matches: number, failures: number) {
     onProgress?.(searchProgress("generate", completed, total, unit, matches, failures));
-    return this.views.getSource({ abcPath: unit.artifact.abcPath, catalog: unit.artifact.catalog,
+    const generate = () => this.views.getSource({ abcPath: unit.artifact.abcPath, catalog: unit.artifact.catalog,
       mode: input.sourceMode ?? "readable-js", overlayRevision: input.overlayRevision ?? 0,
       sourceUnitKey: unit.sourceUnitKey, cacheIdentity: unit.artifact.cacheIdentity,
       ...(unit.artifact.recoveryContext === undefined ? {} : { recoveryContext: unit.artifact.recoveryContext }),
@@ -167,6 +168,7 @@ export class SourceSearchService {
       ...(input.signal === undefined ? {} : { signal: input.signal }),
       writeCache: input.writeProjectCache !== false,
       ...(overlays === undefined ? {} : { nameOverlays: overlays }) });
+    return input.schedule === undefined ? generate() : input.schedule(unit.sourceUnitKey, generate);
   }
 }
 

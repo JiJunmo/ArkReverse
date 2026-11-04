@@ -104,6 +104,9 @@ importers:
       '@arkreverse/application':
         specifier: workspace:*
         version: link:../application
+      '@arkreverse/mcp-server':
+        specifier: workspace:*
+        version: link:../mcp-server
       '@arkreverse/workbench':
         specifier: workspace:*
         version: link:../workbench
