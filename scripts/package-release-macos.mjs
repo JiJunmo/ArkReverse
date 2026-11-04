@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { createReadStream } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -24,7 +24,9 @@ const temporary = await mkdtemp(join(tmpdir(), "ArkReverse release "));
 const partial = join(destination, `${name}.${process.pid}.partial.zip`);
 try {
   const folder = join(temporary, name); await mkdir(folder);
-  await cp(app, join(folder, "ArkReverse.app"), { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+  // Shell launcher signatures live in extended attributes. Node's cp does not preserve them.
+  await run("/usr/bin/ditto", [app, join(folder, "ArkReverse.app")]);
+  await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", join(folder, "ArkReverse.app")]);
   for (const file of ["LICENSE", "LICENSES.chromium.html"]) await cp(join(packaged, file), join(folder, file));
   for (const file of [`RELEASE-${version}.zh-CN.md`, "SUPPORT-MATRIX.zh-CN.md", "M4-DELIVERY.zh-CN.md", "M5-DELIVERY.zh-CN.md",
     "V02-19-DELIVERY.zh-CN.md", "CHANGELOG.md"])

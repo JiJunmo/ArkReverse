@@ -91,6 +91,6 @@ node scripts/validate-packaged-mcp.mjs --report /path/to/mcp-proof.json
 node scripts/validate-packaged-desktop.mjs --input /path/to/small-controlled.hap --report /path/to/desktop-proof.json
 ```
 
-`pnpm release:mac` 构建成品并生成 `packages/desktop/out/releases/ArkReverse-0.2.0-macos-arm64.zip`、同名 `.sha256` 和 `.json`。分发脚本先验证版本/签名，再创建 ZIP、检查 ZIP、解压重验签名和包内 MCP 自检，成功后才替换压缩包。清单记录源码提交及是否存在未提交变更，不伪装为可复现签名。
+`pnpm release:mac` 构建成品并生成 `packages/desktop/out/releases/ArkReverse-0.2.0-macos-arm64.zip`、同名 `.sha256` 和 `.json`。分发脚本先验证版本/签名，再创建 ZIP、检查 ZIP、解压重验签名和包内 MCP 自检，成功后才替换压缩包。复制应用使用 macOS ditto 保留框架链接和扩展属性，避免 Node 普通复制丢失 shell launcher 的签名；暂存副本也先验签。清单记录源码提交及是否存在未提交变更，不伪装为可复现签名。
 
 本轮新建的两个真实样本测试工程在保存小型 JSON 证据后清除；用户原项目、旧缓存和原始 HAP 保留。ZIP、应用、截图和完整源码产物不提交 Git。Git 标签保存在本地，不将本轮操作自动扩大为远程发行或 GitHub Release。
