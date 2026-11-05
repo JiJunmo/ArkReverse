@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { link, mkdir, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, extname, join, resolve } from "node:path";
-import { doctorAbcProfile } from "@arkreverse/abckit";
+import { assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile } from "@arkreverse/abckit";
 import { inspectPackage, readArtifact, type PackageKind } from "@arkreverse/ingest";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
@@ -223,6 +223,7 @@ export class LightweightProjectPreparationService {
     const immutablePath = this.project.artifacts.objectPath(staged.artifactId);
     if (extension === ".abc") {
       throwIfAborted(signal);
+      await assertAbcFileNotEncrypted(immutablePath, basename(sourcePath));
       const imported = await this.project.registerStoredArtifact(staged, sourcePath, { mediaKind: "application/vnd.ark.abc" });
       onProgress?.(progress("import", 1, 1, 1, 1, "Imported ABC"));
       return [{ occurrencePath: basename(sourcePath), imported }];
@@ -235,6 +236,7 @@ export class LightweightProjectPreparationService {
     for (let index = 0; index < descriptors.length; index += 1) {
       throwIfAborted(signal); const descriptor = descriptors[index]!;
       const bytes = await readArtifact(immutablePath, descriptor);
+      assertAbcNotEncrypted(bytes, descriptor.path);
       const imported = await this.project.importBytes(bytes, descriptor.path, {
         parentOccurrenceId: root.occurrence.occurrenceId, entryOrdinal: index,
         mediaKind: "application/vnd.ark.abc",

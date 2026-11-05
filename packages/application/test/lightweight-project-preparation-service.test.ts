@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, readdir, rm } from "node:fs/promises";
+import { access, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -37,5 +37,45 @@ test("lightweight project preparation publishes the directory before a compact b
     } finally { await session.close(); }
   } finally {
     await project.close(); await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("lightweight project preparation stops immediately with diagnostic message when ABC is encrypted", async () => {
+  const temporary = await mkdtemp(join(tmpdir(), "arkreverse-encrypted-abc-"));
+  const projectRoot = join(temporary, "encrypted.arkr");
+  const encryptedAbcPath = join(temporary, "modules.abc");
+
+  // Build a synthetic first-page [60..4096) encrypted ABC buffer
+  const abcBytes = Buffer.alloc(4200);
+  abcBytes.set([0x50, 0x41, 0x4e, 0x44, 0x41, 0, 0, 0], 0);
+  abcBytes.set([13, 0, 1, 0], 12);
+  abcBytes.writeUInt32LE(abcBytes.length, 16); // file_size
+  abcBytes.writeUInt32LE(38, 28); // num_classes
+  abcBytes.writeUInt32LE(60, 32); // class_idx_off
+  abcBytes.writeUInt32LE(1, 52); // num_indexes
+  abcBytes.writeUInt32LE(212, 56); // index_section_off < 4096
+  // Write out-of-bounds encrypted class_idx values in [60..212)
+  for (let i = 0; i < 38; i++) {
+    abcBytes.writeUInt32LE(0x861d0bb8, 60 + i * 4);
+  }
+  await writeFile(encryptedAbcPath, abcBytes);
+
+  const project = await ProjectService.create(projectRoot, { name: "encrypted" });
+  try {
+    await assert.rejects(
+      new LightweightProjectPreparationService(project).prepare({
+        inputPath: encryptedAbcPath,
+        workerPath: "/not-launched",
+      }),
+      /ABC_ENCRYPTED: 检测到应用字节码已加密/,
+    );
+    const runs = await project.runs();
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0]!.status, "failed");
+    assert.equal(runs[0]!.failure?.code, "LIGHTWEIGHT_PREPARATION_FAILED");
+    assert.match(runs[0]!.failure?.message ?? "", /检测到应用字节码已加密（modules\.abc.*），已停止逆向分析。/);
+  } finally {
+    await project.close();
+    await rm(temporary, { recursive: true, force: true });
   }
 });
