@@ -51,9 +51,13 @@ export interface RecoveryModuleInput {
   readonly moduleName: string;
   /** Raw ABC module-record identity. Older recovery summaries may omit it. */
   readonly moduleRecordEntityId?: string;
-  readonly imports: readonly { readonly localName: string; readonly importedName: string;
+  readonly moduleRequests?: readonly string[];
+  readonly imports: readonly { readonly kind?: "regular" | "namespace"; readonly recordIndex?: number;
+    readonly localName: string; readonly importedName: string;
     readonly moduleRequest: string; readonly resolvedModuleName: string | null }[];
-  readonly exports: readonly { readonly exportedName: string; readonly localName: string | null;
+  readonly exports: readonly { readonly kind?: "local" | "indirect" | "star"; readonly recordIndex?: number;
+    readonly localCellIndex?: number | null; readonly importedName?: string | null;
+    readonly exportedName: string; readonly localName: string | null;
     readonly moduleRequest: string | null; readonly resolvedModuleName: string | null }[];
 }
 
@@ -136,11 +140,15 @@ function renamedFunction(fn: SourceFunctionSummary, value: string | undefined,
 }
 
 export interface SourceFileSummary {
+  /** Per-file final-source facts, populated on demand; never a global recovery graph. */
+  readonly functionScopes?: Readonly<Record<string,import("@arkreverse/protocol").SourceFunctionScopeV1>>;
+  readonly classNames?:readonly import("@arkreverse/protocol").SourceClassNameEvidenceV1[];
   readonly id: string;
   readonly path: string;
   readonly name: string;
   readonly moduleName: string;
   readonly pathEvidence: "debug" | "module" | "synthetic";
+  readonly moduleRequests?: readonly string[];
   readonly imports: readonly RecoveryModuleInput["imports"][number][];
   readonly exports: readonly RecoveryModuleInput["exports"][number][];
   readonly classes: readonly SourceClassSummary[];
@@ -261,7 +269,9 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
         (fn.symbolName.startsWith("__ark_impl_") || /^func_main_[0-9]+$/.test(fn.symbolName)) ?
         { ...fn, symbolName: `匿名函数 ${index + 1}`, qualifiedName: `匿名函数 ${index + 1}` } : fn);
     output.push({ id: `source-file:${file.path}`, path: file.path, name: file.path.split("/").at(-1) ?? file.path,
-      moduleName: file.moduleName, pathEvidence: file.evidence, imports: module?.imports ?? [], exports: module?.exports ?? [],
+      moduleName: file.moduleName, pathEvidence: file.evidence,
+      ...(module?.moduleRequests === undefined ? {} : { moduleRequests: module.moduleRequests }),
+      imports: module?.imports ?? [], exports: module?.exports ?? [],
       classes: fileClasses, functions: ordinary, internalFunctions: internal, functionCount: file.functions.length });
   }
   output.sort((a, b) => a.path.localeCompare(b.path));

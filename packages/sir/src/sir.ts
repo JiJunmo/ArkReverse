@@ -47,6 +47,7 @@ export function buildSir(imported: ImportedGraphV1): SirProgramV1 {
       importStatus: source.importStatus, semantics: "unlowered",
       entryBlockId: source.entryBlockId, endBlockId: source.endBlockId,
       parameterValueIds: source.parameterNodeIds.map(valueId),
+      ...(source.exceptionRegions === undefined ? {} : {exceptionRegions: source.exceptionRegions}),
       blocks: source.blocks.map((block) => ({
         blockId: block.blockId, rpoIndex: block.rpoIndex,
         immediateDominatorBlockId: block.immediateDominatorBlockId, flags: block.flags,

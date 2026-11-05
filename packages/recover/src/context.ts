@@ -1,5 +1,5 @@
 import { canonicalHash, compareText } from "@arkreverse/sir";
-import type { RecoveredExpressionV1 } from "./model.js";
+import type { RecoveredExpressionV1, RecoveredObjectBufferProperty } from "./model.js";
 import { validateRecoveredExpressionV1 } from "./validate.js";
 
 export interface LiteralValueInputV1 {
@@ -20,6 +20,7 @@ export interface LiteralArrayInputV1 {
 }
 
 export interface RecoveryLiteralArrayV1 {
+  readonly objectProperties?: readonly RecoveredObjectBufferProperty[];
   readonly rawEntityKey: string;
   readonly status: "decoded" | "unsupported";
   readonly values: readonly RecoveredExpressionV1[];
@@ -114,6 +115,8 @@ export interface RecoveryModuleExportV1 {
 }
 
 export interface RecoveryModuleInputV1 {
+  /** Ordered requested-module table. Absent in legacy contexts; never infer it from import slots. */
+  readonly moduleRequests?: readonly string[];
   readonly moduleName: string;
   readonly moduleRecordEntityId: string;
   readonly imports: readonly RecoveryModuleImportV1[];
@@ -138,11 +141,11 @@ export function buildRecoveryContextV1(artifactId: string,
                                        inputs: readonly LiteralArrayInputV1[],
                                        functionInputs: readonly RecoveryFunctionInputV1[] = [],
                                        moduleInputs: readonly RecoveryModuleInputV1[] = []): RecoveryContextV1 {
-  const literalArrays = inputs.map(buildLiteralArray).sort((left, right) =>
-    compareText(left.rawEntityKey, right.rawEntityKey));
   const functions = functionInputs.map(canonicalFunctionSummary).sort((left, right) =>
     compareDecimal(left.entityId, right.entityId) || compareText(left.rawEntityKey, right.rawEntityKey));
   const functionKeysByEntityId = new Map(functions.map((item) => [item.entityId, item.rawEntityKey]));
+  const literalArrays = inputs.map(input => buildLiteralArray(input, functionKeysByEntityId)).sort((left, right) =>
+    compareText(left.rawEntityKey, right.rawEntityKey));
   const classBuffers = inputs.filter((item) => item.classBuffer === true)
     .map((item) => buildClassBuffer(item, functionKeysByEntityId))
     .sort((left, right) => compareText(left.rawEntityKey, right.rawEntityKey));
@@ -190,6 +193,12 @@ export function validateRecoveryContextV1(context: RecoveryContextV1): readonly 
     for (const value of entry.values) errors.push(...validateRecoveredExpressionV1(value));
   }
   const functionKeys = new Set(context.functions.map((item) => item.rawEntityKey));
+  for (const literal of context.literalArrays) if (literal.objectProperties !== undefined) {
+    errors.push(...validateRecoveredExpressionV1({ kind: "intrinsic-object-buffer", intrinsic: "class-runtime", properties: literal.objectProperties }));
+    if (literal.status !== "decoded" || literal.values.length !== 0 || literal.objectProperties.some(property =>
+      property.kind !== "value" && property.kind !== "accessor" && !functionKeys.has(property.rawFunctionEntityKey)))
+      errors.push(`Recovery literal ${literal.rawEntityKey} has inconsistent method-buffer metadata`);
+  }
   for (const entry of context.classBuffers) {
     if ((entry.status === "decoded" && (entry.reason !== null || entry.instanceMethodCount === null)) ||
         (entry.status === "unsupported" && (entry.reason === null || entry.instanceMethodCount !== null ||
@@ -230,6 +239,9 @@ export function validateRecoveryContextV1(context: RecoveryContextV1): readonly 
       errors.push(`Recovery function ${fn.rawEntityKey} details are not in canonical order`);
   }
   for (const module of context.modules) {
+    if (module.moduleRequests !== undefined && (!Array.isArray(module.moduleRequests) ||
+        module.moduleRequests.some(request => typeof request !== "string" || request.length === 0)))
+      errors.push(`Recovery module ${module.moduleName} has an invalid requested-module table`);
     if (module.moduleName.length === 0 || !/^[0-9]+$/.test(module.moduleRecordEntityId))
       errors.push("Recovery context module has invalid identity metadata");
     const importKeys = module.imports.map((item) => `${item.kind}:${item.recordIndex}`);
@@ -296,10 +308,29 @@ function compareDecimal(left: string, right: string): number {
   return a.length - b.length || compareText(a, b);
 }
 
-function buildLiteralArray(input: LiteralArrayInputV1): RecoveryLiteralArrayV1 {
+function buildLiteralArray(input: LiteralArrayInputV1, functions: ReadonlyMap<string,string>): RecoveryLiteralArrayV1 {
   if (input.status !== "decoded") return { rawEntityKey: input.rawEntityKey, status: "unsupported", values: [],
     reason: `Raw literal array status is ${input.status}.` };
   try {
+    if (!input.classBuffer && input.values.some(value => ["METHOD", "GETTER", "SETTER", "ACCESSOR"].includes(value.tag))) {
+      const properties: RecoveredObjectBufferProperty[] = [];
+      for (let index = 0; index < input.values.length;) {
+        const key = literalValue(input.values[index++]!); const value = input.values[index++];
+        if ((key.kind !== "string-literal" && key.kind !== "numeric-literal") || value === undefined)
+          throw new Error("Object method buffer has no complete static property pair.");
+        if (value.tag === "ACCESSOR") { properties.push({ kind: "accessor", key }); continue; }
+        if (!["METHOD", "GETTER", "SETTER"].includes(value.tag)) {
+          properties.push({ kind: "value", key, value: literalValue(value) }); continue;
+        }
+        const affiliate = input.values[index++]; const target = value.referenceKind === "method" && value.referenceEntityId !== undefined
+          ? functions.get(value.referenceEntityId) : undefined;
+        if (target === undefined || affiliate?.tag !== "METHODAFFILIATE" || !/^[0-9]+$/.test(affiliate.unsignedValue) ||
+            !Number.isSafeInteger(Number(affiliate.unsignedValue))) throw new Error("Object method buffer has no resolved method/length evidence.");
+        properties.push({ kind: value.tag === "GETTER" ? "getter" : value.tag === "SETTER" ? "setter" : "method",
+          key, name: key.kind === "string-literal" ? key.value : key.text, rawFunctionEntityKey: target, length: Number(affiliate.unsignedValue) });
+      }
+      return { rawEntityKey: input.rawEntityKey, status: "decoded", values: [], objectProperties: properties, reason: null };
+    }
     return { rawEntityKey: input.rawEntityKey, status: "decoded", values: input.values.map(literalValue), reason: null };
   } catch (error) {
     return { rawEntityKey: input.rawEntityKey, status: "unsupported", values: [],

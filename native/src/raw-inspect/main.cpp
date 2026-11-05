@@ -810,7 +810,10 @@ Json ReadCatalogRecord(const File &file, File::EntityId classId)
                     {"importedName", tag == Tag::INDIRECT_EXPORT ? stringAt(imported) : "*"}, {"moduleRequest", requestName}});
             }
         });
-        bindings = {{"moduleRecordEntityId", Decimal(*moduleOffset)}, {"imports", std::move(imports)}, {"exports", std::move(exports)}};
+        Json requestNames = Json::array();
+        for (const auto id : requests) requestNames.push_back(ReadMutf8(file.GetStringData(File::EntityId(id))));
+        bindings = {{"moduleRecordEntityId", Decimal(*moduleOffset)}, {"moduleRequests", std::move(requestNames)},
+                    {"imports", std::move(imports)}, {"exports", std::move(exports)}};
     }
     return {{"entityId", Decimal(classId.GetOffset())}, {"name", ReadMutf8(klass.GetName())},
             {"external", file.IsExternal(classId)}, {"module", hasModuleRecord && hasScopeNames},
@@ -1463,6 +1466,17 @@ int ServeRandomAccess(const std::string &path)
                 continue;
             }
             if (operation == "enumerate-records-page") {
+                if (request.contains("recordEntityId")) {
+                    const auto recordId = RequestEntityId(request, "recordEntityId");
+                    if (validRecordIds.find(recordId) == validRecordIds.end())
+                        throw std::runtime_error("recordEntityId is not a record in this ABC file");
+                    std::cout << Json({{"schemaVersion", 1}, {"kind", "raw-record-catalog-page"},
+                                      {"requestId", requestId}, {"offset", 0}, {"limit", 1},
+                                      {"returned", 1}, {"total", 1}, {"hasMore", false},
+                                      {"records", Json::array({ReadCatalogRecord(*file, File::EntityId(recordId))})}})
+                                     .dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+                    continue;
+                }
                 const auto offset = RequestPageNumber(request, "recordOffset", 0U,
                                                       std::numeric_limits<std::uint32_t>::max());
                 const auto limit = RequestPageNumber(request, "recordLimit", 20U, 100U);

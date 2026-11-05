@@ -88,6 +88,7 @@ export interface DecompiledSourceUnitV1 {
   readonly moduleName: string;
   readonly artifactId: string;
   readonly rawSnapshotId: string;
+  readonly moduleBindings?: RecoveryModuleInputV1;
   readonly recoveryContextId: string;
   readonly sourceId: string;
   readonly status: "complete" | "partial" | "none";
@@ -237,6 +238,8 @@ export class DecompilerSessionService {
       return {
         schemaVersion: 1,
         kind: "decompiled-source-unit",
+        ...(recoveryContext.modules.find(module => module.moduleName === sourceUnit.moduleName) === undefined ? {} :
+          { moduleBindings: recoveryContext.modules.find(module => module.moduleName === sourceUnit.moduleName)! }),
         sourceUnitKey: sourceUnit.sourceUnitKey,
         logicalPath: sourceUnit.logicalPath,
         moduleName: sourceUnit.moduleName,
@@ -385,8 +388,31 @@ async function buildSourceUnitRecoveryContext(
     if (current === undefined) definitionSites.set(target, [site]); else current.push(site);
   };
   const localSeed = seed === undefined ? undefined : sourceUnitRecoverySeed(seed, sourceUnit);
-  const moduleInputs = localSeed?.modules ?? recoveryModules(catalog, sourceUnit.moduleName);
-  const module = moduleInputs.find((item) => item.moduleName === sourceUnit.moduleName);
+  let moduleInputs: readonly RecoveryModuleInputV1[] = localSeed?.modules ?? recoveryModules(catalog, sourceUnit.moduleName);
+  let module = moduleInputs.find((item) => item.moduleName === sourceUnit.moduleName);
+  // Legacy catalogs predate request tables. Read just the owning record, never enumerate the whole application.
+  if (module?.moduleRequests === undefined && (sourceUnit.imports.length > 0 || sourceUnit.exports.length > 0 ||
+    programFunctions.some(fn => fn.operations.some(operation => operation.kind === "Binding.ModuleNamespace")))) {
+    for (const recordEntityId of sourceUnit.originalRecordEntityIds) {
+      signal?.throwIfAborted();
+      const page = await session.readRecordCatalogPage({ recordEntityId });
+      const record = page.records[0];
+      if (record?.name !== sourceUnit.moduleName || record.moduleBindings?.moduleRequests === undefined) continue;
+      const bindings = record.moduleBindings;
+      const imports = bindings.imports.map(item => ({ ...item, resolvedModuleName: null }));
+      const exports = bindings.exports.map(item => ({ ...item,
+        resolvedModuleName: item.kind === "local" ? sourceUnit.moduleName : null }));
+      if (!imports.every(isRecoveryImport) || !exports.every(isRecoveryExport))
+        throw new Error("Raw owning-record module bindings are invalid");
+      module = { ...(module ?? { moduleName: sourceUnit.moduleName,
+        moduleRecordEntityId: bindings.moduleRecordEntityId,
+        imports: imports as unknown as RecoveryModuleInputV1["imports"],
+        exports: exports as unknown as RecoveryModuleInputV1["exports"] }),
+        moduleRequests: bindings.moduleRequests! };
+      moduleInputs = [...moduleInputs.filter(item => item.moduleName !== sourceUnit.moduleName), module];
+      break;
+    }
+  }
   const literalByKey = new Map(literalInputs.map((item) => [item.rawEntityKey, item] as const));
   const entityKeyById = new Map(catalogFunctionsInUnit.map((item) => [item.originalEntityId, item.entityKey] as const));
   for (const fn of programFunctions) {
@@ -396,6 +422,15 @@ async function buildSourceUnitRecoveryContext(
         const target = operation.payload.values.find((item) => item.kind === "function")?.rawEntityKey ?? undefined;
         addSite(target ?? undefined, { ownerRawEntityKey: fn.rawFunctionEntityKey,
           operationId: operation.operationId, kind: operation.kind === "Definition.Function" ? "function" : "method" });
+        continue;
+      }
+      if (operation.kind === "Definition.ObjectFromBuffer") {
+        const key = operation.payload.values.find(item => item.kind === "literal-array")?.rawEntityKey;
+        for (const value of (key == null ? undefined : literalByKey.get(key))?.values ?? []) {
+          if (value.referenceKind === "method" && value.referenceEntityId !== undefined)
+            addSite(entityKeyById.get(value.referenceEntityId), { ownerRawEntityKey: fn.rawFunctionEntityKey,
+              operationId: operation.operationId, kind: "method" });
+        }
         continue;
       }
       if (operation.kind !== "Definition.Class") continue;

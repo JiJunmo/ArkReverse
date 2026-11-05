@@ -1,0 +1,60 @@
+{
+  "kind": "m5-packaged-desktop-validation",
+  "date": "2026-11-05T06:41:43.537Z",
+  "ok": true,
+  "node": "v24.22.0",
+  "electron": "45.0.0",
+  "cwdOutsideRepository": true,
+  "productionMainPreloadUtilityWeb": true,
+  "consoleErrors": [],
+  "checks": [
+    "production main/preload/utility startup",
+    "UI import and source tree",
+    "saved input after original removal",
+    "desktop/API text equality",
+    "F12 definition",
+    "Shift+F12 references",
+    "back history",
+    "F2 Unicode rename",
+    "native-menu annotation undo",
+    "app-info-button",
+    "resources-button",
+    "package-mode-button",
+    "native MCP menu and self-check",
+    "cleanup preview",
+    "UI export and integrity verification",
+    "sibling project save",
+    "retention cancel/keep/discard",
+    "window close and application quit cancellation",
+    "reopen without reanalysis",
+    "original input preserved",
+    "project manager",
+    "manager size and confirmed deletion",
+    "window close and immediate Dock activation"
+  ],
+  "startupMs": 634,
+  "projectId": "56b94285-c615-495e-acea-4fd9e01a2ec9",
+  "sourceUnitKey": "source-unit:v1:sha256:2c0c85f33895e9cfe2c1e09bbd61ca934ec1ddae638f0f108086f57816ad1002",
+  "logicalPath": "entry/src/main/ets/entryability/EntryAbility.ts",
+  "sourceUnits": 14,
+  "sourceSha256": "bdcab3d018500fdbd1fdc244ea50caf8b0290505827fc5f0acd7590efa21fffe",
+  "exportedFiles": 14,
+  "projectLifecycle": {
+    "nativePrompts": 5,
+    "repeatedAnalysisRuns": 0,
+    "trashOnlyOwnedProject": true
+  },
+  "crossEntryTextEqual": [
+    "desktop",
+    "workbench-http",
+    "cli",
+    "packaged-stdio-mcp",
+    "source-export"
+  ],
+  "originalTemporaryInputRemoved": true,
+  "gracefulExit": true,
+  "limitations": [
+    "Same development Mac; temporary app copy with an acceptance bootstrap; product modules unchanged",
+    "Native system file picker and independent-machine installation require manual verification"
+  ]
+}

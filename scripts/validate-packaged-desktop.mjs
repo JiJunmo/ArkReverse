@@ -20,24 +20,26 @@ async function main() {
   const options = {};
   for (let i = 2; i < process.argv.length; i += 2) {
     const key = process.argv[i];
-    if (!["--app", "--input", "--report", "--screenshot"].includes(key) || !process.argv[i + 1])
+    if (!["--app", "--input", "--report", "--screenshot", "--scenario"].includes(key) || !process.argv[i + 1])
       throw new Error("usage: validate-packaged-desktop.mjs --input SMALL.hap [--app APP] [--report JSON] [--screenshot PNG]");
-    options[key.slice(2)] = resolve(process.argv[i + 1]);
+    options[key.slice(2)] = key === "--scenario" ? process.argv[i + 1] : resolve(process.argv[i + 1]);
   }
-  assert.ok(options.input, "A small controlled HAP is required");
+  assert.ok(options.scenario === undefined || options.scenario === "menus", "Unknown acceptance scenario");
+  assert.ok(options.input || options.scenario === "menus", "A small controlled HAP is required");
   options.app ??= join(workspace, "packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app");
   const temporary = await mkdtemp(join(tmpdir(), "ArkReverse desktop isolated "));
   const project = join(temporary, "Controlled.arkr"), input = join(temporary, "Controlled.hap");
   const childReport = join(temporary, "desktop.json");
   try {
-    await cp(options.input, input);
+    if (options.input) await cp(options.input, input);
     await promisify(execFile)(process.execPath, [join(workspace, "packages/cli/dist/src/main.js"), "project", "create", project]);
     const isolatedApp = join(temporary, "ArkReverse.app");
     await cp(options.app, isolatedApp, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
     const resources = join(isolatedApp, "Contents/Resources");
     await rename(join(resources, "app.asar"), join(resources, "product.asar"));
     await mkdir(join(resources, "app"));
-    await writeFile(join(resources, "app/package.json"), JSON.stringify({ name: "arkreverse-acceptance", version: "0.2.0", main: "bootstrap.mjs", type: "module" }));
+    const manifest = JSON.parse(await readFile(join(workspace, "packages/desktop/package.json"), "utf8"));
+    await writeFile(join(resources, "app/package.json"), JSON.stringify({ name: "arkreverse-acceptance", version: manifest.version, main: "bootstrap.mjs", type: "module" }));
     await writeFile(join(resources, "app/bootstrap.mjs"), `import ${JSON.stringify(import.meta.url)};\n`);
     const { createPackage } = await import("@electron/asar");
     await createPackage(join(resources, "app"), join(resources, "app.asar"));
@@ -59,6 +61,11 @@ async function main() {
     const record = JSON.parse(await readFile(childReport, "utf8"));
     assert.deepEqual(exit, { code: 0, signal: null }, JSON.stringify(record));
     assert.equal(record.ok, true, JSON.stringify(record));
+    if (options.scenario === "menus") {
+      record.gracefulExit = true;
+      if (options.report) await writeFile(options.report, `${JSON.stringify(record, null, 2)}\n`);
+      console.log(JSON.stringify(record, null, 2)); return;
+    }
     // CLI reopens the GUI-created project after its writer was released.
     const { stdout } = await promisify(execFile)(process.execPath, [join(workspace, "packages/cli/dist/src/main.js"),
       "source", record.sourceUnitKey, "--project", project], { maxBuffer: 8 * 1024 * 1024 });
@@ -90,7 +97,7 @@ async function main() {
 
 async function desktopCheck(options) {
   console.log("desktop: acceptance bootstrap started");
-  const { app, Menu } = await import("electron");
+  const { app, Menu, dialog, shell } = await import("electron");
   const resources = await realpath(join(options.app, "Contents/Resources"));
   const record = { kind: "m5-packaged-desktop-validation", date: new Date().toISOString(), ok: false,
     node: process.version, electron: process.versions.electron, cwdOutsideRepository: true,
@@ -124,6 +131,30 @@ async function desktopCheck(options) {
     await wait(() => js('Boolean(window.arkreverseDesktop && !document.getElementById("tasks-button").hidden)'), "preload and startup");
     assert.equal((await js("window.arkreverseDesktop.getState()")).projectRoot, options.project);
     record.checks.push("production main/preload/utility startup"); record.startupMs = Date.now() - started;
+    const menuItems = menu => menu.items.flatMap(item => [item, ...(item.submenu ? menuItems(item.submenu) : [])]);
+    if (options.scenario === "menus") {
+      await wait(() => js('document.documentElement.dataset.desktop === "true"'), "desktop menu listeners");
+      const click = label => {
+        const item = menuItems(Menu.getApplicationMenu()).find(item => item.label === label); assert.ok(item, label); item.click();
+      };
+      assert.equal(await js(`['desktop-project-library-button','cleanup-button','mcp-settings-button','theme-button'].every(id=>{
+        const el=document.getElementById(id);return !el||getComputedStyle(el).display==='none';})`), true);
+      click("项目管理…"); await wait(() => js('Boolean(document.querySelector(".project-library-dialog[open]"))'), "project menu");
+      await js('document.querySelector("dialog[open]").close()');
+      click("清理项目产物…"); await wait(() => js('Boolean(document.querySelector("dialog[open] [data-preview]"))'), "cleanup menu");
+      await js('document.querySelector("dialog[open] [data-preview]").click()');
+      await wait(() => js('document.querySelector("dialog[open] [data-status]").textContent.includes("可清理")'), "cleanup preview");
+      await js('document.querySelector("dialog[open]").close()');
+      click("AI / MCP 设置…"); await wait(() => js('Boolean(document.querySelector("dialog[open] [data-config]")?.textContent.includes("arkreverse-mcp"))'), "MCP menu");
+      await js('document.querySelector("dialog[open]").close()');
+      const theme = await js('document.documentElement.dataset.theme'); click("切换深浅色");
+      await wait(async () => await js('document.documentElement.dataset.theme') !== theme, "theme menu");
+      click("切换深浅色"); await wait(async () => await js('document.documentElement.dataset.theme') === theme, "restore theme");
+      if (options.screenshot) await writeFile(options.screenshot, (await window.webContents.capturePage()).toPNG());
+      assert.deepEqual(record.consoleErrors, []);
+      record.kind = "desktop-menu-validation"; record.checks.push("bottom utility buttons removed", "project menu", "cleanup menu and preview", "MCP menu", "theme menu");
+      record.ok = true; return;
+    }
     await js(`document.getElementById("tasks-button").click(); document.getElementById("task-input-path").value=${JSON.stringify(options.input)}; document.getElementById("task-start-button").click()`);
     await wait(() => js('Boolean(document.querySelector(".task-card.completed"))'), "UI import");
     await rm(options.input);
@@ -162,7 +193,6 @@ async function desktopCheck(options) {
     const renamed = await js('document.querySelector(".source-editor-input").value');
     assert.notEqual(hash(renamed), record.sourceSha256);
     await js(`{const t=document.querySelector('.source-editor-input');t.focus();const n=t.value.indexOf('onCreate验收(');t.setSelectionRange(n,n);}`);
-    const menuItems = menu => menu.items.flatMap(item => [item, ...(item.submenu ? menuItems(item.submenu) : [])]);
     const undo = menuItems(Menu.getApplicationMenu()).find(item => item.label.includes("撤销该实体")); assert.ok(undo);
     undo.click();
     await wait(() => js(`document.querySelector('.source-editor-input').value===${JSON.stringify(firstText)}`), "rename undo");
@@ -177,7 +207,7 @@ async function desktopCheck(options) {
     await js('document.querySelector("dialog[open] [data-check]").click()');
     await wait(() => js(`document.querySelector('dialog[open] [data-status]').textContent.includes('"ok": true')`), "packaged MCP self-check");
     await js('document.querySelector("dialog[open]").close()'); record.checks.push("native MCP menu and self-check");
-    await js('document.getElementById("cleanup-button").click()');
+    menuItems(Menu.getApplicationMenu()).find(item => item.label === "清理项目产物…").click();
     await wait(() => js('Boolean(document.querySelector("dialog[open] [data-preview]"))'), "cleanup dialog");
     await js('document.querySelector("dialog[open] [data-preview]").click()');
     await wait(() => js('document.querySelector("dialog[open] [data-status]").textContent.includes("可清理")'), "cleanup preview");
@@ -199,11 +229,102 @@ async function desktopCheck(options) {
     await wait(() => js('!document.getElementById("code-panel").hidden'), "restore source");
     if (options.screenshot) await writeFile(options.screenshot, (await window.webContents.capturePage()).toPNG());
     assert.deepEqual(record.consoleErrors, []);
+    if (typeof window.webContents !== "undefined" && await js('Boolean(window.arkreverseDesktop.listProjects)')) {
+      // Native dialogs are answered deterministically; the production main/IPC/window lifecycle executes unchanged.
+      const { access } = await import("node:fs/promises");
+      const { dirname } = await import("node:path");
+      const inputDirectory = join(options.temporary, "lifecycle-inputs"); await mkdir(inputDirectory);
+      const hap = join(inputDirectory, "entry.hap");
+      const state = JSON.parse(await readFile(join(options.project, "state.json"), "utf8"));
+      const original = state.occurrences.find(item => item.parentOccurrenceId === undefined && item.sourcePath.endsWith(".hap"));
+      assert.ok(original);
+      const objectRoot = join(options.project, "objects");
+      const locate = async root => { const { readdir } = await import("node:fs/promises");
+        for (const entry of await readdir(root, { withFileTypes: true })) {
+          const file = join(root, entry.name);
+          if (entry.isDirectory()) { const found = await locate(file); if (found) return found; }
+          else if (entry.name === original.artifactId.slice(7)) return file;
+        } return null;
+      };
+      const source = await locate(objectRoot); assert.ok(source);
+      // Give this controlled package a distinct content identity without changing its ABC/resources.
+      const bytes = await readFile(source), eocd = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      assert.ok(eocd >= 0); assert.equal(eocd + 22 + bytes.readUInt16LE(eocd + 20), bytes.length);
+      const comment = Buffer.from("ArkReverse project lifecycle fixture");
+      const ownedHap = Buffer.concat([bytes, comment]); ownedHap.writeUInt16LE(bytes.readUInt16LE(eocd + 20) + comment.length, eocd + 20);
+      await writeFile(hap, ownedHap);
+      let nextInput = hap, response = 2, prompts = 0; const trashed = [];
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [nextInput] });
+      dialog.showMessageBox = async (...args) => {
+        const settings = args.at(-1);
+        if (settings.message.includes("移到废纸篓")) return { response: 0, checkboxChecked: false };
+        assert.ok(settings.message.includes("分析数据"), `Unexpected native dialog: ${settings.message}`);
+        prompts++; return { response, checkboxChecked: false };
+      };
+      shell.trashItem = async path => {
+        assert.equal(dirname(path), inputDirectory); assert.ok(path.endsWith(".arkr"));
+        await rename(path, `${path}.test-trash`); trashed.push(path);
+      };
+      const openInput = () => js('void window.arkreverseDesktop.importApplication();true');
+      const activeRoot = async () => {
+        try { return await js('window.arkreverseDesktop.getState().then(s=>s.projectRoot)'); }
+        catch { return "transitioning"; } // Old-frame IPC is correctly rejected while the service origin changes.
+      };
+      const closeProject = () => js('void window.arkreverseDesktop.closeProject().catch(()=>{});true');
+      await openInput();
+      const sibling = join(inputDirectory, "entry.arkr");
+      await wait(async () => await activeRoot() === sibling, "sibling project location");
+      await wait(() => js('Boolean(document.querySelector(".task-card.completed"))'), "sibling analysis");
+      await closeProject(); await wait(() => prompts === 1, "cancel retention prompt");
+      assert.equal(await activeRoot(), sibling); await access(sibling);
+      response = 0; await closeProject(); await wait(async () => await activeRoot() === null, "keep project");
+      await access(sibling); const history = (await import("node:fs/promises")).readdir;
+      const before = (await history(join(sibling, "runs"))).length;
+      await openInput(); await wait(async () => await activeRoot() === sibling, "reopen saved result");
+      await wait(() => js('document.querySelectorAll(".source-file").length > 0'), "reused source tree");
+      assert.equal((await history(join(sibling, "runs"))).length, before);
+      assert.equal(await js('window.arkreverseDesktop.takePendingImport()'), null);
+      await closeProject(); await wait(async () => await activeRoot() === null, "close retained project without prompt");
+      assert.equal(prompts, 2);
+      const owned = JSON.parse(await readFile(join(workspace, "fixtures/v02-19/compiled.json"), "utf8"));
+      nextInput = join(inputDirectory, "Other.abc"); await writeFile(nextInput, Buffer.from(owned.fixtures[0].base64, "base64"));
+      await openInput(); const disposable = join(inputDirectory, "Other.arkr");
+      await wait(async () => await activeRoot() === disposable, "new disposable project");
+      await wait(() => js('Boolean(document.querySelector(".task-card.completed"))'), "disposable analysis");
+      response = 2; window.close(); await wait(() => prompts === 3, "window-close cancellation");
+      assert.equal(window.isDestroyed(), false); assert.equal(await activeRoot(), disposable);
+      app.quit(); await wait(() => prompts === 4, "application-quit cancellation");
+      assert.equal(window.isDestroyed(), false); assert.equal(await activeRoot(), disposable);
+      response = 1; await closeProject(); await wait(async () => await activeRoot() === null, "discard analysis data");
+      assert.deepEqual(trashed, [disposable]); await access(nextInput);
+      await assert.rejects(access(disposable)); await access(`${disposable}.test-trash`);
+      const rows = await js('window.arkreverseDesktop.listProjects()');
+      assert.ok(rows.some(row => row.path === sibling && row.available)); assert.ok(!rows.some(row => row.path === disposable));
+      menuItems(Menu.getApplicationMenu()).find(item => item.label === "项目管理…").click();
+      await wait(() => js('Boolean(document.querySelector(".project-library-dialog[open] .project-library-row"))'), "project manager");
+      const usage = await js(`window.arkreverseDesktop.projectAction({path:${JSON.stringify(sibling)},action:'measure'})`);
+      assert.ok(usage.bytes > 0 && usage.complete);
+      await js(`window.arkreverseDesktop.projectAction({path:${JSON.stringify(sibling)},action:'trash'})`);
+      await access(hap); await assert.rejects(access(sibling));
+      assert.deepEqual(trashed, [disposable, sibling]);
+      assert.ok(!(await js('window.arkreverseDesktop.listProjects()')).some(row => row.path === sibling));
+      record.checks.push("sibling project save", "retention cancel/keep/discard", "window close and application quit cancellation",
+        "reopen without reanalysis", "original input preserved", "project manager", "manager size and confirmed deletion");
+      record.projectLifecycle = { nativePrompts: prompts, repeatedAnalysisRuns: 0, trashOnlyOwnedProject: true };
+      const retired = window; window.close(); app.emit("activate", {}, true);
+      await wait(() => window !== retired && !window.isDestroyed() && window.webContents.getURL().startsWith("http://127.0.0.1:"), "reactivate after window close");
+      await wait(() => js('Boolean(window.arkreverseDesktop?.projectAction)'), "reactivated bridge");
+      record.checks.push("window close and immediate Dock activation");
+      // Restore the original fixture for the parent CLI/MCP comparison.
+      await js(`void window.arkreverseDesktop.projectAction({path:${JSON.stringify(options.project)},action:'open'}).catch(()=>{});true`);
+      await wait(async () => await activeRoot() === options.project, "restore comparison project");
+    }
+    assert.deepEqual(record.consoleErrors, []);
     record.ok = true;
   } catch (error) { record.error = error.stack ?? String(error); process.exitCode = 1; }
   finally {
     await writeFile(options.childReport, `${JSON.stringify(record, null, 2)}\n`);
-    if (!record.ok) console.error(record.error);
+    if (!record.ok) { console.error(record.error); dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false }); }
     app.quit();
   }
 }

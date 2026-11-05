@@ -80,6 +80,7 @@ export interface SourceUnit {
   readonly logicalPath: string;
   readonly moduleName: string;
   readonly pathEvidence: "debug" | "module" | "synthetic";
+  readonly moduleRequests?: readonly string[];
   readonly imports: RecoveryContextInput["modules"][number]["imports"];
   readonly exports: RecoveryContextInput["modules"][number]["exports"];
   readonly classes: readonly SourceUnitClass[];
@@ -204,6 +205,7 @@ export function buildSourceUnitCatalog(input: SourceUnitCatalogBuildInput): Sour
       logicalPath: file.path,
       moduleName: file.moduleName,
       pathEvidence: file.pathEvidence,
+      ...(file.moduleRequests === undefined ? {} : { moduleRequests: file.moduleRequests }),
       imports: file.imports,
       exports: file.exports,
       classes: sourceClasses,

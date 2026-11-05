@@ -16,10 +16,12 @@ const UNIT_ID = "on-demand";
 export class HeadlessWorkbenchCatalog {
   private session: HeadlessProjectSession | null = null;
   private coverage: Awaited<ReturnType<HeadlessProjectSession["sourceCoverage"]>> | null = null;
+  private readonly scopeFacts=new Map<string,NonNullable<SourceFileSummary["functionScopes"]>>();
+  private readonly classNameFacts=new Map<string,NonNullable<SourceFileSummary["classNames"]>>();
 
   constructor(private readonly openSession: () => Promise<HeadlessProjectSession>) {}
   private readonly scheduler = new TaskScheduler(2);
-  async close(): Promise<void> { await this.scheduler.close(); await this.session?.close(); this.session = null; }
+  async close(): Promise<void> { await this.scheduler.close(); await this.session?.close(); this.session = null; this.scopeFacts.clear();this.classNameFacts.clear(); }
   bulkSchedule(signal: AbortSignal): WorkSchedule {
     return (key, action) => this.scheduler.run(`bulk:${randomUUID()}:${key}`, this.requireSession().summary.projectId,
       2, async combined => { combined.throwIfAborted(); return action(); }, signal);
@@ -39,6 +41,8 @@ export class HeadlessWorkbenchCatalog {
   }
 
   async refresh(): Promise<void> {
+    this.scopeFacts.clear();
+    this.classNameFacts.clear();
     await this.session?.close();
     try { this.session = await this.openSession(); this.coverage = await this.session.sourceCoverage(); }
     catch (error) {
@@ -134,7 +138,9 @@ export class HeadlessWorkbenchCatalog {
   async getSourceFile(projectId: string, unitId: string, fileId: string,
                       overlayNames: ReadonlyMap<string, string> = new Map()): Promise<SourceFileSummary> {
     const unit = this.sourceUnit(this.requireUnit(projectId, unitId), fileId);
-    return applySourceFileNameOverlays(sourceFile(unit), overlayNames);
+    const scopes=this.scopeFacts.get(unit.sourceUnitKey);
+    const classNames=this.classNameFacts.get(unit.sourceUnitKey);
+    return applySourceFileNameOverlays({...sourceFile(unit),...(scopes?{functionScopes:scopes}:{}),...(classNames?{classNames}:{})}, overlayNames);
   }
 
   async getSourceFileView(projectId: string, unitId: string, fileId: string,
@@ -145,6 +151,7 @@ export class HeadlessWorkbenchCatalog {
       mode: view === "runtime" ? "low-level-js" : "readable-js", nameOverlays: unitOverlays(unit, overlayNames),
       ...(signal === undefined ? {} : { signal }) });
     this.coverage = await session.sourceCoverage();
+    if(view==="source")this.rememberSourceFacts(unit.sourceUnitKey,generated.view);
     const content = generated.result.text;
     return { view, language: "javascript", content, sourceId: generated.view.sourceId, navigation: navigationMetadata(generated.view, 0),
       sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: generated.view.diagnostics,
@@ -160,6 +167,7 @@ export class HeadlessWorkbenchCatalog {
       const generated = await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey,
         nameOverlays: unitOverlays(target.unit, overlayNames), ...(signal === undefined ? {} : { signal }) });
       this.coverage = await session.sourceCoverage();
+      this.rememberSourceFacts(target.unit.sourceUnitKey,generated.view);
       const fn = generated.view.functions.find(item => item.entityKey === functionId);
       const range = fn?.bodyRange;
       const content = range == null ? `// ${fn?.displayName ?? target.fn.displayName}: ${fn?.diagnostics.map(value => value.message).join("; ") || fn?.state}` :
@@ -258,6 +266,12 @@ export class HeadlessWorkbenchCatalog {
     return this.session;
   }
 
+  private rememberSourceFacts(key:string,view:SourceResultV1):void{
+    const facts=Object.fromEntries(view.functions.flatMap(fn=>fn.scope?[[fn.entityKey,fn.scope]]:[]));
+    this.scopeFacts.delete(key);this.scopeFacts.set(key,facts);this.classNameFacts.set(key,view.classNames??[]);
+    if(this.scopeFacts.size>64){const oldest=this.scopeFacts.keys().next().value!;this.scopeFacts.delete(oldest);this.classNameFacts.delete(oldest);}
+  }
+
   private requireProject(projectId: string): HeadlessProjectSession {
     const session = this.requireSession();
     if (session.summary.projectId !== projectId) throw new CatalogError(404, "PROJECT_NOT_FOUND", "找不到该分析项目");
@@ -290,7 +304,8 @@ function sourceFile(unit: SourceUnit): SourceFileSummary {
 
 function navigationMetadata(view: SourceResultV1, offset: number): NonNullable<FunctionView["navigation"]> {
   return { sourceUnitKey: view.identity.sourceUnitKey, mode: view.identity.sourceMode as SourceOutputMode,
-    offset, sourceId: view.sourceId, symbols: view.symbols, functions: view.functions, origins: view.origins };
+    offset, sourceId: view.sourceId, symbols: view.symbols, functions: view.functions, origins: view.origins,
+    ...(view.classNames?{classNames:view.classNames}:{}) };
 }
 function originLocations(view: SourceResultV1) {
   return view.origins.flatMap(origin => "range" in origin ? origin.locations.map(location => ({

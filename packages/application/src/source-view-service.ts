@@ -8,7 +8,7 @@ import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@0.2-v02-19-1";
+export const SOURCE_VIEW_BUILD = "source-view@0.2.3-final-1";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
@@ -84,17 +84,27 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   overlays?: Readonly<Record<string, string>>, imports: ReadonlyMap<string, readonly string[]> = new Map()): SourceResultV1 {
   const ranges = new Map<string, { start: number; end: number }>();
   const classes: SourceSymbolSeed[] = [];
-  const file = sourceUnitFile(unit);
-  const bindings = new Map(imports);
+  const moduleWarnings: string[] = [];
+  const scopes=new Map<string,import("@arkreverse/protocol").SourceFunctionScopeV1>();
+  let classNames:readonly import("@arkreverse/protocol").SourceClassNameEvidenceV1[]=[];
+  const baseFile = sourceUnitFile(unit);
+  const file = raw.result.moduleBindings === undefined ? baseFile : { ...baseFile,
+    imports: raw.result.moduleBindings.imports, exports: raw.result.moduleBindings.exports,
+    ...(raw.result.moduleBindings.moduleRequests === undefined ? {} : { moduleRequests: raw.result.moduleBindings.moduleRequests }) };
+  const bindings = identity.sourceMode === "readable-js" ? new Map<string,readonly string[]>() : new Map(imports);
   if (identity.sourceMode === "readable-js") for (const [key, name] of readableClosureReferences(file, new Map(Object.entries(overlays ?? {}))))
     if (/^[$_\p{ID_Start}][$\u200c\u200d_\p{ID_Continue}]*$/u.test(name)) bindings.set(name, [...new Set([...bindings.get(name) ?? [], key])]);
   let text = identity.sourceMode === "low-level-js" ? raw.result.text : renderReadableSourceFile(file,
     raw.result.text, new Map(Object.entries(overlays ?? {})), (key, start, end) => ranges.set(key, { start, end }),
-    (entityKey, start, end) => classes.push({ entityKey, start, end, kind: "class" }));
+    (entityKey, start, end) => classes.push({ entityKey, start, end, kind: "class" }),
+    (names, warnings) => {
+      moduleWarnings.push(...warnings);
+      for (const [original,alias] of names) { const keys=imports.get(original); if(keys)bindings.set(alias,keys); }
+    }, facts=>{for(const fact of facts)scopes.set(fact.entityKey,fact);},facts=>{classNames=facts;});
   if (identity.sourceMode === "low-level-js") for (const fn of raw.result.functions)
     if (fn.rawFunctionEntityKey !== null && fn.functionSpan !== null)
       ranges.set(fn.rawFunctionEntityKey, { start: fn.functionSpan.start.offset, end: fn.functionSpan.end.offset });
-  const syntaxErrors = inspectJavaScriptSyntax(text);
+  const syntaxErrors = inspectJavaScriptSyntax(text, { module: identity.sourceMode === "readable-js" });
   const sourceId = createSourceViewId(identity, text);
   const all = [...unit.classes.flatMap(value => [value.constructor, ...value.methods]), ...unit.functions, ...unit.internalFunctions];
   const coreFunctions = new Map(raw.result.functions.map(fn => [fn.rawFunctionEntityKey, fn]));
@@ -106,9 +116,12 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
       core?.status === "emitted" && ranges.has(fn.entityKey) ? "generated" : "unsupported";
     const reasons = state === "failed" ? syntaxErrors.length > 0 ? syntaxErrors : [failure!.message] :
       state === "unsupported" ? core?.reasons.length ? core.reasons : ["No verified function body is available"] : [];
+    const scope=scopes.get(fn.entityKey);
     return { entityKey: fn.entityKey, displayName: overlays?.[fn.entityKey] ?? fn.displayName, state,
+      ...(scope?{scope}:{}),
       bodyRange: state === "generated" ? { sourceId, ...ranges.get(fn.entityKey)! } : null,
-      diagnostics: reasons.map(message => diagnostic(fn.entityKey, message, failure?.stage ?? (syntaxErrors.length ? "syntax" : "recovery"))) };
+      diagnostics: [...reasons.map(message => diagnostic(fn.entityKey, message, failure?.stage ?? (syntaxErrors.length ? "syntax" : "recovery"))),
+        ...(scope?.reasons??[]).map((message):SourceDiagnosticV1=>({code:"SOURCE_CAPTURE_PARTIAL",category:"context",stage:"readable-scopes",severity:"warning",message,functionEntityKey:fn.entityKey,location:null}))] };
   });
   const counts = { "not-generated": 0, generating: 0, generated: 0, unsupported: 0, failed: 0, "no-body": 0 };
   for (const fn of functions) counts[fn.state]++;
@@ -132,7 +145,9 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   }
   const view: SourceResultV1 = { schemaVersion: 1, kind: "source-view-result", identity, sourceId: finalId,
     logicalPath: unit.logicalPath, language: "javascript", text, syntax: syntaxErrors.length ? "invalid" : "valid",
-    functions: finalFunctions, coverage: { totalFunctions: all.length, counts }, diagnostics: functions.flatMap(fn => fn.diagnostics),
+    functions: finalFunctions, ...(identity.sourceMode==='readable-js'?{classNames}:{}),coverage: { totalFunctions: all.length, counts }, diagnostics: [...functions.flatMap(fn => fn.diagnostics),
+      ...moduleWarnings.map((message): SourceDiagnosticV1 => ({ code: "SOURCE_MODULE_BINDING_PARTIAL", category: "context",
+        stage: "readable-module", severity: "warning", message, functionEntityKey: null, location: null }))],
     symbols: inspectSourceSymbols(text, [...classes, ...[...ranges].map(([entityKey, range]) => ({ entityKey,
       ...range, kind: "function" as const, aliases: all.filter(fn => fn.entityKey === entityKey).map(fn => fn.displayName) }))], bindings)
       .map(symbol => ({ range: { sourceId: finalId, start: symbol.start, end: symbol.end }, role: symbol.role,
@@ -154,7 +169,10 @@ function moduleSymbols(catalog: SourceUnitCatalogV1, unit: SourceUnit) {
     const targets = modules.get(binding.resolvedModuleName) ?? [];
     const keys = targets.flatMap(target => target.exports.filter(item => item.exportedName === binding.importedName && item.localName !== null)
       .flatMap(item => [...target.classes.filter(cls => cls.displayName === item.localName).map(cls => cls.constructor.entityKey),
-        ...target.functions.filter(fn => fn.displayName === item.localName).map(fn => fn.entityKey)]));
+        // Named module declarations can be catalogued as internal because their owner is the initializer.
+        // Nested functions with the same display name are not evidence for an exported binding.
+        ...[...target.functions, ...target.internalFunctions.filter(fn => fn.originalName.startsWith("#*#"))]
+          .filter(fn => fn.displayName === item.localName).map(fn => fn.entityKey)]));
     if (keys.length) result.set(binding.localName, [...new Set(keys)]);
   }
   return result;

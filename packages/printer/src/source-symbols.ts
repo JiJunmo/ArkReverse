@@ -50,11 +50,13 @@ export function inspectSourceSymbols(
     node: ts.Node,
   ): node is
     | ts.FunctionDeclaration
+    | ts.FunctionExpression
     | ts.MethodDeclaration
     | ts.ConstructorDeclaration
     | ts.GetAccessorDeclaration
     | ts.SetAccessorDeclaration =>
     ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
     ts.isMethodDeclaration(node) ||
     ts.isConstructorDeclaration(node) ||
     ts.isGetAccessor(node) ||
@@ -105,6 +107,14 @@ export function inspectSourceSymbols(
             addBinding(members, node.parent, alias, seed.entityKey);
         } else if (ts.isFunctionDeclaration(node) && node.name)
           addBinding(bindings, scopeFor(node), node.name.text, seed.entityKey);
+        else if(ts.isFunctionExpression(node)&&node.name){
+          addBinding(bindings,node,node.name.text,seed.entityKey);
+          let value:ts.Node=node;while(ts.isParenthesizedExpression(value.parent))value=value.parent;
+          if(ts.isVariableDeclaration(value.parent)&&ts.isIdentifier(value.parent.name)){
+            const alias=value.parent.name;definitions.add(alias);addBinding(bindings,scopeFor(value.parent),alias.text,seed.entityKey);
+            symbols.push({start:alias.getStart(file),end:alias.end,role:"definition",entityKeys:[seed.entityKey],exact:true,reason:"renderer-closure-binding-identity"});
+          }
+        }
       }
     }
     if (ts.isClassDeclaration(node) && node.name) {
@@ -133,7 +143,7 @@ export function inspectSourceSymbols(
   for (const [name, keys] of imports)
     for (const key of keys) addBinding(bindings, file, name, key);
   const declareName = (name: ts.BindingName, locals: Set<string>) => {
-    if (ts.isIdentifier(name)) locals.add(name.text);
+    if (ts.isIdentifier(name)) {if(!definitions.has(name))locals.add(name.text);}
     else
       for (const element of name.elements)
         if (ts.isBindingElement(element)) declareName(element.name, locals);
@@ -174,7 +184,16 @@ export function inspectSourceSymbols(
       let exact = true;
       let reason = "lexically-bound-declaration";
       const parent = node.parent;
-      if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
+      if (ts.isImportSpecifier(parent)) {
+        keys = bindings.get(file)?.get(parent.name.text) ?? [];
+        reason = "module-import-binding";
+      } else if (ts.isExportSpecifier(parent)) {
+        const declaration = parent.parent.parent;
+        if (ts.isExportDeclaration(declaration) && declaration.moduleSpecifier === undefined &&
+          (parent.propertyName === node || parent.propertyName === undefined))
+          keys = bindings.get(file)?.get(node.text) ?? [];
+        reason = "module-local-export-binding";
+      } else if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
         if (parent.expression.kind === ts.SyntaxKind.ThisKeyword) {
           let owner: ts.Node | undefined = parent;
           while (owner && !ts.isClassDeclaration(owner)) {

@@ -15,14 +15,14 @@ export async function chooseProject(window: BrowserWindow): Promise<string | nul
   return result.canceled ? null : result.filePaths[0] ?? null;
 }
 
-export async function chooseNewProject(window: BrowserWindow, defaultRoot: string): Promise<{
+export async function chooseNewProject(window: BrowserWindow, defaultRoot: string, defaultName = "Untitled"): Promise<{
   readonly path: string;
   readonly name: string;
 } | null> {
   const result = await dialog.showSaveDialog(window, {
     title: "新建 ArkReverse 项目",
     buttonLabel: "创建项目",
-    defaultPath: join(defaultRoot, "Untitled.arkr"),
+    defaultPath: join(defaultRoot, `${defaultName}.arkr`),
     nameFieldLabel: "项目名称：",
     showsTagField: false,
   });

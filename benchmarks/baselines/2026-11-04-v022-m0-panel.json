@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "seed": "arkreverse-0.2.2-m0-v1",
+  "applications": [
+    {
+      "label": "wallet",
+      "totalUnits": 9378,
+      "units": [
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+          "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+          "logicalPath": "phone/src/main/ets/Application/MyAbilityStage.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:f605cbd88a960765f6520a10c1d70767d3672063588aa2d2476cfa4fdc22554d",
+          "logicalPath": "phone/src/main/ets/Ability/BackupAbility.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:6cbc1ab5911fb0d9f357a03bd92966fa2e2d084e137b37837337fdd0be650d94",
+          "logicalPath": "phone/src/main/ets/Ability/PushMessageAbility.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:97bd9f9e1d0689b5118e383283e642d227f5574f2d4907193ef6aab86ad28ad8",
+          "logicalPath": "phone/src/main/ets/i/t1.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:3d44b53ce7772fbecdecf2eb04919db8af74d95f0a909b909eb0c48411c26dc7",
+          "logicalPath": "phone/src/main/ets/presentation/n21/v48.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:7cb5b3e1de7063fa5f84e84a57204eee0153d3a7de03c0a02ac870da8a286d25",
+          "logicalPath": "phone/src/main/ets/presentation/i28/m28.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:187a9a69c7cd65475fa0e44cedd90710e3139e0dd83552d274237e0c36632e43",
+          "logicalPath": "phone/src/main/ets/pages/temp/DoubleClickAndFieldOnPage.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:be24fd0a4f110cc8d4184d3d61c8d2b458efb1a5beb170927f47a7f3a657e8d6",
+          "logicalPath": "@wallet/configuration-mng/src/main/ets/n50/b51/t240.ts",
+          "group": "seeded-cross-module"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:e976b50c2c386bd2fe90249fc7f63cf47d4b91d70de01dcd65bbcfef007cb19e",
+          "logicalPath": "@unionpay/uptsmblesdkservice/src/main/ets/m1/o1.ts",
+          "group": "seeded-cross-module"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:b8b866108eae37c68976e489b65220d048ee8f95043ec03333565d2cea87f0bc",
+          "logicalPath": "@wallet/general-pass-card/src/main/ets/domain/x3/h168.ts",
+          "group": "seeded-cross-module"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:8cee3537498b770a134dc541e2765d6ae603f508b2b584c837e52613da9dedb2",
+          "logicalPath": "@wallet/financial-card/src/main/ets/t/presentation/o9/y160.ts",
+          "group": "seeded-cross-module"
+        }
+      ]
+    },
+    {
+      "label": "browser",
+      "totalUnits": 11053,
+      "units": [
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+          "logicalPath": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+          "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:344455039cc1bc7998aab9bcaa788f4cc931de9a9e45670c1588da1dcbaf6504",
+          "logicalPath": "entry/src/main/ets/application/AbilityStage.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:f6104c48e79533dceebe98b1fb7d385e28c7da3697f6dd04dc765e3963436204",
+          "logicalPath": "entry/src/main/ets/application/BrowserStage.ts",
+          "group": "entry"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:1474c3479d228b1d54a60d69ef928d59d231d9ad716cfcc40ff0f96e13f4ff22",
+          "logicalPath": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:b80e9f3e3596a616a509ecb3f375826bb24b13ec3b65be06640ae175bd0f1c0b",
+          "logicalPath": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:c88ad6db8f10d4decf9b90f0968166e85c7765538c73e4a889f1ac2b09784f28",
+          "logicalPath": "entry/src/main/ets/application/ContextMenuItemInitializer.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:6d7c46d8d76460b31c5b1d5c33e15b99656b969e1d53ea79f9f778b54416ae9a",
+          "logicalPath": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+          "group": "blocker-candidate"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:db8eb4f1e9aff2d7f3ccc7131b45dba637cf2cffe58260ccd8c2c2d8ca000665",
+          "logicalPath": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "group": "seeded-cross-module"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:57262e95cea482a32d6820509b334f57519b23ccd5a21d8bfc853fe077f04625",
+          "logicalPath": "@hwbr/logic/src/main/ets/logic/servicemode/ExitLogic.ts",
+          "group": "seeded-cross-module"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:3da1492f34ef1cf94914c94c830d1228ee58bcc906e9928b069fa6c7f84eff55",
+          "logicalPath": "@hw-ads/ads-model/src/main/ets/h/a1.ts",
+          "group": "seeded-cross-module"
+        },
+        {
+          "sourceUnitKey": "source-unit:v1:sha256:fbbe697af26493ce6758f3de787fde5f893c4e996573b8d22fcf197643850f2d",
+          "logicalPath": "@hwbr/extension_index_tab_page/src/main/ets/deeplink/HandleHomeDeepLink.ts",
+          "group": "seeded-cross-module"
+        }
+      ]
+    }
+  ],
+  "readabilityFunctions": [
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:b80e9f3e3596a616a509ecb3f375826bb24b13ec3b65be06640ae175bd0f1c0b",
+      "entityKey": "sha256:0627bb71232b8252caf1eea074092912707ba0d30d8d2b2fbfb663f3f10b41aa",
+      "feature": "loop",
+      "score": 92
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:1474c3479d228b1d54a60d69ef928d59d231d9ad716cfcc40ff0f96e13f4ff22",
+      "entityKey": "sha256:20ec2e98b7dfc9fa1a57a0be8d5461c8bd0220520a1dff660d8b88bca176dd53",
+      "feature": "loop",
+      "score": 29
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:1474c3479d228b1d54a60d69ef928d59d231d9ad716cfcc40ff0f96e13f4ff22",
+      "entityKey": "sha256:5208a67fc97d6aac763e8c21c9cb1b113b96c4112c71bf06000c6e8d8d0e387b",
+      "feature": "loop",
+      "score": 21
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:1474c3479d228b1d54a60d69ef928d59d231d9ad716cfcc40ff0f96e13f4ff22",
+      "entityKey": "sha256:02836576cc72fccc840ecd51dec908fd94c700137c73fd4fd59404d5b08e29e3",
+      "feature": "exception",
+      "score": 184
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:fbbe697af26493ce6758f3de787fde5f893c4e996573b8d22fcf197643850f2d",
+      "entityKey": "sha256:d6cf9eb456078cbd722cd7b612f159e120ea8c495c163fe0b270540e8d4f4c4d",
+      "feature": "exception",
+      "score": 137
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:1474c3479d228b1d54a60d69ef928d59d231d9ad716cfcc40ff0f96e13f4ff22",
+      "entityKey": "sha256:e206c66cc53c86847b539881d5368ae12516fe9783c51486f088d973130bf1a2",
+      "feature": "exception",
+      "score": 136
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:6d7c46d8d76460b31c5b1d5c33e15b99656b969e1d53ea79f9f778b54416ae9a",
+      "entityKey": "sha256:51cade2cc25f6c74e1b2cdbb7c5088e427e2836cd477b7ce4205c1a1e291b755",
+      "feature": "closure",
+      "score": 472
+    },
+    {
+      "label": "wallet",
+      "sourceUnitKey": "source-unit:v1:sha256:7cb5b3e1de7063fa5f84e84a57204eee0153d3a7de03c0a02ac870da8a286d25",
+      "entityKey": "sha256:81e09a111d546557641723f795af185249301471116b8cb3ca78d5938d0cb509",
+      "feature": "closure",
+      "score": 140
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:b80e9f3e3596a616a509ecb3f375826bb24b13ec3b65be06640ae175bd0f1c0b",
+      "entityKey": "sha256:794ddbcab1bfec639da470ece524cf231876c428e723747c18132e025171dd9b",
+      "feature": "closure",
+      "score": 90
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:6d7c46d8d76460b31c5b1d5c33e15b99656b969e1d53ea79f9f778b54416ae9a",
+      "entityKey": "sha256:28bc21acb4f097ea05f4833f997a42b434febfdc179a1c15b893f56f1d29354f",
+      "feature": "helper",
+      "score": 765
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:b80e9f3e3596a616a509ecb3f375826bb24b13ec3b65be06640ae175bd0f1c0b",
+      "entityKey": "sha256:efca237132c3f11606bf0996b205d7bee7ba5c454f763c55b56aae1ae5452061",
+      "feature": "helper",
+      "score": 340
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:c88ad6db8f10d4decf9b90f0968166e85c7765538c73e4a889f1ac2b09784f28",
+      "entityKey": "sha256:920598510a429aa4074b297035385344e62c8219b549ed72228b6533a137fc55",
+      "feature": "helper",
+      "score": 292
+    },
+    {
+      "label": "wallet",
+      "sourceUnitKey": "source-unit:v1:sha256:b8b866108eae37c68976e489b65220d048ee8f95043ec03333565d2cea87f0bc",
+      "entityKey": "sha256:170a1ce5cbea0083501ad726b4cff277a439a080fdb5423e3c7153b68102af21",
+      "feature": "condition",
+      "score": 114
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:b80e9f3e3596a616a509ecb3f375826bb24b13ec3b65be06640ae175bd0f1c0b",
+      "entityKey": "sha256:1753b3951b398ee6beb51d893e0a9188de5673fe6a71a88ccd91ee6b984186a6",
+      "feature": "condition",
+      "score": 41
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:b80e9f3e3596a616a509ecb3f375826bb24b13ec3b65be06640ae175bd0f1c0b",
+      "entityKey": "sha256:6d02382064f5a38ab8332d7bb00a069031588376b4ad8827fe8fdfd7194e53ef",
+      "feature": "condition",
+      "score": 29
+    },
+    {
+      "label": "wallet",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+      "feature": "forwarding",
+      "score": 1
+    },
+    {
+      "label": "wallet",
+      "sourceUnitKey": "source-unit:v1:sha256:b8b866108eae37c68976e489b65220d048ee8f95043ec03333565d2cea87f0bc",
+      "entityKey": "sha256:a158387e32a23e9a1ca02caf8f37f0bdc17180546183b2c49157eddc59b19395",
+      "feature": "forwarding",
+      "score": 1
+    },
+    {
+      "label": "wallet",
+      "sourceUnitKey": "source-unit:v1:sha256:b8b866108eae37c68976e489b65220d048ee8f95043ec03333565d2cea87f0bc",
+      "entityKey": "sha256:a7dd96738fcce700c554ec9ce4f0ff0b638af47a02d020ffc4f72ff9ca1053aa",
+      "feature": "forwarding",
+      "score": 1
+    },
+    {
+      "label": "wallet",
+      "sourceUnitKey": "source-unit:v1:sha256:3d44b53ce7772fbecdecf2eb04919db8af74d95f0a909b909eb0c48411c26dc7",
+      "entityKey": "sha256:40e0d4decf42d30205c59aeeb14bf212416542f45b8edce395e965ca90074825",
+      "feature": "forwarding",
+      "score": 0
+    },
+    {
+      "label": "browser",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+      "feature": "forwarding",
+      "score": 0
+    }
+  ]
+}

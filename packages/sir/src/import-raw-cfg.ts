@@ -5,7 +5,8 @@ import type {
   RawSnapshotFunction,
   RawSnapshotInstruction,
 } from "@arkreverse/abckit";
-import { indexBytecodeSemantics } from "@arkreverse/abckit";
+import { buildBytecodeCfg, indexBytecodeSemantics } from "@arkreverse/abckit";
+import { listOpcodeLoweringCapabilities } from "./lower.js";
 import { canonicalHash, compareText } from "./canonical.js";
 import type {
   ImportedBlock,
@@ -30,6 +31,8 @@ export interface RawCfgImportContext {
   readonly functionNamesByEntityId?: ReadonlyMap<string, string>;
   readonly classNamesByEntityId?: ReadonlyMap<string, string>;
 }
+
+const reviewedThrowingOpcodes = new WeakMap<BytecodeSemanticsCatalog, ReadonlySet<number>>();
 
 type Location = "acc" | `r:${number}`;
 type MutableNode = Omit<ImportedNode, "inputNodeIds" | "userNodeIds" | "phiInputs"> & {
@@ -98,6 +101,36 @@ export function importRawCfgFunction(
     throw new Error(`Cannot import ${cfg.status} CFG for function ${method.entityId} with a code body`);
   }
 
+  // ISA exception tags omit indirect user-code exceptions on calls, property access and coercions.
+  // Refine only the transient recovery CFG using reviewed effects; keep input Raw/CFG untouched.
+  if (cfg.status === "complete" && method.code.decode.status === "complete" && method.exceptions.length > 0) {
+    let throwing = reviewedThrowingOpcodes.get(catalog);
+    if (throwing === undefined) {
+      throwing = new Set(listOpcodeLoweringCapabilities(catalog)
+        .filter(capability => capability.status === "lowered" && capability.effects.mayThrow &&
+          // Await becomes a JS await (and can reject here); the remaining protocol
+          // instructions are handled together by the existing async recovery rule.
+          (capability.kind === "Async.AwaitUncaught" || !/^(?:Async|Generator)\./.test(capability.kind)))
+        .map(capability => capability.opcode));
+      reviewedThrowingOpcodes.set(catalog, throwing);
+    }
+    const implicitRejections = implicitAsyncRejectionHandlerPcs(method, catalog);
+    const additional = new Set(method.code.decode.instructions.filter(instruction => {
+      if (instruction.mayThrow || !throwing.has(instruction.opcode.value)) return false;
+      const pc = BigInt(instruction.pc);
+      const first = method.exceptions.find(entry => BigInt(entry.protected.startPc) <= pc &&
+        pc < BigInt(entry.protected.endPc) && entry.catches.length > 0)?.catches[0];
+      // The emitted async function already propagates uncaught exceptions as rejection.
+      // Do not split every call merely to reproduce this proven compiler wrapper.
+      return first !== undefined && !(first.typeIndex === "4294967295" && first.catchTypeEntityId === null &&
+        implicitRejections.has(first.handler.startPc));
+    }).map(instruction => instruction.instructionKey));
+    if (additional.size > 0) {
+      cfg = buildBytecodeCfg({ ...method, code: { ...method.code, decode: { ...method.code.decode,
+        instructions: method.code.decode.instructions.map(instruction => additional.has(instruction.instructionKey)
+          ? { ...instruction, mayThrow: true } : instruction) } } });
+    }
+  }
   const semanticsByOpcode = indexBytecodeSemantics(catalog);
   const instructionByKey = new Map(method.code.decode.instructions.map((instruction) =>
     [instruction.instructionKey, instruction] as const));
@@ -109,7 +142,11 @@ export function importRawCfgFunction(
   }
 
   const edgeOrderByBlock = new Map<string, number>();
-  const rawEdges: RawEdge[] = cfg.edges.map((edge) => {
+  // Raw CFG remains a lossless potential-edge view. Recovery follows the locked
+  // dynamic runtime's Method::FindCatchBlock: first containing table entry,
+  // then its first catch. Only complete, catch-all, non-crossing ranges qualify.
+  const effectiveEdges = effectiveExceptionDispatch(method, cfg);
+  const rawEdges: RawEdge[] = effectiveEdges.map((edge) => {
     const successorIndex = edgeOrderByBlock.get(edge.fromBlockKey) ?? 0;
     edgeOrderByBlock.set(edge.fromBlockKey, successorIndex + 1);
     const source = instructionByKey.get(edge.sourceInstructionKey);
@@ -338,6 +375,16 @@ export function importRawCfgFunction(
       const semantics = semanticsByOpcode.get(instruction.opcode.value)!;
       const node = nodes.get(instructionKey)!;
       const reads = registerReadLocations(instruction, semantics, method.code.numVregs + method.code.numArgs);
+      if (semantics.mnemonic.replace(/^wide\./, "") === "copyrestargs") {
+        // Declared user slots may have been overwritten before this instruction.
+        // Extra actual arguments are outside the addressable register range and
+        // remain in the invocation snapshot. Keep the declared part in SSA.
+        const restIndex = Number(instruction.operands.find(operand => operand.kind === "immediate")?.value);
+        if (!Number.isSafeInteger(restIndex) || restIndex < 0 || method.code.numArgs < 3)
+          throw new Error(`Rest-argument instruction ${instructionKey} has no reviewed dynamic frame layout`);
+        for (let index = restIndex; index < method.code.numArgs - 3; index++)
+          reads.push(`r:${method.code.numVregs + 3 + index}`);
+      }
       if (semantics.accumulator.reads) reads.push("acc");
       node.inputNodeIds.push(...orderReadLocations(node.opcode.name, reads).map((location) => read(location, blockId)));
 
@@ -403,6 +450,16 @@ export function importRawCfgFunction(
     entryBlockId: cfg.entryBlockKey,
     endBlockId: endBlocks.length === 1 ? endBlocks[0]!.blockKey : null,
     parameterNodeIds: parameterNodeIds.sort((a, b) => registerFromInitial(a) - registerFromInitial(b)),
+    exceptionRegions: method.exceptions.filter(region=>region.protected.endPc!==null&&
+      BigInt(region.protected.endPc)>BigInt(region.protected.startPc)).flatMap(region => region.catches.map(handler => ({
+      startPc: region.protected.startPc,
+      endPcExclusive: region.protected.endPc!,
+      entryBlockId: cfg.blocks.find(block => block.startPc === region.protected.startPc)?.blockKey ?? null,
+      protectedBlockIds: cfg.blocks.filter(block => Number(block.startPc) >= Number(region.protected.startPc) &&
+        Number(block.endPcExclusive) <= Number(region.protected.endPc)).map(block => block.blockKey).sort(compareText),
+      handlerBlockId: cfg.blocks.find(block => block.startPc === handler.handler.startPc)?.blockKey ?? null,
+      catchAll: handler.catchTypeEntityId === null && handler.typeIndex === "4294967295",
+    }))),
     blocks,
     edges: rawEdges.map(({ rawKind: _rawKind, sourceInstructionKey: _source, ...edge }) => edge)
       .sort((a, b) => compareText(a.edgeId, b.edgeId)),
@@ -443,6 +500,59 @@ function groupEdges(edges: readonly RawEdge[], key: (edge: RawEdge) => string): 
     else values.push(edge);
   }
   return result;
+}
+
+/** Exact compiler rejection wrapper, including proof that its generator register is never overwritten. */
+function implicitAsyncRejectionHandlerPcs(method: RawSnapshotFunction, catalog: BytecodeSemanticsCatalog): ReadonlySet<string> {
+  const instructions = method.code?.decode.instructions ?? [];
+  const enters = instructions.filter(instruction => instruction.opcode.name === "ASYNCFUNCTIONENTER");
+  if (enters.length !== 1) return new Set();
+  const store = instructions[instructions.indexOf(enters[0]!) + 1];
+  if (store?.opcode.name !== "STA_V8") return new Set();
+  const register = store.operands.find(operand => operand.kind === "vreg")?.value;
+  if (register === undefined || Number(register) >= method.code!.numVregs) return new Set();
+  const semantics = indexBytecodeSemantics(catalog);
+  if (instructions.some(instruction => instruction !== store &&
+    writeLocations(instruction, semantics.get(instruction.opcode.value)!).includes(`r:${Number(register)}`))) return new Set();
+  const result = new Set<string>();
+  for (const entry of method.exceptions) for (const handler of entry.catches) {
+    const start = instructions.findIndex(instruction => instruction.pc === handler.handler.startPc);
+    if (start < 0) continue;
+    const [save, load, reject, returned] = instructions.slice(start, start + 4);
+    if (save?.opcode.name !== "STA_V8" || load?.opcode.name !== "LDA_V8" ||
+      reject?.opcode.name !== "ASYNCFUNCTIONREJECT_V8" || returned?.opcode.name !== "RETURN") continue;
+    if (save.operands[0]?.value !== load.operands[0]?.value || reject.operands[0]?.value !== register) continue;
+    result.add(handler.handler.startPc);
+  }
+  return result;
+}
+
+function effectiveExceptionDispatch(method: RawSnapshotFunction, cfg: BytecodeCfgFunctionV1): BytecodeCfgFunctionV1["edges"] {
+  if (cfg.status !== "complete" || method.code?.decode.status !== "complete") return cfg.edges;
+  const instructions = new Map(method.code.decode.instructions.map(instruction => [instruction.instructionKey, instruction]));
+  const groups = new Map<string, BytecodeCfgFunctionV1["edges"][number][]>();
+  for (const edge of cfg.edges.filter(edge => edge.kind === "exception")) {
+    const group = groups.get(edge.sourceInstructionKey) ?? []; group.push(edge); groups.set(edge.sourceInstructionKey, group);
+  }
+  const suppressed = new Set<string>();
+  for (const [key, edges] of groups) {
+    if (edges.length < 2) continue;
+    const instruction = instructions.get(key); if (instruction === undefined) continue;
+    const pc = BigInt(instruction.pc);
+    const covering = method.exceptions.map((entry, index) => ({ entry, index,
+      start: BigInt(entry.protected.startPc), end: BigInt(entry.protected.endPc) }))
+      .filter(range => range.start <= pc && pc < range.end && range.entry.catches.length > 0);
+    if (covering.length === 0 || covering.some(range => range.entry.catches.some(handler =>
+      handler.typeIndex !== "4294967295" || handler.catchTypeEntityId !== null))) continue;
+    if (covering.some(left => covering.some(right =>
+      left.start < right.start && right.start < left.end && left.end < right.end))) continue;
+    const first = covering[0]!;
+    const selected = edges.find(edge => edge.tryIndex === first.index && edge.catchIndex === 0 &&
+      edge.toBlockKey === cfg.blocks.find(block => block.startPc === first.entry.catches[0]!.handler.startPc)?.blockKey);
+    if (selected === undefined) continue;
+    for (const edge of edges) if (edge.edgeKey !== selected.edgeKey) suppressed.add(edge.edgeKey);
+  }
+  return cfg.edges.filter(edge => !suppressed.has(edge.edgeKey));
 }
 
 function reversePostOrder(blockIds: readonly string[], entry: string | null,
@@ -522,7 +632,7 @@ function writeLocations(instruction: RawSnapshotInstruction, semantics: Bytecode
 function orderReadLocations(opcodeName: string, locations: readonly Location[]): readonly Location[] {
   if (!locations.includes("acc")) return locations;
   const registers = locations.filter((item) => item !== "acc");
-  if (/^(CALL|APPLY|NEWOBJ|SUPERCALL|ST|TRYST|DEFINECLASS)/.test(opcodeName)) return ["acc", ...registers];
+  if (/^(CALL|APPLY|NEWOBJ|SUPERCALL|ST|TRYST|DEFINECLASS|DEFINEFIELD)/.test(opcodeName)) return ["acc", ...registers];
   return [...registers, "acc"];
 }
 

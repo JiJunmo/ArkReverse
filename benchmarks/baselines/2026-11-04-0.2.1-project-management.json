@@ -1,0 +1,62 @@
+{
+  "kind": "m5-packaged-desktop-validation",
+  "date": "2026-11-04T01:58:20.094Z",
+  "ok": true,
+  "node": "v24.22.0",
+  "electron": "45.0.0",
+  "cwdOutsideRepository": true,
+  "productionMainPreloadUtilityWeb": true,
+  "consoleErrors": [],
+  "checks": [
+    "production main/preload/utility startup",
+    "UI import and source tree",
+    "saved input after original removal",
+    "desktop/API text equality",
+    "F12 definition",
+    "Shift+F12 references",
+    "back history",
+    "F2 Unicode rename",
+    "native-menu annotation undo",
+    "app-info-button",
+    "resources-button",
+    "package-mode-button",
+    "native MCP menu and self-check",
+    "cleanup preview",
+    "UI export and integrity verification",
+    "sibling project save",
+    "retention cancel/keep/discard",
+    "window close and application quit cancellation",
+    "reopen without reanalysis",
+    "original input preserved",
+    "project manager",
+    "manager size and confirmed deletion",
+    "window close and immediate Dock activation"
+  ],
+  "startupMs": 599,
+  "projectId": "5583a94d-8f00-4e76-857b-ddd3face2125",
+  "sourceUnitKey": "source-unit:v1:sha256:2c0c85f33895e9cfe2c1e09bbd61ca934ec1ddae638f0f108086f57816ad1002",
+  "logicalPath": "entry/src/main/ets/entryability/EntryAbility.ts",
+  "sourceUnits": 14,
+  "sourceSha256": "0a922ff09e533faa55feabe98e654aa4aa6995e2dede4459c950a10eaa492e69",
+  "exportedFiles": 14,
+  "projectLifecycle": {
+    "nativePrompts": 5,
+    "repeatedAnalysisRuns": 0,
+    "trashOnlyOwnedProject": true
+  },
+  "crossEntryTextEqual": [
+    "desktop",
+    "workbench-http",
+    "cli",
+    "packaged-stdio-mcp",
+    "source-export"
+  ],
+  "originalTemporaryInputRemoved": true,
+  "gracefulExit": true,
+  "limitations": [
+    "Same development Mac; temporary app copy with an acceptance bootstrap; product modules unchanged",
+    "Native system file picker and independent-machine installation require manual verification"
+  ],
+  "bundleVersion": "0.2.1",
+  "bundleVersionEvidence": "Packaged Info.plist"
+}

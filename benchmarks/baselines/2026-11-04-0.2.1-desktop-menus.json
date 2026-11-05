@@ -1,0 +1,20 @@
+{
+  "kind": "desktop-menu-validation",
+  "date": "2026-11-04T02:04:49.647Z",
+  "ok": true,
+  "node": "v24.22.0",
+  "electron": "45.0.0",
+  "cwdOutsideRepository": true,
+  "productionMainPreloadUtilityWeb": true,
+  "consoleErrors": [],
+  "checks": [
+    "production main/preload/utility startup",
+    "bottom utility buttons removed",
+    "project menu",
+    "cleanup menu and preview",
+    "MCP menu",
+    "theme menu"
+  ],
+  "startupMs": 606,
+  "gracefulExit": true
+}

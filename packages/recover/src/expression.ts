@@ -3,13 +3,17 @@ import type { RecoveryContextV1 } from "./context.js";
 import type { RecoveredBinaryOperator, RecoveredExpressionV1 } from "./model.js";
 
 export type RecoveredValue = (valueId: string, ignoreBinding?: boolean) => RecoveredExpressionV1;
-export interface RecoveryScopeV1 { readonly moduleName: string }
+export interface RecoveryScopeV1 {
+  readonly moduleName: string;
+  readonly reviewedRestArrayCopies?: ReadonlySet<string>;
+}
 export const FUNCTION_OBJECT_PARAMETER = "__ark_funcObj";
 export const NEW_TARGET_PARAMETER = "__ark_newTarget";
 export const THIS_VALUE_PARAMETER = "__ark_thisValue";
 export const FORWARDED_ARGUMENTS = "__ark_args";
 
 export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
+  "Dyn.CopyRestArgs", "Dyn.ArraySpread", "Dyn.SuperCallSpread", "Binding.DynamicImport", "Binding.ModuleNamespace", "Dyn.DefineFieldByName",
   "Core.ConstantBits", "Core.Move", "Core.Phi", "Literal.Integer", "Literal.Float", "Literal.String", "Literal.Null",
   "Literal.Boolean", "Literal.Undefined", "Literal.NaN", "Literal.Infinity", "Dyn.Add", "Dyn.Subtract",
   "Dyn.Multiply", "Dyn.Divide", "Dyn.Remainder", "Dyn.Exponentiate", "Dyn.LessThan", "Dyn.LessThanOrEqual",
@@ -52,6 +56,29 @@ const BINARY_OPERATORS: Readonly<Record<string, RecoveredBinaryOperator>> = {
 export function recoverOperationExpressionV1(operation: SirOperation, value: RecoveredValue,
                                              context?: RecoveryContextV1,
                                              scope?: RecoveryScopeV1): RecoveredExpressionV1 {
+  if (operation.kind === "Dyn.CopyRestArgs") return { kind: "intrinsic-rest-arguments", intrinsic: "rest-arguments",
+    start: unsignedImmediate(operation, 0, "rest argument index"), declaredValues: operation.operandValueIds.map(id => value(id)) };
+  if (operation.kind === "Dyn.ArraySpread") {
+    if (!scope?.reviewedRestArrayCopies?.has(operation.operationId))
+      throw new Error(`Array spread ${operation.operationId} has no reviewed fresh-rest-array proof.`);
+    return { kind: "intrinsic-rest-array-copy", intrinsic: "rest-arguments",
+      source: value(roleValue(operation, "source")), destination: value(roleValue(operation, "destination")) };
+  }
+  if (operation.kind === "Dyn.SuperCallSpread") return { kind: "intrinsic-super-spread", intrinsic: "class-runtime",
+    functionObject: value(roleValue(operation, "functionObject")),
+    newTarget: { kind: "identifier", name: NEW_TARGET_PARAMETER }, argumentsList: value(roleValue(operation, "argumentsList")) };
+  if (operation.kind === "Binding.DynamicImport") return { kind: "intrinsic-dynamic-import", intrinsic: "module-runtime",
+    moduleName: requiredModuleName(operation, scope), specifier: value(roleValue(operation, "specifier")) };
+  if (operation.kind === "Binding.ModuleNamespace") {
+    const moduleName = requiredModuleName(operation, scope);
+    const index = unsignedImmediate(operation, 0, "requested-module index");
+    const request = context?.modules.find(module => module.moduleName === moduleName)?.moduleRequests?.[index];
+    if (request === undefined) throw new Error(`Module namespace ${operation.operationId} lacks requested-module index ${index}; legacy import slots cannot substitute for this table.`);
+    return { kind: "intrinsic-module-namespace", intrinsic: "module-runtime", moduleName, moduleRequest: request };
+  }
+  if (operation.kind === "Dyn.DefineFieldByName") return { kind: "intrinsic-define-field", intrinsic: "define-own",
+    receiver: value(roleValue(operation, "receiver")), property: { kind: "string-literal", value: payloadString(operation) },
+    value: value(roleValue(operation, "value")) };
   if (operation.kind === "Core.ConstantBits") return constantExpression(operation);
   if (operation.kind === "Core.Move") return value(roleValue(operation, "source"));
   if (operation.kind === "Core.Phi" && operation.operandValueIds.length > 0 &&
@@ -73,6 +100,10 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
   if (operation.kind === "Definition.ArrayFromBuffer") return { kind: "array-literal",
     elements: literalArrayValues(operation, context) };
   if (operation.kind === "Definition.ObjectFromBuffer") {
+    const key = operation.payload.values.find(item => item.kind === "literal-array")?.rawEntityKey;
+    const buffer = context?.literalArrays.find(item => item.rawEntityKey === key);
+    if (buffer?.status === "decoded" && buffer.objectProperties !== undefined)
+      return { kind: "intrinsic-object-buffer", intrinsic: "class-runtime", properties: buffer.objectProperties };
     const values = literalArrayValues(operation, context);
     if (values.length % 2 !== 0) throw new Error(`Object literal ${operation.operationId} has an odd component count.`);
     return { kind: "object-literal", properties: Array.from({ length: values.length / 2 }, (_, index) => ({
@@ -238,6 +269,7 @@ function literalArrayValues(operation: SirOperation, context: RecoveryContextV1 
   const entry = context?.literalArrays.find((item) => item.rawEntityKey === payload.rawEntityKey);
   if (entry === undefined) throw new Error(`Literal buffer ${operation.operationId} requires recovery context ${payload.rawEntityKey}.`);
   if (entry.status !== "decoded") throw new Error(`Literal buffer ${operation.operationId} is unavailable: ${entry.reason}.`);
+  if (entry.objectProperties !== undefined) throw new Error(`Literal buffer ${operation.operationId} contains object methods and cannot be used as an array.`);
   return entry.values;
 }
 

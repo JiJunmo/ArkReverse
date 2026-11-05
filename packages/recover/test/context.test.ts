@@ -161,3 +161,24 @@ function inheritanceOperation(kind: string, operationId: string, operandValueIds
   return { ...operation(kind), operationId, kind, operandValueIds, operandRoles, resultValueIds,
     payload, immediates } as unknown as SirOperation;
 }
+
+test('M2 object buffers require resolved methods, preserve accessor slots and cannot become arrays',()=>{
+ const method=`sha256:${'d'.repeat(64)}`;
+ const functions=[{rawEntityKey:method,entityId:'20',functionId:'method',moduleName:'entry',name:'callback',
+  role:'nested' as const,target:'dynamic' as const,parameterCount:4,definitionSites:[],lexicalAccesses:[],environmentEvents:[]}];
+ const values=[{tag:'STRING',unsignedValue:'1',stringValue:'callback'},
+  {tag:'METHOD',unsignedValue:'20',referenceKind:'method',referenceEntityId:'20'},
+  {tag:'METHODAFFILIATE',unsignedValue:'1'},
+  {tag:'STRING',unsignedValue:'2',stringValue:'value'},{tag:'ACCESSOR',unsignedValue:'0'}];
+ const build=(items=values,targets=functions)=>buildRecoveryContextV1(`sha256:${'b'.repeat(64)}`,
+  [{rawEntityKey:key,status:'decoded',values:items}],targets);
+ const context=build();assert.deepEqual(validateRecoveryContextV1(context),[]);
+ assert.deepEqual(context.literalArrays[0]!.objectProperties,[
+  {kind:'method',key:{kind:'string-literal',value:'callback'},name:'callback',rawFunctionEntityKey:method,length:1},
+  {kind:'accessor',key:{kind:'string-literal',value:'value'}}]);
+ assert.equal(recoverOperationExpressionV1(operation('Definition.ObjectFromBuffer'),reference,context).kind,'intrinsic-object-buffer');
+ assert.throws(()=>recoverOperationExpressionV1(operation('Definition.ArrayFromBuffer'),reference,context),/cannot be used as an array/);
+ assert.equal(build(values,[]).literalArrays[0]!.status,'unsupported');
+ assert.equal(build(values.filter(value=>value.tag!=='METHODAFFILIATE')).literalArrays[0]!.status,'unsupported');
+ assert.equal(build(values.map(value=>value.tag==='METHOD'?{...value,tag:'GENERATORMETHOD'}:value)).literalArrays[0]!.status,'unsupported');
+});

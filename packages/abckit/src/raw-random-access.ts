@@ -71,6 +71,7 @@ export interface RawCatalogRecord {
   readonly module: boolean;
   readonly methods: readonly RawCatalogFunction[];
   readonly moduleBindings?: {
+    readonly moduleRequests?: readonly string[];
     readonly moduleRecordEntityId: string;
     readonly imports: readonly Record<string, unknown>[];
     readonly exports: readonly Record<string, unknown>[];
@@ -201,11 +202,14 @@ export class AbcRandomAccessSession {
   }
 
   /** Enumerates lightweight records and function locators without decoding or retaining instruction JSON. */
-  async readRecordCatalogPage(options: { readonly recordOffset?: number; readonly recordLimit?: number } = {}):
+  async readRecordCatalogPage(options: { readonly recordOffset?: number; readonly recordLimit?: number; readonly recordEntityId?: string } = {}):
   Promise<RawRecordCatalogPage> {
-    const recordOffset = nonNegativeInteger(options.recordOffset ?? 0, "recordOffset");
-    const recordLimit = positiveInteger(options.recordLimit ?? 20, "recordLimit", 100);
-    const response = await this.request({ operation: "enumerate-records-page", recordOffset, recordLimit });
+    const recordEntityId = options.recordEntityId;
+    if (recordEntityId !== undefined && !canonicalEntityId(recordEntityId)) throw new Error("Invalid recordEntityId");
+    const recordOffset = recordEntityId === undefined ? nonNegativeInteger(options.recordOffset ?? 0, "recordOffset") : 0;
+    const recordLimit = recordEntityId === undefined ? positiveInteger(options.recordLimit ?? 20, "recordLimit", 100) : 1;
+    const response = await this.request({ operation: "enumerate-records-page", recordOffset, recordLimit,
+      ...(recordEntityId === undefined ? {} : { recordEntityId }) });
     if (response.kind === "raw-random-access-error") {
       throw new Error(`${String(response.code)}: ${String(response.message)}`);
     }
@@ -244,7 +248,9 @@ export class AbcRandomAccessSession {
         recordEntityId: item.recordEntityId })));
       const bindings = value.moduleBindings;
       if (bindings !== undefined && bindings !== null && (!isRecord(bindings) ||
-          !canonicalEntityId(bindings.moduleRecordEntityId) || !Array.isArray(bindings.imports) || !Array.isArray(bindings.exports)))
+          !canonicalEntityId(bindings.moduleRecordEntityId) || !Array.isArray(bindings.imports) || !Array.isArray(bindings.exports) ||
+          (bindings.moduleRequests !== undefined && (!Array.isArray(bindings.moduleRequests) ||
+            bindings.moduleRequests.some(request => typeof request !== "string" || request.length === 0)))))
         throw new Error("Invalid module binding metadata");
       return { entityId: recordEntityId, name: value.name, external: value.external,
         module: value.module, methods,
@@ -252,7 +258,8 @@ export class AbcRandomAccessSession {
     });
     const offset = response.offset as number; const limit = response.limit as number;
     const returned = response.returned as number; const total = response.total as number;
-    if (records.length !== returned || offset !== recordOffset || limit !== recordLimit ||
+    if ((recordEntityId !== undefined && (records.length !== 1 || records[0]?.entityId !== recordEntityId || total !== 1)) ||
+        records.length !== returned || offset !== recordOffset || limit !== recordLimit ||
         returned < 0 || total < returned || response.hasMore !== (offset + returned < total)) {
       throw new Error("Raw random-access worker returned inconsistent record catalog pagination");
     }

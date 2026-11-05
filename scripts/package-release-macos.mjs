@@ -28,9 +28,18 @@ try {
   await run("/usr/bin/ditto", [app, join(folder, "ArkReverse.app")]);
   await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", join(folder, "ArkReverse.app")]);
   for (const file of ["LICENSE", "LICENSES.chromium.html"]) await cp(join(packaged, file), join(folder, file));
-  for (const file of [`RELEASE-${version}.zh-CN.md`, "SUPPORT-MATRIX.zh-CN.md", "M4-DELIVERY.zh-CN.md", "M5-DELIVERY.zh-CN.md",
-    "V02-19-DELIVERY.zh-CN.md", "CHANGELOG.md"])
+  // Keep the documentation layout so relative links survive the repository move.
+  // Do not recursively copy docs/design: it also contains ignored local material.
+  await stat(join(root, `docs/releases/RELEASE-${version}.zh-CN.md`));
+  for (const file of ["README.md", "DEVELOPMENT.md", "SUPPORT-MATRIX.zh-CN.md",
+    "PROJECT-MANAGEMENT.zh-CN.md", "CHANGELOG.md", "ROADMAP-0.2.2.zh-CN.md", `ROADMAP-${version}.zh-CN.md`])
     await cp(join(root, file), join(folder, file));
+  await mkdir(join(folder, "docs/design"), { recursive: true });
+  await cp(join(root, "docs/README.md"), join(folder, "docs/README.md"));
+  for (const directory of ["history", "releases"])
+    await cp(join(root, "docs", directory), join(folder, "docs", directory), { recursive: true });
+  for (const file of ["SOURCE-CONTRACTS.zh-CN.md", "MCP-SERVICE-PLAN.zh-CN.md"])
+    await cp(join(root, "docs/design", file), join(folder, "docs/design", file));
   await cp(join(root, "benchmarks/baselines"), join(folder, "benchmarks/baselines"), { recursive: true });
   await run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", folder, partial]);
   await run("/usr/bin/unzip", ["-tq", partial], { maxBuffer: 8 * 1024 * 1024 });

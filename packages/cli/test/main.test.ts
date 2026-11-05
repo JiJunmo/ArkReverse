@@ -20,7 +20,7 @@ function abcHeader(version: readonly number[] = [24, 0, 0, 0], size = 64): Buffe
 test("reports the engineering baseline and protocol version", () => {
   assert.deepEqual(getVersionInfo(), {
     name: "ArkReverse",
-    version: "0.2.0",
+    version: "0.2.3",
     protocol: "1.0",
     status: "engineering-baseline",
   });

@@ -113,13 +113,13 @@ async function prepareAnalysisRuntime(target) {
   await cp(join(desktopRoot, "dist", "src", "headless"), join(target, "desktop", "headless"), { recursive: true });
   await cp(join(desktopRoot, "dist", "src", "shared"), join(target, "desktop", "shared"), { recursive: true });
 
-  const recoverySources = [
-    "packages/sir/src/lower.ts",
-    "packages/printer/src/javascript-adapter.ts",
-    "packages/printer/src/javascript-expression.ts",
-    "packages/recover/src/context.ts",
-    "packages/recover/src/expression.ts",
-  ];
+  // The profile is the source of truth for the rule bundle shipped with the runtime.
+  const registry = JSON.parse(await readFile(join(workspaceRoot, "profiles", "registry.json"), "utf8"));
+  const recoverySources = new Set();
+  for (const profilePath of registry.profiles) {
+    const profile = JSON.parse(await readFile(join(workspaceRoot, "profiles", profilePath), "utf8"));
+    for (const relative of profile.components.recoveryRules.paths) recoverySources.add(relative);
+  }
   for (const relative of recoverySources) {
     const destination = join(target, relative);
     await mkdir(dirname(destination), { recursive: true });

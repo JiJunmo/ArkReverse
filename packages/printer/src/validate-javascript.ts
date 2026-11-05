@@ -2,10 +2,31 @@ import * as ts from "typescript";
 import { canonicalHash, type SirAstV1, type SirProgramV1 } from "@arkreverse/sir";
 import type { JavaScriptSourceV1, LowLevelSourceV1, SourcePoint } from "./model.js";
 
-export function inspectJavaScriptSyntax(text: string): readonly string[] {
+export function inspectJavaScriptSyntax(text: string, options: { readonly module?: boolean } = {}): readonly string[] {
   const parsed = ts.createSourceFile("source.js", text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
   const diagnostics = (parsed as ts.SourceFile & { readonly parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
-  return diagnostics.map(value => ts.flattenDiagnosticMessageText(value.messageText, "\n"));
+  const errors = diagnostics.map(value => ts.flattenDiagnosticMessageText(value.messageText, "\n"));
+  if (options.module) {
+    const locals=new Set<string>(), exported=new Set<string>();
+    const add=(name:string)=>{if(locals.has(name))errors.push(`Duplicate module binding: ${name}`);locals.add(name)};
+    for(const statement of parsed.statements){
+      if((ts.isFunctionDeclaration(statement)||ts.isClassDeclaration(statement))&&statement.name)add(statement.name.text);
+      if(ts.isVariableStatement(statement))for(const declaration of statement.declarationList.declarations)if(ts.isIdentifier(declaration.name))add(declaration.name.text);
+      if(ts.isImportDeclaration(statement)&&statement.importClause){const clause=statement.importClause;
+        if(clause.name)add(clause.name.text);const bindings=clause.namedBindings;
+        if(bindings&&ts.isNamespaceImport(bindings))add(bindings.name.text);
+        else if(bindings)for(const element of bindings.elements)add(element.name.text);
+      }
+    }
+    for(const statement of parsed.statements)if(ts.isExportDeclaration(statement)&&statement.exportClause&&ts.isNamedExports(statement.exportClause)){
+      for(const element of statement.exportClause.elements){
+        if(exported.has(element.name.text))errors.push(`Duplicate module export: ${element.name.text}`);exported.add(element.name.text);
+        const local=(element.propertyName??element.name).text;
+        if(!statement.moduleSpecifier&&!locals.has(local))errors.push(`Export has no local declaration: ${local}`);
+      }
+    }
+  }
+  return errors;
 }
 
 export function validateJavaScriptSource(source: JavaScriptSourceV1, program?: SirProgramV1,

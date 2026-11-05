@@ -11,6 +11,9 @@ const channels = {
   chooseImport: "desktop:choose-import",
   chooseExportDirectory: "desktop:choose-export-directory",
   deleteProject: "desktop:delete-project",
+  listProjects: "desktop:list-projects",
+  projectAction: "desktop:project-action",
+  closeProject: "desktop:close-project",
   importReady: "desktop:import-ready",
   takePendingImport: "desktop:take-pending-import",
   sourceCommand: "desktop:source-command",
@@ -27,6 +30,9 @@ const bridge: ArkReverseDesktopBridge = {
   chooseImport: () => ipcRenderer.invoke(channels.chooseImport),
   chooseExportDirectory: () => ipcRenderer.invoke(channels.chooseExportDirectory),
   deleteProject: (projectId) => ipcRenderer.invoke(channels.deleteProject, projectId),
+  listProjects: () => ipcRenderer.invoke(channels.listProjects),
+  projectAction: input => ipcRenderer.invoke(channels.projectAction, input),
+  closeProject: () => ipcRenderer.invoke(channels.closeProject),
   takePendingImport: () => ipcRenderer.invoke(channels.takePendingImport),
   onImportReady(callback) {
     const listener = () => { callback(); };

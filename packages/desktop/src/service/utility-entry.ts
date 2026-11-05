@@ -25,7 +25,7 @@ async function start(): Promise<void> {
   configureAnalysisRuntime(options.analysisRuntime);
   // Runtime-backed modules resolve profiles and native tools while they are loaded. In a packaged app
   // the runtime root must therefore be configured before importing the application dependency graph.
-  const [{ ProjectService }, { startWorkbenchServer }, { loadBackendProfiles }] = await Promise.all([
+  const [{ ProjectService, inputContentIdentity }, { startWorkbenchServer }, { loadBackendProfiles }] = await Promise.all([
     import("@arkreverse/application"),
     import("@arkreverse/workbench"),
     import("@arkreverse/abckit"),
@@ -37,7 +37,8 @@ async function start(): Promise<void> {
       name: options.createProjectName || basename(options.projectRoot, ".arkr"),
       createdBy: "arkreverse-desktop",
       ...(options.createProjectInputPath === undefined ? {} : {
-        settings: { initialInputPath: options.createProjectInputPath },
+        settings: { initialInputPath: options.createProjectInputPath,
+          initialInputIdentity: await inputContentIdentity(options.createProjectInputPath) },
       }),
     });
     await project.close();

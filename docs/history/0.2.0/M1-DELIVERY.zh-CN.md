@@ -61,7 +61,7 @@ node scripts/report-recovery-gaps.mjs --project /path/to/App.arkr --max-units 30
 
 默认只读，max-units 范围 1–500，按逻辑路径排序取前 N 个单元，明确抽样偏差。统计按唯一函数去重；失败详情最多 200 项，另给准确总数及截断标记。工时为规划估算；多原因函数可能同时影响多个工作包，不能相加作为失败总数。被引用函数失败形成的连带问题单列，随前置修复复核。
 
-真实小型 HarmonyAppAnalyzerDemo：14 个单元 / 160 个函数，128 个生成、32 个未支持、0 个执行失败；14 份模块表和 14 个类缓冲表均成功读取。报告为 [2026-11-02-m1-recovery-gaps.json](benchmarks/baselines/2026-11-02-m1-recovery-gaps.json)。该样本是 ABC 13.0.1.0；未执行钱包或浏览器全量分析，不能外推支持率或大型应用性能。
+真实小型 HarmonyAppAnalyzerDemo：14 个单元 / 160 个函数，128 个生成、32 个未支持、0 个执行失败；14 份模块表和 14 个类缓冲表均成功读取。报告为 [2026-11-02-m1-recovery-gaps.json](../../../benchmarks/baselines/2026-11-02-m1-recovery-gaps.json)。该样本是 ABC 13.0.1.0；未执行钱包或浏览器全量分析，不能外推支持率或大型应用性能。
 
 | 后续工作包 | 此样本受影响的唯一函数 | 仅此工作包阻塞 | 预计人日 | 实施要求 |
 |---|---:|---:|---:|---|

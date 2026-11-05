@@ -6,6 +6,9 @@ export interface ArkReverseDesktopBridge {
     readonly platform: string }>;
   openProject(): Promise<string | null>;
   createProject(): Promise<string | null>;
+  listProjects(): Promise<readonly import("../main/project-library.js").LibraryProjectStatus[]>;
+  projectAction(input: { path: string; action: "open" | "reveal" | "measure" | "trash" | "forget" }): Promise<unknown>;
+  closeProject(): Promise<void>;
   importApplication(): Promise<void>;
   chooseImport(): Promise<string | null>;
   chooseExportDirectory(): Promise<string | null>;

@@ -27,7 +27,7 @@ test("renders recovered names, classes, methods, strings, and user parameters", 
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
   assert.match(output, /class BuildProfile \{/);
-  assert.match(output, /constructor\(\) \{\}/);
+  assert.match(output, /constructor\(\) \{\s*\}/);
   assert.match(output, /async onClose\(arg0\)/);
   assert.match(output, /this\.close\(arg0\)/);
   assert.match(output, /"keep __ark_thisValue text"/);
@@ -53,7 +53,7 @@ test("preserves required parentheses around member-valued conditions", () => {
   assert.doesNotThrow(() => new Script(output));
 });
 
-test("replaces closure construction with the recovered function reference", () => {
+test("places fresh closures at their creation site with recovered names", () => {
   const parent = sourceFunction("parent-key", "__ark_impl_parent", "install", "install", "top-level");
   const child = sourceFunction("child-key", "__ark_impl_child", "handleClick", "handleClick", "internal");
   const file: SourceFileSummary = { id: "source-file:closures.js", path: "closures.js", name: "closures.js",
@@ -69,7 +69,7 @@ test("replaces closure construction with the recovered function reference", () =
     "}",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
-  assert.match(output, /const callback = handleClick;/);
+  assert.match(output, /const callback = \(function handleClick\(arg0\)/);
   assert.doesNotMatch(output, /__ark_createClosure\("child-key"/);
   assert.match(output, /function handleClick\(arg0\)/);
 });
@@ -88,13 +88,13 @@ test("applies user rename overlays by entity identity without replacing string c
     "function __ark_impl_child(__ark_env, __ark_funcObj, __ark_newTarget, __ark_thisValue) { return 1; }",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime, new Map([["child-key", "onUserTap"]]));
-  assert.match(output, /const callback = onUserTap;/);
+  assert.match(output, /const callback = \(function onUserTap\(\)/);
   assert.match(output, /function onUserTap\(\)/);
   assert.match(output, /"handleClick"/);
   assert.doesNotMatch(output, /"onUserTap"/);
 });
 
-test("replaces exact class and method runtime constructors without touching text", () => {
+test("keeps per-call class and method construction instead of sharing global identities", () => {
   const constructor = sourceFunction("constructor-key", "__ark_impl_constructor", "constructor",
     "BuildProfile", "constructor");
   const method = sourceFunction("method-key", "__ark_impl_method", "onClose",
@@ -116,13 +116,13 @@ test("replaces exact class and method runtime constructors without touching text
     "}",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
-  assert.match(output, /const klass = BuildProfile;/);
-  assert.match(output, /const method = BuildProfile\.prototype\["onClose"\];/);
+  assert.match(output, /const klass = __ark_createClass\("constructor-key", __ark_env/);
+  assert.match(output, /const method = __ark_createMethod\("method-key", __ark_env/);
   assert.match(output, /"__ark_createMethod\(\\"method-key\\", __ark_env\)"/);
-  assert.doesNotMatch(output, /__ark_createClass\("constructor-key"/);
+  assert.match(output, /chooseBase\(\)/);
 });
 
-test("recovers guarded source names, this, direct calls, await, and removes compiler temporaries", () => {
+test("retains unresolved environments and lazy imports instead of guessing names from lexical guards", () => {
   const constructor = sourceFunction("constructor-key", "__ark_impl_constructor", "constructor",
     "MyAbilityStage", "constructor");
   const method = sourceFunction("on-create-key", "__ark_impl_on_create", "onCreate",
@@ -170,18 +170,18 @@ test("recovers guarded source names, this, direct calls, await, and removes comp
     "function __ark_impl_callback(__ark_env, __ark_funcObj, __ark_newTarget, __ark_thisValue) { return void 0; }",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
-  assert.match(output, /WalletLog\.i\(t134, "onCreate start"\);/);
-  assert.match(output, /await this\.initProcessInfo\(\);/);
-  assert.match(output, /if \(!this\.isSnapShotStart\(\)\)/);
-  assert.match(output, /this\.preLoad\(\);/);
-  assert.match(output, /this\.dynamicInitAsync\(\)\.then\(anonymous_1\);/);
+  // No initializer proves the parent environment; no import descriptor proves
+  // WalletLog's binding. The old replacement silently invented global names.
+  assert.match(output, /__ark_loadExternalModule\("L&phone\/MyAbilityStage&;", 29, true\)/);
+  assert.match(output, /await __ark_loadLexical\(__ark_env, 0, 0\)\.initProcessInfo\(\);/);
+  assert.match(output, /\.dynamicInitAsync\(\)\.then\(\(function anonymous_1/);
   assert.match(output, /return;/);
-  assert.doesNotMatch(output, /__ark_(?:load|store|push|defined)Lexical/);
-  assert.doesNotMatch(output, /\btmp\d+\b/);
+  assert.match(output, /__ark_loadLexical\(__ark_env, 1, 0\)/);
+  assert.doesNotMatch(output, /__ark_call\(WalletLog\.i/);
   assert.doesNotMatch(output, /^\s*WalletLog\.i;\s*$/m);
 });
 
-test("renders exact super calls, local captured parameters and chained callbacks as source syntax", () => {
+test("retains proven local cells and nested chained callbacks when super receiver aliases stay explicit", () => {
   const constructor = sourceFunction("constructor-key", "__ark_impl_constructor", "constructor",
     "MainAbility", "constructor");
   const method = sourceFunction("method-key", "__ark_impl_method", "onWindowStageCreate",
@@ -211,9 +211,11 @@ test("renders exact super calls, local captured parameters and chained callbacks
     "function __ark_impl_rejected(__ark_env, __ark_funcObj, __ark_newTarget, __ark_thisValue, arg0) { throw arg0; }",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
-  assert.match(output, /super\.onWindowStageCreate\(arg0\);/);
-  assert.match(output, /arg0\.getMainWindow\(\)\.then\(anonymous_1\)\.catch\(anonymous_2\);/);
-  assert.doesNotMatch(output, /__ark_(?:superGet|call|pushLexicalEnvironment|loadLexical|storeLexical)/);
+  assert.match(output, /__ark_superGet\(onWindowStageCreate, tmp0, "onWindowStageCreate"\)/);
+  assert.match(output, /let capture0 = __ark_hole, capture1 = __ark_hole/);
+  assert.match(output, /\.getMainWindow\(\)\.then\(\(function anonymous_1/);
+  assert.match(output, /\.catch\(\(function anonymous_2/);
+  assert.doesNotMatch(output, /__ark_(?:createClosure|pushLexicalEnvironment|loadLexical|storeLexical)/);
   assert.doesNotMatch(output, /thenanonymous/);
 });
 

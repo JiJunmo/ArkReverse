@@ -42,6 +42,17 @@ test("directory/index readiness is independent from a complete partition of lazy
   assert.throws(() => assertSourceCoverage({ ...coverage, counts: { ...coverage.counts, placeholder: 1 } }), /declared states/);
 });
 
+test('0.2.3 function ownership requires current owners, acyclic ancestry and contained nested ranges',()=>{
+ const base=sourceResult(),parent=base.functions[0]!,child={...parent,entityKey:'entity:child',displayName:'child',bodyRange:{sourceId,start:parent.bodyRange!.start+1,end:parent.bodyRange!.end-1},
+  scope:{parentEntityKey:parent.entityKey,placement:'nested' as const,creationSites:[{ownerEntityKey:parent.entityKey,environmentId:null,offset:99,kind:'function' as const}],captures:[],reasons:[]}};
+ const result={...base,functions:[parent,child],coverage:{totalFunctions:2,counts:{...coverage.counts,generated:2}}};assertSourceResult(result);
+ assert.throws(()=>assertSourceResult({...result,functions:[parent,{...child,scope:{...child.scope,parentEntityKey:'absent'}}]}),/another source unit/);
+ assert.throws(()=>assertSourceResult({...result,functions:[parent,{...child,bodyRange:parent.bodyRange}]}),/inside its parent/);
+ assert.throws(()=>assertSourceResult({...result,functions:[{...parent,scope:{...child.scope,parentEntityKey:child.entityKey,placement:'independent'}},child]}),/cycle/);
+ assert.throws(()=>assertSourceResult({...result,classNames:[{constructorEntityKey:'absent',originalName:'X',publicNames:[]}]}),/current constructor/);
+ assertSourceResult({...result,classNames:[{constructorEntityKey:parent.entityKey,originalName:'X',publicNames:['Named']} ]});
+});
+
 test("source identity invalidates positions and cache keys on mode, rendering and overlay changes", () => {
   const key = createSourceViewCacheKey(identity);
   const legacyKey = createCodeCacheKey(identity);

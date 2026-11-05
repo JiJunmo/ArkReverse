@@ -1,0 +1,1182 @@
+{
+  "schemaVersion": 1,
+  "kind": "v022-m2-gains",
+  "capturedAt": "2026-11-04T07:40:11.144Z",
+  "panel": "benchmarks/baselines/2026-11-04-v022-m0-panel.json",
+  "panelSha256": "c3d0e9485b7c6ff959fe0dcf77a9fc65c2b0f5901e9ad36262334660fd3cd5dd",
+  "baseline": "benchmarks/baselines/2026-11-04-v022-m1.json",
+  "applications": [
+    {
+      "label": "wallet",
+      "recoveryEvidence": [
+        {
+          "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+          "status": "legacy-unverified",
+          "summary": null
+        },
+        {
+          "artifactId": "sha256:c4c24641cf3e1a2459f5c8d173ca890289ce0455003090fcc77eabe066c8246e",
+          "status": "legacy-unverified",
+          "summary": null
+        }
+      ],
+      "before": {
+        "totalSourceUnits": 9378,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 319,
+        "generated": 304,
+        "unsupported": 15,
+        "failed": 0,
+        "no-body": 0
+      },
+      "after": {
+        "totalSourceUnits": 9378,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 319,
+        "generated": 319,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "rootGains": 9,
+      "dependencyGains": 6,
+      "gains": [
+        {
+          "entityKey": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c",
+          "path": "phone/src/main/ets/Application/MyAbilityStage.ts",
+          "name": "initCommonFwk",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Literal buffer sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c@pc:17:op is unavailable: Literal tag METHOD has no reviewed source mapping.."
+          ]
+        },
+        {
+          "entityKey": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24",
+          "path": "phone/src/main/ets/Application/MyAbilityStage.ts",
+          "name": "匿名函数 6",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:4d9d41d22596067ac866bf2bae44041e5586010a54fbb25a4af2ba8b88d8b4b9",
+          "path": "phone/src/main/ets/Ability/BackupAbility.ts",
+          "name": "onBackupEx",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:4d9d41d22596067ac866bf2bae44041e5586010a54fbb25a4af2ba8b88d8b4b9@block:266 has more than one exception handler.",
+            "Block sha256:4d9d41d22596067ac866bf2bae44041e5586010a54fbb25a4af2ba8b88d8b4b9@block:264 has more than one exception handler.",
+            "Block sha256:4d9d41d22596067ac866bf2bae44041e5586010a54fbb25a4af2ba8b88d8b4b9@block:147 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979",
+          "path": "phone/src/main/ets/Ability/BackupAbility.ts",
+          "name": "onRestoreEx",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:47 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:76 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:255 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:294 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:539 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:422 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:136 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:175 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:643 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:708 has more than one exception handler.",
+            "Block sha256:1c8053248ac54135200bdcb84092f65cf365da8bc96c1e1ada1f5bb90040f979@block:253 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:b0071a8d8eaecb58787608ca9ea3b6f84127caff795dd8005545ef8288be5951",
+          "path": "phone/src/main/ets/Ability/BackupAbility.ts",
+          "name": "匿名函数 2",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:4d9d41d22596067ac866bf2bae44041e5586010a54fbb25a4af2ba8b88d8b4b9 cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:81b7dca7f72b43de65d4c7f3f8afb8685d0edcadbbe970e8b3bda0820cb27b6d",
+          "path": "phone/src/main/ets/Ability/PushMessageAbility.ts",
+          "name": "onCreate",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c",
+          "path": "phone/src/main/ets/Ability/PushMessageAbility.ts",
+          "name": "匿名函数 4",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:383 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:801 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:890 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:929 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:1018 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:1082 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:1157 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:609 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:549 has more than one exception handler.",
+            "Block sha256:a24ad84f90ba97c307f0f960e1a874dac25cabf6f8bb50df179beb80a21dc02c@block:418 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:9eced8791a7090f9bd05f3777e563f1a18e28f22d3ad032e481fc3a379c53e81",
+          "path": "phone/src/main/ets/Ability/PushMessageAbility.ts",
+          "name": "匿名函数 8",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Literal buffer sha256:9eced8791a7090f9bd05f3777e563f1a18e28f22d3ad032e481fc3a379c53e81@pc:25:op is unavailable: Literal tag METHOD has no reviewed source mapping.."
+          ]
+        },
+        {
+          "entityKey": "sha256:385c7a566b255747347509bf21b1ff42c52d9813a858f9db2e6460b42adcd3ae",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "viewPassDetailForCCC",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:385c7a566b255747347509bf21b1ff42c52d9813a858f9db2e6460b42adcd3ae@block:505 has more than one exception handler.",
+            "Block sha256:385c7a566b255747347509bf21b1ff42c52d9813a858f9db2e6460b42adcd3ae@block:608 has more than one exception handler.",
+            "Block sha256:385c7a566b255747347509bf21b1ff42c52d9813a858f9db2e6460b42adcd3ae@block:656 has more than one exception handler.",
+            "Block sha256:385c7a566b255747347509bf21b1ff42c52d9813a858f9db2e6460b42adcd3ae@block:703 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:9083733951de94ee9196b0faf88bc31f2c86fdc5b914f3db049f90e678a0e213",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "匿名函数 7",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:385c7a566b255747347509bf21b1ff42c52d9813a858f9db2e6460b42adcd3ae cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "匿名函数 3",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:44 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:65 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:73 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:81 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:96 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:243 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:271 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:282 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:294 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:325 has more than one exception handler.",
+            "Block sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d@block:410 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "y197",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1676 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1672 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1552 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:268 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:264 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:127 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1533 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1739 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1755 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1770 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1817 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1833 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1848 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1899 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1915 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:1930 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:109 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:325 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:340 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:355 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:400 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:415 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:430 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:479 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:494 has more than one exception handler.",
+            "Block sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400@block:509 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:cfb501d12be81533f0982d2e67a0457fa5a0c74b06c7a00715200607206d742c",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "z197",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:7b230e01d538ce1a976a0648e502be988ae135d125e1d4ce72690ec11ec9c34d cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:f690c137f3f39f0017d7948e7e9b3df84eb415e4fd5bd07558fd44852dca537a",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "匿名函数 19",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:3768f604d87defd64524ba6be1929539f2734b1426caf6f866f5c8f75b051400 cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:455d1e4065279c32aad89c0026882f458ba1bc268ca7c0fe2ea068a1506931f4",
+          "path": "phone/src/main/ets/presentation/i28/m28.ts",
+          "name": "匿名函数 25",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Module namespace sha256:455d1e4065279c32aad89c0026882f458ba1bc268ca7c0fe2ea068a1506931f4@pc:2:op lacks requested-module index 12; legacy import slots cannot substitute for this table."
+          ]
+        }
+      ],
+      "regressions": [],
+      "changedExisting": [
+        {
+          "entityKey": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab",
+          "path": "phone/src/main/ets/Ability/MainAbility.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "0947b16c5baa2f3ec854ecacd8fd2dd939db94aaaabcf2b9239d15da7b2f06f6",
+          "afterSha256": "70d78f80fdb80b3312105195aff085bddf37dff46078ed3f9a71251ab55d8d86"
+        },
+        {
+          "entityKey": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423",
+          "path": "phone/src/main/ets/Application/MyAbilityStage.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "f8833bde4d06a19b422e5066f4477dffe084fc0c9ce5f71bc94690ab09c9323f",
+          "afterSha256": "412e4da9f1e0a8f42c0baa526561d8eca49361ce5ba021e3adfcdfa66a7541b6"
+        },
+        {
+          "entityKey": "sha256:b83764957acbbb1ad76fe35bb27205073cc31fce36842a3d09422a4f4cb8905d",
+          "path": "phone/src/main/ets/Ability/BackupAbility.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "501032e849a761a65d02cc1b22beff5f76111b785f92af2d3848a133006ee1a3",
+          "afterSha256": "d2a2a187ec756e648d0e365e2d4342d5515738a1842d989a34258c64718c3c1e"
+        },
+        {
+          "entityKey": "sha256:ad1082295351cc1b780dd5f8a177bda5c531e14abb0fb1d2eb7c1e88fc0d06ec",
+          "path": "phone/src/main/ets/Ability/PushMessageAbility.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "29e505c6b018b1619e598c225fe9fa2a8a51761b94112c77cdf9eb5b13739060",
+          "afterSha256": "d7a54bd2c41ee55bbe9a22187132789da50bada7352a42671a9c1e6b5dcaf712"
+        },
+        {
+          "entityKey": "sha256:6b1337818b6b1032bf42cc9ca3ed1ba62b91f2218ac86b2e9a124d205e607b3a",
+          "path": "phone/src/main/ets/Ability/PushMessageAbility.ts",
+          "name": "onDestroy",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "839cb3c12561b0969cb83f914e551c375666a66e296c4638daefc698094a73d5",
+          "afterSha256": "e94b4ad8548559c418da7012f7b38f0cde48da6c4481626d39ad99bd1f826f4b"
+        },
+        {
+          "entityKey": "sha256:35e319bcc6ef169ed10057c20506182e1c6dafd51bb63bfb343d680563156890",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "a89f5d28d61493ce6a7b69b1f4e75052364f55e4afd79b8d94f1a2900b178144",
+          "afterSha256": "e1d074f4d044d2600ef99a38742fb98e8a48f8fc1af082cf651a351560468163"
+        },
+        {
+          "entityKey": "sha256:557a118a3b53ddbc31a2f8185e1a64635568911cec74d5686f2ebe49eb8f0860",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "match",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "2e77cb8ac2b9b8ea21776f7d139bf21f882f675df176bbda84a35f60b419e808",
+          "afterSha256": "33e58c4e610cdff64ff670a3a42a354b9b1788ad999d0d48afe8339a4d6cef1c"
+        },
+        {
+          "entityKey": "sha256:53e420e1f5355831781328492467bb14c8a19711b7efa44e0453284d3b6e9bbb",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "addPass",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "693e4b5d38153e17de63f1f1133d5690f5842acfff8eb5d753c72a3770558aec",
+          "afterSha256": "61798b0f1fdd55809304cede7bcbc028d7b605716bbaea88cff1d4f32c8ddbb4"
+        },
+        {
+          "entityKey": "sha256:9c7e93ef9bf1ad57047b0d0880d26b908f4627d13f52cdb29f1a0d48c97980b1",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "process",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "0148dab52b66830c9347fd3d2248203c95f02a0a285ba12d0b818b9ed093fb50",
+          "afterSha256": "e7bd3b99d42d126400183e5f251cc7bf67833187c40945d8a3fdcd9781b121d1"
+        },
+        {
+          "entityKey": "sha256:f44f769bf452604f4b24384e7a240e74c4c4ca3dbcf3e6e67e00506752b50546",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "addPassByH5",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "0bb57073400977f019ce0a4b73eee77ffdd67826903f0dcd36728aa4b056d190",
+          "afterSha256": "fbb6ee99207626507701fba4c0ff83c756c126d007480433ce1f5efc0c03a070"
+        },
+        {
+          "entityKey": "sha256:c54e4f3929bdf95367592d9af0331f747fbfdb381b316f9ee433c40d5fac9aed",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "viewPassDetail",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "4abd24c233b0eddbb604c0a6ae52914981ff7594cdfa23307dca32008b7e3f44",
+          "afterSha256": "f6bdfd88e8de0df4cf48e725a567d0652a5511c04b7eda613f94141c1bc79452"
+        },
+        {
+          "entityKey": "sha256:ee76e6f000f390dcb842d99c2f22b49340953fc86f28f8931fa8c51e00ef1af9",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "viewPassDetailByH5",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "f1bd87cb44f28ad41a2ce12f1f07a0f77a91347409cf6f3fdf68b70f877b7b2b",
+          "afterSha256": "c9660298585e01964a3ec77be8365a7ce62230cad6519031c6961446bc8be283"
+        },
+        {
+          "entityKey": "sha256:f9b461ed1e8d6ddf11e77d968b2c0bc19d18739ea839bc145b2778d018ca852a",
+          "path": "phone/src/main/ets/i/t1.ts",
+          "name": "initPhoneWalletEnvironment",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "bd3a2a990e10bd4154353d7644b2aa4b011ce1d3cc141db8837342d73e73c343",
+          "afterSha256": "97340da420694324be719ea98a8490e23c5c3fff0095a88a1c246113af513729"
+        },
+        {
+          "entityKey": "sha256:ee3dc20c5aaf31094658262dd8441971400fa9e9cf660e75113835e1de213c6b",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "9e2813843cb4bdc78561cdb9a51b39f11f84be9c1e7a3c53dcd3a99d6b333d23",
+          "afterSha256": "e1d529475a381c001397cd10aa1af79d8a9ab3f9920ceb9890cf30c9802f1143"
+        },
+        {
+          "entityKey": "sha256:e70cf6bcb1a41bef1d6eda9195531c61a24c7ea16dc489d21f5a384a24811d62",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "operator",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "fd316f3e3e46c9c0fd1d3b56c5bd92b581145340288a4e90ee25c32660b1c959",
+          "afterSha256": "def2bdd55144d55d99a16d4efb1d87b50bf4387245304e178209d66583d78991"
+        },
+        {
+          "entityKey": "sha256:13bd7abeb7cdfddb2458e99ac1f0c0f51ffa888486d59aa0bf52a9698c90fa57",
+          "path": "phone/src/main/ets/presentation/n21/v48.ts",
+          "name": "operator",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "dd7cb7375906814b1f45d0e468475d22227c98db9f67ee996a5b2910d0c2d888",
+          "afterSha256": "177a61a4adbfb3967125d958d041ef1276099074dce4059bc2e9dd6472ff2a53"
+        },
+        {
+          "entityKey": "sha256:ab6316c26d90a1d5ebd5568eeb7fd39947e610a98e4032614dead37add58b708",
+          "path": "phone/src/main/ets/presentation/i28/m28.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "0f1c85710da8669a7249ef0d2e70fc7a71235e63fc6763ebdcfe18e0966fd2b7",
+          "afterSha256": "563dba2c9ceb61ee71d3ad4352db1afdef03a10a39dececb1a4540cc6aaecc5e"
+        },
+        {
+          "entityKey": "sha256:7156731a7846a6b73ff9e1cb064b505e5afc3af394948b4aea352c48217ecf8c",
+          "path": "phone/src/main/ets/pages/temp/DoubleClickAndFieldOnPage.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "fd796d3d2160d2d922f47902b98db6f89a0c02e28559230ed334bb50d783bc81",
+          "afterSha256": "e2b25c700dee4d6c6bd99ef99e65fa3ed0ff24173f588bf20815d6c8a597ef17"
+        },
+        {
+          "entityKey": "sha256:920b81014e945505bc6394f11caabdcfbd1a6c7236cceca8fe9f6d29fa6bb726",
+          "path": "@wallet/configuration-mng/src/main/ets/n50/b51/t240.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "8ae1f3eb714e050bdf9f567ce72d4c099002e6df55c5c740ac8d1bea1bb571ba",
+          "afterSha256": "4b11ca215f31a94a65604a9c29cc0545c8458d1f57080d1bf50dcf69ac5122de"
+        },
+        {
+          "entityKey": "sha256:dc025a164b26a18eaab7e61409032cb717555723053f11b75d9a5ecc8e7b37b8",
+          "path": "@wallet/configuration-mng/src/main/ets/n50/b51/t240.ts",
+          "name": "匿名函数 1",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "a85641d13fd7c4c813b54278c1d4931a7ff0671f8e6acbc6a7a565ba04c76514",
+          "afterSha256": "f1199cefa1a3dd072e5b2345ad3228f92fff3e4e2486862d6af979a42a67f994"
+        },
+        {
+          "entityKey": "sha256:e2c4c3f51afd5c43a0b44f64c6e19f36a1125e12a47b420fe3676425f9747b89",
+          "path": "@unionpay/uptsmblesdkservice/src/main/ets/m1/o1.ts",
+          "name": "匿名函数 1",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "7c46b07d82e19efcff73114572c288a33b0fecfa29bba2303af91277a73da4ca",
+          "afterSha256": "a60237da958d11f3b73910d2f8c4362c28d966bea0557c67708be1e89d896df0"
+        },
+        {
+          "entityKey": "sha256:b5c60097ed456b62d4a13087f7023fca5ed70543c31c97d7ced1d239b7f35c07",
+          "path": "@wallet/general-pass-card/src/main/ets/domain/x3/h168.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "676eb78e10ac9d5cd769a8a691d99f36bd5378f98cda5c2079e01bf8b90627f0",
+          "afterSha256": "d06d41231a15d08dd77a7e052f99ea3d5fa516f8f1eff5abbc6188131117677d"
+        },
+        {
+          "entityKey": "sha256:1cda5c54bd098619a7b2c7f12a599b0bf677380f577d998450e576023dc23e3a",
+          "path": "@wallet/general-pass-card/src/main/ets/domain/x3/h168.ts",
+          "name": "匿名函数 2",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "76d7e2cf21e90a7e2c06a5c392a9a8c83d5fa9fe7822e8cb07d385b9455e83b3",
+          "afterSha256": "771d350e91a7d9cfca449c6a95590e15b73d3994abdb78745418e33a7b23f6f1"
+        },
+        {
+          "entityKey": "sha256:a6c32cd327f4fe2d98e12ccee5dd74468bd25f006c032c035496ec2af8bd3e74",
+          "path": "@wallet/financial-card/src/main/ets/t/presentation/o9/y160.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "ffe2886838b75b4a8bd3a9ae57dd24c57ca912747eb34955b81ded97e27b6670",
+          "afterSha256": "b7127b6006a44b4a826dbc3bfad33f8388f8d246231e8a58a56dda1d2b19c896"
+        }
+      ],
+      "metrics": {
+        "before": {
+          "elapsedMs": 18072,
+          "functionBodyCharacters": 276346
+        },
+        "after": {
+          "elapsedMs": 18821,
+          "functionBodyCharacters": 1591850
+        },
+        "note": "One local bounded panel observation; host load and larger successful bodies differ, not a formal speed benchmark."
+      },
+      "remaining": {
+        "schemaVersion": 1,
+        "kind": "recovery-gap-report",
+        "coverage": {
+          "totalSourceUnits": 9378,
+          "inspectedSourceUnits": 12,
+          "complete": false,
+          "uniqueFunctions": 319,
+          "generated": 319,
+          "unsupported": 0,
+          "failed": 0,
+          "no-body": 0
+        },
+        "ranked": [],
+        "failureList": {
+          "items": [],
+          "returned": 0,
+          "total": 0,
+          "truncated": false,
+          "limit": 200
+        },
+        "blockers": {
+          "items": [],
+          "returned": 0,
+          "total": 0,
+          "truncated": false,
+          "note": "Root means no referenced-body diagnostic, not a proven sole semantic cause; out-of-panel dependencies remain unknown."
+        },
+        "topThree": [],
+        "notes": [
+          "单一工作包受影响函数仍不等于修复后必然成功；每个规则需独立验证。",
+          "分类根据真实失败阶段与原因文本，排序仅适用于当前抽样范围，不是全应用支持率。",
+          "工时为规划估算，按唯一受影响函数/人日排序，不按指令出现次数排序。",
+          "多个原因的函数可出现在多个工作包中，不能相加为不支持函数总数。"
+        ]
+      }
+    },
+    {
+      "label": "browser",
+      "recoveryEvidence": [
+        {
+          "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+          "status": "legacy-unverified",
+          "summary": null
+        },
+        {
+          "artifactId": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+          "status": "legacy-unverified",
+          "summary": null
+        }
+      ],
+      "before": {
+        "totalSourceUnits": 11053,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 404,
+        "generated": 390,
+        "unsupported": 14,
+        "failed": 0,
+        "no-body": 0
+      },
+      "after": {
+        "totalSourceUnits": 11053,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 404,
+        "generated": 404,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "rootGains": 10,
+      "dependencyGains": 4,
+      "gains": [
+        {
+          "entityKey": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405",
+          "path": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "name": "handleOnContinue",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405@block:46 has more than one exception handler.",
+            "Block sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405@block:96 has more than one exception handler.",
+            "Block sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405@block:177 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "path": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "name": "handleOnWindowStageCreate",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:58 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:104 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:154 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:216 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:522 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:590 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:637 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:653 has more than one exception handler.",
+            "Block sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:672 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:314505572235e3a2bf55d3b9281e53497c712669bb62f21e4bfdf89cd79eb4e4",
+          "path": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "name": "匿名函数 16",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405 cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:e2c66000b4fb8def03c9dca870f9c6070b3177a34afa0a3482d069889cea93b2",
+          "path": "entry/src/main/ets/application/BrowserStage.ts",
+          "name": "observeAbilityLifecycle",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Literal buffer sha256:e2c66000b4fb8def03c9dca870f9c6070b3177a34afa0a3482d069889cea93b2@pc:0:op is unavailable: Literal tag METHOD has no reviewed source mapping.."
+          ]
+        },
+        {
+          "entityKey": "sha256:024af0fa63537e2a8b930601574484876dcf3274d7050efc51fac626a1c80cd7",
+          "path": "entry/src/main/ets/application/BrowserStage.ts",
+          "name": "onPrepareTerminationAsync",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7 cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7",
+          "path": "entry/src/main/ets/application/BrowserStage.ts",
+          "name": "匿名函数 13",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7@block:477 has more than one exception handler.",
+            "Block sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7@block:489 has more than one exception handler.",
+            "Block sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7@block:450 has more than one exception handler.",
+            "Block sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7@block:250 has more than one exception handler.",
+            "Block sha256:8394fc08c96a8b184fff1e51598eb9437d0bb27636c0e8cdec101a968eb252a7@block:207 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:f0ba8917d9627b51cd8605052e0ce919a58c184625cc9662fae4dc92cd81a1bd",
+          "path": "entry/src/main/ets/application/BrowserStage.ts",
+          "name": "匿名函数 15",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:e2c66000b4fb8def03c9dca870f9c6070b3177a34afa0a3482d069889cea93b2 cannot be emitted."
+          ]
+        },
+        {
+          "entityKey": "sha256:706788f83760fec43d45134148a44a8a08693d80b4fc91e8df119281edb4de5b",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "queryCacheCount",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:706788f83760fec43d45134148a44a8a08693d80b4fc91e8df119281edb4de5b@block:104 has more than one exception handler.",
+            "Block sha256:706788f83760fec43d45134148a44a8a08693d80b4fc91e8df119281edb4de5b@block:66 has more than one exception handler.",
+            "Block sha256:706788f83760fec43d45134148a44a8a08693d80b4fc91e8df119281edb4de5b@block:189 has more than one exception handler.",
+            "Block sha256:706788f83760fec43d45134148a44a8a08693d80b4fc91e8df119281edb4de5b@block:217 has more than one exception handler.",
+            "Block sha256:706788f83760fec43d45134148a44a8a08693d80b4fc91e8df119281edb4de5b@block:251 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "getPlayCacheInfo",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589@block:439 has more than one exception handler.",
+            "Block sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589@block:363 has more than one exception handler.",
+            "Block sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589@block:325 has more than one exception handler.",
+            "Block sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589@block:531 has more than one exception handler.",
+            "Block sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589@block:559 has more than one exception handler.",
+            "Block sha256:5c46fcab37a098c9cc91a6db6ae5f0cf67f4c27764c5e2cd74e6b59917031589@block:593 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "getPlayCacheTotalSize",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f@block:193 has more than one exception handler.",
+            "Block sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f@block:104 has more than one exception handler.",
+            "Block sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f@block:66 has more than one exception handler.",
+            "Block sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f@block:318 has more than one exception handler.",
+            "Block sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f@block:346 has more than one exception handler.",
+            "Block sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f@block:380 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:e3b335835bfac2923f5f3a8a017dc58ec436d22b9fea2c4e8e793640ce0c57f9",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "queryAllPlayCacheInfo",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:e3b335835bfac2923f5f3a8a017dc58ec436d22b9fea2c4e8e793640ce0c57f9@block:97 has more than one exception handler.",
+            "Block sha256:e3b335835bfac2923f5f3a8a017dc58ec436d22b9fea2c4e8e793640ce0c57f9@block:59 has more than one exception handler.",
+            "Block sha256:e3b335835bfac2923f5f3a8a017dc58ec436d22b9fea2c4e8e793640ce0c57f9@block:265 has more than one exception handler.",
+            "Block sha256:e3b335835bfac2923f5f3a8a017dc58ec436d22b9fea2c4e8e793640ce0c57f9@block:293 has more than one exception handler.",
+            "Block sha256:e3b335835bfac2923f5f3a8a017dc58ec436d22b9fea2c4e8e793640ce0c57f9@block:327 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "getPlayCacheInfoForClean",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb@block:174 has more than one exception handler.",
+            "Block sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb@block:96 has more than one exception handler.",
+            "Block sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb@block:58 has more than one exception handler.",
+            "Block sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb@block:316 has more than one exception handler.",
+            "Block sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb@block:344 has more than one exception handler.",
+            "Block sha256:2c073a1dea451c99bacd23db7ecfd38673f12c6e28073f57fcd9322b444110fb@block:378 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:3183ba700e839f5d907ed80a4fa992f32d502acfaeef4fcfed2de0746316e75c",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "queryAllPlayCacheInfoById",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "root",
+          "previousDiagnostics": [
+            "Block sha256:3183ba700e839f5d907ed80a4fa992f32d502acfaeef4fcfed2de0746316e75c@block:98 has more than one exception handler.",
+            "Block sha256:3183ba700e839f5d907ed80a4fa992f32d502acfaeef4fcfed2de0746316e75c@block:60 has more than one exception handler.",
+            "Block sha256:3183ba700e839f5d907ed80a4fa992f32d502acfaeef4fcfed2de0746316e75c@block:266 has more than one exception handler.",
+            "Block sha256:3183ba700e839f5d907ed80a4fa992f32d502acfaeef4fcfed2de0746316e75c@block:294 has more than one exception handler.",
+            "Block sha256:3183ba700e839f5d907ed80a4fa992f32d502acfaeef4fcfed2de0746316e75c@block:328 has more than one exception handler."
+          ]
+        },
+        {
+          "entityKey": "sha256:375297f91097cf72778b7e5295e3ec5ba1c0a196df35197da689950affe94571",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "匿名函数 2",
+          "before": "unsupported",
+          "after": "generated",
+          "classification": "dependency",
+          "previousDiagnostics": [
+            "Referenced function body sha256:712291dcb61d914ee6b06b16233c9ba1e2a710340298cc1619b32fc09799076f cannot be emitted."
+          ]
+        }
+      ],
+      "regressions": [],
+      "changedExisting": [
+        {
+          "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+          "path": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "name": "handleOnCreate",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "5447fa29a88831bed7e9ea1429130dd617b4f99a30e5edba1c9af144075f8a81",
+          "afterSha256": "a444673b874b98998540f78cbb6e1eea4720b7c6df8d6d070c99d6aaf8ab2a65"
+        },
+        {
+          "entityKey": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b",
+          "path": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "name": "handleOnWindowStageWillDestroy",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "c82ad6d14c2ee90b63d56f365e819494647f76b79e615517b683f9794e6535d3",
+          "afterSha256": "8ed384980648f1ca5a8ba45c2beabf813605864b31c78ab428649e2c647ea654"
+        },
+        {
+          "entityKey": "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3",
+          "path": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+          "name": "匿名函数 2",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "23ce8b9c908e9e585a738b31c43c3043515d11e2c3e83434ddcc78bad839cfeb",
+          "afterSha256": "c5d123656114908ba19e9a9e803c56c48d2eb23b543010d4008b1dd356edc6e5"
+        },
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "path": "entry/src/main/ets/abilities/MainAbility.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "034472b55043c7a85ad8c790437518b68369c81d0b7d13adbdcbbd7bb1625350",
+          "afterSha256": "3ef6237e506a6e3f06058cb357dac355111192e92104136ecca6be29c2831e62"
+        },
+        {
+          "entityKey": "sha256:1d85931c91d50b1ef7066f61ede866e12adeb763f5a832ee69fc9847aecc305b",
+          "path": "entry/src/main/ets/application/AbilityStage.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "086558fbe4e9271f6263ebc59bb979e25c20e779f48ce35c8740d5f2c1e086e5",
+          "afterSha256": "71e12f254170bb487ee70b850ccbcaa338a7a589bfae05ee686bf754c893958c"
+        },
+        {
+          "entityKey": "sha256:8e7e67ff4d0e514c2868cb702439f2e2909cbfc6486a88c7e8196f0d3f38f7b2",
+          "path": "entry/src/main/ets/application/AbilityStage.ts",
+          "name": "匿名函数 1",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "0d0a890a2ea4a903fb2dd16d2891985e35be5c8f980a4bfd85a46f1e7b86d6cc",
+          "afterSha256": "1e75073bb1c839957cd2b1b11a2e00c79997585cde3e155a1277c5ea0c23ffb0"
+        },
+        {
+          "entityKey": "sha256:c608bc5be3b23b63134b150dfae48120c9c2af23e5c88f7fc3aae10ec8f4edca",
+          "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+          "name": "buildContextMenuClickData",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "3808d0a60c4e72c4632ee3a2b0dceddfd020eb192b3b70f69cb652b1512b0a09",
+          "afterSha256": "6ecb011cbacabd675261a36850aeb23c1e2af1ce75b54d427ae3b595dc03111a"
+        },
+        {
+          "entityKey": "sha256:df77cc14eb51370dbcef400fba236cc85501a8622a98017efdf43f0c5872792d",
+          "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+          "name": "copyText",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "7c4ed2c82aee5bd39838ab31689ea061196406ac70b96692448c907965bd2ade",
+          "afterSha256": "f9024899ed83aed2a65b121eabb9a0b3553c18f9cc6ba781f597467399bd72a7"
+        },
+        {
+          "entityKey": "sha256:8244037458a91e5acbb696082c1c56d03da44f6bfe50fd7d04f96b4c07ebcae1",
+          "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+          "name": "匿名函数 15",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "9c81aba59a7c575b1ea8ee80b1f61689d313b0396c396a07599a0133dc714bcb",
+          "afterSha256": "fc61fabc9a458cd3b06a65ef8841e5bd730e14aba2bbf12d917778c7c43e0332"
+        },
+        {
+          "entityKey": "sha256:0627bb71232b8252caf1eea074092912707ba0d30d8d2b2fbfb663f3f10b41aa",
+          "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+          "name": "getNextWinsUnderMouseInTitleBarArea",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "25854e2ff23165e7f85fba836cb85da05bbf840abffcf09e0f9c238c4ea2b1df",
+          "afterSha256": "784cf815cd9b32830f4c696ad1fb15ff3bae7dbe57c461b6ba45ea7214f3a6ea"
+        },
+        {
+          "entityKey": "sha256:efca237132c3f11606bf0996b205d7bee7ba5c454f763c55b56aae1ae5452061",
+          "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+          "name": "getOverlapTypeBetweenMouseAndWindow",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "c67fb0ffdf157ed35b1512cfd10fc46da1caa7ea99d8f81cddb2155bdfb19ea9",
+          "afterSha256": "814745e35bd9817f2e190103a3313dc5b281886a8d27715442709fc8d66cc56c"
+        },
+        {
+          "entityKey": "sha256:d29b2a4ff2efe9909915397768f466fcbe5e51597eddba9b80159dbed9601611",
+          "path": "entry/src/main/ets/application/ContextMenuItemInitializer.ts",
+          "name": "匿名函数 22",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "de6ff9aea9a53e02371dd614d410b3bc27a929406219acd39b84ffb48c353c02",
+          "afterSha256": "de19b35903f5e202eec8bc347f13d14e4455d4debef2dec3559169b361997350"
+        },
+        {
+          "entityKey": "sha256:546f1c3eb6ab651eceb280d3cc6dcc6b298029f412364c89711cd1232c03995f",
+          "path": "entry/src/main/ets/application/ContextMenuItemInitializer.ts",
+          "name": "copyText",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "4cfdea18e34b1302b64c9d1fa894d556db2a5e96a49bd92ca089a49cebbf04a5",
+          "afterSha256": "0487a44bce7e818dee75d067479295c72d84bcecd410917901b22f136b2cdd60"
+        },
+        {
+          "entityKey": "sha256:c14b2d2103b8cd3ea05216541a3facdd0f6a95c43f995e358c87e0218fb826d6",
+          "path": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+          "name": "constructor",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "5179aae122f3c35ec9e8cf3bdcb04cf25698abf42598b7626d94a32b3ceb41d6",
+          "afterSha256": "83a38d07f1f6274af8f15f94b45192d96c7c695e508b97d17b645628bbbd6b03"
+        },
+        {
+          "entityKey": "sha256:5766331859f97603a8416d414629a8088dad79e38e851044ef8f15f0f1400b94",
+          "path": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+          "name": "s710",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "a6f7dc4221dc6f1439a643211872e0e60b50a9da3cebaa97c2fcca458db21b30",
+          "afterSha256": "45d77244719559e9a30c0518b220351656112b47ecc27374c9cfdd134e771db3"
+        },
+        {
+          "entityKey": "sha256:51cade2cc25f6c74e1b2cdbb7c5088e427e2836cd477b7ce4205c1a1e291b755",
+          "path": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+          "name": "匿名函数 36",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "3959eb3955244a0e68a98149075eb3ae3c6cf1bd956916d65bade6d10f7d04a9",
+          "afterSha256": "9c86ab402f99adbd3b6d3515e00b96eafc26f6b279a7a1ff41d7b03a195a12fa"
+        },
+        {
+          "entityKey": "sha256:28bc21acb4f097ea05f4833f997a42b434febfdc179a1c15b893f56f1d29354f",
+          "path": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+          "name": "tryShowDownloadRecommend",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "766787b3505a675434a397b604b178d080bc27a0bff0d3da509e7d4f7d336e8e",
+          "afterSha256": "a0dc60bb7d0a3fe31121999be139a0cfe8487824bbd6830f124fb1dde87ddcc2"
+        },
+        {
+          "entityKey": "sha256:a4a97c5d7867332ad10b9e0ae7ae8be24463634b79f36a56b691b31c9599a6c5",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "resultSetToCacheInfo",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "5875ede5aa3fc04b4bb913ec42a39424f1a80e48d4210ec223e4ceb5b62a56e2",
+          "afterSha256": "0280acacfbb53af65311933fd3f47787b5cf0bf0b425eb490d46303e34970612"
+        },
+        {
+          "entityKey": "sha256:2271f1938ac7c5f23dbd69bf339902192467ca1a7355253129b0cd4e1a3c0f8a",
+          "path": "@hw-hmf/audioengine-core/src/main/ets/playextends/cache/database/MusicDbHelper.ts",
+          "name": "clearCacheDlFrom",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "2e670fb49eb3b610e6a467d6539310d949c644393136e503b8c3a182e1786e90",
+          "afterSha256": "6492bca4cb8dbe445c4534f396801ba3898ebcbf985596dea2947eeb58cb9d12"
+        },
+        {
+          "entityKey": "sha256:51fc943df91102a5ef05fb1f2964bafc9a1f1644d1712865ed2c013397462acd",
+          "path": "@hwbr/logic/src/main/ets/logic/servicemode/ExitLogic.ts",
+          "name": "匿名函数 5",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "0e1f4a5c8e04367b9172478b955d649a887123a3e1543218b66163e83f330231",
+          "afterSha256": "23ea0265ea80aa36fd93b4ef799d147af110076f62c7b77040a453d225e84919"
+        },
+        {
+          "entityKey": "sha256:d6cf9eb456078cbd722cd7b612f159e120ea8c495c163fe0b270540e8d4f4c4d",
+          "path": "@hwbr/extension_index_tab_page/src/main/ets/deeplink/HandleHomeDeepLink.ts",
+          "name": "DPRreport",
+          "before": "generated",
+          "after": "generated",
+          "beforeSha256": "6a6076f3e68c617ba0bef95a289171c9783aab2186de163d963e1e68bafd78e9",
+          "afterSha256": "161d980f38f06ea2a76ccf7d03fedb611e1e5ceaacb00f711f17d3cf81f40773"
+        }
+      ],
+      "metrics": {
+        "before": {
+          "elapsedMs": 63258,
+          "functionBodyCharacters": 544761
+        },
+        "after": {
+          "elapsedMs": 58351,
+          "functionBodyCharacters": 1804109
+        },
+        "note": "One local bounded panel observation; host load and larger successful bodies differ, not a formal speed benchmark."
+      },
+      "remaining": {
+        "schemaVersion": 1,
+        "kind": "recovery-gap-report",
+        "coverage": {
+          "totalSourceUnits": 11053,
+          "inspectedSourceUnits": 12,
+          "complete": false,
+          "uniqueFunctions": 404,
+          "generated": 404,
+          "unsupported": 0,
+          "failed": 0,
+          "no-body": 0
+        },
+        "ranked": [],
+        "failureList": {
+          "items": [],
+          "returned": 0,
+          "total": 0,
+          "truncated": false,
+          "limit": 200
+        },
+        "blockers": {
+          "items": [],
+          "returned": 0,
+          "total": 0,
+          "truncated": false,
+          "note": "Root means no referenced-body diagnostic, not a proven sole semantic cause; out-of-panel dependencies remain unknown."
+        },
+        "topThree": [],
+        "notes": [
+          "单一工作包受影响函数仍不等于修复后必然成功；每个规则需独立验证。",
+          "分类根据真实失败阶段与原因文本，排序仅适用于当前抽样范围，不是全应用支持率。",
+          "工时为规划估算，按唯一受影响函数/人日排序，不按指令出现次数排序。",
+          "多个原因的函数可出现在多个工作包中，不能相加为不支持函数总数。"
+        ]
+      }
+    }
+  ],
+  "smallHap": {
+    "inputSha256": "e42b43bfa844508c5133081c2e0f28c34029d152c2f098240c068c2aebaba44e",
+    "gaps": {
+      "schemaVersion": 1,
+      "kind": "recovery-gap-report",
+      "coverage": {
+        "totalSourceUnits": 14,
+        "inspectedSourceUnits": 14,
+        "complete": true,
+        "uniqueFunctions": 160,
+        "generated": 160,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "ranked": [],
+      "failureList": {
+        "items": [],
+        "returned": 0,
+        "total": 0,
+        "truncated": false,
+        "limit": 200
+      },
+      "blockers": {
+        "items": [],
+        "returned": 0,
+        "total": 0,
+        "truncated": false,
+        "note": "Root means no referenced-body diagnostic, not a proven sole semantic cause; out-of-panel dependencies remain unknown."
+      },
+      "topThree": [],
+      "notes": [
+        "单一工作包受影响函数仍不等于修复后必然成功；每个规则需独立验证。",
+        "分类根据真实失败阶段与原因文本，排序仅适用于当前抽样范围，不是全应用支持率。",
+        "工时为规划估算，按唯一受影响函数/人日排序，不按指令出现次数排序。",
+        "多个原因的函数可出现在多个工作包中，不能相加为不支持函数总数。"
+      ]
+    }
+  },
+  "controlled": {
+    "source": "fixtures/v022-m2/source.js",
+    "sourceSha256": "087c460ab7e7c3b0ed5b0ac505fdbb48611f9a360ff55b422454b474158d69ef",
+    "compiler": {
+      "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+      "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+    },
+    "fixtures": [
+      {
+        "id": "release",
+        "abcVersion": "13.0.1.0",
+        "args": [
+          "--module",
+          "--merge-abc",
+          "--target-api-version=18",
+          "--output=release.abc",
+          "fixtures/v022-m2/source.js"
+        ],
+        "sha256": "7cc91e1a33da3e5274f8020e14887ef7e94e1063f0c3e0ee8f71ce8ac3186fbc",
+        "functions": 16,
+        "emitted": 16,
+        "unsupported": 0
+      },
+      {
+        "id": "debug",
+        "abcVersion": "13.0.1.0",
+        "args": [
+          "--module",
+          "--merge-abc",
+          "--target-api-version=18",
+          "--debug-info",
+          "--output=debug.abc",
+          "fixtures/v022-m2/source.js"
+        ],
+        "sha256": "7505b108d46bd25cc196c42f61397256fd949fc22dbc2cc46c5ecccf2580aeac",
+        "functions": 16,
+        "emitted": 16,
+        "unsupported": 0
+      }
+    ]
+  },
+  "profileBuildIds": {
+    "openharmony-7.0-release-p0-abc12": "sha256:536804884aafd700768b35185ae626fe5424baca27c3ccbae3e31bd095cd9b8a",
+    "openharmony-7.0-release-p0-abc13": "sha256:ad383e055e463d090655c45e4f629b4b6b5ce784726b8c3020523dc584590340",
+    "openharmony-7.0-release-p0": "sha256:170d64bc5c8bc0d8b37de79fefbf33f12b0b236f60fdeef20bb10d2fdfd8904c"
+  },
+  "inventory": {
+    "before": {
+      "variants": 332,
+      "loweringStatuses": {
+        "lowered": 224,
+        "opaque": 108
+      },
+      "javascriptStatuses": {
+        "direct": 114,
+        "application-runtime": 43,
+        "unsupported": 149,
+        "contextual": 26
+      },
+      "readabilityStatuses": {
+        "A-good": 76,
+        "B-context-dependent": 107,
+        "C-no-javascript-mapping": 41,
+        "D-unimplemented-semantics": 108
+      },
+      "sampleInstructions": 0,
+      "sampleReadabilityStatuses": {
+        "A-good": 0,
+        "B-context-dependent": 0,
+        "C-no-javascript-mapping": 0,
+        "D-unimplemented-semantics": 0
+      }
+    },
+    "after": {
+      "variants": 332,
+      "loweringStatuses": {
+        "lowered": 233,
+        "opaque": 99
+      },
+      "javascriptStatuses": {
+        "direct": 115,
+        "application-runtime": 51,
+        "unsupported": 140,
+        "contextual": 26
+      },
+      "readabilityStatuses": {
+        "A-good": 76,
+        "B-context-dependent": 116,
+        "C-no-javascript-mapping": 41,
+        "D-unimplemented-semantics": 99
+      },
+      "sampleInstructions": 0,
+      "sampleReadabilityStatuses": {
+        "A-good": 0,
+        "B-context-dependent": 0,
+        "C-no-javascript-mapping": 0,
+        "D-unimplemented-semantics": 0
+      }
+    }
+  },
+  "checks": {
+    "targeted": "125 targeted tests; 0 failures/0 skips; updated context fallback also rerun",
+    "native": "4/4",
+    "workspaceBuild": "passed",
+    "rawFixtures": "passed",
+    "sirFixtures": "passed",
+    "profiles": "passed",
+    "boundaries": "passed",
+    "locks": "passed"
+  },
+  "limitations": [
+    "Frozen panel reuses legacy-unverified projects read-only; no full app import/export or Ark VM execution.",
+    "Generated bodies measure coverage, not compact/idiomatic source or full semantic equivalence of third-party code.",
+    "Typed/crossing/partial ranges, general generator method buffers and unproven numeric merge sources remain conservative.",
+    "Dispatcher/object-buffer readable bodies preserve exact runtime expressions; M3 simplification is pending.",
+    "Development build remains product 0.2.1; no app packaging, release, commit or push."
+  ],
+  "sourceEvidence": [
+    {
+      "url": "https://github.com/openharmony/arkcompiler_ets_runtime/blob/8435c34f27dc77fdead2c7974ed6950fe9b81208/ecmascript/method.cpp",
+      "sha256": "534b8cece8a8be499c22b1bfb2c554d617ec7b01e4fea04355204d6d4317ad6e"
+    },
+    {
+      "url": "https://github.com/openharmony/arkcompiler_ets_runtime/blob/8435c34f27dc77fdead2c7974ed6950fe9b81208/ecmascript/jspandafile/literal_data_extractor.cpp",
+      "sha256": "bae411a0f01c4ded6a0bc93fb0fa5e2708e99a97a39b4cd96000fa58f01f3d83"
+    },
+    {
+      "url": "https://github.com/openharmony/arkcompiler_ets_runtime/blob/8435c34f27dc77fdead2c7974ed6950fe9b81208/ecmascript/js_function.h",
+      "sha256": "d9341e0bd9854d37ad1b85fde9063618239cdac897658b9cf2ff6755c6280f7a"
+    }
+  ]
+}

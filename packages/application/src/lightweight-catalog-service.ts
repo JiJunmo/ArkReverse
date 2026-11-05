@@ -164,6 +164,7 @@ function buildNameEvidenceContext(artifactId: string,
     return null;
   };
   const modules: RecoveryModuleInputV1[] = records.filter(record => record.moduleBindings != null).map(record => ({
+    ...(record.moduleBindings?.moduleRequests === undefined ? {} : { moduleRequests: record.moduleBindings.moduleRequests }),
     moduleName: record.name, moduleRecordEntityId: record.moduleBindings?.moduleRecordEntityId ?? record.entityId,
     imports: (record.moduleBindings?.imports ?? []).map(item => ({ ...item,
       resolvedModuleName: resolveRequest(record.name, String(item.moduleRequest)) })) as unknown as RecoveryModuleInputV1["imports"],

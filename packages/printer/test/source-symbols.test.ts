@@ -59,6 +59,19 @@ test("an explicitly resolved module import binds only unshadowed identifier uses
   assert.equal(symbols[0]!.exact, true);
 });
 
+test('0.2.3 nested function expressions bind their variable and self without leaking into siblings',()=>{
+ const callback='function callback(arg0){return arg0?callback(arg0-1):1;}';
+ const text=`function owner(){const tmp0=(${callback});function shadow(tmp0){return tmp0();}return tmp0();}\ncallback();tmp0();`;
+ const start=text.indexOf(callback),symbols=inspectSourceSymbols(text,[
+  {entityKey:'owner',kind:'function',start:0,end:text.indexOf('\n')},
+  {entityKey:'child',kind:'function',start,end:start+callback.length}]);
+ assert.equal(symbols.filter(s=>s.entityKeys.includes('child')&&s.role==='definition').length,2);
+ const references=symbols.filter(s=>s.entityKeys.includes('child')&&s.role==='reference');assert.equal(references.length,2);
+ assert.deepEqual(references.map(s=>text.slice(s.start,s.end)),['callback','tmp0']);
+ assert.ok(references.every(s=>s.start<text.indexOf('\n')));
+ assert.ok(!symbols.some(s=>s.start===text.indexOf('return tmp0();')+7));
+});
+
 test("nested functions never borrow outer identities or receivers; renamed members retain evidence-backed candidates", () => {
   const text =
     "function outer(){ function inner(){ return 1; } return inner(); }\nclass A { renamed(){ function nested(){ return this.original(); } const arrow=()=>this.original(); return this.original(); } }";

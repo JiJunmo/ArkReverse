@@ -12,6 +12,7 @@ export function sourceUnitFile(unit: SourceUnit): SourceFileSummary {
     qualifiedName: value.qualifiedName, memberKind: value.memberKind, sourceLine: value.sourceLine, className,
   });
   return { id: unit.sourceUnitKey, path: unit.logicalPath, name: basename(unit.logicalPath), moduleName: unit.moduleName,
+    ...(unit.moduleRequests === undefined ? {} : { moduleRequests: unit.moduleRequests }),
     pathEvidence: unit.pathEvidence, imports: unit.imports, exports: unit.exports, functionCount: unit.functionCount,
     classes: unit.classes.map(value => ({ id: value.classUnitKey, name: value.displayName,
       constructorFunctionId: value.constructor.entityKey, constructor: fn(value.constructor, value.displayName),

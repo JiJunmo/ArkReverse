@@ -44,6 +44,57 @@ export interface ModuleRuntimeImportBinding {
 export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV1,
                                                 requiredIntrinsics: Set<RecoveredIntrinsic>,
                                                 factory: ts.NodeFactory = ts.factory): ts.Expression {
+  if (expression.kind === "intrinsic-rest-arguments") {
+    requiredIntrinsics.add("rest-arguments");
+    return factory.createCallExpression(factory.createIdentifier("__ark_restArgs"), undefined,
+      [factory.createIdentifier("__ark_args"), factory.createNumericLiteral(expression.start),
+        factory.createArrayLiteralExpression(expression.declaredValues.map(value => recoveredExpressionToJavaScript(value, requiredIntrinsics, factory)))]);
+  }
+  if (expression.kind === "intrinsic-rest-array-copy") {
+    requiredIntrinsics.add("rest-arguments");
+    return factory.createCallExpression(factory.createIdentifier("__ark_copyRestArray"), undefined,
+      [recoveredExpressionToJavaScript(expression.source, requiredIntrinsics, factory),
+        recoveredExpressionToJavaScript(expression.destination, requiredIntrinsics, factory)]);
+  }
+  if (expression.kind === "intrinsic-dynamic-import") {
+    requiredIntrinsics.add("module-runtime");
+    return factory.createCallExpression(factory.createIdentifier("__ark_dynamicImport"), undefined, [
+      recoveredExpressionToJavaScript(expression.specifier, requiredIntrinsics, factory), factory.createStringLiteral(expression.moduleName)]);
+  }
+  if (expression.kind === "intrinsic-module-namespace") {
+    requiredIntrinsics.add("module-runtime");
+    return factory.createCallExpression(factory.createIdentifier("__ark_getModuleNamespace"), undefined,
+      [factory.createStringLiteral(expression.moduleName), factory.createStringLiteral(expression.moduleRequest)]);
+  }
+  if (expression.kind === "intrinsic-object-buffer") {
+    requiredIntrinsics.add("class-runtime");
+    return factory.createCallExpression(factory.createIdentifier("__ark_objectFromBuffer"), undefined, [
+      factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
+      factory.createArrayLiteralExpression(expression.properties.map(property => factory.createObjectLiteralExpression([
+        factory.createPropertyAssignment("kind", factory.createStringLiteral(property.kind)),
+        factory.createPropertyAssignment("property", recoveredExpressionToJavaScript(property.key, requiredIntrinsics, factory)),
+        ...(property.kind === "value"
+          ? [factory.createPropertyAssignment("value", recoveredExpressionToJavaScript(property.value, requiredIntrinsics, factory))]
+          : property.kind === "accessor" ? [] : [factory.createPropertyAssignment("key", factory.createStringLiteral(property.rawFunctionEntityKey)),
+            factory.createPropertyAssignment("name", factory.createStringLiteral(property.name)),
+            factory.createPropertyAssignment("length", factory.createNumericLiteral(property.length))]),
+      ]))),
+    ]);
+  }
+  if (expression.kind === "intrinsic-super-spread") {
+    requiredIntrinsics.add("class-runtime");
+    return factory.createCallExpression(factory.createIdentifier("__ark_superSpread"), undefined, [
+      recoveredExpressionToJavaScript(expression.functionObject, requiredIntrinsics, factory),
+      recoveredExpressionToJavaScript(expression.newTarget, requiredIntrinsics, factory),
+      recoveredExpressionToJavaScript(expression.argumentsList, requiredIntrinsics, factory)]);
+  }
+  if (expression.kind === "intrinsic-define-field") {
+    requiredIntrinsics.add("define-own");
+    return factory.createVoidExpression(factory.createCallExpression(factory.createIdentifier(DEFINE_OWN_INTRINSIC_HELPER), undefined, [
+      recoveredExpressionToJavaScript(expression.receiver, requiredIntrinsics, factory),
+      recoveredExpressionToJavaScript(expression.property, requiredIntrinsics, factory),
+      recoveredExpressionToJavaScript(expression.value, requiredIntrinsics, factory)]));
+  }
   if (expression.kind === "identifier") return factory.createIdentifier(expression.name);
   if (expression.kind === "this") return factory.createThis();
   if (expression.kind === "numeric-literal") {
@@ -289,9 +340,44 @@ const __ark_setFunctionName = (fn, name) => {
   return fn;
 };
 const ${CREATE_METHOD_INTRINSIC_HELPER} = (key, env, name, length, homeObject) => {
-  const method = ${CREATE_CLOSURE_INTRINSIC_HELPER}(key, env, name, length);
+  const body = ${FUNCTION_BODY_REGISTRY}[key];
+  if (typeof body !== "function") throw new TypeError("Missing recovered method body: " + key);
+  const method = { invoke(...args) {
+    return Reflect.apply(body, undefined, [env, method, undefined, this, ...args]);
+  } }.invoke;
+  __ark_setFunctionName(method, name);
+  Object.defineProperty(method, "length", { value: length, configurable: true });
   __ark_homeObjects.set(method, homeObject);
   return method;
+};
+const __ark_objectFromBuffer = (env, properties) => {
+  const object = {};
+  for (const metadata of properties) {
+    if (metadata.kind === "value") {
+      Object.defineProperty(object, metadata.property, { value: metadata.value,
+        writable: true, enumerable: true, configurable: true });
+      continue;
+    }
+    if (metadata.kind === "accessor") {
+      Object.defineProperty(object, metadata.property, { get: undefined, set: undefined,
+        enumerable: true, configurable: true });
+      continue;
+    }
+    const prefix = metadata.kind === "getter" ? "get " : metadata.kind === "setter" ? "set " : "";
+    const method = ${CREATE_METHOD_INTRINSIC_HELPER}(metadata.key, env, prefix + metadata.name,
+      metadata.length, object);
+    if (metadata.kind === "method") {
+      Object.defineProperty(object, metadata.property, { value: method,
+        writable: true, enumerable: true, configurable: true });
+    } else {
+      const previous = Object.getOwnPropertyDescriptor(object, metadata.property);
+      const descriptor = { enumerable: true, configurable: true };
+      descriptor.get = metadata.kind === "getter" ? method : previous?.get;
+      descriptor.set = metadata.kind === "setter" ? method : previous?.set;
+      Object.defineProperty(object, metadata.property, descriptor);
+    }
+  }
+  return object;
 };
 const ${DEFINE_ACCESSOR_INTRINSIC_HELPER} = (receiver, property, getter, setter, setName) => {
   const key = typeof property === "symbol" ? property : String(property);
@@ -302,7 +388,8 @@ const ${DEFINE_ACCESSOR_INTRINSIC_HELPER} = (receiver, property, getter, setter,
     if (getter !== undefined) __ark_setFunctionName(getter, "get " + String(key));
     if (setter !== undefined) __ark_setFunctionName(setter, "set " + String(key));
   }
-  Object.defineProperty(receiver, key, { get: getter, set: setter,
+  Object.defineProperty(receiver, key, {
+    ...(getter === undefined ? {} : { get: getter }), ...(setter === undefined ? {} : { set: setter }),
     enumerable: !${CLASS_OBJECT_REGISTRY}.has(receiver), configurable: true });
   return receiver;
 };
@@ -351,6 +438,14 @@ const ${SUPER_CALL_INTRINSIC_HELPER} = (functionObject, newTarget, args) => {
   const superConstructor = Object.getPrototypeOf(functionObject);
   return Reflect.construct(superConstructor, args, newTarget);
 };
+const __ark_superSpread = (functionObject, newTarget, args) => {
+  const superConstructor = Object.getPrototypeOf(functionObject);
+  if (typeof superConstructor !== "function") throw new TypeError("Super constructor is not a function");
+  // Obtain the superclass before invoking the user-observable array iterator.
+  // Reflect.construct consumes an array-like; the bytecode consumes the iterator.
+  const values = [...args];
+  return Reflect.construct(superConstructor, values, newTarget);
+};
 const __ark_superBase = functionObject => {
   const homeObject = __ark_homeObjects.get(functionObject);
   if (homeObject === undefined) throw new TypeError("Missing method home object");
@@ -386,6 +481,20 @@ export function createModuleRuntimeHelpers(bindings: readonly ModuleRuntimeImpor
 const ${MODULE_CELL_REGISTRY} = Object.create(null);
 const ${MODULE_IMPORT_REGISTRY} = Object.assign(Object.create(null), ${JSON.stringify(table)});
 const ${EXTERNAL_MODULE_REGISTRY} = Object.create(null);
+// Runtime dependencies are explicit. No host-relative import or fabricated namespace.
+const __ark_moduleNamespaces = Object.create(null);
+const __ark_getModuleNamespace = (owner, request) => {
+  const scoped = __ark_moduleNamespaces[owner];
+  if (scoped && Object.prototype.hasOwnProperty.call(scoped, request)) return scoped[request];
+  if (Object.prototype.hasOwnProperty.call(${EXTERNAL_MODULE_REGISTRY}, request)) return ${EXTERNAL_MODULE_REGISTRY}[request];
+  throw new ReferenceError("Module namespace is not supplied for " + owner + ":" + request);
+};
+const __ark_dynamicImport = (specifier, owner) => Promise.resolve().then(() => {
+  const request = \`\${specifier}\`;
+  if (typeof globalThis.__ark_importModule !== "function")
+    throw new ReferenceError("Dynamic module loader is not supplied for " + owner);
+  return globalThis.__ark_importModule(request, owner);
+});
 const __ark_localModuleSlots = moduleName => ${MODULE_CELL_REGISTRY}[moduleName] ??= [];
 const ${LOAD_LOCAL_MODULE_INTRINSIC_HELPER} = (moduleName, slot) => {
   const slots = __ark_localModuleSlots(moduleName);
@@ -411,6 +520,26 @@ const ${LOAD_EXTERNAL_MODULE_INTRINSIC_HELPER} = (moduleName, slot, lazy) => {
 };
 `;
   return ts.createSourceFile("module-runtime.js", source, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
+}
+
+export function createRestArgumentsHelpers(): readonly ts.Statement[] {
+  const source = `
+const __ark_restArgs = (actual, start, declared) => {
+  const result = [];
+  for (let i = start; i < actual.length; i++) Object.defineProperty(result, i - start, {
+    value: i - start < declared.length ? declared[i - start] : actual[i],
+    writable: true, enumerable: true, configurable: true
+  });
+  return result;
+};
+// Only emitted for a proven unobserved rest array and a fresh empty destination.
+const __ark_copyRestArray = (source, destination) => {
+  for (let i = 0; i < source.length; i++) Object.defineProperty(destination, i, {
+    value: source[i], writable: true, enumerable: true, configurable: true
+  });
+  return source.length;
+};`;
+  return ts.createSourceFile("rest-arguments.js", source, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
 }
 
 export function createCallIntrinsicHelper(factory: ts.NodeFactory = ts.factory): ts.VariableStatement {

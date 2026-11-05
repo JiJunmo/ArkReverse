@@ -140,6 +140,6 @@ pnpm cli -- cleanup preview --project /path/app.arkr --scope analysis --analysis
 - 官方 MCP 客户端验证 stdio/HTTP、双连接、断线后继续查询、结果跨服务重启、原始上传限额及清理；另验证 `2025-11-25` 初始化协议。
 - 受控 HAP 包含独立编译 ABC、配置、资源表及文件：完整执行上传→分析→配置/资源→函数/JS/Panda/引用→批注与撤销→清理→导出下载→重启后读取。
 - 输入变化与旧混合只读、索引对象/传递引用保留、过期/篡改计划拒绝、清理提交窗口恢复、真实取消与交互调度均有小型针对性验证。
-- 包内独立运行验证使用 `scripts/validate-packaged-mcp.mjs`；最终证据见 [成品运行记录](benchmarks/baselines/2026-11-03-m4-packaged-runtime.json)。从仓库外含空格临时目录与不含系统 Node 的 PATH 启动，检查 stdio/HTTP、7 个函数输出、独立导出及正常退出。
+- 包内独立运行验证使用 `scripts/validate-packaged-mcp.mjs`；最终证据见 [成品运行记录](../../../benchmarks/baselines/2026-11-03-m4-packaged-runtime.json)。从仓库外含空格临时目录与不含系统 Node 的 PATH 启动，检查 stdio/HTTP、7 个函数输出、独立导出及正常退出。
 
 这是开发机隔离验证，不等同于干净机器/独立账户验收。完整桌面人工流程、两真实应用的候选版抽样与性能、正式签名/公证及版本冻结继续由 M5 执行。临时签名、macOS arm64、已验证资源格式、动态调用定位和复杂异常结构等原有边界继续有效。

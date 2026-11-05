@@ -20,6 +20,8 @@ function workPackage(category: keyof typeof WORK_PACKAGES, message: string) {
     return { id: "exception-regions", category: "structure", name: "补齐多异常处理区结构", estimatedDays: 5 };
   if (/Referenced function body/.test(message))
     return { id: "dependent-function-bodies", category: "structure", name: "追踪被引用函数失败并补齐依赖", estimatedDays: 2 };
+  if (/Literal buffer.*unavailable|Literal tag.*source mapping/.test(message))
+    return { id: "literal-buffer-context", category: "context", name: "补齐字面量缓冲区与方法引用上下文", estimatedDays: 3 };
   return { id: category, category, ...WORK_PACKAGES[category] };
 }
 
@@ -65,12 +67,25 @@ export function recoveryGapReport(results: readonly SourceResultV1[], totalUnits
       examples: [...item.functions].slice(0, 10).map(key => examples.get(key)!),
       reasons: [...item.reasons].map(([reason, functions]) => ({ reason, functions: functions.size })).sort((a,b) => b.functions-a.functions) };
   }).sort((a,b) => b.priorityScore-a.priorityScore || b.affectedFunctions-a.affectedFunctions || a.id.localeCompare(b.id));
+  const blockers = failures.map(item => {
+    const dependencies = [...new Set(item.diagnostics.flatMap(diagnostic => {
+      const match = /Referenced function body (\S+) cannot be emitted/.exec(diagnostic.message);
+      return match === null ? [] : [match[1]!];
+    }))];
+    const independent = item.diagnostics.some(diagnostic => !/Referenced function body/.test(diagnostic.message));
+    return { entityKey: item.entityKey,
+      classification: dependencies.length === 0 ? "root" : independent ? "mixed" : "dependency",
+      dependencies: dependencies.map(entityKey => ({ entityKey, inspected: examples.has(entityKey) })) };
+  });
   return { schemaVersion: 1, kind: "recovery-gap-report", coverage: {
     totalSourceUnits: totalUnits, inspectedSourceUnits: new Set(results.map(view => view.identity.sourceUnitKey)).size,
     complete: new Set(results.map(view => view.identity.sourceUnitKey)).size === totalUnits,
     uniqueFunctions: seen.size, ...counts }, ranked,
     failureList: { items: failures, returned: failures.length, total: counts.unsupported + counts.failed,
       truncated: counts.unsupported + counts.failed > failures.length, limit: 200 },
+    blockers: { items: blockers, returned: blockers.length, total: counts.unsupported + counts.failed,
+      truncated: counts.unsupported + counts.failed > blockers.length,
+      note: "Root means no referenced-body diagnostic, not a proven sole semantic cause; out-of-panel dependencies remain unknown." },
     topThree: ranked.filter(item => !item.dependsOnCalleeRecovery).slice(0, 3),
     notes: ["单一工作包受影响函数仍不等于修复后必然成功；每个规则需独立验证。",
       "分类根据真实失败阶段与原因文本，排序仅适用于当前抽样范围，不是全应用支持率。",

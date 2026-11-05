@@ -196,7 +196,7 @@ test("opens a full source project with lazy per-file navigation", async () => {
     assert.deepEqual(runtimeView.mapping?.source, { fileId: file.id, contentOffset: 0, exact: true });
     assert.deepEqual(fileView.mapping?.source, { fileId: file.id, contentOffset: null, exact: false });
     const functionView = await catalog.getFunctionView("wallet", "modules", key, "source");
-    assert.equal(functionView.content, "function main() {\n  return 17;\n}\n");
+    assert.equal(functionView.content, "function main() {\n    return 17;\n}\n");
     assert.deepEqual(functionView.mapping?.source, { fileId: file.id, contentOffset: null, exact: false });
     const functionRuntime = await catalog.getFunctionView("wallet", "modules", key, "runtime");
     assert.equal(functionRuntime.content, "function __ark_impl_17() {\n  return 17;\n}\n");

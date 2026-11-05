@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+import {simplifyReadableAst} from '../src/readable-transforms.js';
+const evaluate=(body:string,values:Record<string,unknown>={},params=['arg0'])=>runInNewContext(`(function(${params.join(',')}) ${body})`,values,{timeout:500});
+
+test('M3 scoped copies and boolean choices remove plumbing without moving effects',()=>{
+ const source=`{ let tmp0; let tmp1; let phi0; tmp0 = arg0; tmp1 = tmp0; if (tmp1) { phi0 = false; } else { phi0 = true; } return phi0; }`;
+ const output=simplifyReadableAst(source,['arg0']);assert.doesNotMatch(output,/let tmp0|let tmp1|if \(/);
+ for(const value of [false,true,null,0,'',{},3])assert.equal(evaluate(output)(value),evaluate(source)(value));
+ const getter=`{ let tmp0; tmp0 = arg0.value; return tmp0; }`;
+ const result=simplifyReadableAst(getter,['arg0']);let reads=0;assert.equal(evaluate(result)({get value(){reads++;return 4}}),4);assert.equal(reads,1);
+});
+
+test('M3 leaves snapshots, mutable arguments, branches and catch scopes intact',()=>{
+ const cases=[
+  `{ let tmp0; tmp0 = arg0.value; arg0.change(); return tmp0; }`,
+  `{ let tmp0; tmp0 = arg0; arg0 = 9; return tmp0; }`,
+  `{ let tmp0; if(arg0) { tmp0 = 8; } return tmp0; }`,
+  `{ let phi0; try { arg0(); } catch(error) { phi0=error; } return phi0; }`,
+  `{ let tmp0; tmp0 = live; mutate(); return tmp0; }`,
+  `{ let tmp0; tmp0 = later; const later = 3; return tmp0; }`,
+ ];
+ for(const source of cases){
+  const output=simplifyReadableAst(source,['arg0']);
+  const run=(body:string)=>{let live=1;const context={get live(){return live},mutate(){live=9}};
+   const fn=evaluate(body,context);const object={value:1,change(){this.value=9}};
+   const results=[];for(const value of [false,true,object,()=>{throw 'marker'}])try{{const result=fn(value);results.push(result===value?'same-argument':result&&typeof result==='object'&&typeof result.name==='string'?result.name:result)}}catch(error){results.push((error as Error).name??error)}return results};
+  assert.deepEqual(run(output),run(source),output);
+ }
+});
+
+test('M3 direct calls preserve this and do not repeat member getters or bind standalone calls',()=>{
+ const body=`{ return __ark_call((arg0.method), arg0, [arg1]); }`,output=simplifyReadableAst(body,['arg0','arg1']);
+ assert.doesNotMatch(output,/__ark_call/);
+ let reads=0;const object={value:4,get method(){reads++;return function(this:any,x:number){return this.value+x}}};
+ const helpers={__ark_call:(fn:Function,receiver:unknown,args:unknown[])=>Reflect.apply(fn,receiver,args)};
+ assert.equal(evaluate(output,helpers,['arg0','arg1'])(object,3),7);assert.equal(reads,1);
+ const snapshot=`{ const tmp0 = arg0.method; arg0.method = () => 99; return __ark_call(tmp0,arg0,[]); }`;
+ const restored=simplifyReadableAst(snapshot,['arg0']);assert.match(restored,/__ark_call/);
+ const indirect=`{ const tmp0 = arg0.method; return tmp0(); }`;
+ const fn=evaluate(simplifyReadableAst(indirect,['arg0']));assert.equal(fn({method:function(this:any){return this===undefined}}),true);
+});
+
+test('M3 constructors, coercion and capture boundaries remain observable',()=>{
+ const source=`{ return __ark_construct(arg0, [arg1]); }`,output=simplifyReadableAst(source,['arg0','arg1']);assert.match(output,/new arg0/);
+ function Parent(this:any,value:unknown){this.value=value;this.target=new.target}
+ const obj=evaluate(output,{},['arg0','arg1'])(Parent,3);assert.equal(obj.value,3);assert.equal(obj.target,Parent);
+ const captured=`{ let tmp0; tmp0=arg0; const callback=()=>tmp0; arg0=9; return callback(); }`;
+ assert.equal(evaluate(simplifyReadableAst(captured,['arg0']))(2),2);
+ const coerce=`{ return (arg0 + ""); }`;let conversions=0;
+ const fn=evaluate(simplifyReadableAst(coerce,['arg0']));assert.equal(fn({toString(){conversions++;return 'x'}}),'x');assert.equal(conversions,1);
+ const text=`{ return (("value:" + arg0) + ""); }`;assert.doesNotMatch(simplifyReadableAst(text,['arg0']),/\+ ""/);
+});
+
+test('M3 adjacent alias chains never duplicate a fresh object or its factory',()=>{
+ const source=`{const tmp4=arg0();const tmp0=tmp4;tmp0.value=7;return [tmp0,tmp0,{tmp0}];}`;
+ let calls=0;const output=simplifyReadableAst(source,['arg0']);
+ const result=evaluate(output)(()=>{calls++;return {value:1}});
+ assert.equal(calls,1);assert.equal(result[0],result[1]);assert.equal(result[0],result[2].tmp0);assert.equal(result[0].value,7);
+});
+
+test('M3 preserves constructor/callee precedence and the order of getter and argument effects',()=>{
+ const source=`{ return __ark_construct(arg0(), [arg1()]); }`,events:string[]=[];
+ function Target(this:any,value:unknown){events.push('construct');this.value=value}
+ const factory=()=>{events.push('factory');return Target},argument=()=>{events.push('argument');return 6};
+ const helpers={__ark_construct:(ctor:any,args:any[])=>Reflect.construct(ctor,args)};
+ const output=simplifyReadableAst(source,['arg0','arg1']);
+ assert.equal(evaluate(output,helpers,['arg0','arg1'])(factory,argument).value,6);
+ assert.deepEqual(events,['factory','argument','construct']);
+ events.length=0;
+ const indirect=`{ const tmp0=arg0.method; return __ark_call(tmp0,arg0,[arg1()]); }`;
+ const object={get method(){events.push('get');return function(this:any,value:unknown){events.push('call');assert.equal(this,object);return value}}};
+ const fn=evaluate(simplifyReadableAst(indirect,['arg0','arg1']),{__ark_call:(fn:any,receiver:any,args:any[])=>Reflect.apply(fn,receiver,args)},['arg0','arg1']);
+ assert.equal(fn(object,argument),6);assert.deepEqual(events,['get','argument','call']);
+});
+
+test('M3 helper argument forwarding preserves getter order, snapshots and short-circuit execution',()=>{
+ const body=`{const tmp0=arg0.first;const tmp1=arg0.second;return __ark_call(arg1,void 0,[tmp0,tmp1]);}`;
+ const output=simplifyReadableAst(body,['arg0','arg1']);const events:string[]=[];
+ const result=evaluate(output,{__ark_call:(fn:any,receiver:any,args:any[])=>Reflect.apply(fn,receiver,args)},['arg0','arg1'])(
+  {get first(){events.push('first');return 3},get second(){events.push('second');return 4}},(a:number,b:number)=>a+b);
+ assert.equal(result,7);assert.deepEqual(events,['first','second']);
+ assert.ok(output.length<body.length+25,output);
+ const conditional=`{const tmp0=arg0();return arg1&&tmp0;}`;
+ let calls=0;assert.equal(evaluate(simplifyReadableAst(conditional,['arg0','arg1']),{},['arg0','arg1'])(()=>{calls++;return 9},false),false);assert.equal(calls,1);
+ const dynamic=`{const tmp0=arg0;eval("arg0=9");return tmp0;}`;
+ assert.equal(simplifyReadableAst(dynamic,['arg0']),dynamic);
+});
+
+test('M3 only hoists common branch-tail copies with stable values and enclosing bindings',()=>{
+ const source=`{let phi0;let phi1;if(arg0){arg1('yes');phi0=this;phi1=arg2;}else{arg1('no');phi0=this;phi1=arg2;}return [phi0,phi1];}`;
+ const output=simplifyReadableAst(source,['arg0','arg1','arg2']);assert.doesNotMatch(output,/let phi0|let phi1/);
+ const receiver={marker:1},events:string[]=[];
+ const result=evaluate(output,{},['arg0','arg1','arg2']).call(receiver,true,(value:string)=>events.push(value),4);
+ assert.equal(result[0],receiver);assert.equal(result[1],4);assert.deepEqual(events,['yes']);
+ const unstable=`{let phi0;if(arg0){phi0=arg1.value;}else{phi0=arg1.value;}return phi0;}`;
+ let reads=0;const fn=evaluate(simplifyReadableAst(unstable,['arg0','arg1']),{},['arg0','arg1']);
+ assert.equal(fn(false,{get value(){reads++;return 6}}),6);assert.equal(reads,1);
+});
+
+test('M3 a shadowed undefined binding is not the undefined receiver intrinsic',()=>{
+ const source=`{return __ark_call(arg0,undefined,[]);}`,receiver={marker:true};
+ const output=simplifyReadableAst(source,['arg0','undefined']);
+ const fn=evaluate(output,{__ark_call:(fn:any,receiver:any,args:any[])=>Reflect.apply(fn,receiver,args)},['arg0','undefined']);
+ assert.equal(fn(function(this:unknown){return this},receiver),receiver);
+});
+
+test('M4 equal branch copies require definite assignment on every readable path',()=>{
+ const source=`{let phi0;let phi1;if(arg0){phi0=this;phi1=arg1;}else{phi0=this;phi1=arg1;}arg2();return [phi0,phi1];}`;
+ const output=simplifyReadableAst(source,['arg0','arg1','arg2']);assert.doesNotMatch(output,/let phi0|let phi1/);
+ const receiver={};for(const condition of [true,false]){const result=evaluate(output,{},['arg0','arg1','arg2']).call(receiver,condition,4,()=>{});assert.equal(result[0],receiver);assert.equal(result[1],4)}
+ const missing=`{let phi0;if(arg0){phi0=3;}else if(arg1){phi0=3;}return phi0;}`;
+ for(const a of [false,true])for(const b of [false,true])assert.equal(evaluate(simplifyReadableAst(missing,['arg0','arg1']),{},['arg0','arg1'])(a,b),evaluate(missing,{},['arg0','arg1'])(a,b));
+ const loop=`{let phi0;while(arg0()){phi0=3;}return phi0;}`;
+ assert.equal(evaluate(simplifyReadableAst(loop,['arg0']))(()=>false),undefined);
+ const caught=`{let phi0;try{arg0();phi0=3;}catch(error){arg1(phi0);phi0=3;}return phi0;}`;
+ const run=(body:string)=>{const seen:unknown[]=[];const result=evaluate(body,{},['arg0','arg1'])(()=>{throw 'marker'},(x:unknown)=>seen.push(x));return [result,...seen]};
+ assert.deepEqual(run(simplifyReadableAst(caught,['arg0','arg1'])),[3,undefined]);
+ const early=`{let phi0;arg1(phi0);if(arg0){phi0=3;}else{phi0=3;}return phi0;}`,seen:unknown[]=[];
+ assert.equal(evaluate(simplifyReadableAst(early,['arg0','arg1']),{},['arg0','arg1'])(false,(value:unknown)=>seen.push(value)),3);assert.deepEqual(seen,[undefined]);
+ const unbraced=`{let phi0;if(arg0)phi0=3;else phi0=3;return phi0;}`;
+ assert.equal(evaluate(simplifyReadableAst(unbraced,['arg0']))(false),3);
+ const changed=`{let phi0;if(arg0){phi0=arg1;}else{phi0=arg1;}arg1=9;return phi0;}`;
+ assert.equal(evaluate(simplifyReadableAst(changed,['arg0','arg1']),{},['arg0','arg1'])(true,4),4);
+ const composed=`{let tmp0;let phi0;tmp0=arg1;if(arg0){phi0=tmp0;}else{phi0=tmp0;}return phi0;}`;
+ const composedOutput=simplifyReadableAst(composed,['arg0','arg1']);
+ for(const condition of [true,false])assert.equal(evaluate(composedOutput,{},['arg0','arg1'])(condition,4),4);
+ const choice=`{let phi0;let tmp0;tmp0=arg0.value;if(tmp0){phi0=tmp0;}else{phi0=arg1();}return phi0;}`;
+ const choiceOutput=simplifyReadableAst(choice,['arg0','arg1']);assert.match(choiceOutput,/\|\|/);
+ let reads=0,calls=0;assert.equal(evaluate(choiceOutput,{},['arg0','arg1'])({get value(){reads++;return 7}},()=>{calls++;return 9}),7);assert.equal(reads,1);assert.equal(calls,0);
+});
+
+test('M4 unused forwarding writes preserve getter effects and exception timing',()=>{
+ const source=`{let tmp0;tmp0=void 0;tmp0=arg0.value;return 4;}`,output=simplifyReadableAst(source,['arg0']);
+ assert.doesNotMatch(output,/let tmp0|tmp0 =/);let reads=0;
+ assert.equal(evaluate(output)({get value(){reads++;return 3}}),4);assert.equal(reads,1);
+ const error={};assert.throws(()=>evaluate(output)({get value(){throw error}}),x=>x===error);
+ const snapshot=`{const tmp0=arg0.value;arg1.method(tmp0);}`;
+ const retained=simplifyReadableAst(snapshot,['arg0','arg1']);assert.match(retained,/const tmp0/);
+ const events:string[]=[];evaluate(retained,{},['arg0','arg1'])({get value(){events.push('value');return 3}},{get method(){events.push('method');return ()=>events.push('call')}});
+ assert.deepEqual(events,['value','method','call']);
+});
+
+test('M4 adjacent conditional forwarding evaluates getters once, with no loop movement',()=>{
+ const source=`{const tmp0=arg0.value;if(tmp0){return 4;}return 3;}`,output=simplifyReadableAst(source,['arg0']);
+ assert.doesNotMatch(output,/const tmp0/);let reads=0;assert.equal(evaluate(output)({get value(){reads++;return true}}),4);assert.equal(reads,1);
+ const loop=`{const tmp0=arg0();while(tmp0){return 3;}return 4;}`;assert.match(simplifyReadableAst(loop,['arg0']),/const tmp0/);
+ const destructured=`{const tmp0=arg0;[arg0]=[9];return tmp0;}`;
+ assert.equal(evaluate(simplifyReadableAst(destructured,['arg0']))(4),4);
+ const earlyThis=`{let tmp0;tmp0=this;super();}`;assert.equal(simplifyReadableAst(earlyThis),earlyThis);
+ const unused=`{const tmp0=arg0.value;return 3;}`,events:string[]=[];
+ assert.equal(evaluate(simplifyReadableAst(unused,['arg0']))({get value(){events.push('get');return 9}}),3);assert.deepEqual(events,['get']);
+});
+
+test('M4 class super calls keep the home object, receiver and getter count',()=>{
+ const body=`{return __ark_call(__ark_superGet(method,this,"value"),this,[arg0]);}`;
+ const output=simplifyReadableAst(body,['arg0'],[],true);assert.match(output,/super\.value\(arg0\)/);
+ let reads=0;class Parent { x=3;get value(){reads++;return function(this:Parent,input:number){return this.x+input}} }
+ const Child=runInNewContext(`(Parent=>class extends Parent { method(arg0) ${output} })`)(Parent);
+ assert.equal(new Child().method(4),7);assert.equal(reads,1);
+ assert.match(simplifyReadableAst(body,['arg0']),/__ark_superGet/);
+ const effectful=`{return __ark_call(__ark_superGet(arg0(),this,"value"),this,[]);}`;
+ assert.match(simplifyReadableAst(effectful,['arg0'],[],true),/__ark_superGet\(arg0\(\)/);
+});

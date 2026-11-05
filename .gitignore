@@ -9,8 +9,15 @@ artifacts/
 .pnpm-debug.log*
 .workbuddy/
 
-# 内部设计与交付文档：只保留在本地，不进入公开仓库
-/docs/
+# 版本记录随代码管理；未纳入版本管理的内部设计仍仅保留本地
+/docs/*
+!/docs/README.md
+!/docs/history/
+!/docs/releases/
+!/docs/design/
+/docs/design/*
+!/docs/design/SOURCE-CONTRACTS.zh-CN.md
+!/docs/design/MCP-SERVICE-PLAN.zh-CN.md
 /reports/
 /arkts-decompiler-design.zh-CN.md
 /ArkReverse品牌视觉设计展板.png

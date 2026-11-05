@@ -137,6 +137,7 @@ export function validateImportedGraph(graph: ImportedGraphV1): readonly string[]
   for (const fn of graph.functions) {
     globalIds.push(fn.functionId);
     const blocks = new Map(fn.blocks.map((block) => [block.blockId, block]));
+    validateExceptionRegions(fn, new Set(blocks.keys()), errors);
     const edges = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
     const nodes = new Map(fn.nodes.map((node) => [node.nodeId, node]));
     for (const values of [blocks.keys(), edges.keys(), nodes.keys()]) for (const value of values) globalIds.push(value);
@@ -479,6 +480,7 @@ export function computeSirCoverage(functions: readonly SirFunction[], origins: r
 }
 
 function validateSirFunction(fn: SirFunction, origins: ReadonlySet<string>, errors: string[]): void {
+  validateExceptionRegions(fn, new Set(fn.blocks.map(block=>block.blockId)), errors);
   if (!Number.isInteger(fn.graphRevision) || fn.graphRevision < 0) errors.push(`SIR function ${fn.functionId} has an invalid revision`);
   const blocks = new Map(fn.blocks.map((item) => [item.blockId, item]));
   const edges = new Map(fn.edges.map((item) => [item.edgeId, item]));
@@ -560,6 +562,17 @@ function validateSirFunction(fn: SirFunction, origins: ReadonlySet<string>, erro
   const expectedSemantics = fn.operations.some((item) => item.semanticStatus === "unlowered") ? "unlowered" :
     fn.importStatus === "complete" && fn.operations.every((item) => item.semanticStatus === "lowered") ? "complete" : "partial";
   if (fn.semantics !== expectedSemantics) errors.push(`SIR function ${fn.functionId} semantic status differs from operations`);
+}
+
+function validateExceptionRegions(fn:Pick<SirFunction,"functionId"|"exceptionRegions">,blocks:ReadonlySet<string>,errors:string[]):void{
+  for(const region of fn.exceptionRegions??[]){
+    if(!/^\d+$/.test(region.startPc)||!/^\d+$/.test(region.endPcExclusive)||BigInt(region.startPc)>=BigInt(region.endPcExclusive))
+      errors.push(`function ${fn.functionId} has invalid protection boundaries`);
+    if((region.entryBlockId!==null&&!blocks.has(region.entryBlockId))||(region.handlerBlockId!==null&&!blocks.has(region.handlerBlockId))||
+       region.protectedBlockIds.some(block=>!blocks.has(block))||new Set(region.protectedBlockIds).size!==region.protectedBlockIds.length||
+       typeof region.catchAll!=="boolean")errors.push(`function ${fn.functionId} has invalid exception region blocks`);
+    if(region.entryBlockId!==null&&!region.protectedBlockIds.includes(region.entryBlockId))errors.push(`function ${fn.functionId} protection entry is outside its region`);
+  }
 }
 
 function validateOrigin(origin: SirOriginSet, artifactId: string, errors: string[]): void {

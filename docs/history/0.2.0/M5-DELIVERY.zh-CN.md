@@ -20,8 +20,8 @@
 - Debug 原生 CTest 4/4 通过；Release 原生构建通过。
 - 工具链锁、包依赖边界、产品版本一致性、字节码语义目录、AbcKit 生成映射、Raw 与 SIR 固定语料检查通过。
 - 完整受控语料重新编译明确跳过；现有固定 ABC、资源表和 V02-19 release/debug 官方编译对仍被执行。没有将 Node 对照测试扩大宣称为原始 Ark VM 全程序语义证明。
-- `scripts/validate-packaged-mcp.mjs` 验证成品包在仓库外含空格目录、无系统 Node 的 PATH 下启动 stdio/HTTP，分析 7/7 函数、导出、文本一致及正常退出。证据：[MCP 成品记录](benchmarks/baselines/2026-11-03-m5-packaged-mcp.json)。
-- `scripts/validate-packaged-desktop.mjs` 使用成品临时副本的独立验收引导加载**未修改的产品主进程、preload、Utility Process 和网页文件**；隔离用户目录，不写用户最近项目。覆盖 UI 导入、源码目录、移走原输入、F12、Shift+F12、返回、F2 中文重命名、原生菜单撤销、原包/组件/资源、原生 MCP 设置/自检、清理预览、导出与退出；GUI/HTTP/CLI/包内 MCP/导出文本相同。证据：[桌面记录](benchmarks/baselines/2026-11-04-m5-desktop.json)。
+- `scripts/validate-packaged-mcp.mjs` 验证成品包在仓库外含空格目录、无系统 Node 的 PATH 下启动 stdio/HTTP，分析 7/7 函数、导出、文本一致及正常退出。证据：[MCP 成品记录](../../../benchmarks/baselines/2026-11-03-m5-packaged-mcp.json)。
+- `scripts/validate-packaged-desktop.mjs` 使用成品临时副本的独立验收引导加载**未修改的产品主进程、preload、Utility Process 和网页文件**；隔离用户目录，不写用户最近项目。覆盖 UI 导入、源码目录、移走原输入、F12、Shift+F12、返回、F2 中文重命名、原生菜单撤销、原包/组件/资源、原生 MCP 设置/自检、清理预览、导出与退出；GUI/HTTP/CLI/包内 MCP/导出文本相同。证据：[桌面记录](../../../benchmarks/baselines/2026-11-04-m5-desktop.json)。
 
 这不是独立设备或完全无测试引导的人工安装验收。macOS 原生文件选择器与系统权限确认没有伪装为自动化通过。
 
@@ -45,7 +45,7 @@
 
 配置摘要确认的钱包主组件为 MainAbility（40 个组件），浏览器主组件为 MainAbility（12 个组件），包名分别为 `com.huawei.hmos.wallet` 与 `com.huawei.hmos.browser`。两样本都能按页读取资源表与 module.json；资源 `scopeComplete: false` 如实反映复杂值/格式限制，不宣称资源完整恢复。
 
-证据：[钱包](benchmarks/baselines/2026-11-03-m5-wallet.json)、[浏览器](benchmarks/baselines/2026-11-03-m5-browser.json)。
+证据：[钱包](../../../benchmarks/baselines/2026-11-03-m5-wallet.json)、[浏览器](../../../benchmarks/baselines/2026-11-03-m5-browser.json)。
 
 ### 性能结论的限制与处理决定
 

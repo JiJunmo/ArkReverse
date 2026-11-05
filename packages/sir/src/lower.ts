@@ -60,7 +60,7 @@ export function lowerSir(program: SirProgramV1, catalog: BytecodeSemanticsCatalo
 
 export function listOpcodeLoweringCapabilities(catalog: BytecodeSemanticsCatalog): readonly OpcodeLoweringCapability[] {
   return catalog.instructions.map((entry) => {
-    const matched = classify(graphOpcodeName(entry.mnemonic));
+    const matched = entry.opcodeName.startsWith("DEPRECATED_GETMODULENAMESPACE_") ? null : classify(graphOpcodeName(entry.mnemonic));
     return matched === null
       ? { opcode: entry.opcode, opcodeName: entry.opcodeName, status: "opaque" as const,
           ruleId: "opaque.fallback", kind: "OpaqueOp", effects: effect(UNKNOWN, UNKNOWN, true, true, true, true, true) }
@@ -72,6 +72,10 @@ export function listOpcodeLoweringCapabilities(catalog: BytecodeSemanticsCatalog
 function lowerOperation(operation: SirOperation, catalogEntry: BytecodeSemantics | undefined,
                         sourceKind: SirProgramV1["sourceKind"]): SirOperation {
   if (operation.opcode.isa !== "dynamic") return opaque(operation, catalogEntry, "The operation uses an unsupported ISA.");
+  if (operation.opcode.name === "COPYRESTARGS" && sourceKind !== "raw-bytecode-cfg")
+    return opaque(operation, catalogEntry, "Rest-argument frame dependencies are currently reviewed only for raw CFG import.");
+  if (operation.opcode.name === "GETMODULENAMESPACE" && operation.immediates.length !== 1)
+    return opaque(operation, catalogEntry, "Legacy string-key namespace lookup has not been reviewed as an indexed module request.");
   const rule = classify(operation.opcode.name);
   if (rule === null) return opaque(operation, catalogEntry,
     "No reviewed ArkReverse semantic rule exists for this opcode variant.");
@@ -85,6 +89,18 @@ function lowerOperation(operation: SirOperation, catalogEntry: BytecodeSemantics
 }
 
 function classify(name: string): RuleResult | null {
+  if (name === "STARRAYSPREAD") return rule("array.spread", "Dyn.ArraySpread",
+    effect(UNKNOWN, UNKNOWN, true, true, false, false, true), "Spreads into an array; JS recovery is restricted to a proven fresh rest-array copy.");
+  if (name === "COPYRESTARGS") return rule("frame.rest-arguments", "Dyn.CopyRestArgs",
+    effect(NONE, NONE, false, true, false, true, false), "Copies actual user arguments starting at the encoded index into a fresh array.");
+  if (name === "SUPERCALLSPREAD") return rule("call.super-spread", "Dyn.SuperCallSpread",
+    effect(UNKNOWN, UNKNOWN, true, true, false, true, true), "Reads the supplied function prototype, iterates the argument array and constructs with current newTarget.");
+  if (name === "DYNAMICIMPORT") return rule("binding.dynamic-import", "Binding.DynamicImport",
+    effect(UNKNOWN, UNKNOWN, true, true, false, true, true), "Enqueues asynchronous module loading in the current function's module context.");
+  if (name === "GETMODULENAMESPACE") return rule("binding.module-namespace", "Binding.ModuleNamespace",
+    effect(MODULE, UNKNOWN, true, true, false, true, true), "Resolves the requested-module index to its runtime namespace, preserving module identity.");
+  if (name === "DEFINEFIELDBYNAME") return rule("property.define-field-name", "Dyn.DefineFieldByName",
+    effect(HEAP, ["heap", "unknown"], true, true, false, false, true), "Creates an own writable/enumerable/configurable data field, then yields undefined.");
   if (name === "PARAMETER") return rule("core.parameter", "Core.Parameter", pure(), "SSA parameter; no runtime effect.");
   if (name === "CONSTANT") return rule("core.constant", "Core.ConstantBits", pure(), "Exact constant bits are carried by payload.");
   if (name === "LDA" || name === "STA" || name === "MOV") {
@@ -286,6 +302,11 @@ function graphOpcodeName(mnemonic: string): string {
 }
 
 function validArity(name: string, count: number): boolean {
+  if (name === "COPYRESTARGS") return count >= 0;
+  if (name === "STARRAYSPREAD") return count === 3;
+  if (name === "GETMODULENAMESPACE") return count === 0;
+  if (name === "SUPERCALLSPREAD" || name === "DEFINEFIELDBYNAME") return count === 2;
+  if (name === "DYNAMICIMPORT") return count === 1;
   if (["PARAMETER", "CONSTANT", "TRY", "RETURNUNDEFINED", "LOADSTRING", "LDNULL", "LDTRUE", "LDFALSE",
        "LDUNDEFINED", "LDHOLE", "LDNAN", "LDINFINITY", "LDSYMBOL", "LDBIGINT",
        "LDAI", "FLDAI", "CREATEEMPTYARRAY", "CREATEARRAYWITHBUFFER", "CREATEEMPTYOBJECT",
@@ -335,6 +356,11 @@ function validArity(name: string, count: number): boolean {
 }
 
 function rolesFor(name: string, count: number, sourceKind: SirProgramV1["sourceKind"]): readonly string[] {
+  if (name === "COPYRESTARGS") return Array.from({ length: count }, (_, index) => `declaredRest${index}`);
+  if (name === "STARRAYSPREAD") return ["source", "destination", "index"];
+  if (name === "SUPERCALLSPREAD") return ["functionObject", "argumentsList"];
+  if (name === "DEFINEFIELDBYNAME") return ["value", "receiver"];
+  if (name === "DYNAMICIMPORT") return ["specifier"];
   const indexed = (prefix: string, size: number) => Array.from({ length: size }, (_, index) => `${prefix}${index}`);
   if (["ADD2", "SUB2", "MUL2", "DIV2", "MOD2", "EXP", "LESS", "LESSEQ", "GREATER", "GREATEREQ",
        "EQ", "NOTEQ", "STRICTEQ", "STRICTNOTEQ", "AND2", "OR2", "XOR2", "SHL2", "SHR2", "ASHR2"]
@@ -342,7 +368,10 @@ function rolesFor(name: string, count: number, sourceKind: SirProgramV1["sourceK
         ? ["left", "right"] : ["right", "left"];
   if (["NEG", "INC", "DEC", "TONUMBER", "TONUMERIC", "NOT"].includes(name)) return count === 1 ? ["input"] : indexed("input", count);
   if (name === "LDA" || name === "STA" || name === "MOV") return count === 1 ? ["source"] : indexed("input", count);
-  if (/^(LDOBJ|LDSUPER)BYVALUE$/.test(name)) return count === 2 ? ["key", "receiver"] : indexed("input", count);
+  // Raw imports order explicit register inputs before the accumulator: the register
+  // is the receiver, while acc is the property key. AbcKit graph inputs use acc first.
+  if (/^(LDOBJ|LDSUPER)BYVALUE$/.test(name)) return count === 2
+    ? sourceKind === "raw-bytecode-cfg" ? ["receiver", "key"] : ["key", "receiver"] : indexed("input", count);
   if (name === "LDTHISBYVALUE") return count === 1 ? ["key"] : indexed("input", count);
   if (/^(LDOBJ|LDSUPER)BY(NAME|INDEX)$/.test(name)) return count === 1 ? ["receiver"] : indexed("input", count);
   if (name === "LDTHISBYNAME") return indexed("input", count);

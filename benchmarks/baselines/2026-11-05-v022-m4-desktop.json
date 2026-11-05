@@ -1,0 +1,68 @@
+{
+  "kind": "v022-m4-packaged-desktop-validation",
+  "date": "2026-11-05T02:19:00.864Z",
+  "ok": true,
+  "node": "v24.22.0",
+  "electron": "45.0.0",
+  "cwdOutsideRepository": true,
+  "productionMainPreloadUtilityWeb": true,
+  "consoleErrors": [],
+  "checks": [
+    "production main/preload/utility startup",
+    "UI import and source tree",
+    "saved input after original removal",
+    "desktop/API text equality",
+    "F12 definition",
+    "Shift+F12 references",
+    "back history",
+    "F2 Unicode rename",
+    "native-menu annotation undo",
+    "app-info-button",
+    "resources-button",
+    "package-mode-button",
+    "native MCP menu and self-check",
+    "cleanup preview",
+    "UI export and integrity verification",
+    "sibling project save",
+    "retention cancel/keep/discard",
+    "window close and application quit cancellation",
+    "reopen without reanalysis",
+    "original input preserved",
+    "project manager",
+    "manager size and confirmed deletion",
+    "window close and immediate Dock activation"
+  ],
+  "startupMs": 625,
+  "sourceUnitKey": "source-unit:v1:sha256:2c0c85f33895e9cfe2c1e09bbd61ca934ec1ddae638f0f108086f57816ad1002",
+  "logicalPath": "entry/src/main/ets/entryability/EntryAbility.ts",
+  "sourceUnits": 14,
+  "sourceSha256": "61c6269e98f25bc3284851b63ea2842b2d4efe8a52f8fec36d2618a8363edfe4",
+  "exportedFiles": 14,
+  "projectLifecycle": {
+    "nativePrompts": 5,
+    "repeatedAnalysisRuns": 0,
+    "trashOnlyOwnedProject": true
+  },
+  "crossEntryTextEqual": [
+    "desktop",
+    "workbench-http",
+    "cli",
+    "packaged-stdio-mcp",
+    "source-export"
+  ],
+  "originalTemporaryInputRemoved": true,
+  "gracefulExit": true,
+  "limitations": [
+    "Same development Mac; temporary app copy with an acceptance bootstrap; product modules unchanged",
+    "Native system file picker and independent-machine installation require manual verification"
+  ],
+  "validationScript": "scripts/validate-packaged-desktop.mjs",
+  "observedUiCoverage": {
+    "functions": 160,
+    "generated": 160,
+    "unsupported": 0,
+    "failed": 0,
+    "evidence": "Final screenshot; generated functions, not execution-equivalence count"
+  },
+  "screenshotSha256": "1255afe6b82d84e81efbb910b9617aab68aac7e7148d5cda63468262784069aa"
+}

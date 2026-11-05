@@ -204,6 +204,15 @@ test("uses the evidenced binary input order for graph and Raw CFG sources", () =
     .find((item) => item.opcode.name === "SUB2")!;
   assert.deepEqual(rawOperation.operandValueIds, [`${leftId}:value`, `${rightId}:value`]);
   assert.deepEqual(rawOperation.operandRoles, ["left", "right"]);
+  for (const name of ["LDOBJBYVALUE", "LDSUPERBYVALUE"]) {
+    for (const [input, roles] of [[graph, ["key", "receiver"]], [raw, ["receiver", "key"]]] as const) {
+      const { importedGraphId: _id, ...base } = input;
+      const changed = { ...base, functions: base.functions.map(fn => ({ ...fn,
+        nodes: fn.nodes.map(node => node.nodeId === binaryId ? { ...node, opcode: { ...node.opcode, name } } : node) })) };
+      const program = lowerSir(buildSir({ ...changed, importedGraphId: canonicalHash(changed) }), catalogFixture());
+      assert.deepEqual(program.functions[0]!.operations.find(op => op.opcode.name === name)!.operandRoles, roles);
+    }
+  }
 });
 
 test("refuses to lower with a semantics catalog for another profile", () => {
@@ -252,8 +261,8 @@ test("assigns every locked dynamic opcode either a reviewed rule or opaque fallb
   const capabilities = listOpcodeLoweringCapabilities(catalog);
   assert.equal(capabilities.length, 332);
   assert.equal(new Set(capabilities.map((item) => item.opcode)).size, 332);
-  assert.equal(capabilities.filter((item) => item.status === "lowered").length, 224);
-  assert.equal(capabilities.filter((item) => item.status === "opaque").length, 108);
+  assert.equal(capabilities.filter((item) => item.status === "lowered").length, 233);
+  assert.equal(capabilities.filter((item) => item.status === "opaque").length, 99);
   const namedEnvironments = capabilities.filter(item => item.opcodeName.includes("NEWLEXENVWITHNAME"));
   assert.equal(namedEnvironments.length, 2);
   assert.ok(namedEnvironments.every(item => item.kind === "Environment.Push" && item.effects.allocatesIdentity));
@@ -503,3 +512,33 @@ function rawRangeCfgFixture(): { method: RawSnapshotFunction; cfg: BytecodeCfgFu
     instructions: [range, base.catalog.instructions.find((item) => item.opcodeName === "RETURN")!] };
   return { method, cfg, catalog };
 }
+
+test('M2 recovery refines indirect exceptions and follows table order without mutating raw CFG', async()=>{
+ const {buildBytecodeCfg}=await import('@arkreverse/abckit');
+ const catalog=await loadBytecodeSemanticsCatalog();assert.ok(catalog);
+ const base=rawCfgFixture().method;const key=base.entityKey!;
+ const instruction=(pc:string,name:string)=>{
+  const entry=catalog.instructions.find(entry=>entry.opcodeName===name)!;assert.ok(entry);
+  return {instructionKey:`${key}@pc:${pc}`,pc,size:entry.format.byteSize,status:'decoded' as const,
+   opcode:{value:entry.opcode,name:entry.opcodeName},mnemonic:entry.mnemonic,controlFlow:entry.controlFlow,
+   mayThrow:entry.mayThrow,semanticsStatus:entry.semanticsStatus,
+   operands:name==='CALLARG0_IMM8'?[{kind:'immediate' as const,index:0,bitWidth:8,encodedBitsHex:'00',value:'0',signedValue:'0'}]:[]};
+ };
+ const catcher=(start:string,end:string,handler:string,typed=false)=>({protected:{startPc:start,endPc:end},
+  catches:[{typeIndex:typed?'0':'4294967295',catchTypeEntityId:typed?'8':null,handler:{startPc:handler,endPc:null}}]});
+ const run=(exceptions:RawSnapshotFunction['exceptions'])=>{
+  const method={...base,exceptions,code:{...base.code!,byteLength:'6',numVregs:0,numArgs:3,declaredTryCount:exceptions.length,
+   decode:{status:'complete' as const,decodedByteLength:'6',instructions:[instruction('0','LDUNDEFINED'),instruction('1','CALLARG0_IMM8'),
+    instruction('3','RETURNUNDEFINED'),instruction('4','RETURN'),instruction('5','RETURN')]}}} as unknown as RawSnapshotFunction;
+  const cfg=buildBytecodeCfg(method);const original=JSON.stringify({method,cfg});
+  const imported=importRawCfgFunction(method,cfg,catalog,{artifactId:'sha256:'+'a'.repeat(64),rawSnapshotId:'sha256:'+'b'.repeat(64),
+   bytecodeCfgSnapshotId:'sha256:'+'c'.repeat(64),profileId:catalog.profileId,moduleName:'fixture'});
+  assert.equal(JSON.stringify({method,cfg}),original);assert.deepEqual(validateImportedGraph(imported),[]);
+  return imported.functions[0]!.edges.filter(edge=>edge.kind==='exception');
+ };
+ // Deliberately place the outer handler first. The runtime does not pick the narrowest interval.
+ const ordered=run([catcher('0','4','4'),catcher('1','3','5')]);assert.equal(ordered.length,1);assert.equal(ordered[0]!.toBlockId,`${key}@block:4`);
+ const reversed=run([catcher('1','3','5'),catcher('0','4','4')]);assert.equal(reversed.length,1);assert.equal(reversed[0]!.toBlockId,`${key}@block:5`);
+ assert.equal(run([catcher('0','3','4'),catcher('1','4','5')]).length,2,'crossing ranges remain conservative');
+ assert.equal(run([catcher('0','4','4',true),catcher('1','3','5')]).length,2,'typed handlers remain conservative');
+});

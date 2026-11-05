@@ -5,10 +5,32 @@ export type RecoveredBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" |
 export type RecoveredUnaryOperator = "-" | "~" | "!" | "typeof";
 export type RecoveredIntrinsic = "call" | "apply" | "load-global" | "construct" | "define-own" |
   "get-iterator" | "assert-object" | "lexical-runtime" | "create-closure" | "hole" | "module-runtime" |
-  "class-runtime";
+  "class-runtime" | "rest-arguments";
 // Module cells are shared application state and therefore only emitted by the application-wide target.
 
+export type RecoveredObjectBufferProperty =
+  | { readonly kind: "accessor"; readonly key: RecoveredExpressionV1 }
+  | { readonly kind: "value"; readonly key: RecoveredExpressionV1; readonly value: RecoveredExpressionV1 }
+  | { readonly kind: "method" | "getter" | "setter"; readonly key: RecoveredExpressionV1;
+      readonly name: string; readonly rawFunctionEntityKey: string; readonly length: number };
+
 export type RecoveredExpressionV1 =
+  | { readonly kind: "intrinsic-object-buffer"; readonly intrinsic: "class-runtime";
+      readonly properties: readonly RecoveredObjectBufferProperty[] }
+  | { readonly kind: "intrinsic-rest-arguments"; readonly intrinsic: "rest-arguments"; readonly start: number;
+      readonly declaredValues: readonly RecoveredExpressionV1[] }
+  | { readonly kind: "intrinsic-rest-array-copy"; readonly intrinsic: "rest-arguments";
+      readonly source: RecoveredExpressionV1; readonly destination: RecoveredExpressionV1 }
+  | { readonly kind: "intrinsic-dynamic-import"; readonly intrinsic: "module-runtime";
+      readonly moduleName: string; readonly specifier: RecoveredExpressionV1 }
+  | { readonly kind: "intrinsic-module-namespace"; readonly intrinsic: "module-runtime";
+      readonly moduleName: string; readonly moduleRequest: string }
+  | { readonly kind: "intrinsic-super-spread"; readonly intrinsic: "class-runtime";
+      readonly functionObject: RecoveredExpressionV1; readonly newTarget: RecoveredExpressionV1;
+      readonly argumentsList: RecoveredExpressionV1 }
+  | { readonly kind: "intrinsic-define-field"; readonly intrinsic: "define-own";
+      readonly receiver: RecoveredExpressionV1; readonly property: RecoveredExpressionV1;
+      readonly value: RecoveredExpressionV1 }
   | { readonly kind: "identifier"; readonly name: string }
   | { readonly kind: "this" }
   | { readonly kind: "numeric-literal"; readonly text: string }

@@ -376,7 +376,7 @@ export function createSourceWorkflow({
     }
   });
   window.arkreverseDesktop?.onSourceCommand?.((command) => {
-    void run(command);
+    if (SOURCE_COMMANDS.some(item => item.id === command)) void run(command);
   });
   for (const [id, command] of [
     ["source-back", "back"],

@@ -38,6 +38,42 @@ export function validateRecoveredSourceV1(source: RecoveredSourceV1): readonly s
 }
 
 function visit(expression: RecoveredExpressionV1, errors: string[], path: string): void {
+  if (expression.kind === "intrinsic-object-buffer") {
+    for (const property of expression.properties) {
+      visit(property.key, errors, `${path}.key`);
+      if (property.kind === "value") visit(property.value, errors, `${path}.value`);
+      else if (property.kind !== "accessor" && (!nonnegative(property.length) || property.rawFunctionEntityKey.length === 0))
+        errors.push(`${path} has invalid object method metadata`);
+    }
+    return;
+  }
+  if (expression.kind === "intrinsic-rest-arguments") {
+    if (!nonnegative(expression.start)) errors.push(`${path} has an invalid rest argument index`);
+    expression.declaredValues.forEach((value,index) => visit(value, errors, `${path}.declaredValues[${index}]`));
+    return;
+  }
+  if (expression.kind === "intrinsic-rest-array-copy") {
+    visit(expression.source, errors, `${path}.source`); visit(expression.destination, errors, `${path}.destination`);
+    return;
+  }
+  if (expression.kind === "intrinsic-dynamic-import") {
+    if (expression.moduleName.length === 0) errors.push(`${path} has no importing module identity`);
+    visit(expression.specifier, errors, `${path}.specifier`); return;
+  }
+  if (expression.kind === "intrinsic-module-namespace") {
+    if (expression.moduleName.length === 0 || expression.moduleRequest.length === 0)
+      errors.push(`${path} has no requested-module evidence`);
+    return;
+  }
+  if (expression.kind === "intrinsic-super-spread") {
+    visit(expression.functionObject, errors, `${path}.functionObject`);
+    visit(expression.newTarget, errors, `${path}.newTarget`);
+    visit(expression.argumentsList, errors, `${path}.argumentsList`); return;
+  }
+  if (expression.kind === "intrinsic-define-field") {
+    visit(expression.receiver, errors, `${path}.receiver`); visit(expression.property, errors, `${path}.property`);
+    visit(expression.value, errors, `${path}.value`); return;
+  }
   if (expression.kind === "identifier") {
     if (!IDENTIFIER.test(expression.name)) errors.push(`${path} has an invalid identifier`);
   } else if (expression.kind === "numeric-literal") {

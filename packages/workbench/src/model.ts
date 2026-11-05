@@ -72,7 +72,7 @@ export interface GraphRegion {
 }
 
 export interface FunctionView {
-  readonly navigation?: Pick<SourceResultV1, "sourceId" | "symbols" | "functions" | "origins"> & {
+  readonly navigation?: Pick<SourceResultV1, "sourceId" | "symbols" | "functions" | "origins" | "classNames"> & {
     readonly sourceUnitKey: string; readonly mode: "readable-js" | "low-level-js"; readonly offset: number };
   readonly sourceId?: string;
   readonly sourceMode?: import("@arkreverse/protocol").SourceOutputMode;

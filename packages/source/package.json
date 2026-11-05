@@ -1,6 +1,6 @@
 {
   "name": "@arkreverse/source",
-  "version": "0.2.0",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,6 +12,7 @@
     "test": "node --test dist/test/*.test.js"
   },
   "dependencies": {
-    "@arkreverse/protocol": "workspace:*"
+    "@arkreverse/protocol": "workspace:*",
+    "typescript": "5.9.2"
   }
 }

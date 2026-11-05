@@ -12,14 +12,16 @@ export function installCleanupPanel({ api, mutationApi, refreshed }) {
   const status = dialog.querySelector("[data-status]"), execute = dialog.querySelector("[data-execute]"); let plan = null;
   const invalidate = () => { plan = null; execute.disabled = true; dialog.querySelector("[data-history-label]").hidden = scope.value !== "analysis"; };
   const attempt = action => void Promise.resolve().then(action).catch(error => { status.textContent = error.message; execute.disabled = true; });
-  button.addEventListener("click", () => attempt(async () => {
+  const show = () => attempt(async () => {
     invalidate(); const result = await api("/api/cleanup/history"); history.replaceChildren();
     for (const run of result.items) {
       const option = document.createElement("option"); option.value = run.runId;
       option.textContent = `${new Date(run.createdAt).toLocaleString()} · ${run.status} · ${run.runId.slice(0, 8)}`; history.append(option);
     }
     status.textContent = "当前正在使用的源码结果受到保护。"; if (!dialog.open) dialog.showModal();
-  }));
+  });
+  button.addEventListener("click", show);
+  window.arkreverseDesktop?.onSourceCommand?.(command => { if (command === "cleanup") show(); });
   scope.addEventListener("change", invalidate); history.addEventListener("change", invalidate);
   dialog.querySelector("[data-preview]").addEventListener("click", () => attempt(async () => {
     invalidate(); status.textContent = "正在检查引用和文件身份…";

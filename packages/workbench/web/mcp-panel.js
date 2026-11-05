@@ -1,7 +1,5 @@
 export function installMcpPanel(desktop) {
-  const button = document.getElementById("mcp-settings-button");
-  if (!desktop?.mcpSetup || !button) return;
-  button.hidden = false;
+  if (!desktop?.mcpSetup) return;
   const dialog = document.createElement("dialog"); dialog.className = "source-command-dialog service-dialog";
   dialog.innerHTML = `<form method="dialog"><button aria-label="关闭 MCP 设置">关闭</button></form>
     <h2>AI / MCP 设置</h2><p>本地 stdio 或常驻 HTTP 服务，共用逆向能力。共享服务不区分用户归属。</p>
@@ -22,7 +20,6 @@ export function installMcpPanel(desktop) {
   };
   const attempt = action => void Promise.resolve().then(action).catch(error => { status.textContent = error.message; });
   const show = () => attempt(async () => { await update(true); status.textContent = ""; if (!dialog.open) dialog.showModal(); });
-  button.addEventListener("click", show);
   desktop.onSourceCommand?.(command => { if (command === "mcp-settings") show(); });
   root.addEventListener("change", () => attempt(() => update())); access.addEventListener("change", () => attempt(() => update()));
   dialog.querySelector("[data-copy]").addEventListener("click", () => attempt(async () => {

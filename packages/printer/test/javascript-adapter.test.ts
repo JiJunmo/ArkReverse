@@ -736,6 +736,36 @@ test("acyclic recovery preserves a shared short-circuit branch", () => {
   assert.equal(both(false, true), "no"); assert.equal(both(false, false), "no");
 });
 
+test("structured loop body polarity survives loop-body transfer classification", () => {
+  for (const raw of [true, false]) for (const cc of [1, 2]) for (const bodyTruth of [true, false]) {
+    const id = `structured-loop-${raw}-${cc}-${bodyTruth}`, head = `${id}:head`, body = `${id}:body`, exit = `${id}:exit`;
+    const parameters = [0, 1, 2, 3].map(i => operation(`p${i}`, head, "Core.Parameter", [], [], i));
+    const truth = operation("truth", head, "Dyn.IsTrue", ["p3"], ["input"]);
+    const branch = operation("branch", head, "Control.If", ["truth"], ["condition"], undefined, cc);
+    const edges = [edge("enter", head, body, 0, bodyTruth ? "true" : "false", raw ? "raw-cfg-branch" : "abckit-successor"),
+      edge("exit", head, exit, 1, bodyTruth ? "false" : "true", raw ? "raw-cfg-fallthrough" : "abckit-successor")];
+    const fn = functionFixture(id, "loopChoice", [head, body, exit], [...parameters, truth, branch,
+      stringOperation("entered", body, "entered"), operation("returnBody", body, "Control.Return", ["entered"], ["value"]),
+      stringOperation("skipped", exit, "skipped"), operation("returnExit", exit, "Control.Return", ["skipped"], ["value"])], edges,
+      parameters.map(p => p.resultValueIds[0]!));
+    const fallback = planFixture(fn, [{ edgeId: "enter", kind: "loop-body" }, { edgeId: "exit", kind: "loop-exit" }]);
+    const loop = { ...fallback.regionNodes[0]!, kind: "loop" as const, status: "recovered" as const,
+      childNodeIds: [`${body}:ast-block`], joinBlockId: exit,
+      arms: [{ kind: "loop-body" as const, edgeIds: ["enter"], blockNodeIds: [`${body}:ast-block`], entryBlockId: body },
+        { kind: "loop-exit" as const, edgeIds: ["exit"], blockNodeIds: [], entryBlockId: exit }] };
+    const plan: AstFunctionPlan = { ...fallback, regionNodes: [loop],
+      rootItems: [{kind:"region",id:"fallback"}, {kind:"block",id:exit}], rootNodeIds: [loop.nodeId, `${exit}:ast-block`] };
+    const {program, ast} = sourceFixture(fn, plan), source = printJavaScriptSource(program, ast);
+    assert.equal(source.functions[0]?.status, "emitted", source.functions[0]?.reasons.join("; "));
+    assert.match(source.text, /while \(/);
+    for (const input of [true, false]) {
+      const selectedTruth = raw ? input : cc === 2 ? input : !input;
+      assert.equal(runInNewContext(`${source.text}\nloopChoice(${input})`, {}, {timeout:300}),
+        selectedTruth === bodyTruth ? "entered" : "skipped", `${id}/${input}`);
+    }
+  }
+});
+
 test("natural-loop recovery emits break and continue without state dispatch", () => {
   const fnId = "natural-loop"; const head = `${fnId}:head`; const body = `${fnId}:body`; const exit = `${fnId}:exit`;
   const parameters = [0, 1, 2, 3].map((index) => operation(`loopP${index}`, head,
@@ -1078,6 +1108,105 @@ test("acyclic exception recovery routes a protected throw through CatchPhi", () 
   const caughtValue = runInNewContext(`${source.text}\ncaughtValue`);
   const marker = { marker: 42 };
   assert.equal(caughtValue(marker), marker);
+});
+
+test("0.2.3 a single protected range emits one catch without swallowing prefix or handler errors", () => {
+  const id="ordinary-catch", prefix=id+":prefix", handler=id+":handler", exit=id+":exit";
+  const protectedBlocks=Array.from({length:12},(_,index)=>id+":try"+index);
+  const parameters=Array.from({length:6},(_,index)=>operation("regionP"+index,prefix,"Core.Parameter",[],[],index));
+  const call=(name:string,block:string,callee:string)=>{const value=operation(name,block,"Dyn.Callarg0",[callee],["callee"]);return {...value,effects:{...value.effects,mayInvokeUserCode:true,mayThrow:true,orderBarrier:true}}};
+  const prefixCall=call("prefixCall",prefix,"regionP3");
+  const calls=protectedBlocks.map((block,index)=>call("regionCall"+index,block,"regionP4"));
+  const caught={...operation("regionCaught",handler,"Core.CatchPhi",calls.map(call=>call.resultValueIds[0]!),calls.map(()=>"input")),
+    phiOperands:calls.map((call,operandIndex)=>({operandIndex,valueId:call.resultValueIds[0]!,kind:"throwable" as const,edgeId:null,throwableOperationId:call.operationId,status:"bound" as const}))};
+  const recover=operation("regionRecover",handler,"Dyn.Callarg1",["regionP5","regionCaught"],["callee","argument0"]);
+  const returned=operation("regionReturn",exit,"Control.Return",["regionP4"],["value"]);
+  const handlerReturn=operation("regionHandlerReturn",handler,"Control.Return",["regionRecover"],["value"]);
+  const edges=[edge("prefixNext",prefix,protectedBlocks[0]!,0,"fallthrough"),...protectedBlocks.flatMap((block,index)=>[
+    edge("regionNext"+index,block,protectedBlocks[index+1]??exit,0,"fallthrough"),edge("regionError"+index,block,handler,1,"exception")])];
+  const base=functionFixture(id,"singleCatch",[prefix,...protectedBlocks,exit,handler],[...parameters,prefixCall,...calls,returned,caught,recover,handlerReturn],edges,parameters.map(parameter=>parameter.resultValueIds[0]!));
+  const fn:SirFunction={...base,exceptionRegions:[{startPc:"1",endPcExclusive:"100",entryBlockId:protectedBlocks[0]!,protectedBlockIds:protectedBlocks,handlerBlockId:handler,catchAll:true}]};
+  const plan=planFixture(fn,edges.map(item=>({edgeId:item.edgeId,kind:item.kind==="exception"?"exception":"unclassified"})),[
+    {bindingId:"caughtBinding",name:"caught",valueId:"regionCaught",kind:"phi",declarationScopeId:"scope"}],calls.map((call,operandIndex)=>({operationId:caught.operationId,operandIndex,valueId:call.resultValueIds[0]!,reason:"catch-phi-throwable"})));
+  const {program,ast}=sourceFixture(fn,plan),source=printJavaScriptSource(program,ast);
+  assert.deepEqual(validateJavaScriptSource(source,program,ast),[]);assert.equal((source.text.match(/catch \(/g)??[]).length,1);
+  assert.doesNotMatch(source.text,/__ark_dispatchState/);
+  const singleCatch=runInNewContext(source.text+'\nsingleCatch');
+  for(const failAt of [-1,0,5,11]){
+    let calls=0,catches=0;const marker={},recovery={};const action=()=>{const current=calls++;if(current===failAt)throw marker};
+    assert.equal(singleCatch(()=>{},action,(error:unknown)=>{catches++;assert.equal(error,marker);return recovery}),failAt<0?action:recovery);
+    assert.equal(calls,failAt<0?12:failAt+1);assert.equal(catches,failAt<0?0:1);
+  }
+  const marker={},handlerMarker={};let bodyCalls=0;
+  assert.throws(()=>singleCatch(()=>{throw marker},()=>{bodyCalls++},()=>{throw Error('unexpected handler')}),error=>error===marker);assert.equal(bodyCalls,0);
+  assert.throws(()=>singleCatch(()=>{},()=>{throw marker},()=>{throw handlerMarker}),error=>error===handlerMarker);
+  // A shared handler without original range evidence keeps the bounded dispatcher.
+  const legacy=sourceFixture(base,plan),fallback=printJavaScriptSource(legacy.program,legacy.ast);
+  assert.match(fallback.text,/__ark_dispatchState/);
+});
+
+test("field definitions create own data properties, bypass inherited setters and yield undefined", () => {
+  const id="m1-field", block=`${id}:entry`;
+  const parameters=Array.from({length:5},(_,i)=>operation(`fieldP${i}`,block,"Core.Parameter",[],[],i));
+  const field={...operation("defineField",block,"Dyn.DefineFieldByName",["fieldP4","fieldP3"],["value","receiver"]),
+    payload:stringOperation("fieldName",block,"value").payload};
+  const returned=operation("fieldReturn",block,"Control.Return",["defineField"],["value"]);
+  const fn=functionFixture(id,"defineField",[block],[...parameters,field,returned],[],parameters.map(p=>p.resultValueIds[0]!));
+  const {program,ast}=sourceFixture(fn,planFixture(fn,[]));const source=printJavaScriptSource(program,ast);
+  assert.equal(source.functions[0]?.status,"emitted",source.functions[0]?.reasons.join("; "));
+  const restored=runInNewContext(`${source.text}\ndefineField`);let setterCalls=0;
+  const object=Object.create({set value(_v:unknown){setterCalls++}}), marker={marker:true};
+  assert.equal(restored(object,marker),undefined);assert.equal(setterCalls,0);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(object,"value"),{value:marker,writable:true,enumerable:true,configurable:true});
+  assert.throws(()=>restored(Object.freeze({}),1),e=>(e as Error).name==="TypeError");
+  assert.throws(()=>restored(null,1),e=>(e as Error).name==="TypeError");
+  const events:string[]=[];const proxy=new Proxy({}, {defineProperty(_target,key,descriptor){events.push(String(key));assert.equal(descriptor.value,marker);return false;}});
+  assert.throws(()=>restored(proxy,marker),e=>(e as Error).name==="TypeError");assert.deepEqual(events,["value"]);
+});
+
+test("namespace uses the requested-module index, never the namespace-import ordinal", () => {
+  const id="m1-namespace", block=`${id}:entry`;
+  const parameters=Array.from({length:3},(_,i)=>operation(`namespaceP${i}`,block,"Core.Parameter",[],[],i));
+  const namespace={...operation("namespace",block,"Binding.ModuleNamespace",[],[]),immediates:[{index:0,value:"1",bitWidth:8}]};
+  const returned=operation("namespaceReturn",block,"Control.Return",["namespace"],["value"]);
+  const fn=functionFixture(id,"namespace",[block],[...parameters,namespace,returned],[],parameters.map(p=>p.resultValueIds[0]!));
+  const {program,ast}=sourceFixture(fn,planFixture(fn,[]));
+  const metadata={rawEntityKey:id,entityId:"1",functionId:id,moduleName:"entry",name:"namespace",role:"method" as const,target:"dynamic" as const,parameterCount:3,definitionSites:[],lexicalAccesses:[],environmentEvents:[]};
+  const module={moduleName:"entry",moduleRecordEntityId:"2",imports:[{kind:"namespace" as const,recordIndex:0,localName:"ns",importedName:"*",moduleRequest:"./dependency",resolvedModuleName:null}],exports:[]};
+  const legacy=printJavaScriptApplication([{program,ast}],buildRecoveryContextV1(artifactId,[],[metadata],[module]));
+  assert.equal(legacy.functions[0]?.status,"unsupported");assert.match(legacy.functions[0]!.reasons.join(";"),/requested-module index 1/);
+  const context=buildRecoveryContextV1(artifactId,[],[metadata],[{...module,moduleRequests:["./setup","./dependency"]}]);
+  const source=printJavaScriptApplication([{program,ast}],context);assert.equal(source.functions[0]?.status,"emitted");
+  const ns={marker:1};const result=runInNewContext(`${source.text}\n__ark_moduleNamespaces.entry={"./dependency":ns};__ark_impl_1(null,null,null,null)`,{ns});
+  assert.equal(result,ns);
+});
+
+test("rest copies honor SSA frame overrides without padding missing actual arguments", () => {
+  const id="m1-rest-frame",block=`${id}:entry`;
+  const parameters=Array.from({length:4},(_,i)=>operation(`restP${i}`,block,"Core.Parameter",[],[],i));
+  const replacement={...operation("replacement",block,"Literal.Integer",[],[]),immediates:[{index:0,value:"9",bitWidth:32}]};
+  const rest={...operation("rest",block,"Dyn.CopyRestArgs",["replacement"],["declaredRest0"]),immediates:[{index:0,value:"0",bitWidth:8}]};
+  const returned=operation("restReturn",block,"Control.Return",["rest"],["value"]);
+  const fn=functionFixture(id,"rest",[block],[...parameters,replacement,rest,returned],[],parameters.map(p=>p.resultValueIds[0]!));
+  const {program,ast}=sourceFixture(fn,planFixture(fn,[]));
+  const context=buildRecoveryContextV1(artifactId,[],[{rawEntityKey:id,entityId:"1",functionId:id,moduleName:"entry",name:"rest",role:"method",target:"dynamic",parameterCount:4,definitionSites:[],lexicalAccesses:[],environmentEvents:[]}]);
+  const source=printJavaScriptApplication([{program,ast}],context);assert.equal(source.functions[0]?.status,"emitted");
+  const restored=runInNewContext(`${source.text}\n__ark_impl_1`);
+  assert.deepEqual(Array.from(restored(null,null,null,null,1,2,3)),[9,2,3]);
+  assert.deepEqual(Array.from(restored(null,null,null,null)),[]);
+  assert.deepEqual(Array.from(restored(null,null,null,null,undefined)),[9]);
+});
+
+test("arbitrary array spread remains explicitly unsupported outside the fresh rest copy proof", () => {
+  const id="m1-arbitrary-spread",block=`${id}:entry`;
+  const parameters=Array.from({length:6},(_,i)=>operation(`spreadP${i}`,block,"Core.Parameter",[],[],i));
+  const spread=operation("spread",block,"Dyn.ArraySpread",["spreadP3","spreadP4","spreadP5"],["source","destination","index"]);
+  const returned=operation("spreadReturn",block,"Control.Return",["spread"],["value"]);
+  const fn=functionFixture(id,"spread",[block],[...parameters,spread,returned],[],parameters.map(p=>p.resultValueIds[0]!));
+  const {program,ast}=sourceFixture(fn,planFixture(fn,[]));
+  const context=buildRecoveryContextV1(artifactId,[],[{rawEntityKey:id,entityId:"1",functionId:id,moduleName:"entry",name:"spread",role:"method",target:"dynamic",parameterCount:6,definitionSites:[],lexicalAccesses:[],environmentEvents:[]}]);
+  const source=printJavaScriptApplication([{program,ast}],context);assert.equal(source.functions[0]?.status,"unsupported");
+  assert.match(source.functions[0]!.reasons.join(";"),/fresh-rest-array copy pattern/);
 });
 
 function operation(id: string, blockId: string, kind: string, operands: readonly string[],

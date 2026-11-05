@@ -3,6 +3,8 @@ import { createSourceWorkflow } from "./source-workflow.js";
 import { createPackageBrowser } from "./package-browser.js";
 import { installMcpPanel } from "./mcp-panel.js";
 import { installCleanupPanel } from "./cleanup-panel.js";
+import { installProjectLibrary } from "./project-library.js";
+import {scopedChildren,independentFunctions,classPublicNames,ownsFunction} from './source-tree-scopes.js';
 
 const elements = Object.fromEntries([
   "package-mode-button", "app-info-button", "resources-button", "package-panel", "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "summary-status", "summary-title",
@@ -214,6 +216,8 @@ function bindDesktop() {
   const desktop = window.arkreverseDesktop;
   if (!desktop?.isDesktop) return null;
   installMcpPanel(desktop);
+  installProjectLibrary(desktop);
+  desktop.onSourceCommand(command => { if (command === "toggle-theme") toggleTheme(); });
   document.documentElement.dataset.desktop = "true";
   for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "task-choose-file-button",
     "export-choose-directory-button"]) elements[id].hidden = false;
@@ -1216,28 +1220,32 @@ function renderFileNode(file, depth) {
   }
   const filePathMatched = state.query.length > 0 && file.path.toLocaleLowerCase().includes(state.query);
   for (const sourceClass of file.classes) {
-    if (!filePathMatched && state.query && !classMatches(sourceClass, state.query)) continue;
-    const classNameMatched = state.query.length > 0 && sourceClass.name.toLocaleLowerCase().includes(state.query);
+    if (!filePathMatched && state.query && !classMatches(sourceClass, state.query) && !classPublicNames(file,sourceClass).some(name=>name.toLocaleLowerCase().includes(state.query)) &&
+        ![sourceClass.constructor,...sourceClass.methods].some(fn=>functionScopeMatches(file,fn,state.query))) continue;
+    const classNameMatched = state.query.length > 0 && [sourceClass.name,...classPublicNames(file,sourceClass)].some(name=>name.toLocaleLowerCase().includes(state.query));
     body.append(renderClassNode(file, sourceClass, depth + 1, filePathMatched || classNameMatched));
   }
   appendFunctionGroup(body, file, "顶层函数", file.functions, depth + 1, filePathMatched);
-  appendFunctionGroup(body, file, "内部函数", file.internalFunctions, depth + 1, filePathMatched);
+  const independent=independentFunctions(file);
+  appendFunctionGroup(body, file, file.functionScopes?"独立与未确认归属函数":"内部函数", independent, depth + 1, filePathMatched);
   details.append(body); return details;
 }
 
 function renderClassNode(file, sourceClass, depth, showAll) {
-  const functions = [sourceClass.constructor, ...sourceClass.methods].filter((fn) => showAll || functionMatches(fn, state.query));
+  const functions = [sourceClass.constructor, ...sourceClass.methods].filter((fn) => showAll || functionScopeMatches(file,fn,state.query));
   state.visibleFunctions.push(...functions);
   const details = document.createElement("details"); details.className = "tree-group source-class";
-  details.open = state.query.length > 0 || functions.some((fn) => fn.id === state.selectedFunction?.id);
+  details.open = state.query.length > 0 || functions.some((fn) => ownsFunction(file,fn.id,state.selectedFunction?.id));
   const inheritance = classInheritanceLabel(sourceClass);
-  const summary = treeSummary("class", `${sourceClass.name}${inheritance}`, functions.length, depth);
+  const publicNames=classPublicNames(file,sourceClass);
+  const summary = treeSummary("class", `${sourceClass.name}${inheritance}${publicNames.length?' · 导出 '+publicNames.join(', '):''}`, functions.length, depth);
   if (sourceClass.baseClass !== null) summary.title = sourceClass.baseClass.certainty === "exact" ?
     "父类已解析到精确实体" : sourceClass.baseClass.certainty === "candidate" ?
     "父类名来自字节码，实体尚未解析" : "字节码存在父类，但当前无法可靠解析";
+  if(publicNames.length)summary.title=`${summary.title??''}\n公开名称来自模块槽绑定；原始类名：${sourceClass.originalName??sourceClass.name}`.trim();
   details.append(summary);
   const body = document.createElement("div"); body.className = "tree-children";
-  for (const fn of functions) body.append(functionButton(file, fn, depth + 1));
+  for (const fn of functions) appendScopedFunction(body,file,fn,depth+1,showAll);
   details.append(body); return details;
 }
 
@@ -1249,15 +1257,39 @@ function classInheritanceLabel(sourceClass) {
 }
 
 function appendFunctionGroup(parent, file, label, functions, depth, showAll) {
-  const matches = functions.filter((fn) => showAll || functionMatches(fn, state.query));
+  const matches = functions.filter((fn) => showAll || functionScopeMatches(file,fn,state.query));
   if (matches.length === 0) return;
   state.visibleFunctions.push(...matches);
   const details = document.createElement("details"); details.className = "tree-group function-group";
-  details.open = (!showAll && state.query.length > 0) || matches.some((fn) => fn.id === state.selectedFunction?.id);
+  details.open = (!showAll && state.query.length > 0) || matches.some((fn) => ownsFunction(file,fn.id,state.selectedFunction?.id));
   details.append(treeSummary("group", label, matches.length, depth));
   const body = document.createElement("div"); body.className = "tree-children";
-  for (const fn of matches) body.append(functionButton(file, fn, depth + 1));
+  for (const fn of matches) appendScopedFunction(body,file,fn,depth+1,showAll);
   details.append(body); parent.append(details);
+}
+
+function functionScopeMatches(file,fn,query,seen=new Set()){
+  if(seen.has(fn.id))return false;seen.add(fn.id);
+  return functionMatches(fn,query)||scopedChildren(file,fn).some(child=>functionScopeMatches(file,child,query,seen));
+}
+function appendScopedFunction(parent,file,fn,depth,showAll,seen=new Set()){
+  if(seen.has(fn.id))return;seen.add(fn.id);parent.append(functionButton(file,fn,depth));
+  const children=scopedChildren(file,fn).filter(child=>showAll||functionScopeMatches(file,child,state.query));if(!children.length)return;
+  state.visibleFunctions.push(...children);
+  const details=document.createElement('details');details.className='tree-group function-group';
+  details.open=Boolean(state.query)||children.some(child=>ownsFunction(file,child.id,state.selectedFunction?.id));
+  details.append(treeSummary('group','回调与内部函数',children.length,depth+1));
+  const body=document.createElement('div');body.className='tree-children';
+  for(const child of children)appendScopedFunction(body,file,child,depth+2,showAll,seen);
+  details.append(body);parent.append(details);
+}
+
+function applyFunctionScopes(){
+  const file=state.selectedFile,functions=state.viewResult?.navigation?.functions;if(!file||!functions||state.view!=='source')return;
+  const facts=Object.fromEntries(functions.filter(fn=>fn.scope).map(fn=>[fn.entityKey,fn.scope]));if(!Object.keys(facts).length)return;
+  file.functionScopes=facts;file.classNames=state.viewResult.navigation.classNames??[];
+  const treeFile=state.tree?.files.find(item=>item.id===file.id);if(treeFile){treeFile.functionScopes=facts;treeFile.classNames=file.classNames;}
+  renderSourceTree();
 }
 
 function functionButton(file, fn, depth) {
@@ -1265,6 +1297,7 @@ function functionButton(file, fn, depth) {
   button.className = `tree-function${state.selectedFunction?.id === fn.id ? " selected" : ""}`;
   button.style.setProperty("--tree-depth", depth); button.dataset.functionId = fn.id;
   button.title = `${memberKindName(fn.memberKind)} · ${fn.qualifiedName}${fn.sourceLine === null ? "" : ` · 第 ${fn.sourceLine} 行`}`;
+  const scope=file.functionScopes?.[fn.id];if(scope?.reasons.length)button.title+=`\n${scope.reasons.join('；')}`;
   const icon = document.createElement("span"); icon.className = `tree-icon member ${fn.memberKind}`; icon.textContent = memberIcon(fn.memberKind);
   const name = document.createElement("span"); name.className = "tree-label"; name.textContent = fn.symbolName;
   button.append(icon, name); button.addEventListener("click", () => selectFunction(file, fn)); return button;
@@ -1296,6 +1329,8 @@ async function loadFileDetails(file) {
   try {
     const detail = await api(`/api/projects/${enc(projectId)}/units/${enc(unitId)}/files/${enc(file.id)}`);
     if (state.project?.id !== projectId || state.unit?.id !== unitId || state.tree === null) return;
+    detail.functionScopes??=state.tree.files.find(item=>item.id===detail.id)?.functionScopes;
+    detail.classNames??=state.tree.files.find(item=>item.id===detail.id)?.classNames;
     const index = state.tree.files.findIndex((item) => item.id === detail.id);
     if (index >= 0) state.tree.files[index] = detail;
     if (state.selectedFile?.id === detail.id) state.selectedFile = detail;
@@ -1320,7 +1355,7 @@ async function loadFileView() {
   state.viewRequest?.abort(); state.viewRequest = new AbortController(); showLoading();
   try {
     const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/files/${enc(state.selectedFile.id)}`;
-    state.viewResult = await api(`${base}/view/${state.view}`, state.viewRequest.signal); renderView();
+    state.viewResult = await api(`${base}/view/${state.view}`, state.viewRequest.signal); applyFunctionScopes(); renderView();
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
 
@@ -1331,7 +1366,7 @@ async function loadFunctionView() {
     const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/functions/${enc(state.selectedFunction.id)}`;
     const mapping = currentMapping();
     const pc = state.view === "bytecode" && mapping?.functionKey === state.selectedFunction.id ? mapping.pcRanges[0]?.startPc : undefined;
-    state.viewResult = await api(`${base}/view/${state.view}${pc === undefined ? "" : `?pc=${enc(pc)}`}`, state.viewRequest.signal); renderView();
+    state.viewResult = await api(`${base}/view/${state.view}${pc === undefined ? "" : `?pc=${enc(pc)}`}`, state.viewRequest.signal); applyFunctionScopes();renderView();
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
 
@@ -1715,7 +1750,7 @@ function fallbackCfgLayout(graph, nodeWidth, nodeHeight, gapX, gapY, width) {
 
 function fileMatchesQuery(file) {
   if (!state.query) return true;
-  return file.path.toLocaleLowerCase().includes(state.query) || file.classes.some((item) => classMatches(item, state.query)) ||
+  return file.path.toLocaleLowerCase().includes(state.query) || file.classes.some((item) => classMatches(item, state.query)||classPublicNames(file,item).some(name=>name.toLocaleLowerCase().includes(state.query))) ||
     [...file.functions, ...file.internalFunctions].some((fn) => functionMatches(fn, state.query));
 }
 function classMatches(sourceClass, query) {

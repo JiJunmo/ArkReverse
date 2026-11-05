@@ -13,6 +13,9 @@ export interface DesktopIpcActions {
   readonly importApplication: () => void;
   readonly takePendingImport: () => string | null;
   readonly deleteProject: (projectId: string) => Promise<DesktopProjectDeletionResult>;
+  readonly listProjects: () => Promise<readonly import("./project-library.js").LibraryProjectStatus[]>;
+  readonly projectAction: (path: string, action: string) => Promise<unknown>;
+  readonly closeProject: () => Promise<void>;
 }
 
 export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
@@ -36,6 +39,14 @@ export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
       throw new Error("拒绝来自非本地工作台的桌面请求");
   };
   ipcMain.handle(DESKTOP_CHANNELS.getState, (event) => { trusted(event); return actions.state(); });
+  ipcMain.handle(DESKTOP_CHANNELS.listProjects, event => { trusted(event); return actions.listProjects(); });
+  ipcMain.handle(DESKTOP_CHANNELS.closeProject, event => { trusted(event); return actions.closeProject(); });
+  ipcMain.handle(DESKTOP_CHANNELS.projectAction, (event, value: unknown) => {
+    trusted(event);
+    const input = value as { path?: unknown; action?: unknown } | null;
+    if (typeof input?.path !== "string" || typeof input.action !== "string") throw new Error("项目操作参数无效");
+    return actions.projectAction(input.path, input.action);
+  });
   ipcMain.handle(DESKTOP_CHANNELS.mcpSetup, (event, options: unknown) => { trusted(event); return setup(options); });
   ipcMain.handle(DESKTOP_CHANNELS.mcpSelfCheck, async (event) => { trusted(event); return checkMcpSetup(setup(undefined)); });
   ipcMain.handle(DESKTOP_CHANNELS.openProject, async (event) => {
@@ -70,6 +81,7 @@ export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
   return () => { for (const channel of [DESKTOP_CHANNELS.getState, DESKTOP_CHANNELS.openProject,
     DESKTOP_CHANNELS.createProject, DESKTOP_CHANNELS.importApplication, DESKTOP_CHANNELS.chooseImport,
     DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.deleteProject, DESKTOP_CHANNELS.takePendingImport,
-    DESKTOP_CHANNELS.mcpSetup, DESKTOP_CHANNELS.mcpSelfCheck])
+    DESKTOP_CHANNELS.mcpSetup, DESKTOP_CHANNELS.mcpSelfCheck, DESKTOP_CHANNELS.listProjects,
+    DESKTOP_CHANNELS.projectAction, DESKTOP_CHANNELS.closeProject])
     ipcMain.removeHandler(channel); };
 }

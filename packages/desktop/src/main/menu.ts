@@ -14,6 +14,8 @@ export interface MenuActions {
   readonly openRecentProject: (path: string) => void;
   readonly chooseImport: () => void;
   readonly clearRecentProjects: () => void;
+  readonly closeProject: () => void;
+  readonly revealProject: () => void;
 }
 
 export function installApplicationMenu(actions: MenuActions): void {
@@ -60,6 +62,10 @@ export function installApplicationMenu(actions: MenuActions): void {
           click: actions.openProject,
         },
         { label: "最近项目", submenu: recentSubmenu },
+        { label: "项目管理…", click: command("project-library") },
+        { label: "清理项目产物…", click: command("cleanup") },
+        { label: "在 Finder 中显示当前项目", click: actions.revealProject },
+        { label: "关闭项目", click: actions.closeProject },
         { type: "separator" },
         {
           label: "导入并分析应用或 ABC…",
@@ -132,6 +138,8 @@ export function installApplicationMenu(actions: MenuActions): void {
     {
       label: "显示",
       submenu: [
+        { label: "切换深浅色", click: command("toggle-theme") },
+        { type: "separator" },
         { role: "reload" },
         { role: "forceReload" },
         { role: "toggleDevTools" },

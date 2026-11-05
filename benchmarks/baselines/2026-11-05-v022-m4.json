@@ -1,0 +1,1237 @@
+{
+  "schemaVersion": 1,
+  "kind": "v022-m4-release-review",
+  "version": "0.2.2",
+  "capturedAt": "2026-11-05T02:12:53.880Z",
+  "panel": "benchmarks/baselines/2026-11-04-v022-m0-panel.json",
+  "panelSha256": "c3d0e9485b7c6ff959fe0dcf77a9fc65c2b0f5901e9ad36262334660fd3cd5dd",
+  "viewBuildId": "source-view@0.2.2-final-1",
+  "codeCacheSuffix": "/v022-m4-final-v1",
+  "applications": [
+    {
+      "label": "wallet",
+      "before": {
+        "totalSourceUnits": 9378,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 319,
+        "generated": 319,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "m3": {
+        "totalSourceUnits": 9378,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 319,
+        "generated": 319,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "after": {
+        "totalSourceUnits": 9378,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 319,
+        "generated": 319,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "regressions": [],
+      "recoveryEvidence": [
+        {
+          "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+          "status": "legacy-unverified",
+          "summary": null
+        },
+        {
+          "artifactId": "sha256:c4c24641cf3e1a2459f5c8d173ca890289ce0455003090fcc77eabe066c8246e",
+          "status": "legacy-unverified",
+          "summary": null
+        }
+      ]
+    },
+    {
+      "label": "browser",
+      "before": {
+        "totalSourceUnits": 11053,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 404,
+        "generated": 404,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "m3": {
+        "totalSourceUnits": 11053,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 404,
+        "generated": 404,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "after": {
+        "totalSourceUnits": 11053,
+        "inspectedSourceUnits": 12,
+        "complete": false,
+        "uniqueFunctions": 404,
+        "generated": 404,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "regressions": [],
+      "recoveryEvidence": [
+        {
+          "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+          "status": "legacy-unverified",
+          "summary": null
+        },
+        {
+          "artifactId": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+          "status": "legacy-unverified",
+          "summary": null
+        }
+      ]
+    }
+  ],
+  "readability": {
+    "m2": {
+      "characters": 552117,
+      "temporaryDeclarations": 2526,
+      "helpers": 973,
+      "ifs": 310
+    },
+    "m3": {
+      "characters": 589751,
+      "temporaryDeclarations": 2607,
+      "helpers": 933,
+      "ifs": 287
+    },
+    "final": {
+      "characters": 527143,
+      "temporaryDeclarations": 2000,
+      "helpers": 934,
+      "ifs": 275
+    },
+    "functions": [
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+        "name": "getNextWinsUnderMouseInTitleBarArea",
+        "entityKey": "sha256:0627bb71232b8252caf1eea074092912707ba0d30d8d2b2fbfb663f3f10b41aa",
+        "m2": {
+          "metrics": {
+            "characters": 83897,
+            "temporaryDeclarations": 286,
+            "helpers": 35,
+            "ifs": 23
+          },
+          "sha256": "784cf815cd9b32830f4c696ad1fb15ff3bae7dbe57c461b6ba45ea7214f3a6ea"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 82879,
+            "temporaryDeclarations": 249,
+            "helpers": 35,
+            "ifs": 23
+          },
+          "sha256": "95116f93e988137f2489e8ece2a05133b7e9a306f16e2ea84d3b1fd3d0c801aa"
+        },
+        "final": {
+          "metrics": {
+            "characters": 81218,
+            "temporaryDeclarations": 214,
+            "helpers": 35,
+            "ifs": 23
+          },
+          "sha256": "b8788c72e9cc4c82cc52f1c3f93dcec5f417b4c1a81bfd7d22c864b16e2cdae4"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+        "name": "calculateLocationX",
+        "entityKey": "sha256:20ec2e98b7dfc9fa1a57a0be8d5461c8bd0220520a1dff660d8b88bca176dd53",
+        "m2": {
+          "metrics": {
+            "characters": 3011,
+            "temporaryDeclarations": 11,
+            "helpers": 7,
+            "ifs": 11
+          },
+          "sha256": "1140a80fe4facf375e9fab73a11db15bc81a74a664a11074cd330a15ac766c9a"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 3917,
+            "temporaryDeclarations": 29,
+            "helpers": 7,
+            "ifs": 10
+          },
+          "sha256": "6637569775ae8fefc06bce6738cd20290a6ec0239f71725ad40f30d27bca5b91"
+        },
+        "final": {
+          "metrics": {
+            "characters": 3088,
+            "temporaryDeclarations": 18,
+            "helpers": 7,
+            "ifs": 10
+          },
+          "sha256": "71851f229d57b89c18976725f237b1463833ad6ba53a749b5268562d7f2484ce"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+        "name": "addSavePdfMenuItem",
+        "entityKey": "sha256:5208a67fc97d6aac763e8c21c9cb1b113b96c4112c71bf06000c6e8d8d0e387b",
+        "m2": {
+          "metrics": {
+            "characters": 2097,
+            "temporaryDeclarations": 11,
+            "helpers": 5,
+            "ifs": 5
+          },
+          "sha256": "d1409d574caaf5b256cb262bb0ef2e4d9d4d8ed4ccb0a386b62aa00405aad809"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 3195,
+            "temporaryDeclarations": 34,
+            "helpers": 4,
+            "ifs": 4
+          },
+          "sha256": "0fabe3bc99303596f77bc9c199c7f7ce93c772356e3692396c231a2dde0113c8"
+        },
+        "final": {
+          "metrics": {
+            "characters": 2187,
+            "temporaryDeclarations": 19,
+            "helpers": 4,
+            "ifs": 4
+          },
+          "sha256": "9bcb8ad22a0ac0455058d4a9520974b48586bcae6567e7f3c1f75cb11716b910"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "helpers",
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+        "name": "onShowContextMenu",
+        "entityKey": "sha256:02836576cc72fccc840ecd51dec908fd94c700137c73fd4fd59404d5b08e29e3",
+        "m2": {
+          "metrics": {
+            "characters": 18794,
+            "temporaryDeclarations": 120,
+            "helpers": 21,
+            "ifs": 43
+          },
+          "sha256": "294568d9af5708f2a34e962ec8da680952dbd7e1dd1b9e98cd0979c2c594b126"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 35091,
+            "temporaryDeclarations": 261,
+            "helpers": 25,
+            "ifs": 37
+          },
+          "sha256": "b57b3d748012465f0c629849a074eb09a45733cc58d432305ff2f57d0d9d11e3"
+        },
+        "final": {
+          "metrics": {
+            "characters": 20337,
+            "temporaryDeclarations": 149,
+            "helpers": 27,
+            "ifs": 33
+          },
+          "sha256": "f41ad8090480213acf70167ba9004aa744aaa51aec7e01f49f00655d17900ed7"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "helpers"
+          ],
+          "classification": "mixed"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "@hwbr/extension_index_tab_page/src/main/ets/deeplink/HandleHomeDeepLink.ts",
+        "name": "DPRreport",
+        "entityKey": "sha256:d6cf9eb456078cbd722cd7b612f159e120ea8c495c163fe0b270540e8d4f4c4d",
+        "m2": {
+          "metrics": {
+            "characters": 64906,
+            "temporaryDeclarations": 167,
+            "helpers": 37,
+            "ifs": 6
+          },
+          "sha256": "161d980f38f06ea2a76ccf7d03fedb611e1e5ceaacb00f711f17d3cf81f40773"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 64548,
+            "temporaryDeclarations": 153,
+            "helpers": 36,
+            "ifs": 6
+          },
+          "sha256": "9a88b9550e6939c76387d06d1a13e9090be2ab312c46b25b0fd6fea5992eebec"
+        },
+        "final": {
+          "metrics": {
+            "characters": 63479,
+            "temporaryDeclarations": 124,
+            "helpers": 36,
+            "ifs": 6
+          },
+          "sha256": "084a0dfed15c33792efa89929b1546a2c5a572b3eddb9a741e1ccba5f4c5e20c"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/pcpages/components/tabs/PcWebContextMenuController.ts",
+        "name": "addEmptyMenu",
+        "entityKey": "sha256:e206c66cc53c86847b539881d5368ae12516fe9783c51486f088d973130bf1a2",
+        "m2": {
+          "metrics": {
+            "characters": 12084,
+            "temporaryDeclarations": 76,
+            "helpers": 35,
+            "ifs": 25
+          },
+          "sha256": "48c1cc05f0835567839199d67e76df5791dc209c3ffd7f280cd502f4d9742215"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 32512,
+            "temporaryDeclarations": 262,
+            "helpers": 30,
+            "ifs": 22
+          },
+          "sha256": "19491513b5e231d4106731558ad314a0e1b039c77ff5935fa4d7ed4a3e78444d"
+        },
+        "final": {
+          "metrics": {
+            "characters": 12305,
+            "temporaryDeclarations": 93,
+            "helpers": 30,
+            "ifs": 18
+          },
+          "sha256": "b10d80a1128f99a79e9cce19122288a616c8dd082193cdcd21e2127cc45f3fc9"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "helpers",
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "ifs"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+        "name": "匿名函数 36",
+        "entityKey": "sha256:51cade2cc25f6c74e1b2cdbb7c5088e427e2836cd477b7ce4205c1a1e291b755",
+        "m2": {
+          "metrics": {
+            "characters": 62995,
+            "temporaryDeclarations": 431,
+            "helpers": 215,
+            "ifs": 25
+          },
+          "sha256": "9c86ab402f99adbd3b6d3515e00b96eafc26f6b279a7a1ff41d7b03a195a12fa"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 58327,
+            "temporaryDeclarations": 305,
+            "helpers": 209,
+            "ifs": 25
+          },
+          "sha256": "0ae15aa24350501a821e65bf61464fe7bdac28e84d37a87c6d11e63cec8239f2"
+        },
+        "final": {
+          "metrics": {
+            "characters": 56124,
+            "temporaryDeclarations": 265,
+            "helpers": 209,
+            "ifs": 25
+          },
+          "sha256": "e7972f78e97d437455d3e4e543d61a00849244a93700f327a25ef2998887df03"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "wallet",
+        "path": "phone/src/main/ets/presentation/i28/m28.ts",
+        "name": "匿名函数 9",
+        "entityKey": "sha256:81e09a111d546557641723f795af185249301471116b8cb3ca78d5938d0cb509",
+        "m2": {
+          "metrics": {
+            "characters": 7665,
+            "temporaryDeclarations": 88,
+            "helpers": 38,
+            "ifs": 14
+          },
+          "sha256": "7d7a631e02e57e092bde0276a8da6a0c43d5db015171f7482c6a07d8c28a4124"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 8468,
+            "temporaryDeclarations": 104,
+            "helpers": 39,
+            "ifs": 12
+          },
+          "sha256": "5d2bf472ddaa2a518413fde0286e99bfeb0aec70838d2d5b35070417a40a4b04"
+        },
+        "final": {
+          "metrics": {
+            "characters": 6204,
+            "temporaryDeclarations": 75,
+            "helpers": 38,
+            "ifs": 8
+          },
+          "sha256": "697c34645da2cde2400ef84348a334278bba4d7b5fb3ad475d6ade215e701e4f"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "ifs"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "helpers",
+            "ifs"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+        "name": "匿名函数 20",
+        "entityKey": "sha256:794ddbcab1bfec639da470ece524cf231876c428e723747c18132e025171dd9b",
+        "m2": {
+          "metrics": {
+            "characters": 6209,
+            "temporaryDeclarations": 31,
+            "helpers": 43,
+            "ifs": 16
+          },
+          "sha256": "b3c657c7ab7d2d1239ed27bd903aef8498c7eda0bf343b2635240f7537da97a1"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 8414,
+            "temporaryDeclarations": 72,
+            "helpers": 45,
+            "ifs": 14
+          },
+          "sha256": "a99f7612d94aed0ed17e7a17053d2fbbeaea8e065b3052dcc4f067448926bead"
+        },
+        "final": {
+          "metrics": {
+            "characters": 6843,
+            "temporaryDeclarations": 50,
+            "helpers": 45,
+            "ifs": 14
+          },
+          "sha256": "f82ef441b90edca6cf2ffd955fd986240efe12757622934479a6fc6147d03f8b"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/pages/components/tabs/WebTabs.ts",
+        "name": "tryShowDownloadRecommend",
+        "entityKey": "sha256:28bc21acb4f097ea05f4833f997a42b434febfdc179a1c15b893f56f1d29354f",
+        "m2": {
+          "metrics": {
+            "characters": 121753,
+            "temporaryDeclarations": 662,
+            "helpers": 281,
+            "ifs": 40
+          },
+          "sha256": "a0dc60bb7d0a3fe31121999be139a0cfe8487824bbd6830f124fb1dde87ddcc2"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 114079,
+            "temporaryDeclarations": 447,
+            "helpers": 276,
+            "ifs": 40
+          },
+          "sha256": "c13e6a5ed63f1d910824b6439f8774c2c8303fe11c12bb04ce2c8f8799e3fa6f"
+        },
+        "final": {
+          "metrics": {
+            "characters": 111103,
+            "temporaryDeclarations": 420,
+            "helpers": 276,
+            "ifs": 40
+          },
+          "sha256": "0772fdf1024609741ba9cebeb754b2d0751842e69226bfa58dbc8198bd97e58c"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+        "name": "getOverlapTypeBetweenMouseAndWindow",
+        "entityKey": "sha256:efca237132c3f11606bf0996b205d7bee7ba5c454f763c55b56aae1ae5452061",
+        "m2": {
+          "metrics": {
+            "characters": 128948,
+            "temporaryDeclarations": 426,
+            "helpers": 67,
+            "ifs": 29
+          },
+          "sha256": "814745e35bd9817f2e190103a3313dc5b281886a8d27715442709fc8d66cc56c"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 125010,
+            "temporaryDeclarations": 307,
+            "helpers": 66,
+            "ifs": 29
+          },
+          "sha256": "0492dba6ac160a59959a5d938f18e291cf0139cf7b3b5fe6035a75104b52668f"
+        },
+        "final": {
+          "metrics": {
+            "characters": 122503,
+            "temporaryDeclarations": 278,
+            "helpers": 66,
+            "ifs": 29
+          },
+          "sha256": "b2a6bcdb27c01e8502e1a5bbd74f72bde91abb895e2ed6023187f920eae31dc0"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/application/ContextMenuItemInitializer.ts",
+        "name": "getPcDefaultContextMenuItemMap",
+        "entityKey": "sha256:920598510a429aa4074b297035385344e62c8219b549ed72228b6533a137fc55",
+        "m2": {
+          "metrics": {
+            "characters": 17516,
+            "temporaryDeclarations": 100,
+            "helpers": 189,
+            "ifs": 3
+          },
+          "sha256": "c261c035fc653b7643fa18fe1056d0a2a2e7e78346a8cdbfa644b4969ee0e88f"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 18515,
+            "temporaryDeclarations": 164,
+            "helpers": 160,
+            "ifs": 3
+          },
+          "sha256": "eb59c6a3af55abd50be3fe079300c25314f5e7b6db952b69712f420b72ba7a4b"
+        },
+        "final": {
+          "metrics": {
+            "characters": 18422,
+            "temporaryDeclarations": 161,
+            "helpers": 160,
+            "ifs": 3
+          },
+          "sha256": "9f3a8a6b5be00e22c5767caf6e02524bd8808076cd3389dd6dfb9e7e4cb37edf"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "helpers"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "wallet",
+        "path": "@wallet/general-pass-card/src/main/ets/domain/x3/h168.ts",
+        "name": "getCardState",
+        "entityKey": "sha256:170a1ce5cbea0083501ad726b4cff277a439a080fdb5423e3c7153b68102af21",
+        "m2": {
+          "metrics": {
+            "characters": 10889,
+            "temporaryDeclarations": 83,
+            "helpers": 0,
+            "ifs": 31
+          },
+          "sha256": "d2fbb62d8ea0b2602a3cd396be87aa57643ce3be372833d2be99978b41bb6ee7"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 11386,
+            "temporaryDeclarations": 90,
+            "helpers": 0,
+            "ifs": 30
+          },
+          "sha256": "61545b4ebbe39c31d7fa0096751bb7add8f7674ecf803b5e9c06aa2bb2d8fec2"
+        },
+        "final": {
+          "metrics": {
+            "characters": 11070,
+            "temporaryDeclarations": 83,
+            "helpers": 0,
+            "ifs": 30
+          },
+          "sha256": "bbb0b41e788402da7eae21b07b3b018ca8b59b0feea2aa49a4f56777ea45b13b"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "ifs"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+        "name": "updateDrag",
+        "entityKey": "sha256:1753b3951b398ee6beb51d893e0a9188de5673fe6a71a88ccd91ee6b984186a6",
+        "m2": {
+          "metrics": {
+            "characters": 6998,
+            "temporaryDeclarations": 15,
+            "helpers": 0,
+            "ifs": 26
+          },
+          "sha256": "6de40837ec5b6d17198d1d311c22139a74c18c6cee3c5265bae6b73812c6ac4c"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 15687,
+            "temporaryDeclarations": 75,
+            "helpers": 1,
+            "ifs": 22
+          },
+          "sha256": "fbe494fed940872a6a6c4b8fea424efeaabc52e50c35949780a938d9278a6a32"
+        },
+        "final": {
+          "metrics": {
+            "characters": 7844,
+            "temporaryDeclarations": 25,
+            "helpers": 1,
+            "ifs": 22
+          },
+          "sha256": "41176de312b9392d1ff68ab2e8cd2232e09f8db29a65b1936ac6b75ddf77b11b"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations",
+            "helpers"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/logic/tab-drag/TabDragByPointEventService.ts",
+        "name": "multiModelInputNativeCallback",
+        "entityKey": "sha256:6d02382064f5a38ab8332d7bb00a069031588376b4ad8827fe8fdfd7194e53ef",
+        "m2": {
+          "metrics": {
+            "characters": 3361,
+            "temporaryDeclarations": 16,
+            "helpers": 0,
+            "ifs": 13
+          },
+          "sha256": "7fc17a92dfb9252c449c69f78e9c154a230e837b9019e8e3bf46add1c28617d1"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 6720,
+            "temporaryDeclarations": 51,
+            "helpers": 0,
+            "ifs": 10
+          },
+          "sha256": "3670332f6c41d31cc12fe3068f85e1b66690b55e09b47742be77780242aae3c5"
+        },
+        "final": {
+          "metrics": {
+            "characters": 3413,
+            "temporaryDeclarations": 22,
+            "helpers": 0,
+            "ifs": 10
+          },
+          "sha256": "b25f21b240a0d58c0e6abfd21d0485eb4ebcf2b7a846a5d0f8afcf265439a2c7"
+        },
+        "againstM2": {
+          "reducedDimensions": [
+            "ifs"
+          ],
+          "increasedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "classification": "mixed"
+        },
+        "againstM3": {
+          "reducedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "increasedDimensions": [],
+          "classification": "clear-reduction"
+        }
+      },
+      {
+        "label": "wallet",
+        "path": "phone/src/main/ets/Application/MyAbilityStage.ts",
+        "name": "globalFeatureSceneInit",
+        "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+        "m2": {
+          "metrics": {
+            "characters": 235,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "2c83ef326e0dedb6cbad4735698699904799dc5e39d7fee2e0225c17545ab914"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 228,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "db2cda3abc59e6a2c7c8ebe98a54eb278d1ca984960f1cdabb6029948bbbf20c"
+        },
+        "final": {
+          "metrics": {
+            "characters": 228,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "db2cda3abc59e6a2c7c8ebe98a54eb278d1ca984960f1cdabb6029948bbbf20c"
+        },
+        "againstM2": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        },
+        "againstM3": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        }
+      },
+      {
+        "label": "wallet",
+        "path": "@wallet/general-pass-card/src/main/ets/domain/x3/h168.ts",
+        "name": "createMultiDeviceSyncNoNFCCard",
+        "entityKey": "sha256:a158387e32a23e9a1ca02caf8f37f0bdc17180546183b2c49157eddc59b19395",
+        "m2": {
+          "metrics": {
+            "characters": 232,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "14913d1a6373eb981848d7ecbba86f2597ba27ab9c09327593d05fc267f5fd05"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 232,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "14913d1a6373eb981848d7ecbba86f2597ba27ab9c09327593d05fc267f5fd05"
+        },
+        "final": {
+          "metrics": {
+            "characters": 232,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "14913d1a6373eb981848d7ecbba86f2597ba27ab9c09327593d05fc267f5fd05"
+        },
+        "againstM2": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        },
+        "againstM3": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        }
+      },
+      {
+        "label": "wallet",
+        "path": "@wallet/general-pass-card/src/main/ets/domain/x3/h168.ts",
+        "name": "createMultiDeviceSyncNFCCard",
+        "entityKey": "sha256:a7dd96738fcce700c554ec9ce4f0ff0b638af47a02d020ffc4f72ff9ca1053aa",
+        "m2": {
+          "metrics": {
+            "characters": 231,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "f1d9266c6842909dc2d86c4a2ac7999307ede8778549a4e31c2fc139412a3698"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 254,
+            "temporaryDeclarations": 2,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "8ce935f2569612aa65db661e415cf6b22817acf070837f82e0dff1f0e4972e91"
+        },
+        "final": {
+          "metrics": {
+            "characters": 254,
+            "temporaryDeclarations": 2,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "8ce935f2569612aa65db661e415cf6b22817acf070837f82e0dff1f0e4972e91"
+        },
+        "againstM2": {
+          "reducedDimensions": [],
+          "increasedDimensions": [
+            "temporaryDeclarations"
+          ],
+          "classification": "retained-more"
+        },
+        "againstM3": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        }
+      },
+      {
+        "label": "wallet",
+        "path": "phone/src/main/ets/presentation/n21/v48.ts",
+        "name": "匿名函数 23",
+        "entityKey": "sha256:40e0d4decf42d30205c59aeeb14bf212416542f45b8edce395e965ca90074825",
+        "m2": {
+          "metrics": {
+            "characters": 191,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "810f4111b201e7c1009cab90a7c0015451e083b7790be4ac62bfd6f3a1c66077"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 186,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "7b006ba8b1d598292c09fc69e5b28b87f55902d0ea406e5fe94bcaedee808a76"
+        },
+        "final": {
+          "metrics": {
+            "characters": 186,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "7b006ba8b1d598292c09fc69e5b28b87f55902d0ea406e5fe94bcaedee808a76"
+        },
+        "againstM2": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        },
+        "againstM3": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        }
+      },
+      {
+        "label": "browser",
+        "path": "entry/src/main/ets/abilities/MainAbility.ts",
+        "name": "onConfigurationUpdate",
+        "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+        "m2": {
+          "metrics": {
+            "characters": 105,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "3003f16a43da7eedff4d475c7b62e9758e79dde8354f3d7e839807774cc22ae2"
+        },
+        "m3": {
+          "metrics": {
+            "characters": 103,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "89f9afd580cdc8ff3866694a7b95558902df995008ac10b3a4b2e10c9c939f21"
+        },
+        "final": {
+          "metrics": {
+            "characters": 103,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "ifs": 0
+          },
+          "sha256": "89f9afd580cdc8ff3866694a7b95558902df995008ac10b3a4b2e10c9c939f21"
+        },
+        "againstM2": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        },
+        "againstM3": {
+          "reducedDimensions": [],
+          "increasedDimensions": [],
+          "classification": "same-counts"
+        }
+      }
+    ],
+    "againstM2": {
+      "clear-reduction": 7,
+      "mixed": 8,
+      "same-counts": 4,
+      "retained-more": 1
+    },
+    "againstM3": {
+      "clear-reduction": 14,
+      "mixed": 1,
+      "same-counts": 5,
+      "retained-more": 0
+    }
+  },
+  "profiles": {
+    "openharmony-7.0-release-p0-abc12": "sha256:643d6c14661dcf30805d3b140f85ac666c67f289bf271de19a7567f41e5323ed",
+    "openharmony-7.0-release-p0-abc13": "sha256:84a6f88e1c290d817375e5a2bee5908d1b958470ba0001730e6313cb7b27e8df",
+    "openharmony-7.0-release-p0": "sha256:f0fabe42f497254128a62982327404f249a69d803b1f3df3c784df896b88f312"
+  },
+  "controlled": {
+    "schemaVersion": 1,
+    "kind": "v022-m4-controlled-fixtures",
+    "source": "fixtures/v022-m4/source.js",
+    "sourceSha256": "876a7cd6006ac176e6d960a9aff579c84c548cb4f5f0b2f688ec91a36bd1015b",
+    "compiler": {
+      "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+      "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+    },
+    "fixtures": [
+      {
+        "id": "release",
+        "abcVersion": "13.0.1.0",
+        "args": [
+          "--module",
+          "--merge-abc",
+          "--target-api-version=18",
+          "--output=release.abc",
+          "fixtures/v022-m4/source.js"
+        ],
+        "sha256": "761f8ed9239f04d49bfae2ab92b5af325d571d51442d90432675e1e3eaf0bdf3",
+        "sourceUnits": 1,
+        "functions": 4,
+        "modes": [
+          "readable-js",
+          "low-level-js"
+        ],
+        "execution": "passed"
+      },
+      {
+        "id": "debug",
+        "abcVersion": "13.0.1.0",
+        "args": [
+          "--module",
+          "--merge-abc",
+          "--target-api-version=18",
+          "--debug-info",
+          "--output=debug.abc",
+          "fixtures/v022-m4/source.js"
+        ],
+        "sha256": "84f1257aebf94d5688939c77d227b79bd9e2d74a70b5c723ab2f6ee8b23fb326",
+        "sourceUnits": 1,
+        "functions": 4,
+        "modes": [
+          "readable-js",
+          "low-level-js"
+        ],
+        "execution": "passed"
+      }
+    ]
+  },
+  "checks": {
+    "workspaceTests": {
+      "total": 346,
+      "pass": 343,
+      "fail": 0,
+      "skip": 3,
+      "skipped": "Full OpenHarmony compiler absent: two corpus round-trip checks and one CLI compiler-loop check"
+    },
+    "build": "passed",
+    "native": {
+      "total": 4,
+      "pass": 4
+    },
+    "rawFixtures": "passed",
+    "sirFixtures": "passed",
+    "profiles": "passed",
+    "boundaries": "passed",
+    "locks": "passed",
+    "generatedOpcodeMaps": "passed",
+    "bytecodeSemantics": "passed; upstream source freshness not checked",
+    "controlledCorpusRebuild": "skipped; full compiler absent",
+    "desktop": "passed; separate proof",
+    "packagedMcpSelfCheck": "passed",
+    "signing": "ad-hoc; local verification passed"
+  },
+  "regressionReview": [
+    {
+      "kind": "fixable-regression",
+      "issue": "Repeated stable branch copies, unused initializations and incidental source-position line wrapping",
+      "action": "Definite-assignment checked substitution, side-effect preserving dead writes, bounded separate passes and expression layout cleanup"
+    },
+    {
+      "kind": "correctness-bug",
+      "issue": "Raw property-load receiver/key were reversed; graph ABI differs",
+      "action": "Correct Raw role order while preserving Graph roles; pinned official compiler fixture executes both source modes"
+    },
+    {
+      "kind": "required-order",
+      "issue": "Property snapshots before reading a method getter and live-import snapshots before callbacks",
+      "action": "Retain temporary and evaluation order; no unsafe getter or live-binding inlining"
+    },
+    {
+      "kind": "conservative-analysis-limit",
+      "issue": "Copies through complex loops, catch scopes or dispatcher cases",
+      "action": "Retain unless proven; this is current analysis debt, not inherently unavoidable for decompilers"
+    }
+  ],
+  "releaseGate": {
+    "status": "closed-as-preview-with-declared-deviations",
+    "originalReadabilityTarget": 12,
+    "confirmedPassed": false,
+    "reason": "Structural counters improve in many functions, but mixed results do not prove 12 overall substantial improvements. Preserve the original target and report the gap rather than silently rewriting it.",
+    "deferred": [
+      "Remaining reviewed-but-unmapped ordinary property/index/numeric families from the initial candidate plan were not all implemented; priority followed observed M0 roots.",
+      "Complex finally/iterators/generators, arbitrary module initializers/data exports and complete cross-epoch semantics remain out of scope."
+    ]
+  },
+  "limitations": [
+    "24 selected files, not whole-app recovery rates; prepared contexts still legacy-unverified.",
+    "No original Ark VM equivalence proof or independent-machine installation/notarization.",
+    "No full wallet/browser reimport or full export.",
+    "No Git commit/push, tag or remote release."
+  ],
+  "capabilities": {
+    "variants": 332,
+    "loweringStatuses": {
+      "lowered": 233,
+      "opaque": 99
+    },
+    "javascriptStatuses": {
+      "direct": 115,
+      "application-runtime": 51,
+      "unsupported": 140,
+      "contextual": 26
+    },
+    "readabilityStatuses": {
+      "A-good": 76,
+      "B-context-dependent": 116,
+      "C-no-javascript-mapping": 41,
+      "D-unimplemented-semantics": 99
+    },
+    "sampleInstructions": 0,
+    "sampleReadabilityStatuses": {
+      "A-good": 0,
+      "B-context-dependent": 0,
+      "C-no-javascript-mapping": 0,
+      "D-unimplemented-semantics": 0
+    }
+  }
+}

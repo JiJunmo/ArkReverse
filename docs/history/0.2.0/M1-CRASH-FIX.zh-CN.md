@@ -25,9 +25,9 @@
 - 原浏览器主 ABC 的完整目录恢复通过：10,266 个单元、203,985 个函数，约 109 秒；JS 进程采样 RSS 峰值 1,843 MiB，堆使用峰值 1,146 MiB，在 1,536 MiB 老生代预算下完成。RSS 不包含原生读取子进程，也不是全应用任务的总内存。
 - 每个局部上下文最多一个模块，全局模块表保留一份。
 - @hwbr/base/src/main/ets/browserservice/ImportSo.ts 的初始化函数有 33,752 条指令，已明确延迟；没有因此终止整应用目录建立。
-- 测量记录：[2026-11-02-browser-catalog-memory-fix.json](benchmarks/baselines/2026-11-02-browser-catalog-memory-fix.json)。这次测量只覆盖主 ABC 的目录阶段，没有执行全量源码导出或完整索引，不能当作整个应用的分析耗时。
+- 测量记录：[2026-11-02-browser-catalog-memory-fix.json](../../../benchmarks/baselines/2026-11-02-browser-catalog-memory-fix.json)。这次测量只覆盖主 ABC 的目录阶段，没有执行全量源码导出或完整索引，不能当作整个应用的分析耗时。
 - 修复包通过应用自身重试原项目：51253a24-a5aa-4d67-8d65-2cbe4449e5b0 于 19:46:42 开始，19:50:55 完成，约 253 秒；2 个 ABC 共 11,053 个源码单元、214,219 个函数，索引作用域完整。未执行全量源码导出。
-- 重试期间分析服务采样 RSS 峰值 2,177 MiB；这是部分时段采样，不包含原生子进程，也不代表整个应用内存总量。任务日志见 [桌面重试记录](benchmarks/baselines/2026-11-02-browser-desktop-retry.json)。该日志保留计数修正前任务摘要的 abcFiles=0，实际文件数以项目恢复摘要的两个 ABC 为准。
-- 通过同一桌面 HTTP 服务读取一个小型源码文件，得到 readable-js、真实函数体及 sourceId；查询返回索引完整。见 [结果抽查](benchmarks/baselines/2026-11-02-browser-desktop-result.json)。这不表示全部 214,219 个函数已经生成源码。
+- 重试期间分析服务采样 RSS 峰值 2,177 MiB；这是部分时段采样，不包含原生子进程，也不代表整个应用内存总量。任务日志见 [桌面重试记录](../../../benchmarks/baselines/2026-11-02-browser-desktop-retry.json)。该日志保留计数修正前任务摘要的 abcFiles=0，实际文件数以项目恢复摘要的两个 ABC 为准。
+- 通过同一桌面 HTTP 服务读取一个小型源码文件，得到 readable-js、真实函数体及 sourceId；查询返回索引完整。见 [结果抽查](../../../benchmarks/baselines/2026-11-02-browser-desktop-result.json)。这不表示全部 214,219 个函数已经生成源码。
 
 桌面包仍位于 packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app，产品版本暂保留 0.1.0。恢复摘要 buildId 更新为 recovery-summary@0.2-m1-2；测量文件保留其运行时的旧 buildId，不改写历史测量。

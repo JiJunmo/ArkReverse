@@ -1,87 +1,70 @@
 import { access, readFile, readdir } from "node:fs/promises";
-import { basename, extname, join, resolve } from "node:path";
-import { inputContentIdentity, projectInputIdentities } from "@arkreverse/application";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { inputContentIdentity, projectInputIdentities, type ProjectService } from "@arkreverse/application";
 
 export interface AutomaticProjectPlan {
   readonly path: string;
   readonly name: string;
   readonly create: boolean;
+  readonly analyze: boolean;
 }
 
 export async function firstUsableRecentProject(paths: readonly string[]): Promise<string | null> {
-  for (const path of paths) {
-    if (await exists(join(path, "project.json"))) return path;
-  }
+  for (const path of paths) if (await exists(join(path, "project.json"))) return path;
   return null;
 }
 
-export async function automaticProjectForImport(inputPath: string, documentsRoot: string): Promise<AutomaticProjectPlan> {
-  const rawName = basename(inputPath, extname(inputPath)).trim();
-  const name = rawName.length > 0 ? rawName : "Analysis";
-  const projectsRoot = join(documentsRoot, "ArkReverse Projects");
+/** Search existing projects before allocating a free name, including gaps left by deleted projects. */
+export async function automaticProjectForImport(inputPath: string, documentsRoot: string,
+  knownProjects: readonly string[] = []): Promise<AutomaticProjectPlan> {
+  const input = resolve(inputPath), identity = await inputContentIdentity(input);
+  const name = basename(input, extname(input)).trim() || "Analysis";
+  const sibling = dirname(input), legacy = join(documentsRoot, "ArkReverse Projects");
+  const candidates = new Set<string>();
+  let incomplete: AutomaticProjectPlan | null = null;
+  for (const directory of [sibling, legacy]) {
+    try {
+      for (const entry of (await readdir(directory, { withFileTypes: true })).sort((a,b) => a.name.localeCompare(b.name)))
+        if (entry.isDirectory() && entry.name.endsWith(".arkr")) candidates.add(join(directory, entry.name));
+    } catch (error) { if (!["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error; }
+  }
+  for (const path of knownProjects) candidates.add(resolve(path));
+  for (const path of candidates) {
+    try {
+      const state = JSON.parse(await readFile(join(path, "state.json"), "utf8")) as Awaited<ReturnType<ProjectService["state"]>>;
+      const identities = projectInputIdentities(state);
+      const manifest = JSON.parse(await readFile(join(path, "project.json"), "utf8"));
+      const same = identities.length === 1 ? identities[0] === identity : identities.length === 0 &&
+        state.occurrences.length === 0 && manifest.settings?.initialInputIdentity === identity;
+      if (!same) continue;
+      let prepared = false;
+      try {
+        const context = JSON.parse(await readFile(join(path, ".arkreverse/headless-context.json"), "utf8"));
+        prepared = context.projectId === manifest.projectId && Array.isArray(context.artifacts) && context.artifacts.length > 0;
+        if (prepared) for (const artifact of context.artifacts) {
+          for (const key of [artifact.abcArtifactId, artifact.catalogArtifactId, artifact.recoveryContextArtifactId]) {
+            if (typeof key !== "string" || !/^sha256:[a-f0-9]{64}$/.test(key) || !state.artifacts[key as keyof typeof state.artifacts]) {
+              prepared = false; break;
+            }
+            await access(join(path, "objects", "sha256", key.slice(7, 9), key.slice(7)));
+          }
+        }
+      } catch { prepared = false; /* Failed or incomplete projects still need preparation. */ }
+      const plan = { path, name: manifest.name ?? basename(path, ".arkr"), create: false, analyze: !prepared };
+      if (prepared) return plan;
+      incomplete ??= plan;
+    } catch { /* A historical input path alone cannot prove content equality. */ }
+  }
+  if (incomplete !== null) return incomplete;
   for (let suffix = 0; suffix < 10_000; suffix++) {
     const candidateName = suffix === 0 ? name : `${name}-${suffix + 1}`;
-    const path = join(projectsRoot, `${candidateName}.arkr`);
-    if (await exists(join(path, "project.json"))) {
-      if (await projectContainsInput(path, inputPath)) return { path, name: candidateName, create: false };
-      continue;
-    }
-    if (!await exists(path)) return { path, name: candidateName, create: true };
+    const path = join(sibling, `${candidateName}.arkr`);
+    if (!await exists(path)) return { path, name: candidateName, create: true, analyze: true };
   }
   throw new Error(`无法为 ${name} 分配项目目录`);
 }
 
-async function projectContainsInput(projectRoot: string, inputPath: string): Promise<boolean> {
-  try {
-    const state = JSON.parse(await readFile(join(projectRoot, "state.json"), "utf8"));
-    const identities = projectInputIdentities(state);
-    if (identities.length === 1) return identities[0] === await inputContentIdentity(inputPath);
-    if (identities.length > 1 || state.occurrences.length > 0) return false;
-  } catch (error) {
-    // Historical path-only records cannot prove content equality. Allocate a new project instead.
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
-    return false;
-  }
-  const expected = resolve(inputPath);
-  try {
-    const manifest = JSON.parse(await readFile(join(projectRoot, "project.json"), "utf8")) as {
-      readonly settings?: { readonly initialInputPath?: unknown };
-    };
-    if (typeof manifest.settings?.initialInputPath === "string" && resolve(manifest.settings.initialInputPath) === expected)
-      return true;
-  } catch { return false; }
-  for (const directory of ["runs", "analyses"] as const) {
-    for (const entry of await safeReadDirectory(join(projectRoot, directory))) {
-      if (directory === "runs" && entry.isFile() && entry.name.endsWith(".json")) {
-        try {
-          const run = JSON.parse(await readFile(join(projectRoot, directory, entry.name), "utf8")) as {
-            readonly config?: { readonly inputPath?: unknown };
-          };
-          if (typeof run.config?.inputPath === "string" && resolve(run.config.inputPath) === expected) return true;
-        } catch { /* Ignore invalid historical records when selecting a safe project target. */ }
-      }
-      if (directory === "analyses" && entry.isDirectory()) {
-        try {
-          const pipeline = JSON.parse(await readFile(join(projectRoot, directory, entry.name, "pipeline.json"), "utf8")) as {
-            readonly root?: { readonly sourcePath?: unknown };
-          };
-          if (typeof pipeline.root?.sourcePath === "string" && resolve(pipeline.root.sourcePath) === expected) return true;
-        } catch { /* Ignore incomplete historical analyses. */ }
-      }
-    }
-  }
-  return false;
-}
-
-async function safeReadDirectory(path: string) {
-  try { return await readdir(path, { withFileTypes: true }); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
-}
-
 async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
-  }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
 }

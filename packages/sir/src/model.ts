@@ -100,6 +100,16 @@ export interface ImportedEdge {
     "raw-cfg-fallthrough" | "raw-cfg-branch" | "raw-exception-table";
 }
 
+/** Original bytecode protection boundaries; block membership includes non-throwing instructions. */
+export interface ImportedExceptionRegion {
+  readonly startPc: string;
+  readonly endPcExclusive: string;
+  readonly entryBlockId: string | null;
+  readonly protectedBlockIds: readonly string[];
+  readonly handlerBlockId: string | null;
+  readonly catchAll: boolean;
+}
+
 export interface ImportedFunction {
   readonly functionId: string;
   readonly rawFunctionEntityKey: string | null;
@@ -111,6 +121,7 @@ export interface ImportedFunction {
   readonly entryBlockId: string | null;
   readonly endBlockId: string | null;
   readonly parameterNodeIds: readonly string[];
+  readonly exceptionRegions?: readonly ImportedExceptionRegion[];
   readonly blocks: readonly ImportedBlock[];
   readonly edges: readonly ImportedEdge[];
   readonly nodes: readonly ImportedNode[];
@@ -211,6 +222,7 @@ export interface SirFunction {
   readonly entryBlockId: string | null;
   readonly endBlockId: string | null;
   readonly parameterValueIds: readonly string[];
+  readonly exceptionRegions?: readonly ImportedExceptionRegion[];
   readonly blocks: readonly SirBlock[];
   readonly edges: readonly ImportedEdge[];
   readonly operations: readonly SirOperation[];

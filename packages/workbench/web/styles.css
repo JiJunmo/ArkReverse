@@ -144,6 +144,7 @@ select { height: var(--control-height); max-width: 240px; border: 1px solid var(
 .activity-button:hover:not(:disabled) { border: 0; background: rgb(255 255 255 / 6%); color: var(--activity-active); }
 .activity-button.active { color: var(--activity-active); }
 .activity-button.active::before { background: var(--activity-active); }
+html[data-desktop="true"] .browser-utility { display: none; }
 .activity-spacer { flex: 1; }
 .navigator { min-width: 0; min-height: 0; display: grid; grid-template-rows: 36px 40px minmax(0, 1fr); border-right: 1px solid var(--border); background: var(--sidebar); }
 .sidebar-title { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .45px; text-transform: uppercase; }
@@ -447,6 +448,11 @@ select { height: var(--control-height); max-width: 240px; border: 1px solid var(
 
 .statusbar { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; overflow: hidden; padding: 0 10px; border-top: 1px solid var(--statusbar); background: var(--statusbar); color: var(--statusbar-text); font-size: 11px; }
 .statusbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statusbar #desktop-project-location { flex: 1; min-width: 0; max-width: 60%; padding: 0 4px; min-height: 20px; border: 0; background: transparent; color: inherit; font-size: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-library-dialog { width: min(820px, calc(100vw - 60px)); }
+.project-library-row { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.project-library-row code { display: block; margin-top: 6px; overflow-wrap: anywhere; user-select: text; }
+.project-library-row p { margin: 6px 0; }
 
 @media (max-width: 1280px) {
   .secondary-title-action { width: 30px; padding: 0; }

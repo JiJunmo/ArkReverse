@@ -1,0 +1,545 @@
+{
+  "schemaVersion": 1,
+  "kind": "v023-bounded-filemanager-review",
+  "version": "0.2.3",
+  "capturedAt": "2026-11-05T06:40:32.602Z",
+  "input": {
+    "abcSha256": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+    "path": "phone/src/main/ets/abilities/filemanager/MainAbility.ts",
+    "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+    "abcVersion": "12.0.6.0"
+  },
+  "note": "Only the complete known 23-function unit was recovered. No full application import/export; no target application execution. Source size is not an accuracy measure.",
+  "syntax": [],
+  "coverage": {
+    "functions": 23,
+    "emittedFunctions": 23,
+    "unsupportedFunctions": 0,
+    "failedFunctions": 0,
+    "operations": 1913,
+    "representedOperations": 1510
+  },
+  "nested": 8,
+  "before": {
+    "lines": 2202,
+    "characters": 78533,
+    "lexicalLoads": 53,
+    "catches": 49,
+    "dispatchers": 96
+  },
+  "after": {
+    "lines": 390,
+    "characters": 16067,
+    "lexicalLoads": 0,
+    "catches": 6,
+    "dispatchers": 0
+  },
+  "functions": [
+    {
+      "entityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "displayName": "func_main_0",
+      "before": {
+        "lines": 10,
+        "characters": 379,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 10,
+        "characters": 379,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": null,
+      "captures": 0,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:52eed3184124e6f2f601cfcb6c457115d244b54bba3b5b19c7945e243d7708eb",
+      "displayName": "匿名函数 1",
+      "before": {
+        "lines": 608,
+        "characters": 16247,
+        "lexicalLoads": 12,
+        "catches": 8,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 15,
+        "characters": 718,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+      "captures": 3,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:dd747911b1b4b7b1a2b3b54571737e61c32285be6bd880b94084b7f941dcf1f7",
+      "displayName": "匿名函数 2",
+      "before": {
+        "lines": 271,
+        "characters": 13799,
+        "lexicalLoads": 2,
+        "catches": 16,
+        "dispatchers": 43
+      },
+      "after": {
+        "lines": 21,
+        "characters": 880,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+      "captures": 2,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:94b37b6946c11f9f075f7111319c7513a243713660dd34053a1fa5dad7addad2",
+      "displayName": "匿名函数 3",
+      "before": {
+        "lines": 597,
+        "characters": 16010,
+        "lexicalLoads": 8,
+        "catches": 8,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 16,
+        "characters": 768,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:d2069c5ae2ad26c616288592ba418a43d87d8306deedbd9168f1dddd0a1a1932",
+      "displayName": "匿名函数 4",
+      "before": {
+        "lines": 4,
+        "characters": 92,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 4,
+        "characters": 110,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+      "captures": 0,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:627c9a3dd1d96e7020733930f574ad8a26af058ee9318d6bdac0d14961c39496",
+      "displayName": "匿名函数 5",
+      "before": {
+        "lines": 5,
+        "characters": 124,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 5,
+        "characters": 148,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+      "captures": 0,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:bf5d975dcb4e14e4de7fb757b77216cdc1d2640062f45c081226eacd226bc7d2",
+      "displayName": "匿名函数 6",
+      "before": {
+        "lines": 9,
+        "characters": 427,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 9,
+        "characters": 425,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:d48377ceae866ba0ea560b94a90f6ada8b9db324a7290bc7d88156d2395c1a14",
+      "displayName": "匿名函数 7",
+      "before": {
+        "lines": 363,
+        "characters": 17457,
+        "lexicalLoads": 1,
+        "catches": 12,
+        "dispatchers": 53
+      },
+      "after": {
+        "lines": 18,
+        "characters": 846,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:281a9292c0e1276e628e9a5bbd867dc295487e6ef384a88c4099333f7c2b6f00",
+      "displayName": "匿名函数 8",
+      "before": {
+        "lines": 8,
+        "characters": 404,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 7,
+        "characters": 429,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "nested",
+      "parentEntityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d",
+      "displayName": "constructor",
+      "before": {
+        "lines": 17,
+        "characters": 529,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 17,
+        "characters": 529,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 0,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5",
+      "displayName": "onCreate",
+      "before": {
+        "lines": 19,
+        "characters": 966,
+        "lexicalLoads": 3,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 18,
+        "characters": 826,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf",
+      "displayName": "onConfigurationUpdate",
+      "before": {
+        "lines": 25,
+        "characters": 1036,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 25,
+        "characters": 986,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23",
+      "displayName": "initParams",
+      "before": {
+        "lines": 10,
+        "characters": 436,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 10,
+        "characters": 386,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e",
+      "displayName": "initFromNotify",
+      "before": {
+        "lines": 76,
+        "characters": 3738,
+        "lexicalLoads": 8,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 73,
+        "characters": 3316,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 2,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc",
+      "displayName": "onNewWant",
+      "before": {
+        "lines": 6,
+        "characters": 231,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 6,
+        "characters": 181,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57",
+      "displayName": "onDestroy",
+      "before": {
+        "lines": 4,
+        "characters": 125,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 4,
+        "characters": 75,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+      "displayName": "initHeight",
+      "before": {
+        "lines": 7,
+        "characters": 235,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 37,
+        "characters": 1650,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 0,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683",
+      "displayName": "loadContentCallBack",
+      "before": {
+        "lines": 10,
+        "characters": 423,
+        "lexicalLoads": 2,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 10,
+        "characters": 323,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+      "displayName": "onWindowStageWillDestroy",
+      "before": {
+        "lines": 7,
+        "characters": 260,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 32,
+        "characters": 1531,
+        "lexicalLoads": 0,
+        "catches": 1,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b",
+      "displayName": "onWindowStageDestroy",
+      "before": {
+        "lines": 7,
+        "characters": 352,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 7,
+        "characters": 302,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517",
+      "displayName": "onForeground",
+      "before": {
+        "lines": 11,
+        "characters": 497,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 11,
+        "characters": 447,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46",
+      "displayName": "onBackground",
+      "before": {
+        "lines": 9,
+        "characters": 452,
+        "lexicalLoads": 1,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 9,
+        "characters": 402,
+        "lexicalLoads": 0,
+        "catches": 0,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    },
+    {
+      "entityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+      "displayName": "onWindowStageCreate",
+      "before": {
+        "lines": 62,
+        "characters": 2291,
+        "lexicalLoads": 7,
+        "catches": 4,
+        "dispatchers": 0
+      },
+      "after": {
+        "lines": 73,
+        "characters": 2738,
+        "lexicalLoads": 0,
+        "catches": 3,
+        "dispatchers": 0
+      },
+      "placement": "independent",
+      "parentEntityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+      "captures": 1,
+      "reasons": []
+    }
+  ]
+}

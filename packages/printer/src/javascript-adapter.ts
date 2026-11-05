@@ -1,4 +1,5 @@
 import * as ts from "typescript";
+import { createRestArgumentsHelpers } from "./javascript-expression.js";
 import { RECOVERABLE_EXPRESSION_KINDS_V1, recoverOperationExpressionV1,
   FUNCTION_OBJECT_PARAMETER, NEW_TARGET_PARAMETER, THIS_VALUE_PARAMETER, FORWARDED_ARGUMENTS,
   type RecoveredExpressionV1, type RecoveredIntrinsic, type RecoveryContextV1 } from "@arkreverse/recover";
@@ -70,6 +71,9 @@ for (const kind of ASYNC_PROTOCOL_KINDS) SUPPORTED_KINDS.add(kind);
 const APPLICATION_RUNTIME_KINDS = new Set(["Literal.Hole", "Binding.LexicalLoad", "Binding.LexicalStore",
   "Guard.DefinedLexical", "Definition.Function", "Environment.Push", "Environment.Pop",
   "Binding.LocalModuleLoad", "Binding.ModuleStore", "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad"]);
+for (const kind of ["Dyn.CopyRestArgs", "Dyn.ArraySpread", "Dyn.SuperCallSpread", "Binding.DynamicImport", "Binding.ModuleNamespace"])
+  APPLICATION_RUNTIME_KINDS.add(kind);
+for (const kind of APPLICATION_RUNTIME_KINDS) SUPPORTED_KINDS.delete(kind);
 for (const kind of ["Definition.Class", "Definition.Method", "Dyn.DefineGetterSetterByValue",
   "Dyn.Supercallthisrange", "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname",
   "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"]) APPLICATION_RUNTIME_KINDS.add(kind);
@@ -249,7 +253,9 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
     LOAD_EXTERNAL_MODULE_INTRINSIC_HELPER, MODULE_IMPORT_REGISTRY, FUNCTION_OBJECT_PARAMETER,
     NEW_TARGET_PARAMETER, THIS_VALUE_PARAMETER, CLASS_OBJECT_REGISTRY, CREATE_CLASS_INTRINSIC_HELPER,
     CREATE_METHOD_INTRINSIC_HELPER, DEFINE_ACCESSOR_INTRINSIC_HELPER, SUPER_CALL_INTRINSIC_HELPER,
-    SUPER_GET_INTRINSIC_HELPER, SUPER_SET_INTRINSIC_HELPER, SUPER_CORRECT_CALL_INTRINSIC_HELPER]);
+    SUPER_GET_INTRINSIC_HELPER, SUPER_SET_INTRINSIC_HELPER, SUPER_CORRECT_CALL_INTRINSIC_HELPER,
+    "__ark_objectFromBuffer", "__ark_dynamicImport", "__ark_getModuleNamespace", "__ark_moduleNamespaces", "__ark_superSpread",
+    "__ark_restArgs", "__ark_copyRestArray", FORWARDED_ARGUMENTS]);
   const attempts: ApplicationAttempt[] = units.flatMap((unit): ApplicationAttempt[] => {
     if (unit.ast.sirId !== unit.program.sirId) throw new Error("Application AST and SIR identities differ.");
     const plans = new Map(unit.ast.functions.map((item) => [item.functionId, item]));
@@ -291,6 +297,7 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
     ...(needs("assert-object") || needs("get-iterator") ? [createAssertObjectIntrinsicHelper()] : []),
     ...(needs("get-iterator") ? [createGetIteratorIntrinsicHelper()] : []),
     ...(needs("module-runtime") ? createModuleRuntimeHelpers(resolveModuleImportBindings(context, options.moduleNames)) : []),
+    ...(needs("rest-arguments") ? createRestArgumentsHelpers() : []),
     ...createClosureRuntimeHelpers(), ...(needs("class-runtime") ? createClassRuntimeHelpers() : []),
     ...built.map((item) => item.declaration),
   ];
@@ -415,6 +422,19 @@ function resolveModuleImportBindings(context: RecoveryContextV1,
   }));
 }
 
+function numericValueUsers(fn: SirFunction, operation: SirOperation): SirOperation[] {
+  const result = operation.resultValueIds[0];
+  const ids = fn.values.find(value => value.valueId === result)?.userOperationIds ?? [];
+  return ids.flatMap(id => {
+    const user = fn.operations.find(candidate => candidate.operationId === id);
+    if (user === undefined) return [];
+    // Throwable operands name a throw site, not its normal result value.
+    if (user.kind === "Core.CatchPhi" && user.phiOperands.filter(phi => phi.valueId === result)
+      .every(phi => phi.kind === "throwable")) return [];
+    return [user];
+  });
+}
+
 function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, applicationRuntime = false): string[] {
   const reasons: string[] = [];
   if (fn.target !== "dynamic") reasons.push(`Target ${fn.target} is not the reviewed dynamic ABI.`);
@@ -436,6 +456,26 @@ function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, applicationRu
       reasons.push(`Hidden dynamic ABI parameter ${index === 0 ? "funcObj" : "newTarget"} is used.`);
   }
   const definitions = resultDefinitions(fn); const sentinels = new Set<string>();
+  const original = (id: string): SirOperation | undefined => {
+    const seen = new Set<string>(); let operation = definitions.get(id);
+    while (operation?.kind === "Core.Move" && !seen.has(operation.operationId)) {
+      seen.add(operation.operationId); operation = definitions.get(operation.operandValueIds[0]!);
+    }
+    return operation;
+  };
+  for (const operation of fn.operations.filter(item => item.kind === "Dyn.ArraySpread")) {
+    const source = original(roleValue(operation,"source")), destination = original(roleValue(operation,"destination"));
+    const index = original(roleValue(operation,"index"));
+    const block = fn.blocks.find(block => block.blockId === operation.blockId);
+    const start = block?.operationIds.indexOf(source?.operationId ?? "") ?? -1;
+    const end = block?.operationIds.indexOf(operation.operationId) ?? -1;
+    const intervening = start < 0 || end < start ? [] : block!.operationIds.slice(start + 1, end)
+      .map(id => fn.operations.find(item => item.operationId === id)!);
+    if (source?.kind !== "Dyn.CopyRestArgs" || destination?.kind !== "Definition.EmptyArray" ||
+        index?.kind !== "Literal.Integer" || index.immediates[0]?.value !== "0" || start < 0 || end < start ||
+        intervening.some(item => item.effects.mayInvokeUserCode || item.effects.writes.some(location => location === "heap" || location === "unknown")))
+      reasons.push(`Array spread ${operation.operationId} is outside the reviewed fresh-rest-array copy pattern.`);
+  }
   for (const operation of fn.operations.filter((item) => item.kind === "Control.If")) {
     const left = definitions.get(operation.operandValueIds[0]!);
     const right = operation.operandValueIds[1] === undefined ? undefined : definitions.get(operation.operandValueIds[1]);
@@ -453,14 +493,6 @@ function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, applicationRu
     if (payload !== undefined && ![7, 8, 10].includes(payload.typeId) && !sentinels.has(operation.operationId) &&
         operation.resultValueIds.some((id) => fn.values.find((value) => value.valueId === id)?.userOperationIds.length !== 0))
       reasons.push(`Used constant type ${payload.typeId} has no reviewed JavaScript literal mapping.`);
-  }
-  for (const operation of fn.operations.filter((item) => item.kind === "Dyn.ToNumeric")) {
-    const users = fn.values.find((value) => value.valueId === operation.resultValueIds[0])?.userOperationIds ?? [];
-    const user = users.length === 1 ? fn.operations.find((item) => item.operationId === users[0]) : undefined;
-    const block = fn.blocks.find((item) => item.blockId === operation.blockId);
-    const index = block?.operationIds.indexOf(operation.operationId) ?? -1;
-    if (user?.kind !== "Dyn.Increment" || user.blockId !== operation.blockId || block?.operationIds[index + 1] !== user.operationId)
-      reasons.push(`Dyn.ToNumeric ${operation.operationId} is not adjacent to its sole Increment user.`);
   }
   return [...new Set(reasons)];
 }
@@ -497,6 +529,9 @@ interface AcyclicExceptionGroup {
   readonly entryBlockId: string;
   readonly handlerBlockId: string;
   readonly exceptionEdgeIds: readonly string[];
+  /** A catch-only region emits its handler once inside the catch; legacy finally groups join at the handler. */
+  readonly catchOnly?: boolean;
+  readonly normalExitBlockId?: string | null;
 }
 
 interface NaturalLoopControlFlowPlan {
@@ -519,8 +554,24 @@ function analyzeAsyncProtocol(fn: SirFunction): AsyncProtocolAnalysis {
   const resumeSources = new Map<string, string>(); const suspendIds = new Map<string, string>();
   const resumeByModeOperationId = new Map<string, SirOperation>();
   const operationById = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
+  // Recovery may split directly after await to preserve its exception edge. Carry
+  // the protocol only across a proven one-to-one normal continuation, never a join.
+  const awaitPredecessorByBlock = new Map<string, SirOperation>();
+  const continuedAwaitIds = new Set<string>();
   for (const block of fn.blocks) {
-    let awaited: SirOperation | undefined; let suspended: SirOperation | undefined;
+    const last = operationById.get(block.operationIds.at(-1) ?? "");
+    if (last?.kind !== "Async.AwaitUncaught") continue;
+    const normal = fn.edges.filter(edge => edge.fromBlockId === block.blockId && edge.kind !== "exception");
+    if (normal.length !== 1 || normal[0]!.kind === "resume") continue;
+    const target = fn.blocks.find(candidate => candidate.blockId === normal[0]!.toBlockId);
+    if (target === undefined || fn.edges.filter(edge => edge.toBlockId === target.blockId).length !== 1) continue;
+    const nextProtocol = target.operationIds.map(id => operationById.get(id)).find(operation =>
+      operation?.kind.startsWith("Async.") || operation?.kind.startsWith("Generator."));
+    if (nextProtocol?.kind !== "Generator.Suspend" || roleValue(nextProtocol, "value") !== last.resultValueIds[0]) continue;
+    awaitPredecessorByBlock.set(target.blockId, last); continuedAwaitIds.add(last.operationId);
+  }
+  for (const block of fn.blocks) {
+    let awaited: SirOperation | undefined = awaitPredecessorByBlock.get(block.blockId); let suspended: SirOperation | undefined;
     let resumed: SirOperation | undefined;
     for (const operationId of block.operationIds) {
       const operation = operationById.get(operationId); if (operation === undefined) continue;
@@ -549,7 +600,7 @@ function analyzeAsyncProtocol(fn: SirFunction): AsyncProtocolAnalysis {
         awaited = undefined; suspended = undefined; resumed = undefined;
       }
     }
-    if (awaited !== undefined || suspended !== undefined || resumed !== undefined)
+    if ((awaited !== undefined && !continuedAwaitIds.has(awaited.operationId)) || suspended !== undefined || resumed !== undefined)
       reasons.push(`Async await protocol is incomplete in block ${block.blockId}.`);
   }
   const resumes = protocolOperations.filter((operation) => operation.kind === "Generator.Resume");
@@ -691,7 +742,8 @@ function requiresControlFlowDispatcher(fn: SirFunction, plan: AstFunctionPlan): 
     const blockId = blockIdByNodeId.get(nodeId);
     return blockId !== undefined ? reachable.has(blockId) : true;
   });
-  return plan.regionNodes.some((item) => regionIsReachable(item) &&
+  return fn.edges.some(edge => edge.kind === "exception" && reachable.has(edge.fromBlockId)) ||
+    plan.regionNodes.some((item) => regionIsReachable(item) &&
       (!["sequence", "if", "loop"].includes(item.kind) || item.status !== "recovered")) ||
     plan.transfers.some((item) => reachable.has(item.fromBlockId) && !structuredTransfers.has(item.kind)) ||
     plan.edgeCopies.some((item) => item.placement === "synthetic-edge-block" &&
@@ -704,6 +756,8 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
                                 branchOverrides: ReadonlyMap<string, AsyncBranchOverride>,
                                 ignoredExceptionEdgeIds: ReadonlySet<string>): AcyclicControlFlowPlan | null {
   if (fn.entryBlockId === null) return null;
+  // This emitter duplicates terminal handler paths. Bound expansion after exception refinement;
+  // the existing block dispatcher preserves the same edges without copying every handler path.
   const reachable = reachableFunctionBlocks(fn, branchOverrides, ignoredExceptionEdgeIds);
   const blocks = new Map(fn.blocks.map((block) => [block.blockId, block]));
   const edges = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
@@ -793,6 +847,43 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
     !ignoredExceptionEdgeIds.has(item.edgeId) && reachable.has(item.fromBlockId));
   const handlers = [...new Set(exceptionEdges.map((edge) => edge.toBlockId))];
   const copyByEdge = new Map(plan.edgeCopies.map((copy) => [copy.edgeId, copy]));
+  // Recover a bounded ordinary catch from the original protection range. A common
+  // handler alone is insufficient: wrapping a prefix outside the table would catch
+  // exceptions the original program must propagate.
+  const region = fn.exceptionRegions?.length === 1 ? fn.exceptionRegions[0] : undefined;
+  if (region?.catchAll && region.entryBlockId !== null && region.handlerBlockId !== null &&
+      ordinaryReachable.has(region.entryBlockId) && !ordinaryReachable.has(region.handlerBlockId)) {
+    const protectedBlocks = new Set(region.protectedBlockIds);
+    const handlerEdges = exceptionEdges.filter(edge => edge.toBlockId === region.handlerBlockId);
+    const outsideEntries = fn.edges.filter(edge => edge.kind !== "exception" && !protectedBlocks.has(edge.fromBlockId) &&
+      protectedBlocks.has(edge.toBlockId) && reachable.has(edge.fromBlockId));
+    const exits = [...new Set([...protectedBlocks].flatMap(block => successors.get(block) ?? [])
+      .filter(block => !protectedBlocks.has(block)))];
+    const copyShapes = new Set(handlerEdges.map(edge => JSON.stringify(copyByEdge.get(edge.edgeId)?.sequentialMoves ?? [])));
+    const handlerOperations = new Map(fn.operations.map(operation => [operation.operationId, operation]));
+    const catchPhi = blocks.get(region.handlerBlockId)?.operationIds.map(id => handlerOperations.get(id))
+      .find(operation => operation?.kind === "Core.CatchPhi");
+    const throwableIds = new Set(catchPhi?.phiOperands.filter(operand => operand.kind === "throwable")
+      .map(operand => operand.throwableOperationId) ?? []);
+    const noReentry = (start: string): boolean => {
+      const seen = new Set<string>(), work = [start];
+      while (work.length) { const current = work.pop()!; if (seen.has(current)) continue; seen.add(current);
+        if (protectedBlocks.has(current)) return false; work.push(...successors.get(current) ?? []); }
+      return true;
+    };
+    if (handlerEdges.length > 0 && exceptionEdges.length === handlerEdges.length && exits.length <= 1 &&
+        (exits.length === 0 || postDominators.get(region.entryBlockId)?.has(exits[0]!)) &&
+        !protectedBlocks.has(region.handlerBlockId) && outsideEntries.every(edge => edge.toBlockId === region.entryBlockId) &&
+        handlerEdges.every(edge => protectedBlocks.has(edge.fromBlockId) &&
+          throwableIds.has(blocks.get(edge.fromBlockId)?.operationIds.at(-1) ?? "")) &&
+        [...protectedBlocks].every(block => ordinaryReachable.has(block) && dominators.get(block)?.has(region.entryBlockId!)) &&
+        copyShapes.size === 1 && catchPhi !== undefined && noReentry(region.handlerBlockId)) {
+      const group: AcyclicExceptionGroup = {entryBlockId: region.entryBlockId, handlerBlockId: region.handlerBlockId,
+        exceptionEdgeIds: handlerEdges.map(edge => edge.edgeId).sort(compareText), catchOnly: true,
+        normalExitBlockId: exits[0] ?? null};
+      exceptionGroups.set(group.entryBlockId, group); group.exceptionEdgeIds.forEach(id => groupedEdges.add(id));
+    }
+  }
   for (const handlerBlockId of handlers.filter((handler) => ordinaryReachable.has(handler))) {
     const handlerEdges = exceptionEdges.filter((edge) => edge.toBlockId === handlerBlockId &&
       ordinaryReachable.has(edge.fromBlockId));
@@ -827,6 +918,7 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
     exceptionGroups.set(entryBlockId, group); group.exceptionEdgeIds.forEach((edgeId) => groupedEdges.add(edgeId));
   }
   if (exceptionEdges.some((edge) => ordinaryReachable.has(edge.toBlockId) && !groupedEdges.has(edge.edgeId))) return null;
+  if (exceptionEdges.filter(edge => !groupedEdges.has(edge.edgeId)).length > 8) return null;
 
   const expansionLimit = Math.max(256, reachable.size * 8); const memo = new Map<string, number>();
   const expansion = (start: string, stop: string | null, active = new Set<string>()): number => {
@@ -849,6 +941,7 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
     memo.set(key, count); return count;
   };
   let expandedBlocks = expansion(fn.entryBlockId, null);
+  for (const group of exceptionGroups.values()) if (group.catchOnly) expandedBlocks += expansion(group.handlerBlockId, null);
   for (const edge of exceptionEdges.filter((item) => !groupedEdges.has(item.edgeId))) {
     expandedBlocks += expansion(edge.toBlockId, null);
     if (expandedBlocks > expansionLimit) return null;
@@ -861,6 +954,9 @@ function planNaturalLoopControlFlow(fn: SirFunction, plan: AstFunctionPlan,
                                     branchOverrides: ReadonlyMap<string, AsyncBranchOverride>,
                                     ignoredExceptionEdgeIds: ReadonlySet<string>): NaturalLoopControlFlowPlan | null {
   if (fn.entryBlockId === null) return null;
+  // Like the acyclic emitter, this emitter expands handler paths recursively.
+  // Many protected operations must use the bounded block dispatcher instead.
+  if (fn.edges.filter(edge => edge.kind === "exception" && !ignoredExceptionEdgeIds.has(edge.edgeId)).length > 8) return null;
   const reachable = reachableFunctionBlocks(fn, branchOverrides, ignoredExceptionEdgeIds);
   const blocks = new Map(fn.blocks.map((block) => [block.blockId, block]));
   const edges = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
@@ -1064,10 +1160,13 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
                        context: RecoveryContextV1 | undefined, applicationRuntime = false,
                        nameOverlays?: ReadonlyMap<string, string>): BuiltFunction {
   const f = ts.factory; const operationById = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
+  // buildFunction is reached only after capabilityReasons accepted every copy.
+  const reviewedRestArrayCopies = new Set(fn.operations.filter(operation => operation.kind === "Dyn.ArraySpread")
+    .map(operation => operation.operationId));
   const recoverExpression = (operation: SirOperation,
                              value: (valueId: string) => RecoveredExpressionV1): RecoveredExpressionV1 =>
     applyRecoveredNameOverlay(recoverOperationExpressionV1(operation, value, context,
-      { moduleName: fn.moduleName }), nameOverlays);
+      { moduleName: fn.moduleName, reviewedRestArrayCopies }), nameOverlays);
   const definitions = resultDefinitions(fn);
   const asyncProtocol = analyzeAsyncProtocol(fn);
   if (asyncProtocol.reasons.length > 0) throw new Error(asyncProtocol.reasons.join(" "));
@@ -1637,17 +1736,37 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     if (operation.kind === "Dyn.ToNumeric") {
       const target = nameByValue.get(operation.resultValueIds[0]!);
       if (target === undefined) throw new Error(`ToNumeric ${operation.operationId} has no temporary binding.`);
+      const numericUsers = numericValueUsers(fn, operation);
+      const increment = numericUsers.length === 1 ? numericUsers[0] : undefined;
+      const block = sirBlockById.get(operation.blockId);
+      const adjacent = increment?.kind === "Dyn.Increment" && increment.blockId === operation.blockId &&
+        block?.operationIds[block.operationIds.indexOf(operation.operationId) + 1] === increment.operationId;
+      const input = value(roleValue(operation, "input"));
+      // Post-increment returns exactly ToNumeric(input). The incremented local
+      // parameter is discarded; no original binding is modified. When a protected
+      // conversion was split from INC, evaluate it here so its exception stays here.
+      const converted = adjacent ? input : f.createCallExpression(f.createParenthesizedExpression(
+        f.createArrowFunction(undefined, undefined,
+          [f.createParameterDeclaration(undefined, undefined, "__ark_numericInput")], undefined,
+          f.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+          f.createPostfixUnaryExpression(f.createIdentifier("__ark_numericInput"), ts.SyntaxKind.PlusPlusToken))), undefined, [input]);
       return dispatch && !locallyDeclaredValueIds.has(operation.resultValueIds[0]!)
-        ? [f.createExpressionStatement(f.createAssignment(f.createIdentifier(target),
-          value(roleValue(operation, "input"))))] :
-        [declare(target, value(roleValue(operation, "input")), ts.NodeFlags.Let, [])];
+        ? [f.createExpressionStatement(f.createAssignment(f.createIdentifier(target), converted))] :
+        [declare(target, converted, ts.NodeFlags.Let, [])];
     }
     const attachedMoveIds = elidedMoveIdsByConsumerOperationId.get(operation.operationId) ?? [];
     let expression: ts.Expression; let ids = [...attachedMoveIds, operation.operationId];
     if (operation.kind === "Dyn.Increment") {
-      const input = roleValue(operation, "input"); const conversion = definitions.get(input);
+      const input = roleValue(operation, "input"); const conversion = definitions.get(moveRoot(input));
       if (conversion?.kind !== "Dyn.ToNumeric") throw new Error(`Increment ${operation.operationId} lacks ToNumeric input.`);
-      expression = f.createPrefixUnaryExpression(ts.SyntaxKind.PlusPlusToken, value(input));
+      const numericUsers = numericValueUsers(fn, conversion);
+      expression = numericUsers.length === 1
+        ? f.createPrefixUnaryExpression(ts.SyntaxKind.PlusPlusToken, value(input))
+        : f.createCallExpression(f.createParenthesizedExpression(f.createArrowFunction(undefined, undefined,
+          [f.createParameterDeclaration(undefined, undefined, "__ark_numericInput")], undefined,
+          f.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+          f.createPrefixUnaryExpression(ts.SyntaxKind.PlusPlusToken, f.createIdentifier("__ark_numericInput")))),
+          undefined, [value(input)]);
       ids = [...attachedMoveIds, conversion.operationId, operation.operationId];
     } else {
       const directCall = directMethodCalls.get(operation.operationId);
@@ -1847,7 +1966,13 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     if (region.kind === "loop") {
       const arm = region.arms.find((item) => item.kind === "loop-body");
       if (arm === undefined || arm.edgeIds.length !== 1) throw new Error(`Loop ${region.regionId} has no single body edge.`);
-      const condition = conditionFor(control, transferById.get(arm.edgeIds[0]!)?.kind === "if-true");
+      // Structuring classifies this transfer as loop-body, not if-true/if-false.
+      // Its original CFG edge retains the branch polarity (raw edges are already
+      // normalized; graph condition-code inversion remains in conditionFor).
+      const bodyEdge = fn.edges.find((edge) => edge.edgeId === arm.edgeIds[0]);
+      if (bodyEdge?.fromBlockId !== control.blockId || (bodyEdge.kind !== "true" && bodyEdge.kind !== "false"))
+        throw new Error(`Loop ${region.regionId} has no proven conditional body edge.`);
+      const condition = conditionFor(control, bodyEdge.kind === "true");
       const exitCopies = region.arms.flatMap((item) => item.edgeIds).filter((edgeId) =>
         transferById.get(edgeId)?.kind === "loop-exit").flatMap((edgeId) => emitCopies(edgeId));
       return [...prefix, record(f.createWhileStatement(condition.expression, f.createBlock(armBody(arm), true)),
@@ -1856,7 +1981,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     throw new Error(`Region ${region.regionId} is outside the JavaScript adapter.`);
   };
   const statements: ts.Statement[] = [];
-  if (fn.operations.some(operation => operation.kind === "Dyn.SuperCallForwardAllArgs")) {
+  if (fn.operations.some(operation => operation.kind === "Dyn.SuperCallForwardAllArgs" || operation.kind === "Dyn.CopyRestArgs")) {
     // The implementation ABI has four extra arguments; never forward these or pad
     // missing user arguments to the bytecode's declared parameter count.
     statements.push(declare(FORWARDED_ARGUMENTS, f.createCallExpression(
@@ -1965,11 +2090,12 @@ function emitAcyclicControlFlow(fn: SirFunction,
         const representative = edgeById.get(group.exceptionEdgeIds[0]!);
         if (representative === undefined) throw new Error(`Exception group at ${blockId} has no source edge.`);
         const ignored = new Set(ignoredExceptionEdges); group.exceptionEdgeIds.forEach((edgeId) => ignored.add(edgeId));
-        const tryBody = emitPath(blockId, group.handlerBlockId, ignored);
-        const handler = [...bindThrowable(representative), ...emitCopies(representative.edgeId)];
+        const tryBody = emitPath(blockId, group.catchOnly ? group.normalExitBlockId ?? null : group.handlerBlockId, ignored);
+        const handler = [...bindThrowable(representative), ...emitCopies(representative.edgeId),
+          ...(group.catchOnly ? emitPath(group.handlerBlockId, null, ignored) : [])];
         statements.push(f.createTryStatement(f.createBlock(tryBody, true),
           f.createCatchClause(f.createVariableDeclaration(errorName), f.createBlock(handler, true)), undefined));
-        blockId = group.handlerBlockId; continue;
+        blockId = group.catchOnly ? group.normalExitBlockId ?? null : group.handlerBlockId; continue;
       }
       const block = blockById.get(blockId); if (block === undefined) throw new Error(`AST block ${blockId} is missing.`);
       const blockOperations = operations(blockId); const emitted = blockOperations.flatMap(emitOperation);
@@ -2307,6 +2433,11 @@ function resultDefinitions(fn: SirFunction): Map<string, SirOperation> {
 }
 function referencedFunctionKeys(fn: SirFunction, context: RecoveryContextV1): Array<string | null | undefined> {
   return fn.operations.flatMap((operation) => {
+    if (operation.kind === "Definition.ObjectFromBuffer") {
+      const bufferKey = operation.payload.values.find(item => item.kind === "literal-array")?.rawEntityKey;
+      const buffer = context.literalArrays.find(item => item.rawEntityKey === bufferKey);
+      return buffer?.objectProperties?.flatMap(property => property.kind === "value" || property.kind === "accessor" ? [] : [property.rawFunctionEntityKey]) ?? [];
+    }
     if (!["Definition.Function", "Definition.Method", "Definition.Class"].includes(operation.kind)) return [];
     const direct = operation.payload.values.find((item) => item.kind === "function")?.rawEntityKey;
     if (operation.kind !== "Definition.Class") return [direct];

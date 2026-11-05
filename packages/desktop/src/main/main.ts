@@ -10,6 +10,8 @@ import { parseDesktopArgs, type DesktopCliOptions } from "./options.js";
 import { resolveProjectDeletionTarget } from "./project-deletion.js";
 import { automaticProjectForImport } from "./project-selection.js";
 import { RecentProjectsStore } from "./recent-projects.js";
+import { ProjectLibrary, assertProjectCanBeTrashed, projectDiskUsage, projectNeedsRetentionChoice,
+  readProjectIdentity, setProjectRetention } from "./project-library.js";
 import { WorkbenchServiceHost } from "./service-host.js";
 import { createMainWindow, loadWorkbench } from "./window.js";
 import { DESKTOP_CHANNELS, type DesktopState, type WorkbenchServiceOptions } from "../shared/protocol.js";
@@ -32,7 +34,8 @@ async function boot(): Promise<void> {
   app.on("before-quit", (event) => {
     if (quitting) return;
     event.preventDefault(); quitting = true;
-    void desktop.close().finally(() => app.quit());
+    void desktop.close().then(accepted => { if (accepted) app.quit(); else quitting = false; })
+      .catch(error => { quitting = false; dialog.showErrorBox("无法退出", messageOf(error)); });
   });
 }
 
@@ -40,6 +43,7 @@ class DesktopApplication {
   readonly #service = new WorkbenchServiceHost(fileURLToPath(new URL("../service/utility-entry.js", import.meta.url)),
     error => dialog.showErrorBox("分析任务中断", error.message));
   readonly #recent = new RecentProjectsStore(join(app.getPath("userData"), "recent-projects.json"));
+  readonly #library = new ProjectLibrary(join(app.getPath("userData"), "project-library.json"));
   readonly #options: DesktopCliOptions;
   #window: BrowserWindow | null = null;
   #projectRoot: string | null = null;
@@ -47,11 +51,15 @@ class DesktopApplication {
   #pendingImportPath: string | null = null;
   #switchQueue: Promise<void> = Promise.resolve();
   #disposeIpc: (() => void) | null = null;
+  #closingApp = false;
+  #allowWindowClose = false;
+  #windowClosed: Promise<void> = Promise.resolve();
 
   constructor(options: DesktopCliOptions) { this.#options = options; }
 
   async start(): Promise<void> {
     this.#recentProjects = await this.#recent.list();
+    await this.#discoverProjects();
     this.#createWindow();
     this.#disposeIpc = registerDesktopIpc({
       window: () => this.#window,
@@ -61,6 +69,9 @@ class DesktopApplication {
       importApplication: () => { void this.#chooseImport(); },
       takePendingImport: () => this.takePendingImport(),
       deleteProject: (projectId) => this.#deleteProject(projectId),
+      listProjects: async () => { await this.#discoverProjects(); return this.#library.list(); },
+      projectAction: (path, action) => this.#projectAction(path, action),
+      closeProject: () => this.#enqueue(async () => { await this.#switch(null); }),
     });
     this.#installMenu();
     if (this.#options.projectRoot !== undefined) {
@@ -74,6 +85,8 @@ class DesktopApplication {
   }
 
   async activate(): Promise<void> {
+    return this.#enqueue(async () => {
+    await this.#windowClosed;
     if (this.#window === null) {
       this.#createWindow();
       const window = this.#window;
@@ -81,6 +94,7 @@ class DesktopApplication {
       if (this.#service.url !== null) await loadWorkbench(window, this.#service.url);
       else await this.#switch(this.#projectRoot);
     } else this.focus();
+    });
   }
 
   focus(): void {
@@ -100,32 +114,103 @@ class DesktopApplication {
   }
 
   scheduleOpenProject(path: string, createProjectName?: string): void {
-    this.#switchQueue = this.#switchQueue.catch(() => undefined).then(() => this.#switch(path, createProjectName))
+    void this.#enqueue(() => this.#switch(path, createProjectName))
       .catch((error: unknown) => dialog.showErrorBox("无法打开项目", messageOf(error)));
   }
 
-  async close(): Promise<void> {
-    this.#disposeIpc?.(); this.#disposeIpc = null;
-    await this.#service.stop();
+  async close(): Promise<boolean> {
+    return this.#enqueue(async () => {
+      if (!await this.#settleProject()) return false;
+      await this.#service.stop(); this.#closingApp = true;
+      this.#disposeIpc?.(); this.#disposeIpc = null;
+      return true;
+    });
+  }
+
+  #enqueue<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.#switchQueue.catch(() => undefined).then(action);
+    this.#switchQueue = result.then(() => {}, () => {}); return result;
+  }
+
+  async #discoverProjects(): Promise<void> {
+    await this.#library.discover(this.#recentProjects, join(homedir(), "Documents", "ArkReverse Projects"));
   }
 
   #createWindow(): void {
     const preloadPath = fileURLToPath(new URL("../preload/index.cjs", import.meta.url));
     this.#window = createMainWindow(preloadPath, () => this.#service.url === null ? null : new URL(this.#service.url).origin);
-    this.#window.on("closed", () => { this.#window = null; });
+    this.#allowWindowClose = false;
+    this.#window.on("close", event => {
+      if (this.#closingApp || this.#allowWindowClose) return;
+      event.preventDefault();
+      void this.#enqueue(async () => {
+        if (!await this.#settleProject()) return;
+        this.#allowWindowClose = true;
+        const window = this.#window;
+        if (window) await new Promise<void>(resolve => {
+          const contents = window.webContents;
+          const done = () => { window.off("closed", done); contents.off("will-prevent-unload", done); resolve(); };
+          window.once("closed", done); contents.once("will-prevent-unload", done); window.close();
+        });
+      }).catch(error => dialog.showErrorBox("无法关闭项目", messageOf(error)));
+    });
+    this.#window.webContents.on("will-prevent-unload", () => { this.#allowWindowClose = false; });
+    this.#window.on("closed", () => {
+      this.#window = null;
+      if (!this.#closingApp) this.#windowClosed = this.#service.stop().then(() => { this.#projectRoot = null; })
+        .catch(error => { this.#projectRoot = null; dialog.showErrorBox("分析服务关闭异常", messageOf(error)); });
+    });
   }
 
-  async #switch(projectRoot: string | null, createProjectName?: string, createProjectInputPath?: string): Promise<void> {
-    if (projectRoot !== null && createProjectName === undefined) await access(join(projectRoot, "project.json"));
+  async #switch(projectRoot: string | null, createProjectName?: string, createProjectInputPath?: string): Promise<boolean> {
+    await this.#windowClosed;
+    if (projectRoot !== null && createProjectName === undefined) await readProjectIdentity(projectRoot);
+    if (projectRoot !== this.#projectRoot && !await this.#settleProject()) return false;
+    this.#pendingImportPath = null;
     const serviceOptions = this.#serviceOptions(projectRoot, createProjectName, createProjectInputPath);
-    const url = await this.#service.start(serviceOptions);
+    let url: string;
+    try { url = await this.#service.start(serviceOptions); }
+    catch (error) {
+      if (projectRoot !== null && createProjectName !== undefined) {
+        try { await this.#library.add(projectRoot, false);
+          if (createProjectInputPath !== undefined) await setProjectRetention(projectRoot, "pending"); } catch { /* Creation may have failed before a project existed. */ }
+      }
+      // Restore a usable workspace when the new location is not writable or its backend fails.
+      try {
+        const restored = await this.#service.start(this.#serviceOptions(this.#projectRoot));
+        if (this.#window) await loadWorkbench(this.#window, restored);
+      } catch { this.#projectRoot = null; }
+      throw error;
+    }
     this.#projectRoot = projectRoot;
-    if (projectRoot !== null) this.#recentProjects = await this.#recent.add(projectRoot);
+    if (projectRoot !== null) {
+      await this.#library.add(projectRoot);
+      if (createProjectInputPath !== undefined) await setProjectRetention(projectRoot, "pending");
+      this.#recentProjects = await this.#recent.add(projectRoot);
+    }
     this.#installMenu();
     if (this.#window !== null) {
       this.#window.setTitle(projectRoot === null ? "ArkReverse" : `${basename(projectRoot, ".arkr")} — ArkReverse`);
       await loadWorkbench(this.#window, url);
     }
+    return true;
+  }
+
+  async #settleProject(): Promise<boolean> {
+    const path = this.#projectRoot;
+    if (path === null || !await projectNeedsRetentionChoice(path)) return true;
+    const manifest = await readProjectIdentity(path);
+    const options = { type: "question" as const, title: "保留分析项目", message: `是否保留“${manifest.name}”的分析数据？`,
+      detail: `保存位置：${path}\n\n数据已写入该项目，包含原包副本、分析索引及重命名和批注。保留后可直接重新打开；不保留会将整个项目移到废纸篓，原始应用文件不受影响。正在运行的任务会停止。`,
+      buttons: ["保留项目", "不保留，移到废纸篓", "取消"], defaultId: 0, cancelId: 2, noLink: true };
+    const result = this.#window === null ? await dialog.showMessageBox(options) : await dialog.showMessageBox(this.#window, options);
+    if (result.response === 2) return false;
+    if (result.response === 0) { await setProjectRetention(path, "keep"); return true; }
+    await this.#service.stop();
+    try { await assertProjectCanBeTrashed(path, manifest.projectId); await shell.trashItem(path); }
+    catch (error) { await this.#service.start(this.#serviceOptions(path)); throw error; }
+    await this.#library.remove(path); this.#recentProjects = await this.#recent.remove(path);
+    this.#projectRoot = null; this.#installMenu(); return true;
   }
 
   async #openFirstRecentProject(): Promise<void> {
@@ -173,6 +258,8 @@ class DesktopApplication {
       openRecentProject: (path) => this.scheduleOpenProject(path),
       chooseImport: () => { void this.#chooseImport(); },
       clearRecentProjects: () => { void this.#recent.clear().then(() => { this.#recentProjects = []; this.#installMenu(); }); },
+      closeProject: () => { void this.#enqueue(() => this.#switch(null)).catch(error => dialog.showErrorBox("无法关闭项目", messageOf(error))); },
+      revealProject: () => { if (this.#projectRoot) shell.showItemInFolder(this.#projectRoot); },
     });
   }
 
@@ -192,15 +279,63 @@ class DesktopApplication {
     if (this.#window === null) return;
     const path = await chooseImportFile(this.#window);
     if (path === null) return;
-    this.#pendingImportPath = path;
-    this.#switchQueue = this.#switchQueue.catch(() => undefined).then(async () => {
-      const plan = await automaticProjectForImport(path, join(homedir(), "Documents"));
-      if (this.#projectRoot !== plan.path || this.#service.url === null)
-        await this.#switch(plan.path, plan.create ? plan.name : undefined, plan.create ? path : undefined);
-      if (this.#window !== null && !this.#window.isDestroyed())
+    void this.#enqueue(async () => {
+      let plan: Awaited<ReturnType<typeof automaticProjectForImport>>;
+      try { plan = await automaticProjectForImport(path, join(homedir(), "Documents"), (await this.#library.list()).map(item => item.path)); }
+      catch (error) {
+        if (!/EACCES|EPERM|EROFS|permission|read.only/i.test(messageOf(error))) throw error;
+        const choice = await dialog.showMessageBox(this.#window!, { type: "warning", message: "无法访问原包旁的项目位置",
+          detail: `${dirname(path)}\n${messageOf(error)}\n请选择项目保存位置。`, buttons: ["选择位置", "取消"], cancelId: 1 });
+        if (choice.response !== 0) return;
+        const target = await chooseNewProject(this.#window!, dirname(path)); if (!target) return;
+        plan = { ...target, create: true, analyze: true };
+      }
+      if (this.#projectRoot !== plan.path || this.#service.url === null) {
+        try {
+          if (!await this.#switch(plan.path, plan.create ? plan.name : undefined, plan.create ? path : undefined)) return;
+        } catch (error) {
+          if (!plan.create || !/EACCES|EPERM|EROFS|permission|read.only/i.test(messageOf(error))) throw error;
+          const choice = await dialog.showMessageBox(this.#window!, { type: "warning", message: "无法在原包旁创建分析项目",
+            detail: `${plan.path}\n${messageOf(error)}\n请选择项目保存位置。`, buttons: ["选择位置", "取消"], cancelId: 1 });
+          if (choice.response !== 0) return;
+          const target = await chooseNewProject(this.#window!, dirname(path), plan.name);
+          if (!target || !await this.#switch(target.path, target.name, path)) return;
+        }
+      }
+      this.#pendingImportPath = plan.analyze ? path : null;
+      if (plan.analyze && this.#window !== null && !this.#window.isDestroyed())
         this.#window.webContents.send(DESKTOP_CHANNELS.importReady);
+      else this.#window?.webContents.send(DESKTOP_CHANNELS.sourceCommand, "project-reused");
     }).catch((error: unknown) => dialog.showErrorBox("无法导入应用", messageOf(error)));
   }
+
+  async #projectAction(path: string, action: string): Promise<unknown> {
+    const item = await this.#library.require(path);
+    if (action === "forget") {
+      if (item.available) throw new Error("项目仍在磁盘上，请使用移到废纸篓；失效记录才能移除");
+      await this.#library.remove(item.path); this.#recentProjects = await this.#recent.remove(item.path); this.#installMenu(); return {};
+    }
+    if (!item.available) throw new Error(item.reason ?? "项目不可用");
+    if (action === "open") { this.scheduleOpenProject(item.path); return {}; }
+    if (action === "reveal") { shell.showItemInFolder(item.path); return {}; }
+    if (action === "measure") return projectDiskUsage(item.path);
+    if (action !== "trash") throw new Error("未知项目操作");
+    return this.#enqueue(async () => {
+      const result = await dialog.showMessageBox(this.#window!, { type: "warning", message: `将“${item.name}”移到废纸篓？`,
+        detail: `${item.path}\n整个项目的分析数据、索引和批注将一起移走。原始应用文件不会删除。`,
+        buttons: ["移到废纸篓", "取消"], defaultId: 1, cancelId: 1 });
+      if (result.response !== 0) return { deleted: false };
+      const current = this.#projectRoot === item.path;
+      if (current) await this.#service.stop();
+      try { await assertProjectCanBeTrashed(item.path, item.projectId); await shell.trashItem(item.path); }
+      catch (error) { if (current) await this.#service.start(this.#serviceOptions(item.path)); throw error; }
+      await this.#library.remove(item.path); this.#recentProjects = await this.#recent.remove(item.path); this.#installMenu();
+      if (current) { this.#projectRoot = null; setImmediate(() => this.scheduleWelcome()); }
+      return { deleted: true };
+    });
+  }
+
+  private scheduleWelcome(): void { void this.#enqueue(() => this.#switch(null)).catch(error => dialog.showErrorBox("无法关闭项目", messageOf(error))); }
 
   async #deleteProject(projectId: string): Promise<import("../shared/protocol.js").DesktopProjectDeletionResult> {
     const projectRoot = this.#projectRoot;
@@ -236,9 +371,10 @@ class DesktopApplication {
       this.#switchQueue = this.#switchQueue.catch(() => undefined).then(async () => {
         if (this.#projectRoot !== target.path) throw new Error("当前项目已经切换，已取消删除");
         await this.#service.stop();
-        try { await shell.trashItem(target.path); }
+        try { await assertProjectCanBeTrashed(target.path, target.projectId); await shell.trashItem(target.path); }
         catch (error) { await this.#switch(target.path); throw error; }
         this.#recentProjects = await this.#recent.remove(target.path);
+        await this.#library.remove(target.path); this.#projectRoot = null;
         await this.#switch(null);
       }).catch((error: unknown) => dialog.showErrorBox("无法删除项目", messageOf(error)));
     });

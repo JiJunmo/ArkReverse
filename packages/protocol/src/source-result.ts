@@ -22,6 +22,19 @@ export interface SourceFunctionResultV1 {
   /** Null for placeholders/unsupported/no-body. A placeholder never counts as emitted code. */
   readonly bodyRange: SourceTextRangeV1 | null;
   readonly diagnostics: readonly SourceDiagnosticV1[];
+  readonly scope?: SourceFunctionScopeV1;
+}
+
+/** Allocation-site evidence; environment IDs identify static frames, never runtime instances. */
+export interface SourceFunctionScopeV1 {
+  readonly parentEntityKey: string | null;
+  readonly placement: "nested" | "independent";
+  readonly creationSites: readonly {readonly ownerEntityKey:string;readonly environmentId:string|null;
+    /** UTF-16 offset in the core low-level text, not a PC or final readable-source location. */
+    readonly offset:number;readonly kind:"function"|"class"}[];
+  readonly captures: readonly {readonly environmentId:string;readonly slot:number;readonly binding:string|null;
+    readonly access:"read"|"write"}[];
+  readonly reasons:readonly string[];
 }
 
 export interface SourceResultV1 {
@@ -34,10 +47,18 @@ export interface SourceResultV1 {
   readonly text: string;
   readonly syntax: "valid" | "invalid" | "not-checked";
   readonly functions: readonly SourceFunctionResultV1[];
+  readonly classNames?: readonly SourceClassNameEvidenceV1[];
   readonly coverage: SourceCoverageV1;
   readonly diagnostics: readonly SourceDiagnosticV1[];
   readonly symbols: readonly SymbolOccurrenceV1[];
   readonly origins: readonly SourceOriginV1[];
+}
+
+/** Public aliases are module-slot evidence, not a claim about the original class declaration name. */
+export interface SourceClassNameEvidenceV1 {
+  readonly constructorEntityKey:string;
+  readonly originalName:string;
+  readonly publicNames:readonly string[];
 }
 
 export function assertSourceViewIdentity(value: unknown): asserts value is SourceViewIdentityV1 {
@@ -87,6 +108,18 @@ export function assertSourceResult(value: unknown): asserts value is SourceResul
       assertSourceDiagnostic(item);
       contract(item.functionEntityKey === fn.entityKey, "function diagnostic belongs to another entity");
     }
+    if(fn.scope!==undefined){
+      const scope=object(fn.scope,"function scope");member(scope.placement,["nested","independent"],"scope placement");
+      if(scope.parentEntityKey!==null)text(scope.parentEntityKey,"scope parentEntityKey");
+      contract(scope.parentEntityKey!==fn.entityKey,"a function cannot own itself");
+      contract(Array.isArray(scope.creationSites)&&Array.isArray(scope.captures)&&Array.isArray(scope.reasons),"scope facts must be arrays");
+      for(const value of scope.creationSites){const site=object(value,"creation site");text(site.ownerEntityKey,"creation owner");count(site.offset,"creation offset");
+        member(site.kind,["function","class"],"creation kind");if(site.environmentId!==null)text(site.environmentId,"creation environment");}
+      for(const value of scope.captures){const capture=object(value,"capture");text(capture.environmentId,"capture environment");count(capture.slot,"capture slot");
+        member(capture.access,["read","write"],"capture access");if(capture.binding!==null)text(capture.binding,"capture binding");}
+      for(const reason of scope.reasons)text(reason,"scope reason");
+      if(scope.placement==="nested")contract(scope.parentEntityKey!==null&&scope.creationSites.length===1&&scope.reasons.length===0,"nested functions require one proven creation site");
+    }
     if (fn.state === "generated") {
       assertSourceTextRange(fn.bodyRange, sourceId, content);
       contract(result.syntax === "valid", "generated functions require checked valid syntax");
@@ -94,6 +127,28 @@ export function assertSourceResult(value: unknown): asserts value is SourceResul
       contract(fn.bodyRange === null, "placeholder/unsupported/failed/no-body cannot claim generated code");
       if (fn.state === "unsupported" || fn.state === "failed")
         contract(fn.diagnostics.length > 0, "unsupported/failed functions require a diagnostic");
+    }
+  }
+  const functionsByKey=new Map((result.functions as unknown as SourceFunctionResultV1[]).map(fn=>[fn.entityKey,fn]));
+  if(result.classNames!==undefined){
+    contract(Array.isArray(result.classNames),"classNames must be an array");const constructors=new Set<string>();
+    for(const value of result.classNames){const fact=object(value,"class name evidence");text(fact.constructorEntityKey,"class constructor");text(fact.originalName,"original class name");
+      contract(keys.has(fact.constructorEntityKey)&&!constructors.has(fact.constructorEntityKey),"class name evidence must identify one current constructor");constructors.add(fact.constructorEntityKey);
+      contract(Array.isArray(fact.publicNames),"public class names must be an array");for(const name of fact.publicNames)text(name,"public class name");
+      contract(new Set(fact.publicNames).size===fact.publicNames.length&&!fact.publicNames.includes("default"),"public class names must be unique named exports");
+    }
+  }
+  for(const fn of functionsByKey.values())if(fn.scope){
+    const scope=fn.scope,parent=scope.parentEntityKey===null?undefined:functionsByKey.get(scope.parentEntityKey);
+    contract(scope.parentEntityKey===null||parent!==undefined,"scope parent belongs to another source unit");
+    contract(scope.creationSites.every(site=>keys.has(site.ownerEntityKey)),"creation owner belongs to another source unit");
+    const seen=new Set([fn.entityKey]);let ancestor=parent;
+    while(ancestor){contract(!seen.has(ancestor.entityKey),"function ownership contains a cycle");seen.add(ancestor.entityKey);
+      ancestor=ancestor.scope?.parentEntityKey?functionsByKey.get(ancestor.scope.parentEntityKey):undefined;}
+    if(scope.placement==="nested"){
+      contract(scope.creationSites[0]!.ownerEntityKey===scope.parentEntityKey,"nested creation owner differs from parent");
+      if(fn.state==="generated")contract(parent?.state==="generated"&&parent.bodyRange!==null&&fn.bodyRange!==null&&
+        parent.bodyRange.start<fn.bodyRange.start&&parent.bodyRange.end>fn.bodyRange.end,"nested source range must lie inside its parent");
     }
   }
   contract(result.coverage.totalFunctions === keys.size, "source coverage must enumerate every function exactly once");
