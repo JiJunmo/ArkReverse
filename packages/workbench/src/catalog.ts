@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import type { SirProgramV1 } from "@arkreverse/sir";
 import { extractFunctionSource, extractFunctionSourceLocation, formatCfgFunction, formatDetails,
   formatRawFunctionWithLocations, formatSirProgram } from "./format.js";
-import { readableClosureReferences, renderReadableFunction, renderReadableSourceFile } from "./readable-source.js";
+import { renderReadableFunction, renderReadableSourceFile } from "./readable-source.js";
 import { applySourceFileNameOverlays, applySourceTreeNameOverlays, buildSourceProjectTree } from "./source-project.js";
 import type { RecoveryContextInput, SourceDebugInput } from "./source-project.js";
 import type { FunctionPage, FunctionSummary, FunctionView, ProjectSummary, SourceFileSummary, SourceFunctionSummary,
@@ -252,7 +252,7 @@ export class AnalysisCatalog {
       const sourceContext = view === "source" ? await this.#sourceFunctionContext(unit, fn) : null;
       const sourceSummary = sourceContext?.fn ?? null;
       const content = sourceSummary === null ? runtimeContent : renderReadableFunction(sourceSummary, runtimeSource,
-        1, overlayNames.get(sourceSummary.id), readableClosureReferences(sourceContext!.file, overlayNames));
+        1, overlayNames.get(sourceSummary.id), undefined, sourceContext!.file);
       if (content === null) throw new CatalogError(404, "SOURCE_NOT_FOUND", "该函数没有可定位的反编译源码");
       const filename = view === "runtime" ? `${fn.summary.emittedName}.runtime.js` :
         `${sourceSummary === null ? fn.summary.emittedName : overlayNames.get(sourceSummary.id) ?? sourceSummary.symbolName}.js`;

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0-abc12",
-  "buildId": "sha256:6d6174abfe94e87308907b22a1c97a792bbea5e64ca1a0f9ab24941cf8341dcc",
+  "buildId": "sha256:e0d46d15399ccf6f16907fc8e4b61241b7f38cd3dea3af7eefd363c25f5b4580",
   "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
@@ -44,6 +44,11 @@
         "packages/source/src/readable-module.ts",
         "packages/source/src/readable-transforms.ts",
         "packages/source/src/readable-scopes.ts",
+        "packages/source/src/readable-ast.ts",
+        "packages/source/src/readable-abi.ts",
+        "packages/source/src/readable-analysis.ts",
+        "packages/source/src/readable-conditions.ts",
+        "packages/source/src/extract.ts",
         "packages/sir/src/sir.ts",
         "packages/source/src/source-project.ts",
         "packages/source/src/source-unit-catalog.ts",
@@ -53,7 +58,7 @@
         "packages/application/src/decompiler-session-service.ts",
         "packages/application/src/source-view-service.ts"
       ],
-      "sha256": "c1c150abfdab370b6b7378091a84635ac6f1f32748c24f1125812ef44bf4a6e9"
+      "sha256": "f8fdd42f89fab0791be9c57695a871895ee2c375c8cf68a6775ca237016b18c8"
     }
   },
   "backendRequirements": [

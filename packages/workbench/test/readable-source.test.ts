@@ -211,7 +211,7 @@ test("retains proven local cells and nested chained callbacks when super receive
     "function __ark_impl_rejected(__ark_env, __ark_funcObj, __ark_newTarget, __ark_thisValue, arg0) { throw arg0; }",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
-  assert.match(output, /__ark_superGet\(onWindowStageCreate, tmp0, "onWindowStageCreate"\)/);
+  assert.match(output, /__ark_superGet\(MainAbility\.prototype\["onWindowStageCreate"\], tmp0, "onWindowStageCreate"\)/);
   assert.match(output, /let capture0 = __ark_hole, capture1 = __ark_hole/);
   assert.match(output, /\.getMainWindow\(\)\.then\(\(function anonymous_1/);
   assert.match(output, /\.catch\(\(function anonymous_2/);

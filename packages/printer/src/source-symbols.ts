@@ -21,8 +21,10 @@ export function inspectSourceSymbols(
   text: string,
   seeds: readonly SourceSymbolSeed[],
   imports: ReadonlyMap<string, readonly string[]> = new Map(),
+  parsed?:ts.SourceFile,
 ): readonly PrintedSymbol[] {
-  const file = ts.createSourceFile(
+  if(parsed&&parsed.text!==text)throw new Error("Source symbol tree belongs to another text revision");
+  const file = parsed??ts.createSourceFile(
     "view.js",
     text,
     ts.ScriptTarget.ES2022,

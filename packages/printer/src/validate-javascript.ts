@@ -2,8 +2,9 @@ import * as ts from "typescript";
 import { canonicalHash, type SirAstV1, type SirProgramV1 } from "@arkreverse/sir";
 import type { JavaScriptSourceV1, LowLevelSourceV1, SourcePoint } from "./model.js";
 
-export function inspectJavaScriptSyntax(text: string, options: { readonly module?: boolean } = {}): readonly string[] {
-  const parsed = ts.createSourceFile("source.js", text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+export function inspectJavaScriptSyntax(text: string, options: { readonly module?: boolean;readonly parsed?:ts.SourceFile } = {}): readonly string[] {
+  if(options.parsed&&options.parsed.text!==text)throw new Error("Source syntax tree belongs to another text revision");
+  const parsed = options.parsed??ts.createSourceFile("source.js", text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
   const diagnostics = (parsed as ts.SourceFile & { readonly parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
   const errors = diagnostics.map(value => ts.flattenDiagnosticMessageText(value.messageText, "\n"));
   if (options.module) {

@@ -2,7 +2,7 @@
 
 范围冻结：2026-11-05。本版是 macOS arm64 预览版；“支持”仅表示下面的明确边界，不表示恢复完整原 ArkTS 工程。
 
-本轮固定 FileManager MainAbility 保持 23/23 个函数体，八个回调可内嵌，文本 2202 → 390 行；只表示该文件的结构改善，不是通用准确率。0.2.2 的固定 24 文件 723/723 是上版证据，本轮未重新做两个应用全量分析。
+本轮固定 FileManager MainAbility 保持 23/23 个函数体，八个回调可内嵌，文本在 S1–S5 从 2202 行降至 390 行，最终 AST 管线为 376 行；只表示该文件的结构改善，不是通用准确率。最终版统一节点转换和位置校验，修复文本改写语义风险，没有扩大未知指令支持范围。0.2.2 的固定 24 文件 723/723 是上版证据，本轮未重新做两个应用全量分析。
 
 | 能力 | 本版支持 | 边界与未实现项 |
 |---|---|---|
@@ -33,4 +33,4 @@
 | 清理与删除 | 清理计划预览、执行时重新验证引用、隔离/崩溃恢复、整项目移到废纸篓 | 保守保留未知或仍引用对象；不自动清除 MCP 上传/导出库，不承诺一次回收全部历史空间 |
 | 分发 | arm64 `.app`、ZIP、SHA-256、版本清单，临时签名 | 没有 Developer ID 公证；同开发机隔离验证通过，独立设备验收未执行 |
 
-当前验收与限制见 [0.2.3 发布说明](docs/releases/RELEASE-0.2.3.zh-CN.md)、[交付记录](docs/history/0.2.3/DELIVERY.zh-CN.md)。历史证据见 [0.2.0 发布说明](docs/releases/RELEASE-0.2.0.zh-CN.md)、[M5 记录](docs/history/0.2.0/M5-DELIVERY.zh-CN.md)。MCP 工具、参数与共享边界见 [M4 记录](docs/history/0.2.0/M4-DELIVERY.zh-CN.md)。
+当前验收与限制见 [0.2.3 发布说明](docs/releases/RELEASE-0.2.3.zh-CN.md)、[交付记录](docs/history/0.2.3/DELIVERY.zh-CN.md)及 [最终 AST 整改](docs/history/0.2.3/READABLE-AST-REFACTOR.zh-CN.md)。历史证据见 [0.2.0 发布说明](docs/releases/RELEASE-0.2.0.zh-CN.md)、[M5 记录](docs/history/0.2.0/M5-DELIVERY.zh-CN.md)。MCP 工具、参数与共享边界见 [M4 记录](docs/history/0.2.0/M4-DELIVERY.zh-CN.md)。

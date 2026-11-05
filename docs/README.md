@@ -4,6 +4,7 @@
 
 - [项目使用](../README.md)、[开发状态](../DEVELOPMENT.md)、[支持边界](../SUPPORT-MATRIX.zh-CN.md)、[项目管理](../PROJECT-MANAGEMENT.zh-CN.md)
 - [当前 0.2.3 规划](../ROADMAP-0.2.3.zh-CN.md)、[0.2.3 交付](history/0.2.3/DELIVERY.zh-CN.md)
+- [0.2.3 最终版：可读源码 AST 管线整改](history/0.2.3/READABLE-AST-REFACTOR.zh-CN.md)
 - [0.2.2 规划](../ROADMAP-0.2.2.zh-CN.md)
 - [0.2.2 M0 基线与循环修复](history/0.2.2/M0-DELIVERY.zh-CN.md)
 - [0.2.2 M1 高收益语义贯通](history/0.2.2/M1-DELIVERY.zh-CN.md)

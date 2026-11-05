@@ -2,13 +2,13 @@ import { assertSourceResult, createSourceViewCacheKey, createSourceViewId, class
   type SourceOutputMode, type SourceResultV1, type SourceViewIdentityV1, type SourceDiagnosticV1,
   type SourceFunctionResultV1, type SourceOriginV1 } from "@arkreverse/protocol";
 import { inspectJavaScriptSyntax, inspectSourceSymbols, type SourceSpan, type SourceSymbolSeed } from "@arkreverse/printer";
-import { renderReadableSourceFile, readableClosureReferences, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { renderReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { CodeCacheStore } from "@arkreverse/storage";
 import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@0.2.3-final-1";
+export const SOURCE_VIEW_BUILD = "source-view@0.2.3-ast-1";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
@@ -92,23 +92,29 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
     imports: raw.result.moduleBindings.imports, exports: raw.result.moduleBindings.exports,
     ...(raw.result.moduleBindings.moduleRequests === undefined ? {} : { moduleRequests: raw.result.moduleBindings.moduleRequests }) };
   const bindings = identity.sourceMode === "readable-js" ? new Map<string,readonly string[]>() : new Map(imports);
-  if (identity.sourceMode === "readable-js") for (const [key, name] of readableClosureReferences(file, new Map(Object.entries(overlays ?? {}))))
-    if (/^[$_\p{ID_Start}][$\u200c\u200d_\p{ID_Continue}]*$/u.test(name)) bindings.set(name, [...new Set([...bindings.get(name) ?? [], key])]);
-  let text = identity.sourceMode === "low-level-js" ? raw.result.text : renderReadableSourceFile(file,
-    raw.result.text, new Map(Object.entries(overlays ?? {})), (key, start, end) => ranges.set(key, { start, end }),
-    (entityKey, start, end) => classes.push({ entityKey, start, end, kind: "class" }),
-    (names, warnings) => {
-      moduleWarnings.push(...warnings);
-      for (const [original,alias] of names) { const keys=imports.get(original); if(keys)bindings.set(alias,keys); }
-    }, facts=>{for(const fact of facts)scopes.set(fact.entityKey,fact);},facts=>{classNames=facts;});
-  if (identity.sourceMode === "low-level-js") for (const fn of raw.result.functions)
-    if (fn.rawFunctionEntityKey !== null && fn.functionSpan !== null)
-      ranges.set(fn.rawFunctionEntityKey, { start: fn.functionSpan.start.offset, end: fn.functionSpan.end.offset });
-  const syntaxErrors = inspectJavaScriptSyntax(text, { module: identity.sourceMode === "readable-js" });
-  const sourceId = createSourceViewId(identity, text);
-  const all = [...unit.classes.flatMap(value => [value.constructor, ...value.methods]), ...unit.functions, ...unit.internalFunctions];
-  const coreFunctions = new Map(raw.result.functions.map(fn => [fn.rawFunctionEntityKey, fn]));
-  const failures = new Map(raw.result.failures.map(fn => [fn.rawFunctionEntityKey, fn]));
+  const all=[...unit.classes.flatMap(value=>[value.constructor,...value.methods]),...unit.functions,...unit.internalFunctions];
+  const coreFunctions=new Map(raw.result.functions.map(fn=>[fn.rawFunctionEntityKey,fn]));
+  const failures=new Map(raw.result.failures.map(fn=>[fn.rawFunctionEntityKey,fn]));
+  const comments=all.flatMap(fn=>{
+    const core=coreFunctions.get(fn.entityKey),failure=failures.get(fn.entityKey);
+    const reasons=failure?[failure.message]:core?.status==='unsupported'?core.reasons:[];
+    return reasons.length?[`未能还原 ${JSON.stringify(overlays?.[fn.entityKey]??fn.displayName)}: ${reasons.join('; ')}`]:[];
+  });
+  const rendered=identity.sourceMode==='readable-js'?renderReadableSource(file,raw.result.text,new Map(Object.entries(overlays??{})),comments):undefined;
+  if(rendered){
+    for(const [key,range]of rendered.functionRanges)ranges.set(key,range);
+    for(const [entityKey,range]of rendered.classRanges)classes.push({entityKey,...range,kind:'class'});
+    moduleWarnings.push(...rendered.warnings);classNames=rendered.classNames;
+    for(const fact of rendered.scopes)scopes.set(fact.entityKey,fact);
+    for(const [original,alias]of rendered.importNames){const keys=imports.get(original);if(keys)bindings.set(alias,keys);}
+  }
+  const text=rendered?.text??(comments.length
+    ? raw.result.text+'\n'+comments.map(message=>'// '+message.replace(/[\r\n\u2028\u2029]/g,' ')).join('\n')+'\n'
+    : raw.result.text);
+  if(identity.sourceMode==='low-level-js')for(const fn of raw.result.functions)
+    if(fn.rawFunctionEntityKey!==null&&fn.functionSpan!==null)ranges.set(fn.rawFunctionEntityKey,{start:fn.functionSpan.start.offset,end:fn.functionSpan.end.offset});
+  const syntaxErrors=inspectJavaScriptSyntax(text,{module:identity.sourceMode==='readable-js',...(rendered?{parsed:rendered.parsed}:{})});
+  const sourceId=createSourceViewId(identity,text);
   const functions: SourceFunctionResultV1[] = all.map(fn => {
     const core = coreFunctions.get(fn.entityKey);
     const failure = failures.get(fn.entityKey);
@@ -125,11 +131,8 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   });
   const counts = { "not-generated": 0, generating: 0, generated: 0, unsupported: 0, failed: 0, "no-body": 0 };
   for (const fn of functions) counts[fn.state]++;
-  // Append structured explanations without editing the rendered declarations/spans.
-  const notes = functions.filter(fn => fn.state === "unsupported" || fn.state === "failed").map(fn =>
-    `// 未能还原 ${JSON.stringify(fn.displayName)}: ${fn.diagnostics.map(item => item.message).join("; ").replace(/[\r\n\u2028\u2029]/g, " ")}`);
-  if (notes.length > 0) text += `\n${notes.join("\n")}\n`;
-  const finalId = createSourceViewId(identity, text);
+  // All diagnostic comments were emitted before the one final parse; positions share that exact revision.
+  const finalId=sourceId;
   const finalFunctions = functions.map(fn => ({ ...fn, bodyRange: fn.bodyRange === null ? null : { ...fn.bodyRange, sourceId: finalId } }));
   const mappedOrigins: SourceOriginV1[] = [];
   if (identity.sourceMode === "low-level-js") {
@@ -149,7 +152,7 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
       ...moduleWarnings.map((message): SourceDiagnosticV1 => ({ code: "SOURCE_MODULE_BINDING_PARTIAL", category: "context",
         stage: "readable-module", severity: "warning", message, functionEntityKey: null, location: null }))],
     symbols: inspectSourceSymbols(text, [...classes, ...[...ranges].map(([entityKey, range]) => ({ entityKey,
-      ...range, kind: "function" as const, aliases: all.filter(fn => fn.entityKey === entityKey).map(fn => fn.displayName) }))], bindings)
+      ...range, kind: "function" as const, aliases: all.filter(fn => fn.entityKey === entityKey).map(fn => fn.displayName) }))], bindings,rendered?.parsed)
       .map(symbol => ({ range: { sourceId: finalId, start: symbol.start, end: symbol.end }, role: symbol.role,
         target: symbol.exact ? { resolution: "exact" as const, entityKey: symbol.entityKeys[0]! } :
           { resolution: "candidate" as const, entityKeys: symbol.entityKeys, reason: symbol.reason } })),

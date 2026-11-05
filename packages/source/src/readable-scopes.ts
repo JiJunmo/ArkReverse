@@ -1,4 +1,5 @@
 import * as ts from 'typescript';
+import { copyExpression, isReferenceIdentifier, LexicalBindings } from './readable-ast.js';
 import type { SourceFileSummary, SourceFunctionSummary } from './source-project.js';
 export interface ReadableCreationSite {
     readonly ownerEntityKey: string;
@@ -55,15 +56,21 @@ interface FunctionInfo {
     frames: Frame[];
     opaque: boolean;
     module: boolean;
+    bindings: LexicalBindings;
 }
 const unwrap = (node: ts.Expression): ts.Expression => ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
-const callName = (node: ts.Node): string | undefined => ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression.text : undefined;
+const callName = (node: ts.Node, bindings?: LexicalBindings): string | undefined => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && !bindings?.reference(node.expression) ? node.expression.text : undefined;
 const str = (node: ts.Expression | undefined) => node && ts.isStringLiteral(unwrap(node)) ? (unwrap(node) as ts.StringLiteral).text : undefined;
 const num = (node: ts.Expression | undefined) => node && ts.isNumericLiteral(unwrap(node)) ? Number((unwrap(node) as ts.NumericLiteral).text) : undefined;
 const env = (node: ts.Expression | undefined) => node && ts.isIdentifier(unwrap(node)) && (unwrap(node) as ts.Identifier).text === '__ark_env';
 const initializer = (fn: SourceFunctionSummary) => fn.symbolName === 'func_main_0' || fn.symbolName === '模块初始化';
-const walkOwned = (node: ts.Node, visit: (node: ts.Node) => void): void => { visit(node); ts.forEachChild(node, child => { if (!ts.isFunctionLike(child))
-    walkOwned(child, visit); }); };
+const walkOwned = (node: ts.Node, visit: (node: ts.Node) => void): void => {
+    visit(node);
+    ts.forEachChild(node, child => {
+        if (!ts.isFunctionLike(child))
+            walkOwned(child, visit);
+    });
+};
 const primitive = (node: ts.Expression) => ts.isStringLiteral(node) || ts.isNumericLiteral(node) || ts.isBigIntLiteral(node) ||
     [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind) ||
     ts.isVoidExpression(node) && ts.isNumericLiteral(node.expression);
@@ -71,13 +78,13 @@ const primitive = (node: ts.Expression) => ts.isStringLiteral(node) || ts.isNume
 export class ReadableScopePlan {
     readonly functions: ReadonlyMap<string, ReadableFunctionScope>;
     readonly nestedKeys: ReadonlySet<string>;
-    private constructor(readonly file: SourceFileSummary, private readonly infos: Map<string, FunctionInfo>, private readonly frames: Map<string, Frame>, private readonly entries: Map<string, Ref[]>, private readonly constants: Map<string, string>, private readonly cells: Map<string, string>, functions: Map<string, ReadableFunctionScope>) { this.functions = functions; this.nestedKeys = new Set([...functions.values()].filter(f => f.placement === 'nested').map(f => f.entityKey)); }
+    private constructor(readonly file: SourceFileSummary, private readonly infos: Map<string, FunctionInfo>, private readonly frames: Map<string, Frame>, private readonly entries: Map<string, Ref[]>, private readonly constants: Map<string, ts.Expression>, private readonly cells: Map<string, string>, functions: Map<string, ReadableFunctionScope>) { this.functions = functions; this.nestedKeys = new Set([...functions.values()].filter(f => f.placement === 'nested').map(f => f.entityKey)); }
     canReferenceModuleClass(key: string): boolean {
         const sites = this.functions.get(key)?.creationSites;
         return sites?.length === 1 && sites[0]!.kind === 'class' && this.infos.get(sites[0]!.ownerEntityKey)?.module === true;
     }
-    static build(file: SourceFileSummary, runtime: string, reservedNames: Iterable<string> = []): ReadableScopePlan {
-        const source = ts.createSourceFile('runtime.js', runtime, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+    static build(file: SourceFileSummary, runtime: string | ts.SourceFile, reservedNames: Iterable<string> = []): ReadableScopePlan {
+        const source = typeof runtime === 'string' ? ts.createSourceFile('runtime.js', runtime, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS) : runtime;
         const summaries = [...file.functions, ...file.internalFunctions, ...file.classes.flatMap(c => [c.constructor, ...c.methods])];
         const byEmitted = new Map(summaries.map(fn => [fn.emittedName, fn]));
         const infos = new Map<string, FunctionInfo>(), frames = new Map<string, Frame>(), entries = new Map<string, Ref[]>(), creations: Creation[] = [];
@@ -87,26 +94,29 @@ export class ReadableScopePlan {
             if (!summary || !node.body)
                 continue;
             let opaque = false;
+            const bindings = new LexicalBindings(node);
             const allocated: Frame[] = [];
             for (const parameter of node.parameters)
-                walkOwned(parameter, n => { if (ts.isIdentifier(n))
-                    used.add(n.text); });
+                walkOwned(parameter, n => {
+                    if (ts.isIdentifier(n))
+                        used.add(n.text);
+                });
             walkOwned(node.body, n => {
                 if (ts.isIdentifier(n))
                     used.add(n.text);
-                if (ts.isCallExpression(n) && callName(n) === 'eval')
+                if (ts.isCallExpression(n) && callName(n, bindings) === 'eval')
                     opaque = true;
-                if (ts.isIdentifier(n) && n.text === '__ark_env') {
+                if (ts.isIdentifier(n) && n.text === '__ark_env' && isReferenceIdentifier(n, n.parent)) {
                     const parent = n.parent;
                     const allowedArgument = ts.isCallExpression(parent) &&
-                        ((parent.arguments[0] === n && ['__ark_loadLexical', '__ark_storeLexical', '__ark_pushLexicalEnvironment', '__ark_popLexicalEnvironment'].includes(callName(parent) ?? '')) ||
-                            (parent.arguments[1] === n && ['__ark_createClosure', '__ark_createClass'].includes(callName(parent) ?? '')));
+                        ((parent.arguments[0] === n && ['__ark_loadLexical', '__ark_storeLexical', '__ark_pushLexicalEnvironment', '__ark_popLexicalEnvironment'].includes(callName(parent, bindings) ?? '')) ||
+                            (parent.arguments[1] === n && ['__ark_createClosure', '__ark_createClass'].includes(callName(parent, bindings) ?? '')));
                     const allowedAssignment = ts.isBinaryExpression(parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-                        ['__ark_pushLexicalEnvironment', '__ark_popLexicalEnvironment'].includes(callName(parent.right) ?? '');
+                        ['__ark_pushLexicalEnvironment', '__ark_popLexicalEnvironment'].includes(callName(parent.right, bindings) ?? '');
                     if (!allowedArgument && !allowedAssignment)
                         opaque = true;
                 }
-                if (callName(n) === '__ark_pushLexicalEnvironment' || callName(n) === '__ark_popLexicalEnvironment') {
+                if (callName(n, bindings) === '__ark_pushLexicalEnvironment' || callName(n, bindings) === '__ark_popLexicalEnvironment') {
                     const parent = n.parent;
                     if (!ts.isBinaryExpression(parent) || !ts.isExpressionStatement(parent.parent) || parent.parent.parent !== node.body ||
                         !ts.isIdentifier(parent.left) || parent.left.text !== '__ark_env' || !env((n as ts.CallExpression).arguments[0]))
@@ -120,7 +130,7 @@ export class ReadableScopePlan {
                 const assignment = statement.expression;
                 if (!ts.isIdentifier(assignment.left) || assignment.left.text !== '__ark_env' || !ts.isCallExpression(assignment.right))
                     continue;
-                if (callName(assignment.right) === '__ark_pushLexicalEnvironment') {
+                if (callName(assignment.right, bindings) === '__ark_pushLexicalEnvironment') {
                     const count = num(assignment.right.arguments[1]);
                     if (count === undefined || count < 0) {
                         opaque = true;
@@ -132,12 +142,12 @@ export class ReadableScopePlan {
                     frames.set(frame.id, frame);
                     current = { frame: frame.id };
                 }
-                else if (callName(assignment.right) === '__ark_popLexicalEnvironment') {
+                else if (callName(assignment.right, bindings) === '__ark_popLexicalEnvironment') {
                     const existing = current as Ref;
                     current = existing && 'frame' in existing ? frames.get(existing.frame)?.parent ?? null : null;
                 }
             }
-            infos.set(summary.id, { summary, node, frames: allocated, opaque, module: initializer(summary) });
+            infos.set(summary.id, { summary, node, frames: allocated, opaque, module: initializer(summary), bindings });
         }
         const at = (fn: FunctionInfo, pos: number): Ref => {
             if (fn.opaque)
@@ -151,7 +161,7 @@ export class ReadableScopePlan {
                     ref = { frame: allocation.id };
                     continue;
                 }
-                if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression) && callName(statement.expression.right) === '__ark_popLexicalEnvironment')
+                if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression) && callName(statement.expression.right, fn.bindings) === '__ark_popLexicalEnvironment')
                     ref = ref && 'frame' in ref ? frames.get(ref.frame)?.parent ?? null : null;
             }
             return ref;
@@ -167,8 +177,8 @@ export class ReadableScopePlan {
             walkOwned(fn.node.body!, node => {
                 if (!ts.isCallExpression(node))
                     return;
-                if (callName(node) === '__ark_createClosure' || callName(node) === '__ark_createClass') {
-                    const kind = callName(node) === '__ark_createClass' ? 'class' : 'function', key = str(node.arguments[0]);
+                if (callName(node, fn.bindings) === '__ark_createClosure' || callName(node, fn.bindings) === '__ark_createClass') {
+                    const kind = callName(node, fn.bindings) === '__ark_createClass' ? 'class' : 'function', key = str(node.arguments[0]);
                     add(key, fn, node, kind);
                     if (kind === 'class')
                         for (const cls of file.classes.filter(c => c.constructor.id === key))
@@ -201,16 +211,20 @@ export class ReadableScopePlan {
             return frame;
         };
         const accesses: Access[] = [], unresolvedAccess = new Set<string>();
-        const unsafe = (ref: Ref) => { let frame = resolve(ref); const seen = new Set<string>(); while (frame && !seen.has(frame.id)) {
-            seen.add(frame.id);
-            frame.safe = false;
-            frame = resolve(frame.parent);
-        } };
+        const unsafe = (ref: Ref) => {
+            let frame = resolve(ref);
+            const seen = new Set<string>();
+            while (frame && !seen.has(frame.id)) {
+                seen.add(frame.id);
+                frame.safe = false;
+                frame = resolve(frame.parent);
+            }
+        };
         for (const fn of infos.values())
             walkOwned(fn.node.body!, node => {
                 if (!ts.isCallExpression(node))
                     return;
-                const name = callName(node);
+                const name = callName(node, fn.bindings);
                 if (name === '__ark_loadLexical' || name === '__ark_storeLexical') {
                     const frame = lookup(fn, node), slot = num(node.arguments[2]);
                     if (slot === undefined || slot < 0 || !frame || slot >= frame.slots) {
@@ -232,29 +246,47 @@ export class ReadableScopePlan {
         const reflected = (site: Creation): boolean => {
             const owner = infos.get(site.owner)!;
             let value: ts.Node = site.call;
-            while (ts.isParenthesizedExpression(value.parent)) value = value.parent;
+            while (ts.isParenthesizedExpression(value.parent))
+                value = value.parent;
             if (ts.isNewExpression(value.parent) && value.parent.expression === value ||
-                ts.isPropertyAccessExpression(value.parent) && value.parent.expression === value && ['name','length','prototype','caller','arguments','toString'].includes(value.parent.name.text) ||
-                ts.isElementAccessExpression(value.parent) && value.parent.expression === value) return true;
+                ts.isPropertyAccessExpression(value.parent) && value.parent.expression === value && ['name', 'length', 'prototype', 'caller', 'arguments', 'toString'].includes(value.parent.name.text) ||
+                ts.isElementAccessExpression(value.parent) && value.parent.expression === value)
+                return true;
             const aliases = new Set<string>();
-            if (ts.isVariableDeclaration(value.parent) && ts.isIdentifier(value.parent.name)) aliases.add(value.parent.name.text);
-            if (ts.isBinaryExpression(value.parent) && value.parent.right === value && ts.isIdentifier(value.parent.left)) aliases.add(value.parent.left.text);
+            if (ts.isVariableDeclaration(value.parent) && ts.isIdentifier(value.parent.name))
+                aliases.add(value.parent.name.text);
+            if (ts.isBinaryExpression(value.parent) && value.parent.right === value && ts.isIdentifier(value.parent.left))
+                aliases.add(value.parent.left.text);
             const refers = (node: ts.Expression) => ts.isIdentifier(unwrap(node)) && aliases.has((unwrap(node) as ts.Identifier).text);
             let changed = true;
-            while (changed) { changed = false; walkOwned(owner.node.body!, node => {
-                const left = ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) ? node.name : ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left) ? node.left : undefined;
-                const right = ts.isVariableDeclaration(node) ? node.initializer : ts.isBinaryExpression(node) ? node.right : undefined;
-                if (left && right && refers(right) && !aliases.has(left.text)) { aliases.add(left.text); changed = true; }
-            }); }
+            while (changed) {
+                changed = false;
+                walkOwned(owner.node.body!, node => {
+                    const left = ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) ? node.name : ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left) ? node.left : undefined;
+                    const right = ts.isVariableDeclaration(node) ? node.initializer : ts.isBinaryExpression(node) ? node.right : undefined;
+                    if (left && right && refers(right) && !aliases.has(left.text)) {
+                        aliases.add(left.text);
+                        changed = true;
+                    }
+                });
+            }
             let found = false;
             walkOwned(owner.node.body!, node => {
-                if (ts.isPropertyAccessExpression(node) && refers(node.expression) && ['name','length','prototype','caller','arguments','toString'].includes(node.name.text) ||
+                if (ts.isPropertyAccessExpression(node) && refers(node.expression) && ['name', 'length', 'prototype', 'caller', 'arguments', 'toString'].includes(node.name.text) ||
                     ts.isElementAccessExpression(node) && refers(node.expression) ||
                     ts.isNewExpression(node) && refers(node.expression) ||
-                    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword && refers(node.right)) found = true;
+                    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword && refers(node.right))
+                    found = true;
                 if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) &&
-                    ['Reflect','Object'].includes(node.expression.expression.text) && node.arguments.some(refers)) found = true;
+                    ['Reflect', 'Object'].includes(node.expression.expression.text) && node.arguments.some(refers))
+                    found = true;
             });
+            return found;
+        };
+        const invocationContext = (node: ts.Node): boolean => {
+            let found = false;
+            walkOwned(node, child => { if (ts.isIdentifier(child) && ['__ark_funcObj', '__ark_newTarget'].includes(child.text) && isReferenceIdentifier(child, child.parent))
+                found = true; });
             return found;
         };
         const candidates = new Set([...infos.values()].filter(fn => {
@@ -262,7 +294,7 @@ export class ReadableScopePlan {
             return internal.has(fn.summary.id) && sites.length === 1 && sites[0]!.kind === 'function' &&
                 sites[0]!.call.arguments.length === 4 && str(sites[0]!.call.arguments[2]) !== undefined && num(sites[0]!.call.arguments[3]) !== undefined &&
                 !infos.get(sites[0]!.owner)?.module && sites[0]!.owner !== fn.summary.id && !fn.opaque && !reflected(sites[0]!) &&
-                !/\b(?:__ark_funcObj|__ark_newTarget)\b/.test(fn.node.body!.getText(source));
+                !invocationContext(fn.node.body!);
         }).map(fn => fn.summary.id));
         let changed = true;
         while (changed) {
@@ -286,8 +318,10 @@ export class ReadableScopePlan {
                     chain.add(parent);
                     parent = creations.find(c => c.target === parent)?.owner;
                 }
-                walkOwned(info.node.body!, node => { if ((callName(node) === '__ark_loadLexical' || callName(node) === '__ark_storeLexical') && !accesses.some(a => a.call === node))
-                    unresolved = true; });
+                walkOwned(info.node.body!, node => {
+                    if ((callName(node, info.bindings) === '__ark_loadLexical' || callName(node, info.bindings) === '__ark_storeLexical') && !accesses.some(a => a.call === node))
+                        unresolved = true;
+                });
                 if (unresolved) {
                     candidates.delete(key);
                     changed = true;
@@ -301,12 +335,17 @@ export class ReadableScopePlan {
                     changed = true;
                 }
         }
-        const constants = new Map<string, string>(), cells = new Map<string, string>();
+        const constants = new Map<string, ts.Expression>(), cells = new Map<string, string>();
         const printer = ts.createPrinter();
         let serial = 0;
-        const fresh = () => { let name: string; do {
-            name = `capture${serial++}`;
-        } while (used.has(name)); used.add(name); return name; };
+        const fresh = () => {
+            let name: string;
+            do {
+                name = `capture${serial++}`;
+            } while (used.has(name));
+            used.add(name);
+            return name;
+        };
         for (const frame of frames.values()) {
             if (!frame.safe)
                 continue;
@@ -353,7 +392,7 @@ export class ReadableScopePlan {
                     const firstCreation = Math.min(...creations.filter(c => c.owner === frame.owner && resolve(c.ref)?.id === frame.id).map(c => c.call.getStart(source)));
                     if (value && store.fn === frame.owner && ts.isExpressionStatement(statement) && statement.parent === fn.node.body &&
                         statement.getStart(source) < firstCreation && list.filter(a => a.kind === 'load' && a.fn === frame.owner).every(a => a.call.getStart(source) > statement.getStart(source)))
-                        constants.set(cell, printer.printNode(ts.EmitHint.Expression, value, source));
+                        constants.set(cell, value);
                 }
                 else if (!infos.get(frame.owner)!.opaque && list.every(a => a.fn === frame.owner || candidates.has(a.fn)))
                     cells.set(cell, fresh());
@@ -421,93 +460,99 @@ export class ReadableScopePlan {
             }
             functions.set(fn.summary.id, { entityKey: fn.summary.id, parentEntityKey: parent,
                 placement: nested ? 'nested' : 'independent', creationSites: sites.map(c => ({ ownerEntityKey: c.owner, offset: c.call.getStart(source), environmentId: resolve(c.ref)?.id ?? null, kind: c.kind })),
-                captures: [...new Map(captures.map(a => { const binding = cells.get(`${a.frame}:${a.slot}`) ?? constants.get(`${a.frame}:${a.slot}`) ?? null; return [`${a.frame}:${a.slot}:${a.kind}`, { environmentId: a.frame!, slot: a.slot, binding, access: a.kind === 'store' ? 'write' as const : 'read' as const }]; })).values()], reasons });
+                captures: [...new Map(captures.map(a => { const constant = constants.get(`${a.frame}:${a.slot}`); const binding = cells.get(`${a.frame}:${a.slot}`) ?? (constant ? printer.printNode(ts.EmitHint.Expression, constant, source) : null); return [`${a.frame}:${a.slot}:${a.kind}`, { environmentId: a.frame!, slot: a.slot, binding, access: a.kind === 'store' ? 'write' as const : 'read' as const }]; })).values()], reasons });
         }
         return new ReadableScopePlan(file, infos, frames, entries, constants, cells, functions);
     }
-    /** Rewrite the original ABI body before readable aliases or module substitutions change it. */
-    rewriteBody(body: string, key: string): string {
+    /** Rewrite original nodes before ABI or module rewrites; no string round trip. */
+    rewriteFunction(body: ts.Block, key: string): ts.Block {
         const info = this.infos.get(key);
         if (!info || info.opaque)
             return body;
-        const prefix = 'function __body() ', source = ts.createSourceFile('scope.js', prefix + body, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
-        const declaration = source.statements[0];
-        if (!declaration || !ts.isFunctionDeclaration(declaration) || !declaration.body)
-            return body;
-        const resolve = (ref: Ref, seen = new Set<string>()): Frame | null => { if (!ref)
-            return null; if ('frame' in ref)
-            return this.frames.get(ref.frame) ?? null; if (seen.has(ref.entry))
-            return null; const values = (this.entries.get(ref.entry) ?? []).map(r => resolve(r, new Set([...seen, ref.entry]))); return values.length && values[0] && values.every(v => v?.id === values[0]!.id) ? values[0] : null; };
+        const resolve = (ref: Ref, seen = new Set<string>()): Frame | null => {
+            if (!ref)
+                return null;
+            if ('frame' in ref)
+                return this.frames.get(ref.frame) ?? null;
+            if (seen.has(ref.entry))
+                return null;
+            const values = (this.entries.get(ref.entry) ?? []).map(r => resolve(r, new Set([...seen, ref.entry])));
+            return values.length && values[0] && values.every(v => v?.id === values[0]!.id) ? values[0] : null;
+        };
         let ref: Ref = { entry: key }, index = 0;
-        const edits: {
-            start: number;
-            end: number;
-            text: string;
-        }[] = [], stores: {
-            node: ts.CallExpression;
-            name: string;
-        }[] = [];
-        const edit = (node: ts.Node, text: string) => edits.push({ start: node.getStart(source) - prefix.length, end: node.end - prefix.length, text });
-        for (const statement of declaration.body.statements) {
-            if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression)) {
-                const right = statement.expression.right;
-                if (callName(right) === '__ark_pushLexicalEnvironment') {
-                    const frame = info.frames[index++];
-                    if (frame) {
-                        ref = { frame: frame.id };
-                        const slots = [...this.cells].filter(([id]) => id.startsWith(frame.id + ':')).map(([, name]) => name);
-                        if (!frame.module && frame.safe)
-                            edit(statement, slots.length ? `let ${slots.map(name => `${name} = __ark_hole`).join(', ')};` : ';');
+        const transformed = ts.transform(body, [context => {
+                const f = context.factory;
+                const binding = (node: ts.CallExpression): {
+                    name?: string;
+                    constant?: ts.Expression;
+                } | undefined => {
+                    if (!env(node.arguments[0]))
+                        return;
+                    let frame = resolve(ref);
+                    const level = num(node.arguments[1]), slot = num(node.arguments[2]);
+                    if (level === undefined || slot === undefined)
+                        return;
+                    for (let i = 0; i < level && frame; i++)
+                        frame = resolve(frame.parent);
+                    if (!frame)
+                        return;
+                    const id = `${frame.id}:${slot}`, name = this.cells.get(id), constant = this.constants.get(id);
+                    return { ...(name === undefined ? {} : { name }), ...(constant === undefined ? {} : { constant }) };
+                };
+                const visit: ts.Visitor = node => {
+                    if (ts.isFunctionLike(node))
+                        return node;
+                    if (ts.isCallExpression(node)) {
+                        const name = callName(node, info.bindings);
+                        if (name === '__ark_definedLexical' && node.arguments.length === 2 && str(node.arguments[1]) !== undefined &&
+                            ts.isCallExpression(node.arguments[0]!) && callName(node.arguments[0]!, info.bindings) === '__ark_loadLexical') {
+                            const value = binding(node.arguments[0] as ts.CallExpression)?.constant;
+                            if (value)
+                                return copyExpression(value, context);
+                        }
+                        if (name === '__ark_loadLexical' || name === '__ark_storeLexical') {
+                            const value = binding(node);
+                            if (name === '__ark_loadLexical') {
+                                if (value?.name)
+                                    return f.createIdentifier(value.name);
+                                if (value?.constant)
+                                    return copyExpression(value.constant, context);
+                            }
+                            else if (value?.name && node.arguments[3])
+                                return f.createParenthesizedExpression(f.createAssignment(f.createIdentifier(value.name), ts.visitNode(node.arguments[3], visit) as ts.Expression));
+                        }
                     }
-                    continue;
-                }
-                if (callName(right) === '__ark_popLexicalEnvironment') {
-                    const frame = resolve(ref);
-                    if (frame) {
-                        ref = frame.parent;
-                        if (!frame.module && frame.safe)
-                            edit(statement, ';');
+                    return ts.visitEachChild(node, visit, context);
+                };
+                return root => f.updateBlock(root, root.statements.map(statement => {
+                    if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression)) {
+                        const right = statement.expression.right;
+                        if (callName(right, info.bindings) === '__ark_pushLexicalEnvironment') {
+                            const frame = info.frames[index++];
+                            if (frame) {
+                                ref = { frame: frame.id };
+                                if (!frame.module && frame.safe) {
+                                    const names = [...this.cells].filter(([id]) => id.startsWith(frame.id + ':')).map(([, name]) => name);
+                                    return names.length ? f.createVariableStatement(undefined, f.createVariableDeclarationList(names.map(name => f.createVariableDeclaration(name, undefined, undefined, f.createIdentifier('__ark_hole'))), ts.NodeFlags.Let)) : f.createEmptyStatement();
+                                }
+                            }
+                            return statement;
+                        }
+                        if (callName(right, info.bindings) === '__ark_popLexicalEnvironment') {
+                            const frame = resolve(ref);
+                            if (frame) {
+                                ref = frame.parent;
+                                if (!frame.module && frame.safe)
+                                    return f.createEmptyStatement();
+                            }
+                            return statement;
+                        }
                     }
-                    continue;
-                }
-            }
-            walkOwned(statement, node => {
-                if (!ts.isCallExpression(node) || !env(node.arguments[0]) || !['__ark_loadLexical', '__ark_storeLexical'].includes(callName(node) ?? ''))
-                    return;
-                let frame = resolve(ref);
-                const level = num(node.arguments[1]), slot = num(node.arguments[2]);
-                if (level === undefined || slot === undefined)
-                    return;
-                for (let i = 0; i < level && frame; i++)
-                    frame = resolve(frame.parent);
-                if (!frame)
-                    return;
-                const cell = `${frame.id}:${slot}`, name = this.cells.get(cell), constant = this.constants.get(cell);
-                if (callName(node) === '__ark_loadLexical' && (name !== undefined || constant !== undefined)) {
-                    const parent = node.parent;
-                    if (constant !== undefined && ts.isCallExpression(parent) && callName(parent) === '__ark_definedLexical' && parent.arguments[0] === node && parent.arguments.length === 2 && str(parent.arguments[1]) !== undefined)
-                        edit(parent, constant);
-                    else
-                        edit(node, name ?? constant!);
-                }
-                if (callName(node) === '__ark_storeLexical' && name && node.arguments[3])
-                    stores.push({ node, name });
-            });
-        }
-        for (const { node, name } of stores.sort((a, b) => (a.node.end - a.node.pos) - (b.node.end - b.node.pos))) {
-            const rhs = node.arguments[3]!, start = rhs.getStart(source) - prefix.length, end = rhs.end - prefix.length;
-            const contained = edits.filter(e => e.start >= start && e.end <= end);
-            const selected = contained.filter(e => !contained.some(o => o !== e && o.start <= e.start && o.end >= e.end));
-            let text = body.slice(start, end);
-            for (const e of selected.sort((a, b) => b.start - a.start))
-                text = text.slice(0, e.start - start) + e.text + text.slice(e.end - start);
-            edit(node, `(${name} = ${text})`);
-        }
-        // Prefer outer edits (a store may contain a load); unresolved nested reads stay explicit.
-        const selected = edits.filter(e => !edits.some(o => o !== e && o.start <= e.start && o.end >= e.end));
-        let output = body;
-        for (const e of selected.sort((a, b) => b.start - a.start))
-            output = output.slice(0, e.start) + e.text + output.slice(e.end);
-        return output;
+                    return ts.visitNode(statement, visit) as ts.Statement;
+                }));
+            }]);
+        const result = transformed.transformed[0]!;
+        transformed.dispose();
+        return result;
     }
 }

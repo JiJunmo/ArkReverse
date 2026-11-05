@@ -20,7 +20,7 @@ test('M3 module kinds, slot identity, ordering and aliases are restored without 
  assert.deepEqual(plan.header,[`import "./setup";`,`import Default from "./default";`,`import { item as localItem } from "./named";`,`import * as ns from "./namespace";`,`export { original as renamed } from "./forward";`,`export * from "./star";`]);
  assert.deepEqual(plan.footer,[`export { userRenamed as default };`]);
  const body=`{ return [__ark_definedLexical(__ark_loadExternalModule('Lowner;',1,false),'item'),__ark_getModuleNamespace('Lowner;','./namespace'),__ark_loadLocalModule('Lowner;',0)]; }`;
- assert.equal(rewriteReadableModuleBody(body,plan),'{ return [localItem,ns,userRenamed]; }');
+ assert.equal(rewriteReadableModuleBody(body,plan),'{\n    return [localItem, ns, userRenamed];\n}');
 });
 
 test('M3 imports avoid declaration/argument collisions and missing exports stay diagnostic',()=>{
@@ -29,7 +29,7 @@ test('M3 imports avoid declaration/argument collisions and missing exports stay 
    {kind:'indirect',recordIndex:0,exportedName:'unknownOriginal',localName:null,moduleRequest:'./dep',resolvedModuleName:null}]});
  const plan=planReadableModule(f,runtime,new Map([[key,'value']]));assert.equal(plan.externalSlots.get(0),'arg0_2');
  assert.deepEqual(plan.footer,[]);assert.match(plan.header.join('\n'),/尚无身份明确/);assert.match(plan.header.join('\n'),/原始名称证据不足/);
- assert.equal(rewriteReadableModuleBody("{ return [arg0, __ark_loadExternalModule('Lowner;',0,false)]; }",plan),'{ return [arg0, arg0_2]; }');
+ assert.equal(rewriteReadableModuleBody("{ return [arg0, __ark_loadExternalModule('Lowner;',0,false)]; }",plan),'{\n    return [arg0, arg0_2];\n}');
  const written=runtime+`function __ark_impl_3(){__ark_storeLocalModule('Lowner;',0,7);}`;
  assert.deepEqual(planReadableModule(file({exports:[{kind:'local',localCellIndex:0,exportedName:'value',localName:'value',moduleRequest:null,resolvedModuleName:'Lowner;'}]}),written,new Map([[key,'value']])).footer,[]);
 });

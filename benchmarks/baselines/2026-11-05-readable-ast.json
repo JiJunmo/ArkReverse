@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "kind": "readable-ast-bounded-comparison",
+  "capturedAt": "2026-11-05T08:29:24.963Z",
+  "referenceCommit": "92fac7b65b9b66ef80a0a8859735a624ca74f58d",
+  "input": {
+    "artifactId": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+    "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+    "logicalPath": "phone/src/main/ets/abilities/filemanager/MainAbility.ts",
+    "functions": 23
+  },
+  "before": {
+    "lines": 390,
+    "characters": 16067,
+    "catches": 6,
+    "lexicalLoads": 0
+  },
+  "after": {
+    "lines": 376,
+    "characters": 16361,
+    "catches": 6,
+    "lexicalLoads": 0
+  },
+  "verifiedRanges": 23,
+  "nested": 8,
+  "warnings": [
+    "延迟导入 \"p15\" from \"@bundle:com.huawei.hmos.filemanager/phone@common/indexLazyLoad\"：保留原辅助读取，未改为提前加载。",
+    "延迟导入 \"u15\" from \"@bundle:com.huawei.hmos.filemanager/phone@common/indexLazyLoad\"：保留原辅助读取，未改为提前加载。"
+  ],
+  "metrics": {
+    "inputParses": 1,
+    "finalParses": 1,
+    "filePrints": 1,
+    "optimizationRounds": 103
+  },
+  "timingsMs": {
+    "before": {
+      "samples": [
+        84.6,
+        94.8,
+        85.2,
+        87,
+        75.3
+      ],
+      "median": 85.2
+    },
+    "after": {
+      "samples": [
+        89.5,
+        67.3,
+        64.9,
+        62.5,
+        65.2
+      ],
+      "median": 65.2
+    }
+  },
+  "notes": [
+    "Same Node process, two warmups, five alternating measurements, explicit GC outside measured interval.",
+    "Only cached low-level text of one known 23-function unit was rendered; no application import/export.",
+    "Timing and text-size measurements do not establish application-wide speed or semantic equivalence."
+  ]
+}
