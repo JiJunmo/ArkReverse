@@ -1,8 +1,8 @@
 # ArkReverse
 
-文档入口：[文档导航](docs/README.md) · [0.2.3 优化规划](ROADMAP-0.2.3.zh-CN.md)。历史阶段记录已归入 `docs/history/`，发布说明位于 `docs/releases/`。
+文档入口见[文档导航](docs/README.md)和[核心流程实施记录](docs/history/readable/CORE-M0-M3.zh-CN.md)。
 
-当前代码与本地应用版本：**0.2.3 最终版（macOS arm64 预览版，2026-11-05）**，Git 标签 `v0.2.3`。本轮恢复有证据的回调归属、变量捕获和公开类名别名，并将单处理器普通异常区合并展示；最终版统一可读源码 AST 管线，修复文本替换的语义风险并消除优化循环中的重复解析。范围与保留项见 [0.2.3 发布说明](docs/releases/RELEASE-0.2.3.zh-CN.md)、[AST 整改记录](docs/history/0.2.3/READABLE-AST-REFACTOR.zh-CN.md)、[交付记录](docs/history/0.2.3/DELIVERY.zh-CN.md)和 [支持矩阵](SUPPORT-MATRIX.zh-CN.md)。项目管理见 [使用说明](PROJECT-MANAGEMENT.zh-CN.md)。
+当前版本为 **0.3.0（macOS arm64）**。本版改善条件表达式、嵌套异常处理、函数生成与最终视图缓存，并修复无索引项目的只读浏览。安装与使用见 [0.3.0 发布说明](docs/releases/RELEASE-0.3.0.zh-CN.md)和[支持矩阵](SUPPORT-MATRIX.zh-CN.md)。
 
 [0.2.0 规划](docs/history/0.2.0/ROADMAP-0.2.0.zh-CN.md)的 M1–M4 已实现，M5 按本机预览分发范围收口。验收、性能、跳过与未执行的独立设备检查见 [M5 记录](docs/history/0.2.0/M5-DELIVERY.zh-CN.md)，开发状态与遗留工作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
@@ -82,7 +82,7 @@ pnpm desktop:package:mac
 open packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app
 ```
 
-生成带校验和及版本清单的预览分发 ZIP：`pnpm release:mac`。输出位于 `packages/desktop/out/releases/`；分发脚本会解压重验签名和 MCP 自检。
+运行 `pnpm release:mac --distribution` 生成适合分享的 ZIP、SHA-256 文件和版本清单。默认输出到 `packages/desktop/out/releases/`，可用 `ARKREVERSE_MAC_OUT` 另设目录。分发脚本从解压后的 App 复验签名与 MCP 启动。
 
 该 `.app` 携带 Electron、应用模块、版本配置、原生解析器、脚本和动态库。打包按运行时依赖递归收集内部模块；服务先配置资源目录，再加载分析模块，并在启动时校验版本配置。
 当前产物使用临时签名，已在开发机验证启动及真实 HAP 的目录/源码浏览；Developer ID 签名、公证、DMG 与干净机器安装验证仍属于发行阶段。

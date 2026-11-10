@@ -1,0 +1,430 @@
+{
+  "schemaVersion": 1,
+  "kind": "xpanda-bounded-decompiler-comparison",
+  "date": "2026-11-05",
+  "reference": {
+    "repository": "/Users/jixiaokui/Documents/projects/github/xpanda",
+    "commit": "0fac1a5af7fa4f4d52300abac764443dcf69e6f0",
+    "version": "3.1.0"
+  },
+  "arkreverse": {
+    "coreBaseline": "v0.2.3",
+    "baselineCommit": "3c889092e108d4422dfb2ced5a61f558ecc0f9d4",
+    "workspaceCommit": "e1bdf9a557caffe4148bb7b8b0b5cf0e990bdafd",
+    "note": "Current Windows branch has no differences from v0.2.3 under source/printer/recover/sir; implementation not modified."
+  },
+  "filemanager": {
+    "inputSha256": "d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+    "module": "Lcom.huawei.hmos.filemanager/phone/ets/abilities/filemanager/MainAbility;",
+    "metrics": {
+      "arkreverse": {
+        "lines": 376,
+        "characters": 16361,
+        "statements": 303,
+        "functions": 23,
+        "declarations": 78,
+        "temps": 69,
+        "calls": 150,
+        "helpers": 38
+      },
+      "xpanda": {
+        "lines": 221,
+        "characters": 9445,
+        "statements": 167,
+        "functions": 22,
+        "declarations": 21,
+        "temps": 12,
+        "calls": 121,
+        "helpers": 0
+      }
+    },
+    "note": "Temporary names count variable declarations matching tmpN/phiN/vN/acc; excludes capture/local scope cells. xpanda inlines func_main_0, explaining one fewer emitted function. Formatting affects line and character counts. No real app functions executed."
+  },
+  "controlledFixtures": [
+    {
+      "name": "readable-ast",
+      "source": "fixtures/readable-ast/source.js",
+      "sourceSha256": "0c0d20119475e9c31be3ef2e1c85566c9f22c6370873381df3513a794946c1fe",
+      "outputs": [
+        {
+          "id": "release",
+          "abcVersion": "13.0.1.0",
+          "sha256": "535adeb89095a60e5f3ce2b60e6d31623d12488bbd6168b6af947b11382662e2"
+        },
+        {
+          "id": "debug",
+          "abcVersion": "13.0.1.0",
+          "sha256": "f0b3261b06402d1fc9ad838b266b9cc4df871db7841289963298bbade1f1067f"
+        }
+      ]
+    },
+    {
+      "name": "v023-scopes",
+      "source": "fixtures/v023-scopes/source.js",
+      "sourceSha256": "135bbbb20bc9a8ef66913d78fd383f6c4ab1fad4fbd1f9a6e4ea1c357bc3d66d",
+      "outputs": [
+        {
+          "id": "release",
+          "abcVersion": "13.0.1.0",
+          "sha256": "a2083bd6f5fa6611d10fc1bf4429e7cc112ee523a29e0a44a90fa27a5099fc79"
+        },
+        {
+          "id": "debug",
+          "abcVersion": "13.0.1.0",
+          "sha256": "f2e83c6312b3df195587357d12e2261576032cc2af2380bd77d5cf7deae23b88"
+        }
+      ]
+    },
+    {
+      "name": "v022-m2",
+      "source": "fixtures/v022-m2/source.js",
+      "sourceSha256": "087c460ab7e7c3b0ed5b0ac505fdbb48611f9a360ff55b422454b474158d69ef",
+      "outputs": [
+        {
+          "id": "release",
+          "abcVersion": "13.0.1.0",
+          "sha256": "7cc91e1a33da3e5274f8020e14887ef7e94e1063f0c3e0ee8f71ce8ac3186fbc"
+        },
+        {
+          "id": "debug",
+          "abcVersion": "13.0.1.0",
+          "sha256": "7505b108d46bd25cc196c42f61397256fd949fc22dbc2cc46c5ecccf2580aeac"
+        }
+      ]
+    },
+    {
+      "name": "v022-m1",
+      "source": "fixtures/v022-m1/source.js",
+      "sourceSha256": "c7d31d37c862fceea4986a4f97e183396fa15684bd9fe4933be17bcb01245709",
+      "outputs": [
+        {
+          "id": "release",
+          "abcVersion": "13.0.1.0",
+          "sha256": "4f45a3dcc0b5f1e0e5185cd7aff94ca2e1a17275b448c7c7b44188ce7c5666c6"
+        },
+        {
+          "id": "debug",
+          "abcVersion": "13.0.1.0",
+          "sha256": "c744a846310918ea37675d18c1d499050939cb22141aac823c2e9c37cf22bbc4"
+        }
+      ]
+    }
+  ],
+  "semanticProbes": [
+    {
+      "mode": "release",
+      "probe": "nested catch/finally order",
+      "original": {
+        "result": "marker",
+        "events": [
+          "body",
+          "inner",
+          "finally",
+          "outer"
+        ]
+      },
+      "reference": {
+        "result": "marker",
+        "events": [
+          "body",
+          "finally",
+          "inner",
+          "outer"
+        ]
+      },
+      "equivalent": false
+    },
+    {
+      "mode": "release",
+      "probe": "increment coercion",
+      "original": {
+        "value": 5
+      },
+      "reference": {
+        "value": "41"
+      },
+      "equivalent": false
+    },
+    {
+      "mode": "release",
+      "probe": "outer catch observes cleanup exception",
+      "original": {
+        "value": "cleanup"
+      },
+      "reference": {
+        "thrown": "cleanup"
+      },
+      "equivalent": false
+    },
+    {
+      "mode": "release",
+      "probe": "shared captured mutation",
+      "original": [
+        6,
+        7
+      ],
+      "reference": [
+        6,
+        6
+      ],
+      "equivalent": false
+    },
+    {
+      "mode": "release",
+      "probe": "complete M2 module syntax",
+      "reference": "'super' keyword unexpected here"
+    },
+    {
+      "mode": "debug",
+      "probe": "nested catch/finally order",
+      "original": {
+        "result": "marker",
+        "events": [
+          "body",
+          "inner",
+          "finally",
+          "outer"
+        ]
+      },
+      "reference": {
+        "result": "marker",
+        "events": [
+          "body",
+          "finally",
+          "inner",
+          "outer"
+        ]
+      },
+      "equivalent": false
+    },
+    {
+      "mode": "debug",
+      "probe": "increment coercion",
+      "original": {
+        "value": 5
+      },
+      "reference": {
+        "value": "41"
+      },
+      "equivalent": false
+    },
+    {
+      "mode": "debug",
+      "probe": "outer catch observes cleanup exception",
+      "original": {
+        "value": "cleanup"
+      },
+      "reference": {
+        "value": "cleanup"
+      },
+      "equivalent": true
+    },
+    {
+      "mode": "debug",
+      "probe": "shared captured mutation",
+      "original": [
+        6,
+        7
+      ],
+      "reference": [
+        6,
+        6
+      ],
+      "equivalent": false
+    },
+    {
+      "mode": "debug",
+      "probe": "complete M2 module syntax",
+      "reference": "'super' keyword unexpected here"
+    }
+  ],
+  "arkreverseProbes": [
+    {
+      "name": "readable-ast",
+      "mode": "release",
+      "syntax": "valid",
+      "counts": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 8,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "tests": {}
+    },
+    {
+      "name": "readable-ast",
+      "mode": "debug",
+      "syntax": "valid",
+      "counts": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 8,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "tests": {}
+    },
+    {
+      "name": "v023-scopes",
+      "mode": "release",
+      "syntax": "valid",
+      "counts": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 13,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "tests": {
+        "sharedMutation": [
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "name": "v023-scopes",
+      "mode": "debug",
+      "syntax": "valid",
+      "counts": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 13,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "tests": {
+        "sharedMutation": [
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "name": "v022-m2",
+      "mode": "release",
+      "syntax": "valid",
+      "counts": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 16,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "tests": {
+        "nested": {
+          "value": "marker",
+          "events": [
+            "body",
+            "inner",
+            "finally",
+            "outer"
+          ]
+        },
+        "incrementing": 5,
+        "catching": {
+          "value": "cleanup"
+        }
+      }
+    },
+    {
+      "name": "v022-m2",
+      "mode": "debug",
+      "syntax": "valid",
+      "counts": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 16,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "tests": {
+        "nested": {
+          "value": "marker",
+          "events": [
+            "body",
+            "inner",
+            "finally",
+            "outer"
+          ]
+        },
+        "incrementing": 5,
+        "catching": {
+          "value": "cleanup"
+        }
+      }
+    }
+  ],
+  "optimizerGetterProbe": {
+    "source": "function probe(obj){let acc;acc=obj.x;acc=obj.y;return acc;}",
+    "output": "function probe(obj) {\n  return obj.y;\n}",
+    "original": {
+      "events": [
+        "x",
+        "y"
+      ],
+      "value": 4
+    },
+    "xpanda": {
+      "events": [
+        "y"
+      ],
+      "value": 4
+    }
+  },
+  "captureStageProbe": [
+    {
+      "mode": "release",
+      "stage": "raw",
+      "values": [
+        6,
+        7
+      ]
+    },
+    {
+      "mode": "release",
+      "stage": "simplified",
+      "values": [
+        6,
+        6
+      ]
+    },
+    {
+      "mode": "debug",
+      "stage": "raw",
+      "values": [
+        6,
+        7
+      ]
+    },
+    {
+      "mode": "debug",
+      "stage": "simplified",
+      "values": [
+        6,
+        6
+      ]
+    }
+  ],
+  "referenceDependencies": {
+    "@babel/parser": "7.29.13",
+    "@babel/types": "7.29.11",
+    "@babel/traverse": "7.29.13",
+    "@babel/generator": "7.29.13",
+    "fflate": "0.8.3"
+  },
+  "limits": [
+    "One real source file; not a whole-app support or performance benchmark.",
+    "Semantic probes are selected counterexamples, not a random accuracy sample.",
+    "Four fixture groups with release/debug outputs inspected for xpanda; three groups passed through ArkReverse project/source pipeline.",
+    "Only owned source fixtures and synthetic optimizer probes were executed; no real application code was executed.",
+    "No reference source modifications; transpilation and dependencies isolated under /private/tmp/ark-xpanda-comparison."
+  ]
+}

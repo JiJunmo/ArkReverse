@@ -1,0 +1,161 @@
+import * as ts from 'typescript';
+import { isReferenceIdentifier } from './readable-ast.js';
+import { unwrap, type Bindings } from './readable-analysis.js';
+
+/** Effects refer to one tree revision. Same-spelled shadows are excluded by Bindings. */
+export interface ReadableEffects {
+  readonly reads: Set<string>;
+  readonly writes: Set<string>;
+  mayThrow: boolean;
+  invokes: boolean;
+  suspends: boolean;
+  allocates: boolean;
+  control: boolean;
+}
+const empty = (): ReadableEffects => ({ reads: new Set(), writes: new Set(), mayThrow: false,
+  invokes: false, suspends: false, allocates: false, control: false });
+export const unionNames = (...sets: readonly ReadonlySet<string>[]): Set<string> => new Set(sets.flatMap(set => [...set]));
+export const observableEffects = (effect: ReadableEffects): boolean => effect.mayThrow || effect.invokes ||
+  effect.suspends || effect.allocates || effect.control;
+
+export class ReadableEffectAnalysis {
+  private readonly cache = new Map<ts.Node, ReadableEffects>();
+  constructor(private readonly bindings: Bindings) {}
+
+  of(node: ts.Node): ReadableEffects {
+    const cached = this.cache.get(node);
+    if (cached) return cached;
+    const result = empty();
+    const add = (child: ts.Node | undefined): void => {
+      if (!child) return;
+      const value = this.of(child);
+      value.reads.forEach(name => result.reads.add(name));
+      value.writes.forEach(name => result.writes.add(name));
+      for (const key of ['mayThrow', 'invokes', 'suspends', 'allocates', 'control'] as const)
+        result[key] ||= value[key];
+    };
+    if (ts.isFunctionLike(node)) {
+      // Its body executes later. Captured bindings are protected independently.
+      result.allocates = true;
+    } else if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+      ts.forEachChild(node, add); // Includes eager static work; instance reads are a safe overapproximation.
+      result.allocates = result.invokes = result.mayThrow = true;
+    } else if (ts.isVariableDeclaration(node)) {
+      add(node.initializer);
+      if (ts.isIdentifier(node.name)) result.writes.add(node.name.text);
+      else result.invokes = result.mayThrow = true;
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+      const left = unwrap(node.left);
+      if (ts.isIdentifier(left)) {
+        result.writes.add(left.text);
+        const binding = this.bindings.get(left.text), declaration = binding?.declarations[0];
+        const variable = declaration && this.bindings.index.parent(declaration);
+        const list = variable && this.bindings.index.parent(variable);
+        if (!binding?.bound || !binding.parameter && (!declaration || !this.bindings.index.before(declaration, node)) ||
+            list && ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Const)) result.mayThrow = true;
+        if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
+          result.reads.add(left.text);
+          result.invokes = result.mayThrow = true;
+        }
+      } else {
+        add(node.left);
+        result.invokes = result.mayThrow = true;
+      }
+      add(node.right);
+    } else {
+      ts.forEachChild(node, add);
+      if (ts.isIdentifier(node) && isReferenceIdentifier(node, this.bindings.index.parent(node))) {
+        result.reads.add(node.text);
+        const binding = this.bindings.get(node.text);
+        const declaration = binding?.declarations[0];
+        if (!binding?.bound || !binding.parameter && (!declaration || !this.bindings.index.before(declaration, node)))
+          result.mayThrow = true;
+      }
+      if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) || ts.isSpreadElement(node) ||
+          ts.isSpreadAssignment(node) || ts.isTaggedTemplateExpression(node)) result.invokes = result.mayThrow = true;
+      if (ts.isCallExpression(node)) result.invokes = result.mayThrow = true;
+      if (ts.isNewExpression(node)) result.allocates = result.invokes = result.mayThrow = true;
+      if (ts.isAwaitExpression(node) || ts.isYieldExpression(node)) result.suspends = result.mayThrow = true;
+      if (ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node) || ts.isRegularExpressionLiteral(node))
+        result.allocates = true;
+      if (ts.isBinaryExpression(node) && ![ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
+          ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken,
+          ts.SyntaxKind.CommaToken].includes(node.operatorToken.kind)) result.invokes = result.mayThrow = true;
+      if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
+        if (node.operator !== ts.SyntaxKind.ExclamationToken) result.invokes = result.mayThrow = true;
+        if (ts.isIdentifier(node.operand) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator))
+          result.writes.add(node.operand.text);
+      }
+      if (ts.isDeleteExpression(node) || ts.isTemplateExpression(node)) result.invokes = result.mayThrow = true;
+      if (node.kind === ts.SyntaxKind.ThisKeyword) result.mayThrow = true; // May be pre-super.
+      if (ts.isIfStatement(node) || ts.isIterationStatement(node, false) || ts.isTryStatement(node) ||
+          ts.isSwitchStatement(node) || ts.isReturnStatement(node) || ts.isThrowStatement(node) ||
+          ts.isBreakStatement(node) || ts.isContinueStatement(node) || ts.isLabeledStatement(node)) result.control = true;
+    }
+    this.cache.set(node, result);
+    return result;
+  }
+
+  /** Moving a producer past this statement must not change effects or dependent values. */
+  transparent(statement: ts.Statement, dependencies: ReadonlySet<string>): boolean {
+    const effect = this.of(statement);
+    return !observableEffects(effect) && [...effect.writes].every(name => !dependencies.has(name) &&
+      !this.bindings.get(name)?.nested);
+  }
+}
+
+/** Backward may-liveness, including handlers/finally and deferred capture observations.
+ * Loops and switches deliberately overapproximate until region analysis proves more. */
+export function readableLiveness(body: ts.Block, effects: ReadableEffectAnalysis): ReadonlyMap<ts.Statement, ReadonlySet<string>> {
+  const after = new Map<ts.Statement, ReadonlySet<string>>();
+  interface Context { exceptional: ReadonlySet<string>; completion: ReadonlySet<string> }
+  const transfer = (node: ts.Node, output: ReadonlySet<string>, context: Context): Set<string> => {
+    const effect = effects.of(node), result = new Set(output);
+    // A summary write is only a MAY-write (short circuit / nested assignment).
+    // Kill only the target whose assignment is guaranteed on normal completion.
+    const expression = ts.isExpressionStatement(node) ? unwrap(node.expression) : node;
+    if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(expression.left))
+      result.delete(expression.left.text);
+    if (ts.isVariableStatement(node)) for (const declaration of node.declarationList.declarations)
+      if (ts.isIdentifier(declaration.name)) result.delete(declaration.name.text);
+    effect.reads.forEach(name => result.add(name));
+    if (effect.mayThrow) context.exceptional.forEach(name => result.add(name));
+    return result;
+  };
+  const sequence = (statements: readonly ts.Statement[], output: ReadonlySet<string>, context: Context): Set<string> => {
+    let live = new Set(output);
+    for (const statement of [...statements].reverse()) live = visit(statement, live, context);
+    return live;
+  };
+  const visit = (statement: ts.Statement, output: ReadonlySet<string>, context: Context): Set<string> => {
+    after.set(statement, new Set(output));
+    if (ts.isBlock(statement)) return sequence(statement.statements, output, context);
+    if (ts.isIfStatement(statement)) return transfer(statement.expression,
+      unionNames(visit(statement.thenStatement, output, context), statement.elseStatement
+        ? visit(statement.elseStatement, output, context) : output), context);
+    if (ts.isTryStatement(statement)) {
+      const finallyReads = statement.finallyBlock ? effects.of(statement.finallyBlock).reads : new Set<string>();
+      const completion = unionNames(context.completion, finallyReads);
+      const finalInput = statement.finallyBlock ? visit(statement.finallyBlock, output, context) : new Set(output);
+      const catchInput = statement.catchClause ? visit(statement.catchClause.block, finalInput,
+        { exceptional: unionNames(context.exceptional, finallyReads), completion }) : unionNames(context.exceptional, finallyReads);
+      return visit(statement.tryBlock, finalInput, { exceptional: catchInput, completion });
+    }
+    if (ts.isIterationStatement(statement, false) || ts.isSwitchStatement(statement) || ts.isLabeledStatement(statement)) {
+      // No region proof yet: keep every possible observation live and do not
+      // publish dead-store facts inside this region. Copying that large set to
+      // every dispatcher statement would cost quadratic space without proof gain.
+      return unionNames(output, effects.of(statement).reads, context.exceptional, context.completion);
+    }
+    if (ts.isReturnStatement(statement)) return statement.expression
+      ? transfer(statement.expression, context.completion, context) : new Set(context.completion);
+    if (ts.isThrowStatement(statement)) return transfer(statement.expression,
+      unionNames(context.exceptional, context.completion), context);
+    if (ts.isBreakStatement(statement) || ts.isContinueStatement(statement))
+      return unionNames(output, context.completion);
+    return transfer(statement, output, context);
+  };
+  sequence(body.statements, new Set(), { exceptional: new Set(), completion: new Set() });
+  return after;
+}

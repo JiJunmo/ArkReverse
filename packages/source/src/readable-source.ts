@@ -3,6 +3,9 @@ import type { SourceClassNameEvidenceV1 } from '@arkreverse/protocol';
 import type { SourceFileSummary, SourceFunctionSummary } from './source-project.js';
 import { ReadableRuntimeAst, LexicalBindings, copyExpression, markReadableEntity, readableEntity } from './readable-ast.js';
 import { rewriteReadableAbi } from './readable-abi.js';
+import { recoverReadableConstructor } from './readable-constructor.js';
+import { readableModuleInitializers } from './readable-entry.js';
+import { readableLocalClassBases } from './readable-module-classes.js';
 import { ReadableScopePlan, type ReadableFunctionScope } from './readable-scopes.js';
 import { planReadableModule, readableClassNameEvidence, rewriteReadableModuleBlock } from './readable-module.js';
 import { simplifyReadableBlock, normalizeExpressionLayout } from './readable-transforms.js';
@@ -56,7 +59,9 @@ export function readableClosureReferences(file: SourceFileSummary, overrides: Re
 }
 /** One runtime parse, AST-only rewrites, one file print and one shared final parse. */
 export function renderReadableSource(file: SourceFileSummary, runtimeSource: string, overrides: ReadableNameOverrides = new Map(), trailingComments: readonly string[] = []): ReadableAstResult {
-    const runtime = new ReadableRuntimeAst(runtimeSource), f = ts.factory, names = readableNames(file, overrides, runtime.reservedNames);
+    const runtime = new ReadableRuntimeAst(runtimeSource), f = ts.factory;
+    const names = readableNames(file, overrides, runtime.reservedNames, readableModuleInitializers(file, runtime.source));
+    const localBases = readableLocalClassBases(file, runtime.source);
     const scopePlan = ReadableScopePlan.build(file, runtime.source, [...names.classNames.values(), ...names.functionNames.values(), ...names.memberNames.values()]);
     const modulePlan = planReadableModule(file, runtime.source, new Map([...names.classNames, ...names.functionNames, ...names.memberNames]));
     const classNames = readableClassNameEvidence(file, modulePlan, names.classNames), warnings = [...modulePlan.warnings], optimization = { rounds: 0 };
@@ -107,6 +112,12 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         block = result.transformed[0]!;
         result.dispose();
         block = simplifyReadableBlock(block, abi.parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), [...modulePlan.externalSlots.values(), ...modulePlan.namespaces.values(), ...modulePlan.localSlots.values()], fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization);
+        if (fn.memberKind === 'constructor') {
+            const cls = file.classes.find(value => value.constructor.id === fn.id);
+            const self = names.referenceExpressions.get(fn.id);
+            if (cls && self && readableInheritance(cls, names, modulePlan.importNames, localBases).expression)
+                block = recoverReadableConstructor(block, abi.parameters, self);
+        }
         if (fn.memberKind === 'constructor' && block.statements.length === 1 && ts.isReturnStatement(block.statements[0]!) && block.statements[0].expression?.kind === ts.SyntaxKind.ThisKeyword)
             block = f.createBlock([], false);
         return { block, parameters: abi.parameters };
@@ -133,7 +144,19 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         }
     }
     const statements: ts.Statement[] = [...modulePlan.headerStatements];
-    for (const cls of file.classes) {
+    // Class declarations have a temporal dead zone. Stable dependency order is required even
+    // when the source catalog is alphabetically sorted. Initializer bodies retain their identity.
+    const orderedClasses: SourceFileSummary['classes'][number][] = [], ordered = new Set<string>(), ordering = new Set<string>();
+    const orderClass = (cls: SourceFileSummary['classes'][number]): void => {
+        if (ordered.has(cls.constructor.id) || ordering.has(cls.constructor.id)) return;
+        ordering.add(cls.constructor.id);
+        const parent = file.classes.find(candidate => candidate.constructor.id ===
+            (cls.baseClass?.targetFunctionId ?? localBases.get(cls.constructor.id)));
+        if (parent) orderClass(parent);
+        ordering.delete(cls.constructor.id); ordered.add(cls.constructor.id); orderedClasses.push(cls);
+    };
+    file.classes.forEach(orderClass);
+    for (const cls of orderedClasses) {
         const className = names.classNames.get(cls.constructor.id)!, members: ts.ClassElement[] = [];
         for (const fn of [cls.constructor, ...cls.methods]) {
             active.add(fn.id);
@@ -156,7 +179,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                 note(node, '原始方法名：' + JSON.stringify(fn.symbolName));
             members.push(tag(node, fn.id));
         }
-        const inheritance = readableInheritance(cls, names, modulePlan.importNames);
+        const inheritance = readableInheritance(cls, names, modulePlan.importNames, localBases);
         const node = tag(f.createClassDeclaration(undefined, className, undefined, inheritance.expression ? [f.createHeritageClause(ts.SyntaxKind.ExtendsKeyword, [f.createExpressionWithTypeArguments(inheritance.expression, undefined)])] : undefined, members), cls.constructor.id, 'class');
         const publicNames = classNames.find(fact => fact.constructorEntityKey === cls.constructor.id)!.publicNames;
         if (publicNames.length)
@@ -266,11 +289,15 @@ export function renderReadableFunction(fn: SourceFunctionSummary, runtimeSource:
     const name = preferredName ?? functionIdentifier(fn, anonymousIndex), result = renderReadableSource(file, runtimeSource, new Map([[fn.id, name]])), range = result.functionRanges.get(fn.id);
     return range ? result.text.slice(range.start, range.end) : `// 未找到 ${cleanComment(fn.qualifiedName)} 的底层函数体。`;
 }
-function readableInheritance(cls: SourceFileSummary['classes'][number], names: ReadableNames, imports: ReadonlyMap<string, string>): {
+function readableInheritance(cls: SourceFileSummary['classes'][number], names: ReadableNames, imports: ReadonlyMap<string, string>, localBases: ReadonlyMap<string, string> = new Map()): {
     expression: ts.Expression | undefined;
     note: string | null;
 } {
     const base = cls.baseClass;
+    if (base?.kind === 'unknown') {
+        const name = names.classNames.get(localBases.get(cls.constructor.id) ?? '');
+        if (name) return { expression: ts.factory.createIdentifier(name), note: null };
+    }
     if (!base)
         return { expression: undefined, note: null };
     if (base.kind === 'null')
@@ -286,7 +313,7 @@ function readableInheritance(cls: SourceFileSummary['classes'][number], names: R
     return { expression: undefined, note: '父类存在，但当前还无法可靠解析；未猜测父类名。' };
 }
 function sourceIdentifier(value: string): boolean { return /^[$_\p{ID_Start}][$\u200c\u200d_\p{ID_Continue}]*$/u.test(value) && !reserved(value); }
-function readableNames(file: SourceFileSummary, overrides: ReadableNameOverrides, reservedNames: Iterable<string> = []): ReadableNames {
+function readableNames(file: SourceFileSummary, overrides: ReadableNameOverrides, reservedNames: Iterable<string> = [], initializers: ReadonlySet<string> = new Set()): ReadableNames {
     const usedNames = new Set<string>(reservedNames);
     const classNames = new Map<string, string>();
     const functionNames = new Map<string, string>();
@@ -315,13 +342,13 @@ function readableNames(file: SourceFileSummary, overrides: ReadableNameOverrides
         }
     }
     for (const fn of file.functions) {
-        const name = uniqueIdentifier(overrides.get(fn.id) ?? functionIdentifier(fn, 1), usedNames);
+        const name = uniqueIdentifier(overrides.get(fn.id) ?? (initializers.has(fn.id) ? 'func_main_0' : functionIdentifier(fn, 1)), usedNames);
         functionNames.set(fn.id, name);
         closureReferences.set(fn.id, name);
         referenceExpressions.set(fn.id, f.createIdentifier(name));
     }
     for (const [index, fn] of file.internalFunctions.entries()) {
-        const name = uniqueIdentifier(overrides.get(fn.id) ?? functionIdentifier(fn, index + 1), usedNames);
+        const name = uniqueIdentifier(overrides.get(fn.id) ?? (initializers.has(fn.id) ? 'func_main_0' : functionIdentifier(fn, index + 1)), usedNames);
         functionNames.set(fn.id, name);
         closureReferences.set(fn.id, name);
         referenceExpressions.set(fn.id, f.createIdentifier(name));

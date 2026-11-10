@@ -226,7 +226,12 @@ export class ReadableRuntimeAst {
     constructor(text: string) {
         this.source = ts.createSourceFile('runtime.js', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
         this.implementations = new Map(this.source.statements.filter(ts.isFunctionDeclaration).flatMap(fn => fn.name && fn.body ? [[fn.name.text, fn] as const] : []));
-        this.reservedNames = new Set(this.source.statements.flatMap(statement => ts.isVariableStatement(statement) ? statement.declarationList.declarations.flatMap(declaration => bindingIdentifiers(declaration.name).map(id => id.text)) :
-            ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text] : []).filter(name => name.startsWith('__ark_')));
+        const reserved = new Set<string>();
+        const collect = (node: ts.Node): void => {
+            if (ts.isIdentifier(node) && node.text.startsWith('__ark_')) reserved.add(node.text);
+            ts.forEachChild(node, collect);
+        };
+        collect(this.source);
+        this.reservedNames = reserved;
     }
 }

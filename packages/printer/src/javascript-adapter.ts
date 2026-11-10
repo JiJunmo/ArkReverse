@@ -1,9 +1,10 @@
 import * as ts from "typescript";
+import { emitNormalControlFlow } from "./normal-control-flow.js";
 import { createRestArgumentsHelpers } from "./javascript-expression.js";
 import { RECOVERABLE_EXPRESSION_KINDS_V1, recoverOperationExpressionV1,
   FUNCTION_OBJECT_PARAMETER, NEW_TARGET_PARAMETER, THIS_VALUE_PARAMETER, FORWARDED_ARGUMENTS,
   type RecoveredExpressionV1, type RecoveredIntrinsic, type RecoveryContextV1 } from "@arkreverse/recover";
-import { canonicalHash, compareText, type AstFunctionPlan, type AstRegionNode, type SirAstV1,
+import { canonicalHash, compareText, planNormalRegions, planProtectedRegions, type AstFunctionPlan, type AstRegionNode, type SirAstV1,
   type SirFunction, type SirOperation, type SirProgramV1 } from "@arkreverse/sir";
 import { APPLY_INTRINSIC_HELPER, ASSERT_OBJECT_INTRINSIC_HELPER, CALL_INTRINSIC_HELPER, CONSTRUCT_INTRINSIC_HELPER,
   DEFINE_OWN_INTRINSIC_HELPER, GET_ITERATOR_INTRINSIC_HELPER, LOAD_GLOBAL_INTRINSIC_HELPER,
@@ -30,6 +31,7 @@ interface BuiltFunction {
   readonly declaration: ts.FunctionDeclaration; readonly statementRecords: readonly StatementRecord[];
   readonly parameterOperationIds: readonly string[]; readonly representedOperationIds: readonly string[];
   readonly requiredIntrinsics: ReadonlySet<RecoveredIntrinsic>;
+  readonly controlFlow: NonNullable<JavaScriptApplicationFunctionResult["controlFlow"]>;
 }
 interface ApplicationAttempt {
   readonly fn: SirFunction;
@@ -49,6 +51,7 @@ interface DirectMethodCallPlan {
   readonly receiverValueId: string | null;
   readonly receiverGlobalName: string | null;
   readonly receiverCallOperationId: string | null;
+  readonly receiverAliasOperationIds: readonly string[];
   readonly propertyName: string;
   readonly elidedOperationIds: readonly string[];
   readonly inlineArgumentOperationIds: ReadonlySet<string>;
@@ -62,7 +65,7 @@ const SUPPORTED_KINDS = new Set([
     "Binding.ModuleStore", "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad", "Definition.Class",
     "Definition.Method", "Dyn.DefineGetterSetterByValue", "Dyn.Supercallthisrange",
     "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"].includes(kind)),
-  "Core.Parameter", "Core.Nop", "Dyn.ToNumeric", "Dyn.Increment", "Control.If",
+  "Core.Parameter", "Core.Nop", "Control.If",
   "Core.CatchPhi", "Control.Jump", "Control.Return", "Control.ReturnUndefined", "Control.Throw",
 ]);
 const ASYNC_PROTOCOL_KINDS = new Set(["Async.Enter", "Async.AwaitUncaught", "Async.Resolve", "Async.Reject",
@@ -78,7 +81,7 @@ for (const kind of ["Definition.Class", "Definition.Method", "Dyn.DefineGetterSe
   "Dyn.Supercallthisrange", "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname",
   "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"]) APPLICATION_RUNTIME_KINDS.add(kind);
 const CONTEXTUAL_JAVASCRIPT_KINDS = new Set(["Core.Phi", "Core.CatchPhi", "Control.If", "Control.Jump",
-  "Dyn.ToNumeric", "Dyn.Increment", ...ASYNC_PROTOCOL_KINDS]);
+  ...ASYNC_PROTOCOL_KINDS]);
 
 export type JavaScriptOperationSupport = "direct" | "contextual" | "application-runtime" | "unsupported";
 
@@ -148,10 +151,11 @@ export function printJavaScriptSource(program: SirProgramV1, ast: SirAstV1,
   const attempts = program.functions.map((fn, index) => {
     const plan = plans.get(fn.functionId);
     if (plan === undefined) return { fn, reasons: [`AST is missing function ${fn.functionId}.`] };
-    const reasons = capabilityReasons(fn, plan);
+    const asyncProtocol = analyzeAsyncProtocol(fn);
+    const reasons = capabilityReasons(fn, plan, asyncProtocol);
     if (reasons.length > 0) return { fn, reasons };
     const emittedName = uniqueIdentifier(fn.name, index, usedNames);
-    try { return { fn, built: buildFunction(fn, plan, emittedName, context), reasons: [] as string[] }; }
+    try { return { fn, built: buildFunction(fn, plan, emittedName, context, asyncProtocol), reasons: [] as string[] }; }
     catch (error) { return { fn, reasons: [error instanceof Error ? error.message : String(error)] }; }
   });
   const built = attempts.flatMap((item) => item.built ?? []);
@@ -227,7 +231,7 @@ export function printJavaScriptSource(program: SirProgramV1, ast: SirAstV1,
 
 export interface JavaScriptApplicationUnit {
   readonly program: SirProgramV1;
-  readonly ast: SirAstV1;
+  readonly ast: Pick<SirAstV1, "sirId" | "functions">;
 }
 
 export interface JavaScriptApplicationOptions {
@@ -260,13 +264,15 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
     if (unit.ast.sirId !== unit.program.sirId) throw new Error("Application AST and SIR identities differ.");
     const plans = new Map(unit.ast.functions.map((item) => [item.functionId, item]));
     return unit.program.functions.map((fn) => {
-      const plan = plans.get(fn.functionId); const reasons = plan === undefined
-        ? [`AST is missing function ${fn.functionId}.`] : capabilityReasons(fn, plan, true);
+      const plan = plans.get(fn.functionId);
+      const asyncProtocol = analyzeAsyncProtocol(fn);
+      const reasons = plan === undefined
+        ? [`AST is missing function ${fn.functionId}.`] : capabilityReasons(fn, plan, asyncProtocol, true);
       const summary = fn.rawFunctionEntityKey === null ? undefined : summaryByKey.get(fn.rawFunctionEntityKey);
       if (summary === undefined) reasons.push(`Function ${fn.functionId} is absent from the recovery context.`);
       if (plan === undefined || summary === undefined || reasons.length > 0) return { fn, reasons };
       const emittedName = uniqueIdentifier(`__ark_impl_${summary.entityId}`, Number(summary.entityId), usedNames);
-      try { return { fn, built: buildFunction(fn, plan, emittedName, context, true, options.nameOverlays),
+      try { return { fn, built: buildFunction(fn, plan, emittedName, context, asyncProtocol, true, options.nameOverlays),
         reasons: [] as string[] }; }
       catch (error) { return { fn, reasons: [error instanceof Error ? error.message : String(error)] }; }
     });
@@ -369,7 +375,7 @@ export function printJavaScriptApplication(units: readonly JavaScriptApplication
       .sort((a, b) => a.start.offset - b.start.offset || compareText(a.spanId, b.spanId));
     return { functionId: item.fn.functionId, rawFunctionEntityKey: item.fn.rawFunctionEntityKey,
       displayName: displayNameFor(item.fn, options.nameOverlays), emittedName: item.built.emittedName,
-      status: "emitted" as const, reasons: [],
+      status: "emitted" as const, reasons: [], controlFlow: item.built.controlFlow,
       functionSpan, operationSpans: uniqueOperationSpans,
       representedOperationIds: item.built.representedOperationIds };
   });
@@ -422,25 +428,12 @@ function resolveModuleImportBindings(context: RecoveryContextV1,
   }));
 }
 
-function numericValueUsers(fn: SirFunction, operation: SirOperation): SirOperation[] {
-  const result = operation.resultValueIds[0];
-  const ids = fn.values.find(value => value.valueId === result)?.userOperationIds ?? [];
-  return ids.flatMap(id => {
-    const user = fn.operations.find(candidate => candidate.operationId === id);
-    if (user === undefined) return [];
-    // Throwable operands name a throw site, not its normal result value.
-    if (user.kind === "Core.CatchPhi" && user.phiOperands.filter(phi => phi.valueId === result)
-      .every(phi => phi.kind === "throwable")) return [];
-    return [user];
-  });
-}
-
-function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, applicationRuntime = false): string[] {
+function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, asyncProtocol: AsyncProtocolAnalysis,
+                           applicationRuntime = false): string[] {
   const reasons: string[] = [];
   if (fn.target !== "dynamic") reasons.push(`Target ${fn.target} is not the reviewed dynamic ABI.`);
   if (fn.importStatus !== "complete") reasons.push("The backend function graph is partial.");
   if (fn.semantics !== "complete") reasons.push("At least one operation lacks reviewed semantics.");
-  const asyncProtocol = analyzeAsyncProtocol(fn);
   const dispatch = requiresControlFlowDispatcher(fn, plan) || asyncProtocol.branchOverridesByBlockId.size > 0;
   if (dispatch) reasons.push(...controlFlowDispatcherReasons(fn, plan));
   if (!dispatch && plan.unresolvedPhiOperands.length > 0)
@@ -754,7 +747,8 @@ function requiresControlFlowDispatcher(fn: SirFunction, plan: AstFunctionPlan): 
 
 function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
                                 branchOverrides: ReadonlyMap<string, AsyncBranchOverride>,
-                                ignoredExceptionEdgeIds: ReadonlySet<string>): AcyclicControlFlowPlan | null {
+                                ignoredExceptionEdgeIds: ReadonlySet<string>, onReject: (reason: string) => void): AcyclicControlFlowPlan | null {
+  const reject = (reason: string) => { onReject(reason); return null; };
   if (fn.entryBlockId === null) return null;
   // This emitter duplicates terminal handler paths. Bound expansion after exception refinement;
   // the existing block dispatcher preserves the same edges without copying every handler path.
@@ -787,7 +781,7 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
     visiting.delete(blockId); visited.add(blockId);
   };
   for (const blockId of reachable) visit(blockId);
-  if (cyclic) return null;
+  if (cyclic) return reject("acyclic-cycle");
   const ordinaryReachable = new Set<string>(); const pending = [fn.entryBlockId];
   while (pending.length > 0) {
     const blockId = pending.pop()!; if (ordinaryReachable.has(blockId)) continue;
@@ -917,8 +911,9 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
       exceptionEdgeIds: handlerEdges.map((edge) => edge.edgeId).sort(compareText) };
     exceptionGroups.set(entryBlockId, group); group.exceptionEdgeIds.forEach((edgeId) => groupedEdges.add(edgeId));
   }
-  if (exceptionEdges.some((edge) => ordinaryReachable.has(edge.toBlockId) && !groupedEdges.has(edge.edgeId))) return null;
-  if (exceptionEdges.filter(edge => !groupedEdges.has(edge.edgeId)).length > 8) return null;
+  if (exceptionEdges.some((edge) => ordinaryReachable.has(edge.toBlockId) && !groupedEdges.has(edge.edgeId)))
+    return reject("acyclic-shared-handler-entry");
+  if (exceptionEdges.filter(edge => !groupedEdges.has(edge.edgeId)).length > 8) return reject("acyclic-handler-budget");
 
   const expansionLimit = Math.max(256, reachable.size * 8); const memo = new Map<string, number>();
   const expansion = (start: string, stop: string | null, active = new Set<string>()): number => {
@@ -944,7 +939,7 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
   for (const group of exceptionGroups.values()) if (group.catchOnly) expandedBlocks += expansion(group.handlerBlockId, null);
   for (const edge of exceptionEdges.filter((item) => !groupedEdges.has(item.edgeId))) {
     expandedBlocks += expansion(edge.toBlockId, null);
-    if (expandedBlocks > expansionLimit) return null;
+    if (expandedBlocks > expansionLimit) return reject("acyclic-expansion-budget");
   }
   return { reachableBlockIds: reachable, immediatePostDominatorByBlockId: immediate,
     exceptionGroupsByEntryBlockId: exceptionGroups, groupedExceptionEdgeIds: groupedEdges };
@@ -952,11 +947,14 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
 
 function planNaturalLoopControlFlow(fn: SirFunction, plan: AstFunctionPlan,
                                     branchOverrides: ReadonlyMap<string, AsyncBranchOverride>,
-                                    ignoredExceptionEdgeIds: ReadonlySet<string>): NaturalLoopControlFlowPlan | null {
+                                    ignoredExceptionEdgeIds: ReadonlySet<string>, onReject: (reason: string) => void): NaturalLoopControlFlowPlan | null {
   if (fn.entryBlockId === null) return null;
   // Like the acyclic emitter, this emitter expands handler paths recursively.
   // Many protected operations must use the bounded block dispatcher instead.
-  if (fn.edges.filter(edge => edge.kind === "exception" && !ignoredExceptionEdgeIds.has(edge.edgeId)).length > 8) return null;
+  if (fn.edges.filter(edge => edge.kind === "exception" && !ignoredExceptionEdgeIds.has(edge.edgeId)).length > 8) {
+    onReject("natural-loop-handler-budget");
+    return null;
+  }
   const reachable = reachableFunctionBlocks(fn, branchOverrides, ignoredExceptionEdgeIds);
   const blocks = new Map(fn.blocks.map((block) => [block.blockId, block]));
   const edges = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
@@ -1156,8 +1154,56 @@ function branchSide(edgeKind: SirFunction["edges"][number]["kind"], transferKind
   return null;
 }
 
+function planFunctionControlFlow(fn: SirFunction, plan: AstFunctionPlan, asyncProtocol: AsyncProtocolAnalysis,
+                                 implicitAsyncRejection: ImplicitAsyncRejectionAnalysis,
+                                 sirBlocks: ReadonlyMap<string, SirFunction["blocks"][number]>,
+                                 edgesById: ReadonlyMap<string, SirFunction["edges"][number]>,
+                                 operationById: ReadonlyMap<string, SirOperation>) {
+  const needsDispatcher = requiresControlFlowDispatcher(fn, plan) || asyncProtocol.branchOverridesByBlockId.size > 0;
+  const selectedEdges = new Map([...asyncProtocol.branchOverridesByBlockId].map(([id, override]) => [id, override.successEdgeId]));
+  const rejected: string[] = [];
+  const onReject = (reason: string) => { rejected.push(reason); };
+  const tryNormal = needsDispatcher || plan.regionNodes.some(region => region.kind === "loop");
+  const normalCandidate = tryNormal ? planNormalRegions(fn, selectedEdges, implicitAsyncRejection.exceptionEdgeIds, "region", onReject) : null;
+  const normalControlFlow = normalCandidate && (normalCandidate.loopCount > 0 || normalCandidate.localDispatcherCount > 0 ||
+    needsDispatcher) ? normalCandidate : null;
+  if (normalCandidate && normalControlFlow === null) onReject("normal-no-new-regions");
+  const protectedFlow = normalControlFlow === null && needsDispatcher
+    ? planProtectedRegions(fn, implicitAsyncRejection.exceptionEdgeIds,
+      selectedEdges, (edgeIds, handler) => {
+      const throwableIds = edgeIds.map(id => sirBlocks.get(edgesById.get(id)!.fromBlockId)?.operationIds.at(-1));
+      const candidates = sirBlocks.get(handler)?.operationIds.map(id => operationById.get(id)!)
+        .filter(operation => operation.kind === "Core.CatchPhi");
+      const caught = candidates?.length === 1 ? candidates[0] : undefined;
+      const valueId = caught && throwableIds.every(id => id !== undefined && caught.phiOperands.some(operand =>
+        operand.kind === "throwable" && operand.throwableOperationId === id)) ? caught.resultValueIds[0] : undefined;
+      if (!valueId || !plan.bindings.some(binding => binding.valueId === valueId)) return undefined;
+      return valueId;
+    }, onReject) : null;
+  const dispatch = needsDispatcher || normalControlFlow !== null;
+  const acyclicControlFlow = dispatch && normalControlFlow === null && protectedFlow === null ? planAcyclicControlFlow(fn, plan,
+    asyncProtocol.branchOverridesByBlockId, implicitAsyncRejection.exceptionEdgeIds, onReject) : null;
+  if (dispatch && normalControlFlow === null && protectedFlow === null && acyclicControlFlow === null &&
+      !rejected.some(reason => reason.startsWith("acyclic-"))) onReject("acyclic-region-proof");
+  const naturalLoopControlFlow = dispatch && normalControlFlow === null && protectedFlow === null && acyclicControlFlow === null
+    ? planNaturalLoopControlFlow(fn, plan, asyncProtocol.branchOverridesByBlockId,
+      implicitAsyncRejection.exceptionEdgeIds, onReject) : null;
+  const strategy = normalControlFlow ? "normal-regions" : protectedFlow ? "protected-regions" :
+    acyclicControlFlow ? "acyclic" : naturalLoopControlFlow ? "natural-loop" : dispatch ? "dispatcher" : "sir-regions";
+  const localDispatchers = normalControlFlow?.localDispatcherCount ?? (protectedFlow === null ? 0 :
+    protectedFlow.flow.localDispatcherCount + [...protectedFlow.regions.values()].reduce((count, region) =>
+      count + region.body.localDispatcherCount + region.handler.localDispatcherCount, 0));
+  if (strategy === "dispatcher" && !rejected.some(reason => reason.startsWith("natural-loop-"))) onReject("natural-loop-proof");
+  const unstructured = strategy === "dispatcher" ? plan.transfers.filter(transfer =>
+    transfer.kind === "unclassified" || transfer.kind === "exception" || transfer.kind === "resume") : [];
+  const controlFlow: BuiltFunction["controlFlow"] = { strategy, localDispatchers, rejected,
+    ...(strategy === "dispatcher" ? { unstructuredTransferCount: unstructured.length,
+      unstructuredTransfers: unstructured.slice(0, 32).map(transfer => transfer.edgeId) } : {}) };
+  return { normalControlFlow, protectedFlow, acyclicControlFlow, naturalLoopControlFlow, dispatch, controlFlow };
+}
+
 function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: string,
-                       context: RecoveryContextV1 | undefined, applicationRuntime = false,
+                       context: RecoveryContextV1 | undefined, asyncProtocol: AsyncProtocolAnalysis, applicationRuntime = false,
                        nameOverlays?: ReadonlyMap<string, string>): BuiltFunction {
   const f = ts.factory; const operationById = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
   // buildFunction is reached only after capabilityReasons accepted every copy.
@@ -1168,8 +1214,6 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     applyRecoveredNameOverlay(recoverOperationExpressionV1(operation, value, context,
       { moduleName: fn.moduleName, reviewedRestArrayCopies }), nameOverlays);
   const definitions = resultDefinitions(fn);
-  const asyncProtocol = analyzeAsyncProtocol(fn);
-  if (asyncProtocol.reasons.length > 0) throw new Error(asyncProtocol.reasons.join(" "));
   const implicitAsyncRejection = analyzeImplicitAsyncRejectionHandlers(fn, asyncProtocol.isAsync);
   const astOperationByNode = new Map(plan.operationNodes.map((node) => [node.nodeId, node.operationId]));
   const blockById = new Map(plan.blockNodes.map((block) => [block.blockId, block]));
@@ -1177,12 +1221,10 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   const regionById = new Map(plan.regionNodes.map((region) => [region.regionId, region]));
   const copyByEdge = new Map(plan.edgeCopies.map((copy) => [copy.edgeId, copy]));
   const transferById = new Map(plan.transfers.map((transfer) => [transfer.edgeId, transfer]));
-  const dispatch = requiresControlFlowDispatcher(fn, plan) || asyncProtocol.branchOverridesByBlockId.size > 0;
-  const acyclicControlFlow = dispatch ? planAcyclicControlFlow(fn, plan,
-    asyncProtocol.branchOverridesByBlockId, implicitAsyncRejection.exceptionEdgeIds) : null;
-  const naturalLoopControlFlow = dispatch && acyclicControlFlow === null
-    ? planNaturalLoopControlFlow(fn, plan, asyncProtocol.branchOverridesByBlockId,
-      implicitAsyncRejection.exceptionEdgeIds) : null;
+  const sirBlocks = new Map(fn.blocks.map(block => [block.blockId, block]));
+  const edgesById = new Map(fn.edges.map(edge => [edge.edgeId, edge]));
+  const { normalControlFlow, protectedFlow, acyclicControlFlow, naturalLoopControlFlow, dispatch, controlFlow } =
+    planFunctionControlFlow(fn, plan, asyncProtocol, implicitAsyncRejection, sirBlocks, edgesById, operationById);
   const reachableBlocks = reachableFunctionBlocks(fn, asyncProtocol.branchOverridesByBlockId,
     implicitAsyncRejection.exceptionEdgeIds);
   const parameterIndex = new Map(fn.parameterValueIds.map((id, index) => [id, index]));
@@ -1215,7 +1257,21 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       ? name : null;
   };
   const valueInfoById = new Map(fn.values.map((item) => [item.valueId, item]));
-  const sirBlockById = new Map(fn.blocks.map((item) => [item.blockId, item]));
+  const sirBlockById = sirBlocks;
+  const fusedNumericConversions = new Map<string, SirOperation>();
+  const elidedNumericConversions = new Set<string>();
+  for (const conversion of fn.operations.filter(operation => operation.kind === "Dyn.ToNumeric")) {
+    const result = fn.values.find(value => value.valueId === conversion.resultValueIds[0]);
+    const update = result?.userOperationIds.length === 1 ? operationById.get(result.userOperationIds[0]!) : undefined;
+    const block = sirBlockById.get(conversion.blockId);
+    // The update performs the same conversion. Fuse only a single direct use with
+    // no intervening operation and no separate observable exception transfer.
+    if (!update || !["Dyn.Increment", "Dyn.Decrement"].includes(update.kind) || !block ||
+        block.operationIds[block.operationIds.indexOf(conversion.operationId) + 1] !== update.operationId ||
+        block.successorEdgeIds.some(id => edgesById.get(id)?.kind === "exception")) continue;
+    fusedNumericConversions.set(update.operationId, conversion);
+    elidedNumericConversions.add(conversion.operationId);
+  }
   const directMethodCalls = new Map<string, DirectMethodCallPlan>();
   const directFunctionCalls = new Map<string, { readonly calleeGlobalName: string;
     readonly elidedOperationIds: readonly string[] }>();
@@ -1533,7 +1589,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       .map((item) => item.operationId);
     directMethodCalls.set(operation.operationId,
       { receiverValueId: stableReceiverValueId, receiverGlobalName,
-        receiverCallOperationId,
+        receiverCallOperationId, receiverAliasOperationIds: receiverAliases.map(item => item.operationId),
         propertyName: payloadString(definition), elidedOperationIds,
         inlineArgumentOperationIds: new Set(inlineArgumentOperations.map((item) => item.operationId)),
         literalBuildersByOperationId: inlineArgumentPlan.literalBuildersByOperationId,
@@ -1611,7 +1667,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     ids.push(moveOperationId); elidedMoveIdsByConsumerOperationId.set(consumerOperationId, ids);
   }
   const locallyDeclaredValueIds = new Set<string>();
-  if (dispatch && (acyclicControlFlow !== null || naturalLoopControlFlow !== null)) {
+  if (dispatch && (normalControlFlow !== null || protectedFlow !== null || acyclicControlFlow !== null || naturalLoopControlFlow !== null)) {
     const valueById = new Map(fn.values.map((item) => [item.valueId, item]));
     const exceptionSourceBlocks = new Set(fn.edges.filter((edge) => edge.kind === "exception")
       .map((edge) => edge.fromBlockId));
@@ -1634,6 +1690,17 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       if (usersStayInBlock) locallyDeclaredValueIds.add(binding.valueId);
     }
   }
+  const expressionOrigins = new WeakMap<ts.Expression, ReadonlySet<string>>();
+  let inlineOrigins: Set<string> | undefined;
+  const withInlineOrigins = (print: () => ts.Expression): ts.Expression => {
+    const outer = inlineOrigins, captured = new Set<string>();
+    inlineOrigins = captured;
+    try {
+      const expression = print();
+      if (captured.size > 0) expressionOrigins.set(expression, captured);
+      return expression;
+    } finally { inlineOrigins = outer; }
+  };
   const recoveredValue = (valueId: string, ignoreBinding = false): RecoveredExpressionV1 => {
     const parameter = parameterIndex.get(valueId);
     if (parameter === 2) return applicationRuntime ? { kind: "identifier", name: THIS_VALUE_PARAMETER } : { kind: "this" };
@@ -1644,25 +1711,36 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       return { kind: "identifier", name: userNames.get(valueId)! };
     }
     const elidedMove = definitions.get(valueId);
-    if (elidedMove?.kind === "Core.Move" && elidedMoveOperationIds.has(elidedMove.operationId))
+    if (elidedMove?.kind === "Core.Move" && elidedMoveOperationIds.has(elidedMove.operationId)) {
+      inlineOrigins?.add(elidedMove.operationId);
       return recoveredValue(roleValue(elidedMove, "source"), ignoreBinding);
+    }
     const binding = nameByValue.get(valueId);
     if (binding !== undefined && !ignoreBinding) return { kind: "identifier", name: binding };
     if (resolving.has(valueId)) throw new Error(`Expression cycle reaches ${valueId}.`);
     const operation = definitions.get(valueId); if (operation === undefined) throw new Error(`Value ${valueId} has no definition.`);
+    inlineOrigins?.add(operation.operationId);
     resolving.add(valueId); try { return recoverExpression(operation, recoveredValue); }
     finally { resolving.delete(valueId); }
   };
-  const expressionFor = (operation: SirOperation): ts.Expression => {
+  const expressionFor = (operation: SirOperation): ts.Expression => withInlineOrigins(() => {
     const recovered = recoverExpression(operation, recoveredValue);
     const globalName = directGlobalIdentifierName(operation);
     return globalName === null ? recoveredExpressionToJavaScript(recovered, requiredIntrinsics, f) :
       f.createIdentifier(globalName);
-  };
-  const value = (valueId: string, ignoreBinding = false): ts.Expression => recoveredExpressionToJavaScript(
-    recoveredValue(valueId, ignoreBinding), requiredIntrinsics, f);
+  });
+  const value = (valueId: string, ignoreBinding = false): ts.Expression => withInlineOrigins(() => recoveredExpressionToJavaScript(
+    recoveredValue(valueId, ignoreBinding), requiredIntrinsics, f));
   const record = (statement: ts.Statement, operationIds: readonly string[]): ts.Statement => {
-    if (operationIds.length > 0) records.push({ operationIds, statement }); return statement;
+    const ids = new Set(operationIds);
+    const collect = (node: ts.Node): void => {
+      if (ts.isStatement(node)) return; // Nested statements record their own operations.
+      expressionOrigins.get(node as ts.Expression)?.forEach(id => ids.add(id));
+      ts.forEachChild(node, collect);
+    };
+    ts.forEachChild(statement, collect);
+    if (ids.size > 0) records.push({ operationIds: [...ids], statement });
+    return statement;
   };
   const declare = (name: string, initializer: ts.Expression | undefined, flags: ts.NodeFlags, ids: readonly string[]) =>
     record(f.createVariableStatement(undefined, f.createVariableDeclarationList([
@@ -1686,7 +1764,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   const emitOperation = (operation: SirOperation): ts.Statement[] => {
     if (asyncProtocol.elidedOperationIds.has(operation.operationId) ||
         fusedCallElidedOperationIds.has(operation.operationId) ||
-        elidedMoveOperationIds.has(operation.operationId)) return [];
+        elidedMoveOperationIds.has(operation.operationId) || elidedNumericConversions.has(operation.operationId)) return [];
     if (["Core.Parameter", "Core.Phi", "Core.CatchPhi", "Control.If", "Control.Jump"].includes(operation.kind) ||
         conditionProducers.has(operation.operationId) || conditionSentinels.has(operation.operationId)) return [];
     if (operation.kind === "Core.Nop") return [record(f.createEmptyStatement(), [operation.operationId])];
@@ -1733,41 +1811,13 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
         f.createCallExpression(f.createIdentifier(POP_LEXICAL_ENVIRONMENT_HELPER), undefined,
           [f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER)]))), [operation.operationId])];
     }
-    if (operation.kind === "Dyn.ToNumeric") {
-      const target = nameByValue.get(operation.resultValueIds[0]!);
-      if (target === undefined) throw new Error(`ToNumeric ${operation.operationId} has no temporary binding.`);
-      const numericUsers = numericValueUsers(fn, operation);
-      const increment = numericUsers.length === 1 ? numericUsers[0] : undefined;
-      const block = sirBlockById.get(operation.blockId);
-      const adjacent = increment?.kind === "Dyn.Increment" && increment.blockId === operation.blockId &&
-        block?.operationIds[block.operationIds.indexOf(operation.operationId) + 1] === increment.operationId;
-      const input = value(roleValue(operation, "input"));
-      // Post-increment returns exactly ToNumeric(input). The incremented local
-      // parameter is discarded; no original binding is modified. When a protected
-      // conversion was split from INC, evaluate it here so its exception stays here.
-      const converted = adjacent ? input : f.createCallExpression(f.createParenthesizedExpression(
-        f.createArrowFunction(undefined, undefined,
-          [f.createParameterDeclaration(undefined, undefined, "__ark_numericInput")], undefined,
-          f.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
-          f.createPostfixUnaryExpression(f.createIdentifier("__ark_numericInput"), ts.SyntaxKind.PlusPlusToken))), undefined, [input]);
-      return dispatch && !locallyDeclaredValueIds.has(operation.resultValueIds[0]!)
-        ? [f.createExpressionStatement(f.createAssignment(f.createIdentifier(target), converted))] :
-        [declare(target, converted, ts.NodeFlags.Let, [])];
-    }
     const attachedMoveIds = elidedMoveIdsByConsumerOperationId.get(operation.operationId) ?? [];
     let expression: ts.Expression; let ids = [...attachedMoveIds, operation.operationId];
-    if (operation.kind === "Dyn.Increment") {
-      const input = roleValue(operation, "input"); const conversion = definitions.get(moveRoot(input));
-      if (conversion?.kind !== "Dyn.ToNumeric") throw new Error(`Increment ${operation.operationId} lacks ToNumeric input.`);
-      const numericUsers = numericValueUsers(fn, conversion);
-      expression = numericUsers.length === 1
-        ? f.createPrefixUnaryExpression(ts.SyntaxKind.PlusPlusToken, value(input))
-        : f.createCallExpression(f.createParenthesizedExpression(f.createArrowFunction(undefined, undefined,
-          [f.createParameterDeclaration(undefined, undefined, "__ark_numericInput")], undefined,
-          f.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
-          f.createPrefixUnaryExpression(ts.SyntaxKind.PlusPlusToken, f.createIdentifier("__ark_numericInput")))),
-          undefined, [value(input)]);
-      ids = [...attachedMoveIds, conversion.operationId, operation.operationId];
+    const numericConversion = fusedNumericConversions.get(operation.operationId);
+    if (numericConversion) {
+      expression = withInlineOrigins(() => recoveredExpressionToJavaScript(recoverExpression(operation,
+        () => recoveredValue(roleValue(numericConversion, "input"))), requiredIntrinsics, f));
+      ids = [...elidedMoveIdsByConsumerOperationId.get(numericConversion.operationId) ?? [], numericConversion.operationId, ...ids];
     } else {
       const directCall = directMethodCalls.get(operation.operationId);
       if (directCall === undefined && CALL_WITH_UNDEFINED_RECEIVER_KINDS.has(operation.kind))
@@ -1811,6 +1861,13 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
         };
         const recoverDirectCall = (callOperation: SirOperation, callPlan: DirectMethodCallPlan,
                                    inheritedPlan?: DirectMethodCallPlan): RecoveredExpressionV1 => {
+          // The member lookup and call may have used separate register aliases of the same
+          // receiver. Record those folded aliases only when they have no surviving assignment.
+          for (const id of callPlan.receiverAliasOperationIds) {
+            const move = operationById.get(id)!;
+            if (!move.resultValueIds.some(valueId => nameByValue.has(valueId)) || elidedMoveOperationIds.has(id))
+              inlineOrigins?.add(id);
+          }
           const operand = (valueId: string): RecoveredExpressionV1 => {
             const definition = definitions.get(valueId);
             if (definition !== undefined && callPlan.inlineArgumentOperationIds.has(definition.operationId))
@@ -1852,7 +1909,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
             ? recoverExpression(definition, (inputValueId) => inlineValue(inputValueId, callPlan))
             : { kind: "identifier", name: globalName };
         };
-        expression = recoveredExpressionToJavaScript(recoverDirectCall(operation, directCall), requiredIntrinsics, f);
+        expression = withInlineOrigins(() => recoveredExpressionToJavaScript(recoverDirectCall(operation, directCall), requiredIntrinsics, f));
         ids = [...attachedMoveIds, ...directCall.elidedOperationIds, operation.operationId];
       }
     }
@@ -1865,8 +1922,8 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   const emitCopies = (edgeId: string): ts.Statement[] => (copyByEdge.get(edgeId)?.sequentialMoves ?? []).map((move) => {
     const target = nameByBinding.get(move.targetBindingId); if (target === undefined) throw new Error(`Unknown copy target.`);
     const sourceName = move.source.kind === "binding" ? nameByBinding.get(move.source.id) : undefined;
-    return f.createExpressionStatement(f.createAssignment(f.createIdentifier(target),
-      sourceName === undefined ? value(move.source.id) : f.createIdentifier(sourceName)));
+    return record(f.createExpressionStatement(f.createAssignment(f.createIdentifier(target),
+      sourceName === undefined ? value(move.source.id) : f.createIdentifier(sourceName))), []);
   });
   const emitBlock = (blockId: string, copyKinds = new Set<string>()): ts.Statement[] => {
     const block = blockById.get(blockId); if (block === undefined) throw new Error(`AST block ${blockId} is missing.`);
@@ -1993,6 +2050,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     (item.valueId === null || (reachableBlocks.has(definitions.get(item.valueId)?.blockId ?? "") &&
       !locallyDeclaredValueIds.has(item.valueId) &&
       !asyncProtocol.elidedOperationIds.has(definitions.get(item.valueId)?.operationId ?? "") &&
+      !elidedNumericConversions.has(definitions.get(item.valueId)?.operationId ?? "") &&
       !fusedCallElidedOperationIds.has(definitions.get(item.valueId)?.operationId ?? "")))) :
     plan.bindings.filter((item) => item.kind === "phi" || item.kind === "scratch");
   const declaredNames = new Set<string>();
@@ -2004,7 +2062,36 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     statements.push(declare(name, undefined, ts.NodeFlags.Let,
       operation?.kind === "Core.Phi" || operation?.kind === "Core.CatchPhi" ? [operation.operationId] : []));
   }
-  if (acyclicControlFlow !== null) statements.push(...emitAcyclicControlFlow(fn, blockById,
+  const structured = protectedFlow?.flow ?? normalControlFlow;
+  const emitProtectedCopies = (edgeId: string): ts.Statement[] => {
+    const statements = emitCopies(edgeId);
+    const edge = edgesById.get(edgeId);
+    if (!edge || edge.kind === "exception") return statements;
+    const lastOperation = sirBlocks.get(edge.fromBlockId)?.operationIds.at(-1);
+    if (!lastOperation || operationById.get(lastOperation)?.kind !== "Control.Jump") return statements;
+    // The structured edge implements this jump implicitly. Its copy, or a
+    // harmless anchor in the low-level view, keeps the original PC navigable.
+    if (statements.length) record(statements[0]!, [lastOperation]);
+    else statements.push(record(f.createEmptyStatement(), [lastOperation]));
+    return statements;
+  };
+  if (structured !== null) statements.push(...emitNormalControlFlow(structured, {
+    operations: blockId => blockById.get(blockId)!.operationNodeIds.map(id => operationById.get(astOperationByNode.get(id)!)!),
+    emitOperation, emitCopies: protectedFlow ? emitProtectedCopies : emitCopies,
+    conditionFor, record, usedNames: new Set(nameByBinding.values()),
+    protectedFlow, nameByValue,
+    catchRoutes: edgeIds => {
+      const routes = new Map<string, { edgeId: string; blocks: string[] }>();
+      for (const edgeId of edgeIds) {
+        const shape = JSON.stringify(copyByEdge.get(edgeId)?.sequentialMoves ?? []);
+        let route = routes.get(shape);
+        if (!route) { route = { edgeId, blocks: [] }; routes.set(shape, route); }
+        route.blocks.push(edgesById.get(edgeId)!.fromBlockId);
+      }
+      return [...routes.values()];
+    },
+  }));
+  else if (acyclicControlFlow !== null) statements.push(...emitAcyclicControlFlow(fn, blockById,
     astOperationByNode, operationById, transferById, nameByValue, emitOperation, emitCopies, conditionFor, record,
     declaredNames, asyncProtocol.branchOverridesByBlockId, implicitAsyncRejection.exceptionEdgeIds,
     acyclicControlFlow, f));
@@ -2039,7 +2126,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     declaration: f.createFunctionDeclaration(asyncProtocol.isAsync ? [f.createModifier(ts.SyntaxKind.AsyncKeyword)] : undefined,
       undefined, emittedName, undefined, parameters, undefined,
       f.createBlock(statements, true)), statementRecords: records, parameterOperationIds, representedOperationIds,
-    requiredIntrinsics };
+    requiredIntrinsics, controlFlow };
 }
 
 function emitAcyclicControlFlow(fn: SirFunction,
@@ -2472,7 +2559,8 @@ function collectStatements(block: ts.Block): ts.Statement[] {
         if (ts.isBlock(statement.elseStatement)) statement.elseStatement.statements.forEach(visit);
         else visit(statement.elseStatement);
       }
-    } else if (ts.isWhileStatement(statement)) {
+    } else if (ts.isLabeledStatement(statement)) visit(statement.statement);
+    else if (ts.isWhileStatement(statement)) {
       if (ts.isBlock(statement.statement)) statement.statement.statements.forEach(visit); else visit(statement.statement);
     } else if (ts.isSwitchStatement(statement)) statement.caseBlock.clauses.forEach((clause) =>
       clause.statements.forEach(visit));

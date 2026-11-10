@@ -10,7 +10,7 @@ import {
   type RawAbcLiteralArray,
   type RawAbcString,
 } from "@arkreverse/abckit";
-import { printJavaScriptApplication, type JavaScriptApplicationFunctionResult, type SourcePoint,
+import { printJavaScriptApplication, type JavaScriptApplicationUnit, type JavaScriptApplicationFunctionResult, type SourcePoint,
   type SourceSpan } from "@arkreverse/printer";
 import {
   buildRecoveryContextV1,
@@ -25,16 +25,11 @@ import {
   type RecoveryModuleInputV1,
 } from "@arkreverse/recover";
 import {
-  analyzeSir,
   buildSir,
-  buildSirAst,
   canonicalHash,
   importRawCfgFunction,
   lowerSir,
-  scheduleSir,
-  structureSir,
-  validateSirProgram,
-  type SirAstV1,
+  planLoweredSir,
   type SirFunction,
   type SirProgramV1,
 } from "@arkreverse/sir";
@@ -193,14 +188,9 @@ export class DecompilerSessionService {
               classNamesByEntityId: workset.classNames,
             });
             const program = lowerSir(buildSir(imported), semantics);
-            const sirErrors = validateSirProgram(program);
-            if (sirErrors.length > 0) throw new Error(sirErrors.join("; "));
             stage = "ast";
             onProgress?.(progress(input.sourceUnitKey, stage, index, functions.length, fn.entityKey));
-            const analysis = analyzeSir(program);
-            const schedule = scheduleSir(program, analysis);
-            const structure = structureSir(program, analysis, schedule);
-            workset.units.push({ program, ast: buildSirAst(program, analysis, schedule, structure) });
+            workset.units.push({ program, ast: planLoweredSir(program) });
             workset.peakFunctions = Math.max(workset.peakFunctions, workset.units.length);
           } catch (error) {
             if (input.signal?.aborted === true) throw input.signal.reason ?? new Error("Decompiler session cancelled");
@@ -310,7 +300,7 @@ function shiftPoint(point: SourcePoint, prefix: string): SourcePoint {
 
 /** Owns every cross-function transient collection for one source-unit transaction. */
 class DecompilerSessionWorkset {
-  readonly units: Array<{ program: SirProgramV1; ast: SirAstV1 }> = [];
+  readonly units: JavaScriptApplicationUnit[] = [];
   readonly referencedLiteralArrayIds = new Set<string>();
   readonly functionNames: ReadonlyMap<string, string>;
   readonly classNames: ReadonlyMap<string, string>;

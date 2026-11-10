@@ -99,6 +99,13 @@ export interface JavaScriptApplicationFunctionResult {
   readonly emittedName: string | null;
   readonly status: "emitted" | "unsupported";
   readonly reasons: readonly string[];
+  readonly controlFlow?: {
+    readonly strategy: "sir-regions" | "normal-regions" | "protected-regions" | "acyclic" | "natural-loop" | "dispatcher";
+    readonly localDispatchers: number;
+    readonly rejected: readonly string[];
+    readonly unstructuredTransferCount?: number;
+    readonly unstructuredTransfers?: readonly string[];
+  };
   /** Span in the application printer text before a containing project adds its file header. */
   readonly functionSpan: SourceSpan | null;
   /** Exact emitted constructs which represent one or more SIR operations. */

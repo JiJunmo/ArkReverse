@@ -40,6 +40,60 @@ test("lightweight project preparation publishes the directory before a compact b
   }
 });
 
+test("a directory-only project can be read without creating an index", async context => {
+  try { await Promise.all([access(fixture), access(worker)]); }
+  catch { context.skip("native fixture or raw worker is unavailable"); return; }
+  const temporary = await mkdtemp(join(tmpdir(), "arkreverse-no-index-"));
+  const root = join(temporary, "fixture.arkr");
+  try {
+    const project = await ProjectService.create(root);
+    try {
+      await new LightweightProjectPreparationService(project).prepare({ inputPath: fixture, workerPath: worker, buildIndex: false });
+    } finally { await project.close(); }
+    const session = await HeadlessProjectSession.open(root, { readOnly: true, workerPath: worker });
+    try {
+      assert.equal((await session.availability()).index, "not-built");
+      assert.equal(session.searchPage("func_main_0").scopeComplete, false);
+      const unit = session.listSourceUnits({ limit: 1 }).items[0]!;
+      assert.match((await session.getFinalSource({ sourceUnitKey: unit.sourceUnitKey })).view.text, /function|class|return/);
+    } finally { await session.close(); }
+    const indexPath = join(root, "index.sqlite");
+    await assert.rejects(access(indexPath), { code: "ENOENT" });
+    await writeFile(indexPath, Buffer.alloc(512, 0x61));
+    await assert.rejects(HeadlessProjectSession.open(root, { readOnly: true, workerPath: worker }), /database/i);
+  } finally { await rm(temporary, { recursive: true, force: true }); }
+});
+
+test("the final view serves a warm rename without reopening the native reader", async context => {
+  try { await Promise.all([access(fixture), access(worker)]); }
+  catch { context.skip("native fixture or raw worker is unavailable"); return; }
+  const temporary = await mkdtemp(join(tmpdir(), "arkreverse-final-view-"));
+  const root = join(temporary, "fixture.arkr");
+  try {
+    const project = await ProjectService.create(root);
+    try {
+      await new LightweightProjectPreparationService(project).prepare({ inputPath: fixture, workerPath: worker, buildIndex: false });
+    } finally { await project.close(); }
+    const session = await HeadlessProjectSession.open(root, { workerPath: worker });
+    const unit = session.sourceUnits()[0]!;
+    const fn = [...unit.functions, ...unit.internalFunctions, ...unit.classes.flatMap(cls => [cls.constructor, ...cls.methods])]
+      .find(value => value.hasBody)!;
+    const request = { sourceUnitKey: unit.sourceUnitKey, nameOverlays: { [fn.entityKey]: "verifiedWarmName" } };
+    let sourceId: string;
+    try {
+      const first = await session.getFinalSource(request);
+      assert.equal(first.cacheStatus, "generated-overlay");
+      sourceId = first.view.sourceId;
+    } finally { await session.close(); }
+    const readOnly = await HeadlessProjectSession.open(root, { readOnly: true, workerPath: join(temporary, "absent-worker") });
+    try {
+      const hit = await readOnly.getFinalSource(request);
+      assert.equal(hit.cacheStatus, "disk-hit");
+      assert.equal(hit.view.sourceId, sourceId);
+    } finally { await readOnly.close(); }
+  } finally { await rm(temporary, { recursive: true, force: true }); }
+});
+
 test("lightweight project preparation stops immediately with diagnostic message when ABC is encrypted", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "arkreverse-encrypted-abc-"));
   const projectRoot = join(temporary, "encrypted.arkr");

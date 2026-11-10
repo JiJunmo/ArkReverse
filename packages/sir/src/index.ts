@@ -2,6 +2,8 @@ export * from "./canonical.js";
 export * from "./condition-code.js";
 export * from "./analysis-model.js";
 export * from "./analyze-cfg.js";
+export * from "./normal-regions.js";
+export * from "./protected-regions.js";
 export * from "./ast-builder.js";
 export * from "./ast-model.js";
 export * from "./import-graph.js";

@@ -79,7 +79,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }, (input, context) => toolResult(async () => {
     const session = projects.require(input.projectId), info = session.functionInfo(input.functionEntityKey);
     const result = await runtime.query(input.projectId, `source:${info.sourceUnitKey}:${input.mode}:${session.annotations.snapshot().revision}`,
-      signal => session.getSource({ sourceUnitKey: info.sourceUnitKey, mode: input.mode, signal }), context.mcpReq.signal);
+      signal => session.getFinalSource({ sourceUnitKey: info.sourceUnitKey, mode: input.mode, signal }), context.mcpReq.signal);
     const fn = result.view.functions.find(fn => fn.entityKey === input.functionEntityKey);
     const range = fn?.bodyRange ?? null;
     return data(input.projectId, { ...info, sourceId: result.view.sourceId, mode: input.mode, quality: fn ?? null,
@@ -94,7 +94,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
     const session = projects.require(input.projectId);
     const navigation = new NavigationService({ units: () => session.sourceUnits(), source: async (key, mode) =>
       (await runtime.query(input.projectId, `source:${key}:${mode}:${session.annotations.snapshot().revision}`,
-        signal => session.getSource({ sourceUnitKey: key, mode, signal }), context.mcpReq.signal)).view });
+        signal => session.getFinalSource({ sourceUnitKey: key, mode, signal }), context.mcpReq.signal)).view });
     if (input.entityKey !== undefined) {
       const entity = session.queryEntity(input.entityKey);
       if (entity === null) throw new McpAdapterError("NOT_FOUND", "Entity is not present in this project's index");

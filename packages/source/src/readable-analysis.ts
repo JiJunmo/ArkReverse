@@ -49,7 +49,9 @@ export function facts(root: ts.Block, parameters: readonly string[]): Bindings {
     for (const name of parameters)
         get(name);
     const walk = (node: ts.Node, nested = false): void => {
-        nested ||= ts.isFunctionLike(node);
+        // Instance fields execute later, and static fields/keys may observe outer
+        // values during class construction. Treat either class boundary as a capture.
+        nested ||= ts.isFunctionLike(node) || ts.isClassDeclaration(node) || ts.isClassExpression(node);
         if (ts.isIdentifier(node)) {
             const parent = index.parent(node);
             const declaration = parent && (ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent)) && parent.name === node;
@@ -125,6 +127,9 @@ export function firstEvaluation(expression: ts.Expression, use: ts.Identifier, r
             return ts.isNewExpression(node) || ts.isIdentifier(unwrap(replacement)) && (unwrap(replacement) as ts.Identifier).text !== "eval";
         if (ts.isPropertyAccessExpression(callee) && firstEvaluation(callee.expression, use, replacement, at, bindings))
             return true;
+        // Optional call arguments may not execute. Only its base/callee is unconditional.
+        if (ts.isCallChain(node))
+            return false;
         if (!(ts.isIdentifier(callee) && intrinsicCalls.has(callee.text) && !bindings.get(callee.text)?.bound) && !stable(callee, at, bindings))
             return false;
         for (const argument of node.arguments ?? []) {
@@ -151,7 +156,7 @@ export function firstEvaluation(expression: ts.Expression, use: ts.Identifier, r
         return firstEvaluation(node.expression, use, replacement, at, bindings);
     if (ts.isElementAccessExpression(node))
         return firstEvaluation(node.expression, use, replacement, at, bindings) ||
-            stable(node.expression, at, bindings) && firstEvaluation(node.argumentExpression, use, replacement, at, bindings);
+            !ts.isElementAccessChain(node) && stable(node.expression, at, bindings) && firstEvaluation(node.argumentExpression, use, replacement, at, bindings);
     if (ts.isAwaitExpression(node) || ts.isTypeOfExpression(node) || ts.isVoidExpression(node))
         return firstEvaluation(node.expression, use, replacement, at, bindings);
     if (ts.isPrefixUnaryExpression(node) && ![ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator))
@@ -249,9 +254,10 @@ export function equalBranchCopies(root: ts.Block, bindings: Bindings): Map<strin
         if (ts.isBreakStatement(node) || ts.isContinueStatement(node))
             return null;
         if (ts.isTryStatement(node)) {
-            statement(node.tryBlock, new Set(incoming));
-            if (node.catchClause)
-                statement(node.catchClause.block, new Set(incoming));
+            const normal = statement(node.tryBlock, new Set(incoming));
+            const caught = node.catchClause ? statement(node.catchClause.block, new Set(incoming)) : null;
+            if (node.catchClause && !node.finallyBlock)
+                return join(normal, caught);
             if (node.finallyBlock)
                 statement(node.finallyBlock, new Set(incoming));
             return incoming;

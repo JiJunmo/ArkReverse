@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0-abc13",
-  "buildId": "sha256:0ce5d3bece13bf6f7e4de07fadb678abddc297c47d8ecc24316708ed918553f7",
+  "buildId": "sha256:3a0aa51115ccd78e0d8ee31fe532e9066230babdbe42a10c7cdaec10b46fb34e",
   "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
@@ -36,7 +36,15 @@
       "paths": [
         "packages/sir/src/import-raw-cfg.ts",
         "packages/sir/src/lower.ts",
+        "packages/sir/src/analyze-cfg.ts",
+        "packages/sir/src/schedule.ts",
+        "packages/sir/src/structure.ts",
+        "packages/sir/src/ast-builder.ts",
+        "packages/sir/src/validate-ast.ts",
+        "packages/sir/src/normal-regions.ts",
+        "packages/sir/src/protected-regions.ts",
         "packages/printer/src/javascript-adapter.ts",
+        "packages/printer/src/normal-control-flow.ts",
         "packages/printer/src/javascript-expression.ts",
         "packages/recover/src/context.ts",
         "packages/recover/src/expression.ts",
@@ -47,6 +55,14 @@
         "packages/source/src/readable-ast.ts",
         "packages/source/src/readable-abi.ts",
         "packages/source/src/readable-analysis.ts",
+        "packages/source/src/readable-effects.ts",
+        "packages/source/src/readable-values.ts",
+        "packages/source/src/readable-control.ts",
+        "packages/source/src/readable-finally.ts",
+        "packages/source/src/readable-environment-flow.ts",
+        "packages/source/src/readable-constructor.ts",
+        "packages/source/src/readable-entry.ts",
+        "packages/source/src/readable-module-classes.ts",
         "packages/source/src/readable-conditions.ts",
         "packages/source/src/extract.ts",
         "packages/sir/src/sir.ts",
@@ -58,7 +74,7 @@
         "packages/application/src/decompiler-session-service.ts",
         "packages/application/src/source-view-service.ts"
       ],
-      "sha256": "f8fdd42f89fab0791be9c57695a871895ee2c375c8cf68a6775ca237016b18c8"
+      "sha256": "ace69354a207f08fc60bdff766622f70fcabc7fb0e7a81f45f1a0186beecf08b"
     }
   },
   "backendRequirements": [

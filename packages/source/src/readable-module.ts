@@ -2,6 +2,7 @@ import * as ts from "typescript";
 import type { SourceFileSummary } from "./source-project.js";
 import type { SourceClassNameEvidenceV1 } from '@arkreverse/protocol';
 import { LexicalBindings } from './readable-ast.js';
+import { readableModuleInitializers } from './readable-entry.js';
 export interface ReadableModulePlan {
     readonly header: readonly string[];
     readonly headerStatements: readonly ts.Statement[];
@@ -37,6 +38,7 @@ const callName = (node: ts.Node): string | undefined => ts.isCallExpression(node
 /** Module cells and declarations are joined by recorded function identities, never by similar names. */
 export function planReadableModule(file: SourceFileSummary, runtime: string | ts.SourceFile, declarations: ReadonlyMap<string, string>): ReadableModulePlan {
     const parsed = typeof runtime === "string" ? ts.createSourceFile("runtime.js", runtime, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS) : runtime;
+    const initializers = readableModuleInitializers(file, parsed);
     const used = new Set([...declarations.values(), "args", "method"]);
     const lazy = new Set<number>();
     const stores = new Map<number, (string | null)[]>();
@@ -84,7 +86,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
         };
         gather(fn.body);
         const moduleInitializer = [...file.functions, ...file.internalFunctions].some(value => value.emittedName === fn.name!.text &&
-            (value.symbolName === 'func_main_0' || value.symbolName === '模块初始化'));
+            initializers.has(value.id));
         const namespaceRequest = (input: ts.Expression, seen = new Set<string>()): string | undefined => {
             const node = unwrap(input);
             if (ts.isIdentifier(node)) {

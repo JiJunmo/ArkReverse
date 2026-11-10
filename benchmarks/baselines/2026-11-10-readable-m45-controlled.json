@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "kind": "readable-m45-controlled-comparison",
+  "capturedAt": "2026-11-10T06:45:44.556Z",
+  "baselinePrinterCommit": "e1bdf9a557caffe4148bb7b8b0b5cf0e990bdafd",
+  "sourceSha256": "9d646eb0203bc3f52cc0ec6dd4a17113a11dc0ea038d992b166a2d12e2fad0bc",
+  "fixtures": [
+    {
+      "id": "release",
+      "abcSha256": "087d7d01db8fb63505ddf9a2f43cf455cf1fe4b8bb914a46b16f40edcf45e25b",
+      "before": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 8,
+        "unsupported": 6,
+        "failed": 0,
+        "no-body": 0
+      },
+      "after": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 14,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "recovered": [
+        {
+          "entityKey": "sha256:564efcb9f171aa8a63cf638d364045c7da60be9ee9fa8d6cd75dcbe78f0b004d",
+          "name": "匿名函数 7",
+          "reasons": [
+            "Unsupported JavaScript operation kinds: Dyn.Decrement."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:a3b872ec772c0f29bf71415dbabc7371f2da00ad9e7322065e0bd46a995e986a",
+          "name": "匿名函数 9",
+          "reasons": [
+            "Unsupported JavaScript operation kinds: Dyn.Decrement."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:1bc976f7dfbdbc4d222001a637686de6501f48bd99ddd360011f1309f501114a",
+          "name": "匿名函数 10",
+          "reasons": [
+            "Increment sha256:1bc976f7dfbdbc4d222001a637686de6501f48bd99ddd360011f1309f501114a@pc:2:op lacks ToNumeric input."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:7ce573e420fdb1fdf5e95cfaf35a65ee4951dfb05420dfeb90fb9c81b255e4f3",
+          "name": "numeric",
+          "reasons": [
+            "Unsupported JavaScript operation kinds: Dyn.ToNumber."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:80029834aa4e90d060ed4feaf538d8c68eeda0075bf0bb9d013a5cde5668eac1",
+          "name": "updates",
+          "reasons": [
+            "Referenced function body sha256:1bc976f7dfbdbc4d222001a637686de6501f48bd99ddd360011f1309f501114a cannot be emitted."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:3b40af3937ec3b8ea7f9c84f783a6a301aa02f11f0202a4a73e3349f790afca3",
+          "name": "匿名函数 13",
+          "reasons": [
+            "Referenced function body sha256:7ce573e420fdb1fdf5e95cfaf35a65ee4951dfb05420dfeb90fb9c81b255e4f3 cannot be emitted."
+          ],
+          "state": "generated"
+        }
+      ]
+    },
+    {
+      "id": "debug",
+      "abcSha256": "d778087aaf3c92de7350b4c0757910c8e2d079df698db6847433b74f14893ec4",
+      "before": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 8,
+        "unsupported": 6,
+        "failed": 0,
+        "no-body": 0
+      },
+      "after": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 14,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "recovered": [
+        {
+          "entityKey": "sha256:d5763e928e39f07fdcb104c160ed3d69690a0b70e64ac13b293e8de371157567",
+          "name": "匿名函数 1",
+          "reasons": [
+            "Increment sha256:d5763e928e39f07fdcb104c160ed3d69690a0b70e64ac13b293e8de371157567@pc:12:op lacks ToNumeric input."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:b261237a56134be064896be76d5ea0a8f8372bee42aa7729ee9f6205aeb25365",
+          "name": "匿名函数 2",
+          "reasons": [
+            "Unsupported JavaScript operation kinds: Dyn.Decrement."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:4ead01d8ac4fd5986e5abb3a3a900585654b475faef6312b5551960781bd411c",
+          "name": "匿名函数 4",
+          "reasons": [
+            "Unsupported JavaScript operation kinds: Dyn.Decrement."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:a133208227782e75a4059a9ec872dbdb6f19f657940f5c82ad5a15c9198bb70f",
+          "name": "numeric",
+          "reasons": [
+            "Unsupported JavaScript operation kinds: Dyn.ToNumber."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:94f01576f7079100b3f08d5d21bc6d96c0a093950b332001ac27fba55808e94c",
+          "name": "updates",
+          "reasons": [
+            "Referenced function body sha256:d5763e928e39f07fdcb104c160ed3d69690a0b70e64ac13b293e8de371157567 cannot be emitted."
+          ],
+          "state": "generated"
+        },
+        {
+          "entityKey": "sha256:52eab31216eafe575c7e938b09bd3414b9bd6ecb10b52ad56f818c01ed6da302",
+          "name": "匿名函数 9",
+          "reasons": [
+            "Referenced function body sha256:a133208227782e75a4059a9ec872dbdb6f19f657940f5c82ad5a15c9198bb70f cannot be emitted."
+          ],
+          "state": "generated"
+        }
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "catalog": {
+        "profileId": "openharmony-7.0-release-p0-abc12",
+        "isaVersion": "12.0.6.0",
+        "source": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        },
+        "instructionVariants": 332,
+        "logicalMnemonics": 268
+      },
+      "summary": {
+        "variants": 332,
+        "loweringStatuses": {
+          "lowered": 233,
+          "opaque": 99
+        },
+        "javascriptStatuses": {
+          "direct": 123,
+          "application-runtime": 51,
+          "unsupported": 136,
+          "contextual": 22
+        },
+        "readabilityStatuses": {
+          "A-good": 84,
+          "B-context-dependent": 112,
+          "D-unimplemented-semantics": 99,
+          "C-no-javascript-mapping": 37
+        },
+        "sampleInstructions": 0,
+        "sampleReadabilityStatuses": {
+          "A-good": 0,
+          "B-context-dependent": 0,
+          "D-unimplemented-semantics": 0,
+          "C-no-javascript-mapping": 0
+        }
+      },
+      "variants": [
+        {
+          "opcode": 29,
+          "opcodeHex": "0x001d",
+          "opcodeName": "TONUMBER_IMM8",
+          "mnemonic": "tonumber",
+          "signature": "tonumber imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.ToNumber",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 30,
+          "opcodeHex": "0x001e",
+          "opcodeName": "TONUMERIC_IMM8",
+          "mnemonic": "tonumeric",
+          "signature": "tonumeric imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.ToNumeric",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 33,
+          "opcodeHex": "0x0021",
+          "opcodeName": "INC_IMM8",
+          "mnemonic": "inc",
+          "signature": "inc imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.Increment",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 34,
+          "opcodeHex": "0x0022",
+          "opcodeName": "DEC_IMM8",
+          "mnemonic": "dec",
+          "signature": "dec imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.Decrement",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        }
+      ]
+    },
+    {
+      "catalog": {
+        "profileId": "openharmony-7.0-release-p0-abc13",
+        "isaVersion": "13.0.1.0",
+        "source": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        },
+        "instructionVariants": 332,
+        "logicalMnemonics": 268
+      },
+      "summary": {
+        "variants": 332,
+        "loweringStatuses": {
+          "lowered": 233,
+          "opaque": 99
+        },
+        "javascriptStatuses": {
+          "direct": 123,
+          "application-runtime": 51,
+          "unsupported": 136,
+          "contextual": 22
+        },
+        "readabilityStatuses": {
+          "A-good": 84,
+          "B-context-dependent": 112,
+          "D-unimplemented-semantics": 99,
+          "C-no-javascript-mapping": 37
+        },
+        "sampleInstructions": 0,
+        "sampleReadabilityStatuses": {
+          "A-good": 0,
+          "B-context-dependent": 0,
+          "D-unimplemented-semantics": 0,
+          "C-no-javascript-mapping": 0
+        }
+      },
+      "variants": [
+        {
+          "opcode": 29,
+          "opcodeHex": "0x001d",
+          "opcodeName": "TONUMBER_IMM8",
+          "mnemonic": "tonumber",
+          "signature": "tonumber imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.ToNumber",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 30,
+          "opcodeHex": "0x001e",
+          "opcodeName": "TONUMERIC_IMM8",
+          "mnemonic": "tonumeric",
+          "signature": "tonumeric imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.ToNumeric",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 33,
+          "opcodeHex": "0x0021",
+          "opcodeName": "INC_IMM8",
+          "mnemonic": "inc",
+          "signature": "inc imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.Increment",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 34,
+          "opcodeHex": "0x0022",
+          "opcodeName": "DEC_IMM8",
+          "mnemonic": "dec",
+          "signature": "dec imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.Decrement",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        }
+      ]
+    },
+    {
+      "catalog": {
+        "profileId": "openharmony-7.0-release-p0",
+        "isaVersion": "24.0.0.0",
+        "source": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        },
+        "instructionVariants": 332,
+        "logicalMnemonics": 268
+      },
+      "summary": {
+        "variants": 332,
+        "loweringStatuses": {
+          "lowered": 233,
+          "opaque": 99
+        },
+        "javascriptStatuses": {
+          "direct": 123,
+          "application-runtime": 51,
+          "unsupported": 136,
+          "contextual": 22
+        },
+        "readabilityStatuses": {
+          "A-good": 84,
+          "B-context-dependent": 112,
+          "D-unimplemented-semantics": 99,
+          "C-no-javascript-mapping": 37
+        },
+        "sampleInstructions": 0,
+        "sampleReadabilityStatuses": {
+          "A-good": 0,
+          "B-context-dependent": 0,
+          "D-unimplemented-semantics": 0,
+          "C-no-javascript-mapping": 0
+        }
+      },
+      "variants": [
+        {
+          "opcode": 29,
+          "opcodeHex": "0x001d",
+          "opcodeName": "TONUMBER_IMM8",
+          "mnemonic": "tonumber",
+          "signature": "tonumber imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.ToNumber",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 30,
+          "opcodeHex": "0x001e",
+          "opcodeName": "TONUMERIC_IMM8",
+          "mnemonic": "tonumeric",
+          "signature": "tonumeric imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.ToNumeric",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 33,
+          "opcodeHex": "0x0021",
+          "opcodeName": "INC_IMM8",
+          "mnemonic": "inc",
+          "signature": "inc imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.Increment",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        },
+        {
+          "opcode": 34,
+          "opcodeHex": "0x0022",
+          "opcodeName": "DEC_IMM8",
+          "mnemonic": "dec",
+          "signature": "dec imm:u8",
+          "catalogSemantics": "runtime-required",
+          "loweringStatus": "lowered",
+          "loweringRuleId": "dynamic.unary-coercive",
+          "sirKind": "Dyn.Decrement",
+          "javascriptSupport": "direct",
+          "readability": "A-good",
+          "limitation": "已有直接且经审核的 JavaScript 映射",
+          "sampleOccurrences": 0
+        }
+      ]
+    }
+  ]
+}

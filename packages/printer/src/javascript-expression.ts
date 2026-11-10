@@ -129,7 +129,19 @@ export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV
   if (expression.kind === "unary") {
     const operand = recoveredExpressionToJavaScript(expression.operand, requiredIntrinsics, factory);
     if (expression.operator === "typeof") return factory.createTypeOfExpression(operand);
+    if (expression.operator === "numeric" || expression.operator === "++" || expression.operator === "--") {
+      // The bytecode updates the accumulator, never the binding that produced its input.
+      // Postfix returns the converted value (including BigInt); prefix returns the update.
+      const name = "__ark_numericInput", input = factory.createIdentifier(name);
+      const result = expression.operator === "numeric" ? factory.createPostfixUnaryExpression(input, ts.SyntaxKind.PlusPlusToken) :
+        factory.createPrefixUnaryExpression(expression.operator === "++" ? ts.SyntaxKind.PlusPlusToken : ts.SyntaxKind.MinusMinusToken, input);
+      const convert = factory.createArrowFunction(undefined, undefined,
+        [factory.createParameterDeclaration(undefined, undefined, name)], undefined,
+        factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken), result);
+      return factory.createCallExpression(factory.createParenthesizedExpression(convert), undefined, [operand]);
+    }
     return factory.createPrefixUnaryExpression(expression.operator === "-" ? ts.SyntaxKind.MinusToken :
+      expression.operator === "+" ? ts.SyntaxKind.PlusToken :
       expression.operator === "~" ? ts.SyntaxKind.TildeToken : ts.SyntaxKind.ExclamationToken, operand);
   }
   if (expression.kind === "member") {

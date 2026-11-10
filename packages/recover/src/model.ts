@@ -2,7 +2,7 @@
 export type RecoveredBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" |
   "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof" |
   "&" | "|" | "^" | "<<" | ">>" | ">>>";
-export type RecoveredUnaryOperator = "-" | "~" | "!" | "typeof";
+export type RecoveredUnaryOperator = "numeric" | "++" | "--" | "+" | "-" | "~" | "!" | "typeof";
 export type RecoveredIntrinsic = "call" | "apply" | "load-global" | "construct" | "define-own" |
   "get-iterator" | "assert-object" | "lexical-runtime" | "create-closure" | "hole" | "module-runtime" |
   "class-runtime" | "rest-arguments";

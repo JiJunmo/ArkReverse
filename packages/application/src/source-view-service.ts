@@ -8,21 +8,37 @@ import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@0.2.3-ast-1";
+export const SOURCE_VIEW_BUILD = "source-view@0.2.3-protected-exits-1";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
+export type FinalSource = Pick<ViewedSource, "view" | "cacheStatus" | "overlayId">;
 
 /** All adapters and streaming exports use this transform. The old cache remains validated low-level input only. */
 export class SourceViewService {
   constructor(private readonly cache: CodeCacheStore, private readonly core = new DecompilerCodeCacheService(cache)) {}
 
   async readCached(input: Parameters<typeof sourceViewIdentity>[0]): Promise<SourceResultV1 | null> {
+    return (await this.readFinalCache(input))?.view ?? null;
+  }
+
+  private async readFinalCache(input: Parameters<typeof sourceViewIdentity>[0]): Promise<FinalSource | null> {
     const identity = sourceViewIdentity(input);
     const cached = await this.cache.get(createSourceViewCacheKey(identity));
     if (cached === null) return null;
     const candidate = classifySourceViewCache({ ...(cached.value.metadata as object), text: cached.value.text }, identity);
-    return candidate.decision === "hit" ? candidate.result : null;
+    return candidate.decision === "hit" ? {
+      view: candidate.result, cacheStatus: cached.tier === "memory" ? "memory-hit" : "disk-hit", overlayId: identity.overlayId,
+    } : null;
+  }
+
+  async getFinalSource(input: SourceViewInput): Promise<FinalSource> {
+    input.signal?.throwIfAborted();
+    const hit = await this.readFinalCache(input);
+    input.signal?.throwIfAborted();
+    if (hit !== null) return hit;
+    const core = await this.core.getSource(input);
+    return { view: await this.materializeView(core, input), cacheStatus: core.cacheStatus, overlayId: core.overlayId };
   }
 
   async getSource(input: SourceViewInput): Promise<ViewedSource> {
@@ -32,7 +48,7 @@ export class SourceViewService {
     return this.fromCore(raw, input);
   }
 
-  async fromCore(raw: CachedDecompiledSourceUnit, input: SourceViewInput): Promise<ViewedSource> {
+  private async materializeView(raw: CachedDecompiledSourceUnit, input: SourceViewInput): Promise<SourceResultV1> {
     input.signal?.throwIfAborted();
     const unit = input.catalog.units.find(unit => unit.sourceUnitKey === input.sourceUnitKey);
     if (unit === undefined) throw new Error("Source view unit is missing");
@@ -47,19 +63,26 @@ export class SourceViewService {
           sourceUnitKey: unit.sourceUnitKey, sourceId: view.sourceId, text, metadata });
       }
     }
-    // Compatibility envelope for existing callers. All positions are replaced, never reused after readable reordering.
+    return view;
+  }
+
+  async fromCore(raw: CachedDecompiledSourceUnit, input: SourceViewInput): Promise<ViewedSource> {
+    const view = await this.materializeView(raw, input);
+    const lowLevel = input.mode === "low-level-js";
+    // The readable view has its own positions. The low-level view only appends diagnostics,
+    // so retain its original function span and the parent IDs used by operation spans.
     const viewFunctions = new Map(view.functions.map(fn => [fn.entityKey, fn]));
     const functions = raw.result.functions.map(fn => {
       const generated = fn.rawFunctionEntityKey === null ? undefined : viewFunctions.get(fn.rawFunctionEntityKey);
       const range = generated?.bodyRange;
-      const span: SourceSpan | null = range == null ? null : {
-        spanId: `${view!.sourceId}:${generated!.entityKey}`, kind: "function", parentSpanId: null,
-        sourceEntityId: fn.functionId, originSetIds: [], textHash: canonicalHash(view!.text.slice(range.start, range.end)),
-        start: point(view!.text, range.start), end: point(view!.text, range.end),
+      const span: SourceSpan | null = range == null ? null : lowLevel ? fn.functionSpan : {
+        spanId: `${view.sourceId}:${generated!.entityKey}`, kind: "function", parentSpanId: null,
+        sourceEntityId: fn.functionId, originSetIds: [], textHash: canonicalHash(view.text.slice(range.start, range.end)),
+        start: point(view.text, range.start), end: point(view.text, range.end),
       };
       return { ...fn, status: generated?.state === "generated" ? "emitted" as const : "unsupported" as const,
         reasons: generated?.diagnostics.map(value => value.message) ?? fn.reasons,
-        functionSpan: span, operationSpans: identity.sourceMode === "low-level-js" ? fn.operationSpans : [] };
+        functionSpan: span, operationSpans: lowLevel ? fn.operationSpans : [] };
     });
     const successful = view.coverage.counts.generated;
     return { ...raw, view, result: { ...raw.result, text: view.text, sourceId: view.sourceId, functions,
@@ -123,10 +146,17 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
     const reasons = state === "failed" ? syntaxErrors.length > 0 ? syntaxErrors : [failure!.message] :
       state === "unsupported" ? core?.reasons.length ? core.reasons : ["No verified function body is available"] : [];
     const scope=scopes.get(fn.entityKey);
+    const flow = core?.controlFlow;
+    const fallback: SourceDiagnosticV1[] = state === "generated" && flow && (flow.strategy === "dispatcher" || flow.localDispatchers > 0)
+      ? [{ code: flow.strategy === "dispatcher" ? "SOURCE_FUNCTION_DISPATCHER" : "SOURCE_LOCAL_DISPATCHER",
+        category: "structure", stage: "control-flow", severity: "info",
+        message: flow.strategy === "dispatcher" ? `控制流以整函数调度表示（${flow.rejected.join(", ")}）` :
+          `控制流包含 ${flow.localDispatchers} 个局部调度区域`, functionEntityKey: fn.entityKey, location: null }] : [];
     return { entityKey: fn.entityKey, displayName: overlays?.[fn.entityKey] ?? fn.displayName, state,
       ...(scope?{scope}:{}),
       bodyRange: state === "generated" ? { sourceId, ...ranges.get(fn.entityKey)! } : null,
       diagnostics: [...reasons.map(message => diagnostic(fn.entityKey, message, failure?.stage ?? (syntaxErrors.length ? "syntax" : "recovery"))),
+        ...fallback,
         ...(scope?.reasons??[]).map((message):SourceDiagnosticV1=>({code:"SOURCE_CAPTURE_PARTIAL",category:"context",stage:"readable-scopes",severity:"warning",message,functionEntityKey:fn.entityKey,location:null}))] };
   });
   const counts = { "not-generated": 0, generating: 0, generated: 0, unsupported: 0, failed: 0, "no-body": 0 };

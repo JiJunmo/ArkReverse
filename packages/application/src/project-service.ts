@@ -144,6 +144,7 @@ export class ProjectService {
     return IndexService.open(join(this.root, "index.sqlite"), {
       projectId: this.manifest.projectId,
       readOnly: this.readOnly,
+      allowMissing: this.readOnly,
       migrationBackupDirectory: this.project.layout.migrationBackups,
     });
   }

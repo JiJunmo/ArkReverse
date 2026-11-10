@@ -784,7 +784,7 @@ test("natural-loop recovery emits break and continue without state dispatch", ()
   const plan = planFixture(fn, edges.map((item) => ({ edgeId: item.edgeId, kind: "unclassified" as const })));
   const { program, ast } = sourceFixture(fn, plan); const source = printJavaScriptSource(program, ast);
   assert.deepEqual(validateJavaScriptSource(source, program, ast), []);
-  assert.match(source.text, /while \(true\)/); assert.match(source.text, /continue;/); assert.match(source.text, /break;/);
+  assert.match(source.text, /while \(true\)/); assert.match(source.text, /continue(?: __ark_region\d+)?;/); assert.match(source.text, /break(?: __ark_region\d+)?;/);
   assert.doesNotMatch(source.text, /__ark_dispatchState|switch \(/);
   const loopUntilTrue = runInNewContext(`${source.text}\nloopUntilTrue`);
   assert.equal(loopUntilTrue(false), "done");
@@ -1315,3 +1315,31 @@ function makeOrigin(): SirOriginSet {
     reason: "fixture" };
   return { ...unsigned, originSetId: canonicalHash(unsigned) };
 }
+
+test('M2 irreducible SCC uses a numeric local dispatcher without swallowing prefix/tail or origin mappings', () => {
+  const id = 'local-irreducible', blocks = ['entry', 'choose', 'left', 'right', 'tail'].map(name => `${id}:${name}`);
+  const [entry, choose, left, right, tail] = blocks as [string, string, string, string, string];
+  const parameters = [0, 1, 2, 3].map(i => operation(`localP${i}`, entry, 'Core.Parameter', [], [], i));
+  const operations = [...parameters, operation('localEntry', entry, 'Control.Jump', [], [])];
+  for (const [i, block] of [choose, left, right].entries()) {
+    operations.push(operation(`localCall${i}`, block, 'Dyn.Callarg0', ['localP3'], ['callee']),
+      operation(`localTruth${i}`, block, 'Dyn.IsTrue', [`localCall${i}`], ['input']),
+      operation(`localIf${i}`, block, 'Control.If', [`localTruth${i}`], ['condition'], undefined, 2));
+  }
+  operations.push(stringOperation('localDone', tail, 'done'), operation('localReturn', tail, 'Control.Return', ['localDone'], ['value']));
+  const edges = [edge('localBegin', entry, choose, 0, 'unknown'), edge('localChooseLeft', choose, left, 0, 'true'),
+    edge('localChooseRight', choose, right, 1, 'false'), edge('localLeftRight', left, right, 0, 'true'),
+    edge('localLeftTail', left, tail, 1, 'false'), edge('localRightLeft', right, left, 0, 'true'), edge('localRightTail', right, tail, 1, 'false')];
+  const fn = functionFixture(id, 'localCycle', blocks, operations, edges, parameters.map(p => p.resultValueIds[0]!));
+  const plan = planFixture(fn, edges.map(e => ({edgeId:e.edgeId,kind:'unclassified' as const})),
+    [0,1,2].map(i=>({bindingId:`call${i}`,name:`tmp${i}`,valueId:`localCall${i}`,kind:'temporary' as const,declarationScopeId:'scope'})));
+  const {program,ast}=sourceFixture(fn,plan),source=printJavaScriptSource(program,ast);
+  assert.equal(source.functions[0]?.status,'emitted',source.functions[0]?.reasons.join('; '));
+  assert.deepEqual(validateJavaScriptSource(source,program,ast),[]);
+  assert.match(source.text,/__ark_regionState_/);assert.doesNotMatch(source.text,/__ark_dispatchState|case "local-irreducible/);
+  const restored=runInNewContext(source.text+'\nlocalCycle');
+  for(const choices of [[true,true,false],[false,true,false],[true,false]]){
+    const pending=[...choices];let calls=0;
+    assert.equal(restored(()=>{calls++;assert.ok(pending.length);return pending.shift();}),'done');assert.equal(calls,choices.length);
+  }
+});

@@ -127,3 +127,39 @@ function __ark_impl_callback(${abi}){return 1;}`;
   const plan=ReadableScopePlan.build(file(),raw);assert.equal(plan.functions.get('callback')?.placement,'independent');assert.match(renderReadableSourceFile(file(),raw),/__ark_createClosure\("callback"/);
  }
 });
+
+test('M3 balanced branch environments retain branch-local cell identity and repeated invocation independence',()=>{
+ const raw=constructor+`function __ark_impl_make(${abi},arg0){
+ if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);return __ark_createClosure("callback",__ark_env,"callback",1);}
+ return null;
+ }
+ function __ark_impl_callback(${abi},arg0){__ark_storeLexical(__ark_env,0,0,__ark_loadLexical(__ark_env,0,0)+arg0);return __ark_loadLexical(__ark_env,0,0);}`;
+ const scope=ReadableScopePlan.build(file(),raw);assert.equal(scope.functions.get('callback')?.placement,'nested');
+ const text=renderReadableSourceFile(file(),raw);assert.doesNotMatch(text,/__ark_(?:createClosure|loadLexical|storeLexical|pushLexicalEnvironment)/);
+ const Example=evaluate(text),object=new Example();assert.equal(object.make(0),null);
+ const first=object.make(5),second=object.make(10);assert.notEqual(first,second);assert.equal(first(2),7);assert.equal(second(3),13);assert.equal(first(1),8);
+});
+
+test('M3 matching branch push/pop joins recover the common outer frame and retain lexical holes',()=>{
+ const raw=constructor+`function __ark_impl_make(${abi},arg0){
+ __ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,7);
+ if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,99);__ark_env=__ark_popLexicalEnvironment(__ark_env);}
+ return __ark_createClosure("callback",__ark_env,"callback",0);
+ }function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
+ const text=renderReadableSourceFile(file(),raw);assert.doesNotMatch(text,/__ark_(?:pushLexicalEnvironment|popLexicalEnvironment|loadLexical|createClosure)/);
+ const Example=evaluate(text);assert.equal(new Example().make(true)(),7);assert.equal(new Example().make(false)(),7);
+});
+
+test('M3 repeated loop allocations, incompatible joins and exceptional environment changes retain the runtime',()=>{
+ for(const prefix of [
+ `while(arg0--){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}`,
+ `if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}else{__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}`,
+ `if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}else{return null;}`,
+ `try{__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}catch(e){}`,
+ ]){
+ const raw=constructor+`function __ark_impl_make(${abi},arg0){${prefix}return __ark_createClosure("callback",__ark_env,"callback",0);}
+ function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
+ assert.equal(ReadableScopePlan.build(file(),raw).functions.get('callback')?.placement,'independent');
+ assert.match(renderReadableSourceFile(file(),raw),/__ark_createClosure/);
+ }
+});

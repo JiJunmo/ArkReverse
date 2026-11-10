@@ -1,0 +1,3073 @@
+{
+  "schemaVersion": 1,
+  "kind": "readable-m0-baseline",
+  "capturedAt": "2026-11-06T01:23:23.836Z",
+  "baselineCommit": "e1bdf9a557caffe4148bb7b8b0b5cf0e990bdafd",
+  "renderingBaseline": "source-view@0.2.3-ast-1",
+  "records": [
+    {
+      "label": "filemanager",
+      "inputFile": "reports/xpanda-m0-m1/filemanager.input.json",
+      "inputSha256": "f26efe6ff61206e61559998e12afc4e355029a47c670a4e8cfde6229a141e452",
+      "inputArtifact": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+      "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+      "logicalPath": "phone/src/main/ets/abilities/filemanager/MainAbility.ts",
+      "moduleName": "Lcom.huawei.hmos.filemanager/phone/ets/abilities/filemanager/MainAbility;",
+      "bytecodeVersion": "13.0.1.0",
+      "beforeSha256": "066f251f1fbf1844fff0312f6cc8f3214e922de6d08539a8288c60d600456bec",
+      "metrics": {
+        "characters": 16361,
+        "statements": 303,
+        "temporaryDeclarations": 69,
+        "helpers": 38,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "reference": {
+        "commit": "0fac1a5af7fa4f4d52300abac764443dcf69e6f0",
+        "outputSha256": "d7ea16c85d75699389d88c73c975df593ed20bf0f21f527cd107060432cdb9df",
+        "metrics": {
+          "characters": 9445,
+          "statements": 167,
+          "temporaryDeclarations": 12,
+          "helpers": 0,
+          "dispatchers": 0,
+          "functions": 22
+        },
+        "recordName": "Lcom.huawei.hmos.filemanager/phone/ets/abilities/filemanager/MainAbility;",
+        "error": null,
+        "syntaxClaim": false
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d",
+          "originalFunctionId": "1308123",
+          "name": "#~@0=#t1591",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1929,
+            "end": 2488
+          },
+          "textSha256": "ea68b5bee4c606e9ea8d301abf9668154c541d796b4005067cf80b19910f13a6",
+          "metrics": {
+            "characters": 559,
+            "statements": 12,
+            "temporaryDeclarations": 3,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d"
+        },
+        {
+          "entityKey": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5",
+          "originalFunctionId": "1308319",
+          "name": "#~@0>#onCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 2493,
+            "end": 3351
+          },
+          "textSha256": "0942b76d74cacaa5e587e6f52a5ad2b896526e3355f22f05571102920bea8b38",
+          "metrics": {
+            "characters": 858,
+            "statements": 16,
+            "temporaryDeclarations": 4,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5"
+        },
+        {
+          "entityKey": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf",
+          "originalFunctionId": "1308616",
+          "name": "#~@0>#onConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 3356,
+            "end": 4388
+          },
+          "textSha256": "b8b72c8b7ae69d79ef9a0e381ea55a1d691a4f48f668097166f642227f5c89c3",
+          "metrics": {
+            "characters": 1032,
+            "statements": 22,
+            "temporaryDeclarations": 8,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf"
+        },
+        {
+          "entityKey": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23",
+          "originalFunctionId": "1308427",
+          "name": "#~@0>#initParams",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 4393,
+            "end": 4795
+          },
+          "textSha256": "fbcf78a733086e6ef62d799243c7db401968769bf176f067395d487102f31dde",
+          "metrics": {
+            "characters": 402,
+            "statements": 8,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23"
+        },
+        {
+          "entityKey": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e",
+          "originalFunctionId": "1308508",
+          "name": "#~@0>#initFromNotify",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 4800,
+            "end": 8258
+          },
+          "textSha256": "fd08e4b14587cea2d5a54407bf151fdad1f2fd6c97e776691a93c808b840d79c",
+          "metrics": {
+            "characters": 3458,
+            "statements": 64,
+            "temporaryDeclarations": 13,
+            "helpers": 7,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e"
+        },
+        {
+          "entityKey": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc",
+          "originalFunctionId": "1308373",
+          "name": "#~@0>#onNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 8263,
+            "end": 8452
+          },
+          "textSha256": "e59d63203693e1c5131ee71e3a7cd58763d366c275b053f02bfa19180c1b0dd0",
+          "metrics": {
+            "characters": 189,
+            "statements": 4,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc"
+        },
+        {
+          "entityKey": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57",
+          "originalFunctionId": "1308346",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 8457,
+            "end": 8536
+          },
+          "textSha256": "658ab42d53f0dc3034b22793fffe367311d650d64f47fa82d2e57b4cdbd8cea4",
+          "metrics": {
+            "characters": 79,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57"
+        },
+        {
+          "entityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+          "originalFunctionId": "1308400",
+          "name": "#~@0>#initHeight",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 8541,
+            "end": 10151
+          },
+          "textSha256": "7eabd6aef4bde1c475d7501f40bab1e8012c9ef46a904125b3ed4969b6d5ebb8",
+          "metrics": {
+            "characters": 1610,
+            "statements": 5,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 5
+          },
+          "normalizedFunctionId": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e"
+        },
+        {
+          "entityKey": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683",
+          "originalFunctionId": "1308535",
+          "name": "#~@0>#loadContentCallBack",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 10156,
+            "end": 10495
+          },
+          "textSha256": "0ce63a3eadb8eda17f239823c608b79bf90f6c86dbd78919deb56c88ed8b71ea",
+          "metrics": {
+            "characters": 339,
+            "statements": 7,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683"
+        },
+        {
+          "entityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+          "originalFunctionId": "1308643",
+          "name": "#~@0>#onWindowStageWillDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 10500,
+            "end": 11875
+          },
+          "textSha256": "b6c29cc4ad144644b61745cd68624a9036da6bfbfeee825a82cf1fee12daf8a5",
+          "metrics": {
+            "characters": 1375,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 3
+          },
+          "normalizedFunctionId": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318"
+        },
+        {
+          "entityKey": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b",
+          "originalFunctionId": "1308589",
+          "name": "#~@0>#onWindowStageDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 11880,
+            "end": 12192
+          },
+          "textSha256": "cd567f72c83714cd8847ee2fb96c6902dd0c8cdec728b28518e06751f7f1f248",
+          "metrics": {
+            "characters": 312,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b"
+        },
+        {
+          "entityKey": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517",
+          "originalFunctionId": "1308481",
+          "name": "#~@0>#onForeground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 12197,
+            "end": 12662
+          },
+          "textSha256": "d7bc301e85776e2f8b2cd2a82c0d8c784693c68a71a027f065f393207b6416b8",
+          "metrics": {
+            "characters": 465,
+            "statements": 9,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517"
+        },
+        {
+          "entityKey": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46",
+          "originalFunctionId": "1308454",
+          "name": "#~@0>#onBackground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 12667,
+            "end": 13083
+          },
+          "textSha256": "fe5253687b6911daa00f37acc39d434fa52be0d523ddb03d0b3c43716f69f5fc",
+          "metrics": {
+            "characters": 416,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46"
+        },
+        {
+          "entityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+          "originalFunctionId": "1308562",
+          "name": "#~@0>#onWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 13088,
+            "end": 15939
+          },
+          "textSha256": "0c77425710acaba6e0121c0d59668fa468bd708db385775d9d1a5969ab35f705",
+          "metrics": {
+            "characters": 2851,
+            "statements": 35,
+            "temporaryDeclarations": 16,
+            "helpers": 3,
+            "dispatchers": 0,
+            "functions": 3
+          },
+          "normalizedFunctionId": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c"
+        },
+        {
+          "entityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+          "originalFunctionId": "1308291",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 15950,
+            "end": 16329
+          },
+          "textSha256": "9c151ed5df40ff90b25025ab88f6e488c291408674269e79d793fdd26278ef35",
+          "metrics": {
+            "characters": 379,
+            "statements": 9,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538"
+        },
+        {
+          "entityKey": "sha256:52eed3184124e6f2f601cfcb6c457115d244b54bba3b5b19c7945e243d7708eb",
+          "originalFunctionId": "1308039",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 13818,
+            "end": 14508
+          },
+          "textSha256": "784f042100a50dd0816359ca04b312111326e963d30a588b6ee70fc49d426154",
+          "metrics": {
+            "characters": 690,
+            "statements": 13,
+            "temporaryDeclarations": 4,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:52eed3184124e6f2f601cfcb6c457115d244b54bba3b5b19c7945e243d7708eb"
+        },
+        {
+          "entityKey": "sha256:dd747911b1b4b7b1a2b3b54571737e61c32285be6bd880b94084b7f941dcf1f7",
+          "originalFunctionId": "1308151",
+          "name": "#~@0>@1*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 14719,
+            "end": 15639
+          },
+          "textSha256": "7e6bc61822fa5b2661e10e3fa8036cc4ec9caaa0f8eb95cfd83dbcb10b540ca5",
+          "metrics": {
+            "characters": 920,
+            "statements": 17,
+            "temporaryDeclarations": 4,
+            "helpers": 3,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:dd747911b1b4b7b1a2b3b54571737e61c32285be6bd880b94084b7f941dcf1f7"
+        },
+        {
+          "entityKey": "sha256:94b37b6946c11f9f075f7111319c7513a243713660dd34053a1fa5dad7addad2",
+          "originalFunctionId": "1308067",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 8597,
+            "end": 9285
+          },
+          "textSha256": "75c249b5d8a5d1f1c4a4343b7c8025c55e59e0a789c190c08fde29e6af7b9b7d",
+          "metrics": {
+            "characters": 688,
+            "statements": 12,
+            "temporaryDeclarations": 3,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:94b37b6946c11f9f075f7111319c7513a243713660dd34053a1fa5dad7addad2"
+        },
+        {
+          "entityKey": "sha256:d2069c5ae2ad26c616288592ba418a43d87d8306deedbd9168f1dddd0a1a1932",
+          "originalFunctionId": "1308179",
+          "name": "#~@0>@2*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 9328,
+            "end": 9444
+          },
+          "textSha256": "881b85fafceffeba0795b8ff5b3e9550f34dff6c9c5c746f3511fd57a11e3436",
+          "metrics": {
+            "characters": 116,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d2069c5ae2ad26c616288592ba418a43d87d8306deedbd9168f1dddd0a1a1932"
+        },
+        {
+          "entityKey": "sha256:627c9a3dd1d96e7020733930f574ad8a26af058ee9318d6bdac0d14961c39496",
+          "originalFunctionId": "1308207",
+          "name": "#~@0>@2*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 9489,
+            "end": 9645
+          },
+          "textSha256": "6df0312a3fbafa5f47530811484fb7170e934c84a982f9eeee11e84ccbd71d00",
+          "metrics": {
+            "characters": 156,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:627c9a3dd1d96e7020733930f574ad8a26af058ee9318d6bdac0d14961c39496"
+        },
+        {
+          "entityKey": "sha256:bf5d975dcb4e14e4de7fb757b77216cdc1d2640062f45c081226eacd226bc7d2",
+          "originalFunctionId": "1308235",
+          "name": "#~@0>@2*#^3",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 9685,
+            "end": 10126
+          },
+          "textSha256": "682916d4984a55e489f8cd63a8bd8323f31c1c572e6730e2e11f92555026944a",
+          "metrics": {
+            "characters": 441,
+            "statements": 8,
+            "temporaryDeclarations": 2,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:bf5d975dcb4e14e4de7fb757b77216cdc1d2640062f45c081226eacd226bc7d2"
+        },
+        {
+          "entityKey": "sha256:d48377ceae866ba0ea560b94a90f6ada8b9db324a7290bc7d88156d2395c1a14",
+          "originalFunctionId": "1308095",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 10725,
+            "end": 11495
+          },
+          "textSha256": "36a3cfee10242cba6c8487d562127f24d3018bad44b59a28f41df00882faef44",
+          "metrics": {
+            "characters": 770,
+            "statements": 14,
+            "temporaryDeclarations": 3,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d48377ceae866ba0ea560b94a90f6ada8b9db324a7290bc7d88156d2395c1a14"
+        },
+        {
+          "entityKey": "sha256:281a9292c0e1276e628e9a5bbd867dc295487e6ef384a88c4099333f7c2b6f00",
+          "originalFunctionId": "1308263",
+          "name": "#~@0>@3*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 11505,
+            "end": 11840
+          },
+          "textSha256": "530274c6394a71bc97c0e7784f080c7ea374174db92d3642f2342f3c3f0e1bf8",
+          "metrics": {
+            "characters": 335,
+            "statements": 6,
+            "temporaryDeclarations": 2,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:281a9292c0e1276e628e9a5bbd867dc295487e6ef384a88c4099333f7c2b6f00"
+        }
+      ],
+      "syntax": "valid",
+      "ranges": 23
+    },
+    {
+      "label": "wallet-ability",
+      "inputFile": "reports/xpanda-m0-m1/wallet-ability.input.json",
+      "inputSha256": "6c20111d93589ba933647f4e4398da7e2651689ec60c9080f26bc7b51ef2696f",
+      "inputArtifact": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+      "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+      "moduleName": "L&phone/src/main/ets/Ability/MainAbility&;",
+      "bytecodeVersion": "12.0.6.0",
+      "beforeSha256": "2fc0053f61880d12b4627f17e91650375ab7fada8466a63a93efa8be0e01dc7b",
+      "metrics": {
+        "characters": 32584,
+        "statements": 554,
+        "temporaryDeclarations": 180,
+        "helpers": 288,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "reference": {
+        "commit": "0fac1a5af7fa4f4d52300abac764443dcf69e6f0",
+        "outputSha256": "5c92063fda7cae3b05ca6fef7b3930d8697f1c3f7945e09d91f8fd52223efb42",
+        "metrics": {
+          "characters": 11941,
+          "statements": 177,
+          "temporaryDeclarations": 5,
+          "helpers": 0,
+          "dispatchers": 0,
+          "functions": 22
+        },
+        "recordName": "L&phone/src/main/ets/Ability/MainAbility&;",
+        "error": null,
+        "syntaxClaim": false
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab",
+          "originalFunctionId": "7468889",
+          "name": "#~@0=#MainAbility",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 172,
+            "end": 762
+          },
+          "textSha256": "0b82e600ddda328a3b1e17926eeac6780023762e3edefeef9c50f3f10f174258",
+          "metrics": {
+            "characters": 590,
+            "statements": 13,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab"
+        },
+        {
+          "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "originalFunctionId": "7468802",
+          "name": "#~@0>#onCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 767,
+            "end": 5791
+          },
+          "textSha256": "9d570e3b4bd0f973d2b8cf92384abc819423d969be47e92f17805ba8f21ef12f",
+          "metrics": {
+            "characters": 5024,
+            "statements": 98,
+            "temporaryDeclarations": 29,
+            "helpers": 34,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca"
+        },
+        {
+          "entityKey": "sha256:3250b083e11e3e73881d171dbd4ceb2e2064928b731a2660f957fbff7fd56cd8",
+          "originalFunctionId": "7468831",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 5796,
+            "end": 9095
+          },
+          "textSha256": "38295b4477ea5ec9d7db8266d301ee2d18b6c1a745500dbf333f526ffec5715e",
+          "metrics": {
+            "characters": 3299,
+            "statements": 45,
+            "temporaryDeclarations": 18,
+            "helpers": 40,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:3250b083e11e3e73881d171dbd4ceb2e2064928b731a2660f957fbff7fd56cd8"
+        },
+        {
+          "entityKey": "sha256:e343df0e97b8b90863e9d9eb435212af43672afc8a411a0ce7cddc8bfcf5ba8a",
+          "originalFunctionId": "7468860",
+          "name": "#~@0>#onNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 9100,
+            "end": 14189
+          },
+          "textSha256": "7e90ba590ede92e428727c88dc711a6e3424af16f7707e0f2cf5145458b5bed3",
+          "metrics": {
+            "characters": 5089,
+            "statements": 104,
+            "temporaryDeclarations": 32,
+            "helpers": 35,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:e343df0e97b8b90863e9d9eb435212af43672afc8a411a0ce7cddc8bfcf5ba8a"
+        },
+        {
+          "entityKey": "sha256:bd98ef993682708dc7e88811dce593ba52b024cf61fc7903b14425d9e00dbfcd",
+          "originalFunctionId": "7468918",
+          "name": "#~@0>#onBackground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 14194,
+            "end": 14816
+          },
+          "textSha256": "e842e45a48018973d6816505fa46d27ce0c91e36129486d44b2c26d7e2119af7",
+          "metrics": {
+            "characters": 622,
+            "statements": 8,
+            "temporaryDeclarations": 2,
+            "helpers": 8,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:bd98ef993682708dc7e88811dce593ba52b024cf61fc7903b14425d9e00dbfcd"
+        },
+        {
+          "entityKey": "sha256:6f741adb266d9914b54448d79bdd1ef3baca75814c0f1b3e2349ad7384803e17",
+          "originalFunctionId": "7468947",
+          "name": "#~@0>#onForeground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 14821,
+            "end": 18368
+          },
+          "textSha256": "ea1e0c27854a4c3fd7152cb0c62d25af76149ae52745482241672a3eef77e6e4",
+          "metrics": {
+            "characters": 3547,
+            "statements": 45,
+            "temporaryDeclarations": 18,
+            "helpers": 35,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:6f741adb266d9914b54448d79bdd1ef3baca75814c0f1b3e2349ad7384803e17"
+        },
+        {
+          "entityKey": "sha256:5c1d6cdc90447e061484d9578bbee2bee7aa543c96cac8c3022e8d3ea8421cc1",
+          "originalFunctionId": "7468976",
+          "name": "#~@0>#onWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 18373,
+            "end": 21523
+          },
+          "textSha256": "e7dad70a4ff1d4e7417dcdd737f9d8fc233ddc75a9605ce88024833c8bff6ce4",
+          "metrics": {
+            "characters": 3150,
+            "statements": 31,
+            "temporaryDeclarations": 10,
+            "helpers": 32,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:5c1d6cdc90447e061484d9578bbee2bee7aa543c96cac8c3022e8d3ea8421cc1"
+        },
+        {
+          "entityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+          "originalFunctionId": "7469005",
+          "name": "#~@0>#asyncDestroyResource",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 21528,
+            "end": 27624
+          },
+          "textSha256": "b481cc7ae1b1a56c105c4e2f1dabc994a63acbc101ad162fff8f183b276325e0",
+          "metrics": {
+            "characters": 6096,
+            "statements": 80,
+            "temporaryDeclarations": 32,
+            "helpers": 21,
+            "dispatchers": 0,
+            "functions": 6
+          },
+          "normalizedFunctionId": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3"
+        },
+        {
+          "entityKey": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92",
+          "originalFunctionId": "7468367",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 5481,
+            "end": 5760
+          },
+          "textSha256": "800415bc60a4f5ce154b19e7a137a05b74c0cd5303ff75e05ad849086d9f40f3",
+          "metrics": {
+            "characters": 279,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92"
+        },
+        {
+          "entityKey": "sha256:e21b1059e1336168d2deb8201afe469c90b408c725eef379de0ae9daff28f853",
+          "originalFunctionId": "7468396",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 16629,
+            "end": 17002
+          },
+          "textSha256": "5eb19759d9ac9a5b6a58a01cdaedadb4d8180842095f1bed6155d189d71566dd",
+          "metrics": {
+            "characters": 373,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 3,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:e21b1059e1336168d2deb8201afe469c90b408c725eef379de0ae9daff28f853"
+        },
+        {
+          "entityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+          "originalFunctionId": "7468425",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 22468,
+            "end": 23037
+          },
+          "textSha256": "2bcb22a0717e44a717d4d88e6b81ac3066d7bff781a72433b5ee7a7dec11f389",
+          "metrics": {
+            "characters": 569,
+            "statements": 11,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87"
+        },
+        {
+          "entityKey": "sha256:064aded738dc9a4733343906e32ff7754d00f17f513f429ea5deb13efc2c2eb3",
+          "originalFunctionId": "7468454",
+          "name": "#~@0>@4*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 20561,
+            "end": 20969
+          },
+          "textSha256": "a01bb36e6b5ffd03313cbf6a936a2fa3b86d02d1f78fc156544e27047c5941db",
+          "metrics": {
+            "characters": 408,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:064aded738dc9a4733343906e32ff7754d00f17f513f429ea5deb13efc2c2eb3"
+        },
+        {
+          "entityKey": "sha256:04e9d8c4a1cc1c41813301cb0c7c3ccc81d1ebc3d1dba0c408db7659602927a3",
+          "originalFunctionId": "7468483",
+          "name": "#~@0>@2**#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 27638,
+            "end": 27967
+          },
+          "textSha256": "5e301589ca719b099135fcb07f6c7dc4c744f19fdde89365d9dfdc40c16a2d48",
+          "metrics": {
+            "characters": 329,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:04e9d8c4a1cc1c41813301cb0c7c3ccc81d1ebc3d1dba0c408db7659602927a3"
+        },
+        {
+          "entityKey": "sha256:b82c37e299893c090c1cd3340ec91d4b49f7cba6e535cc80aa3ca9503ae9dede",
+          "originalFunctionId": "7468512",
+          "name": "#~@0>@4**#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 20645,
+            "end": 20918
+          },
+          "textSha256": "92f54be494e73021576243583dffa94970f0d6694f8fc045c73afbfd25266bb8",
+          "metrics": {
+            "characters": 273,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:b82c37e299893c090c1cd3340ec91d4b49f7cba6e535cc80aa3ca9503ae9dede"
+        },
+        {
+          "entityKey": "sha256:ed284c1c9f3cd3b8388461752412553c32a7b3fa784974443358c0fff3731ac1",
+          "originalFunctionId": "7468541",
+          "name": "#~@0>@3*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 23076,
+            "end": 23608
+          },
+          "textSha256": "94422c5efc0df0b5fb28d6f3bb9c68864dd91b4da0b2bad71bd5ab650a08d973",
+          "metrics": {
+            "characters": 532,
+            "statements": 11,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:ed284c1c9f3cd3b8388461752412553c32a7b3fa784974443358c0fff3731ac1"
+        },
+        {
+          "entityKey": "sha256:872a22a3af17270fa61f15a813aabf0c8f14c81d9b932dce257a9634f902128c",
+          "originalFunctionId": "7468570",
+          "name": "#~@0>@3*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 23647,
+            "end": 24203
+          },
+          "textSha256": "363c562e6c755965f996bda8a9437686fb6e0a0e561347fada4c6f4f4797b45b",
+          "metrics": {
+            "characters": 556,
+            "statements": 11,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:872a22a3af17270fa61f15a813aabf0c8f14c81d9b932dce257a9634f902128c"
+        },
+        {
+          "entityKey": "sha256:fc3974273391046747b1c0311a3555ab9daaee3f262a532bcec447955a05f183",
+          "originalFunctionId": "7468599",
+          "name": "#~@0>@3*#^3",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 24242,
+            "end": 24761
+          },
+          "textSha256": "f4007e4921e6aeb13eacf7af1ef15199a1ad45e5b482ccd03ebe217f5648d326",
+          "metrics": {
+            "characters": 519,
+            "statements": 11,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:fc3974273391046747b1c0311a3555ab9daaee3f262a532bcec447955a05f183"
+        },
+        {
+          "entityKey": "sha256:24c23de6e63f32886a1c435fa649cadd0aca455c3b1a683995cb734ac6237532",
+          "originalFunctionId": "7468628",
+          "name": "#~@0>@3*#^4",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 24917,
+            "end": 25728
+          },
+          "textSha256": "b2dff0634ba5702397a61523af0ae3a9711cd7cfffe6d99c78f925515d6fc5bd",
+          "metrics": {
+            "characters": 811,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:24c23de6e63f32886a1c435fa649cadd0aca455c3b1a683995cb734ac6237532"
+        },
+        {
+          "entityKey": "sha256:32062abf90bf4a545dba7f5dbb41520eb2818d3925b1ad551a998ba74cf4bb4d",
+          "originalFunctionId": "7468657",
+          "name": "#~@0>@4*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 27968,
+            "end": 30319
+          },
+          "textSha256": "fcbf23a653e2fbbd6215108617d368d55ba925d186645e7232b06fc81446d94c",
+          "metrics": {
+            "characters": 2351,
+            "statements": 28,
+            "temporaryDeclarations": 9,
+            "helpers": 30,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:32062abf90bf4a545dba7f5dbb41520eb2818d3925b1ad551a998ba74cf4bb4d"
+        },
+        {
+          "entityKey": "sha256:cb3103a6b89cc18f00fee606da856db29ba9789c162ca350320fb5c48d359ded",
+          "originalFunctionId": "7468686",
+          "name": "#~@0>@4*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 30320,
+            "end": 30636
+          },
+          "textSha256": "c7283d78d3b622448d6d835a6217734a581e41e4715989c4705e5865a8dde0a9",
+          "metrics": {
+            "characters": 316,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:cb3103a6b89cc18f00fee606da856db29ba9789c162ca350320fb5c48d359ded"
+        },
+        {
+          "entityKey": "sha256:a95562824c369530c33beb5e07c87bea1eb97da12524af0ec8e5234a6d83b576",
+          "originalFunctionId": "7468715",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 30637,
+            "end": 32284
+          },
+          "textSha256": "1370866c1b6cd473af930a56631f5c2804bb05eebc0b93200bfac6363870ebea",
+          "metrics": {
+            "characters": 1647,
+            "statements": 10,
+            "temporaryDeclarations": 2,
+            "helpers": 7,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:a95562824c369530c33beb5e07c87bea1eb97da12524af0ec8e5234a6d83b576"
+        },
+        {
+          "entityKey": "sha256:067addad82d4ed94ddf0953353c89866e788ca1d74a476a169cb27dfd82631d3",
+          "originalFunctionId": "7468744",
+          "name": "#~@0>@3*^4*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 25003,
+            "end": 25695
+          },
+          "textSha256": "1be72ac46f168fc92ebd69c6da30145c07ef18d30dcfa5088ce80e89d8d4cc1b",
+          "metrics": {
+            "characters": 692,
+            "statements": 17,
+            "temporaryDeclarations": 6,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:067addad82d4ed94ddf0953353c89866e788ca1d74a476a169cb27dfd82631d3"
+        },
+        {
+          "entityKey": "sha256:71ac7d85fac7bb0ecc8bb9f819350d9c696b1e8de004b16c7f457bde4f436d2b",
+          "originalFunctionId": "7468773",
+          "name": "#~@0>@4*^1*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 32285,
+            "end": 32583
+          },
+          "textSha256": "0484bdb95bf7ad6265562f89d199f405f831f7320d0d3628294baede2ba224c1",
+          "metrics": {
+            "characters": 298,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:71ac7d85fac7bb0ecc8bb9f819350d9c696b1e8de004b16c7f457bde4f436d2b"
+        }
+      ],
+      "syntax": "valid",
+      "ranges": 23
+    },
+    {
+      "label": "wallet-stage",
+      "inputFile": "reports/xpanda-m0-m1/wallet-stage.input.json",
+      "inputSha256": "44965bea92c5ec8e4edb72797239438362e67529f42b66d1cd93b159dbe4be95",
+      "inputArtifact": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "logicalPath": "phone/src/main/ets/Application/MyAbilityStage.ts",
+      "moduleName": "L&phone/src/main/ets/Application/MyAbilityStage&;",
+      "bytecodeVersion": "12.0.6.0",
+      "beforeSha256": "ac5e21a14e193070ad588adc52978b82820f9def5bdf34f49f5b741fa68eb7b5",
+      "metrics": {
+        "characters": 47207,
+        "statements": 514,
+        "temporaryDeclarations": 155,
+        "helpers": 411,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "reference": {
+        "commit": "0fac1a5af7fa4f4d52300abac764443dcf69e6f0",
+        "outputSha256": "da812ddbeb5942bcc1a1c8b6478df676828350c06413aaba9b7e01a5eb87d17f",
+        "metrics": {
+          "characters": 16102,
+          "statements": 229,
+          "temporaryDeclarations": 4,
+          "helpers": 0,
+          "dispatchers": 0,
+          "functions": 26
+        },
+        "recordName": "L&phone/src/main/ets/Application/MyAbilityStage&;",
+        "error": null,
+        "syntaxClaim": false
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423",
+          "originalFunctionId": "7479913",
+          "name": "#~@0=#MyAbilityStage",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 182,
+            "end": 923
+          },
+          "textSha256": "4334a39cb885a7d7556c2abe580cc7352fa245985353fd65a3160a09262739af",
+          "metrics": {
+            "characters": 741,
+            "statements": 14,
+            "temporaryDeclarations": 2,
+            "helpers": 9,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423"
+        },
+        {
+          "entityKey": "sha256:aec6925be3242cbe8fe1473a7949ff2a11f95a2985a72a9bc95b34fd81123edb",
+          "originalFunctionId": "7479623",
+          "name": "#~@0>#preLoad",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 928,
+            "end": 3708
+          },
+          "textSha256": "4d4941118696a93f42de6eaf2dfb30dafc95e4e5f97e43bbf432b2a8772f3cfc",
+          "metrics": {
+            "characters": 2780,
+            "statements": 22,
+            "temporaryDeclarations": 6,
+            "helpers": 32,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:aec6925be3242cbe8fe1473a7949ff2a11f95a2985a72a9bc95b34fd81123edb"
+        },
+        {
+          "entityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "originalFunctionId": "7479681",
+          "name": "#~@0>#onCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 3713,
+            "end": 6029
+          },
+          "textSha256": "37ca3e2cfa8b23adccdd2fa1f09a897860fcadc11513d3b8c9944e036730f322",
+          "metrics": {
+            "characters": 2316,
+            "statements": 35,
+            "temporaryDeclarations": 11,
+            "helpers": 30,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f"
+        },
+        {
+          "entityKey": "sha256:74c8626112d4bc835b1b6c295e6e1ef2d98a7a53d669d8044d2dc259635debe4",
+          "originalFunctionId": "7479768",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 6034,
+            "end": 7010
+          },
+          "textSha256": "f88f5da0f33e78111099796b39c54f2d3da6ce4c5945581f6eb744e0558fd429",
+          "metrics": {
+            "characters": 976,
+            "statements": 11,
+            "temporaryDeclarations": 3,
+            "helpers": 7,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:74c8626112d4bc835b1b6c295e6e1ef2d98a7a53d669d8044d2dc259635debe4"
+        },
+        {
+          "entityKey": "sha256:573364829e314a015cf0d286b681ddbbc098aef94d03c3fcad743d83a3a99cb2",
+          "originalFunctionId": "7479797",
+          "name": "#~@0>#preImport",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 7015,
+            "end": 9537
+          },
+          "textSha256": "350244a7ceeed8005ab3b10e746a77259c9d0e0499aba6fddc97ff3566a0b827",
+          "metrics": {
+            "characters": 2522,
+            "statements": 19,
+            "temporaryDeclarations": 0,
+            "helpers": 18,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:573364829e314a015cf0d286b681ddbbc098aef94d03c3fcad743d83a3a99cb2"
+        },
+        {
+          "entityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "originalFunctionId": "7479855",
+          "name": "#~@0>#afterPreLoad",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 9542,
+            "end": 22266
+          },
+          "textSha256": "be05da039905567ef92ab1a33303ae54a8b3ce13edd018018132b6705bcb74ec",
+          "metrics": {
+            "characters": 12724,
+            "statements": 154,
+            "temporaryDeclarations": 63,
+            "helpers": 107,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4"
+        },
+        {
+          "entityKey": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c",
+          "originalFunctionId": "7479884",
+          "name": "#~@0>#initCommonFwk",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 22271,
+            "end": 23112
+          },
+          "textSha256": "ce2016f0ad7156f5b2c24281e826b0645249a8ceeb4d3d72f425c07dd3274d93",
+          "metrics": {
+            "characters": 841,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 3,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c"
+        },
+        {
+          "entityKey": "sha256:afae639cbf9cf33141e638931ef6b4dcd9f0dc6c3d4b4fefa7090427a6134cc5",
+          "originalFunctionId": "7479942",
+          "name": "#~@0>#initMainProcess",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 23117,
+            "end": 25306
+          },
+          "textSha256": "706a8ea14808c3cba220581b334e5ea23fee1fe436db399842c44708a6a30ffb",
+          "metrics": {
+            "characters": 2189,
+            "statements": 28,
+            "temporaryDeclarations": 12,
+            "helpers": 24,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:afae639cbf9cf33141e638931ef6b4dcd9f0dc6c3d4b4fefa7090427a6134cc5"
+        },
+        {
+          "entityKey": "sha256:e55bf87f8cfdd7902101aca470d713eb5fd7c09244b250e9055a14e0f899ff86",
+          "originalFunctionId": "7479971",
+          "name": "#~@0>#initProcessInfo",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 25311,
+            "end": 26210
+          },
+          "textSha256": "a39d913690e01be519c07aabf930663bd33a5153666941f73f0bdda69f46c141",
+          "metrics": {
+            "characters": 899,
+            "statements": 16,
+            "temporaryDeclarations": 5,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:e55bf87f8cfdd7902101aca470d713eb5fd7c09244b250e9055a14e0f899ff86"
+        },
+        {
+          "entityKey": "sha256:70b70998124858175cf36a69ed02835b7626e9e206e880d03522d92ea3f3c3ef",
+          "originalFunctionId": "7480000",
+          "name": "#~@0>#isSnapShotStart",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 26215,
+            "end": 28602
+          },
+          "textSha256": "84dafdccde4f208436708e733215d27cbdd2fdb80d651a429619e79ee18abab0",
+          "metrics": {
+            "characters": 2387,
+            "statements": 34,
+            "temporaryDeclarations": 9,
+            "helpers": 24,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:70b70998124858175cf36a69ed02835b7626e9e206e880d03522d92ea3f3c3ef"
+        },
+        {
+          "entityKey": "sha256:b841c86c920429f4683a4f4321bdbb2e91ca7609a34a90ae7d792598fe0a9c1f",
+          "originalFunctionId": "7480029",
+          "name": "#~@0>#dynamicInitAsync",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 28607,
+            "end": 32821
+          },
+          "textSha256": "fdb11adaebf70c33a2b786752fa15ffcec415f92ad7c5e6590b4add1de1f739c",
+          "metrics": {
+            "characters": 4214,
+            "statements": 27,
+            "temporaryDeclarations": 0,
+            "helpers": 26,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:b841c86c920429f4683a4f4321bdbb2e91ca7609a34a90ae7d792598fe0a9c1f"
+        },
+        {
+          "entityKey": "sha256:7493e88495893dadd18baba01051c24e4ed04bd17b0c616ca06e4b271d361486",
+          "originalFunctionId": "7480058",
+          "name": "#~@0>#dynamicDialogInit",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 32826,
+            "end": 33015
+          },
+          "textSha256": "55940e2ab2f149a96e21560b1e8d1087a869951e76b801665db5b91ab396b5ff",
+          "metrics": {
+            "characters": 189,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:7493e88495893dadd18baba01051c24e4ed04bd17b0c616ca06e4b271d361486"
+        },
+        {
+          "entityKey": "sha256:8b26d8a2288fa89d5906f87f3e999558bc95d9178dedef0df212070c0b193464",
+          "originalFunctionId": "7480087",
+          "name": "#~@0>#initForAllProcess",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 33020,
+            "end": 34846
+          },
+          "textSha256": "c5afafa99f8aadfd58a77d24e7fd6b13e7f8c68e46fed9a40258e02e84029cd3",
+          "metrics": {
+            "characters": 1826,
+            "statements": 16,
+            "temporaryDeclarations": 5,
+            "helpers": 20,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:8b26d8a2288fa89d5906f87f3e999558bc95d9178dedef0df212070c0b193464"
+        },
+        {
+          "entityKey": "sha256:1b5b7dd580e6fbf0648e642af361dab2944ad03c6bfddd18657bd47363fa9106",
+          "originalFunctionId": "7480116",
+          "name": "#~@0>#onConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 34851,
+            "end": 38378
+          },
+          "textSha256": "d7a9196fc6e3033c68051fca5f00637cec4734aab263c028d2fac3dc82f84672",
+          "metrics": {
+            "characters": 3527,
+            "statements": 43,
+            "temporaryDeclarations": 19,
+            "helpers": 36,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:1b5b7dd580e6fbf0648e642af361dab2944ad03c6bfddd18657bd47363fa9106"
+        },
+        {
+          "entityKey": "sha256:7a39ac78f530f223cbd99b660b2eda890436cca329317674e47ff025b8061827",
+          "originalFunctionId": "7480145",
+          "name": "#~@0>#onLaunchFromHyperSnap",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 38383,
+            "end": 41077
+          },
+          "textSha256": "76eae0d8b5f4ceb4dc2d0617191a741970c18f2a3f4040a4ad477cbc273e4e24",
+          "metrics": {
+            "characters": 2694,
+            "statements": 19,
+            "temporaryDeclarations": 6,
+            "helpers": 32,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:7a39ac78f530f223cbd99b660b2eda890436cca329317674e47ff025b8061827"
+        },
+        {
+          "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+          "originalFunctionId": "7480174",
+          "name": "#~@0>#globalFeatureSceneInit",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 41082,
+            "end": 41685
+          },
+          "textSha256": "2c0d423608b2ccac1c57dae43ac93a03794966de6b60f3fe7b40b31e2e256f9f",
+          "metrics": {
+            "characters": 603,
+            "statements": 8,
+            "temporaryDeclarations": 3,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf"
+        },
+        {
+          "entityKey": "sha256:325487fb42d7e65a2139387188207e06b01e2591bbe6b23012e36528dadae9e6",
+          "originalFunctionId": "7480203",
+          "name": "#~@0>#onAboutToCreateAbility",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 41690,
+            "end": 42266
+          },
+          "textSha256": "d1fde0403113fcd4bd7e5f9434ddfeccf82c0491ce16bad33f14d0d3e6299f9a",
+          "metrics": {
+            "characters": 576,
+            "statements": 9,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:325487fb42d7e65a2139387188207e06b01e2591bbe6b23012e36528dadae9e6"
+        },
+        {
+          "entityKey": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9",
+          "originalFunctionId": "7479449",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 42280,
+            "end": 42622
+          },
+          "textSha256": "479cb9889749865ec30fd418919973db16b21a2495ae1057d53e3d3aaaf1012f",
+          "metrics": {
+            "characters": 342,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9"
+        },
+        {
+          "entityKey": "sha256:d464f27b2c7779ea8e0be8712ba18c124ac3dbcc175cd0afd9f15a8362c669ba",
+          "originalFunctionId": "7479478",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 42128,
+            "end": 42231
+          },
+          "textSha256": "d93c2a92c32f70d0bb651ae6ca16856a094a75f6dca4a75835d9d72d8d24eb69",
+          "metrics": {
+            "characters": 103,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d464f27b2c7779ea8e0be8712ba18c124ac3dbcc175cd0afd9f15a8362c669ba"
+        },
+        {
+          "entityKey": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441",
+          "originalFunctionId": "7479507",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 42623,
+            "end": 43221
+          },
+          "textSha256": "cb7e35f569dffb221172711cf5475819b07bf76f4a284df2f3081c5055dd30cb",
+          "metrics": {
+            "characters": 598,
+            "statements": 10,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441"
+        },
+        {
+          "entityKey": "sha256:54dee4f04c708ae4ffd03cf7cbb59abf6b2ec6f79b52a9144dcf0f167cf8d806",
+          "originalFunctionId": "7479536",
+          "name": "#~@0>@5*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 6639,
+            "end": 6777
+          },
+          "textSha256": "7ea51e3f81e99f53aca46782705b374e8f425be9ca78f677db1976862caaac71",
+          "metrics": {
+            "characters": 138,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:54dee4f04c708ae4ffd03cf7cbb59abf6b2ec6f79b52a9144dcf0f167cf8d806"
+        },
+        {
+          "entityKey": "sha256:3d2c17c293f564aee951e15d01b9c235eb3f1e909f3f1a2fece38cfdc81abe42",
+          "originalFunctionId": "7479565",
+          "name": "#~@0>@3*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 43222,
+            "end": 43318
+          },
+          "textSha256": "f6293596a9a5790338f246a794de68a01e99339bec82f1d742593e76b7f44d11",
+          "metrics": {
+            "characters": 96,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:3d2c17c293f564aee951e15d01b9c235eb3f1e909f3f1a2fece38cfdc81abe42"
+        },
+        {
+          "entityKey": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24",
+          "originalFunctionId": "7479594",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 43319,
+            "end": 46315
+          },
+          "textSha256": "8391bc1686041b279db1c0446125334bbc9407643f9dc80bb1bc3ae06290ca13",
+          "metrics": {
+            "characters": 2996,
+            "statements": 9,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24"
+        },
+        {
+          "entityKey": "sha256:8e45e7d3844e6acbae7a9de3f9c21ae874b85b307832d8413cca9342cf668b15",
+          "originalFunctionId": "7479652",
+          "name": "#~@0>@4*#info",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 46316,
+            "end": 46532
+          },
+          "textSha256": "d8bc675c3cce1ce4a21ba21f46fa398f4876e0cf90f648425fa39a111d55aa6b",
+          "metrics": {
+            "characters": 216,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:8e45e7d3844e6acbae7a9de3f9c21ae874b85b307832d8413cca9342cf668b15"
+        },
+        {
+          "entityKey": "sha256:73a78d82cc9a1e7b4974813f03ee5afb23e585600d03589f28b079ff8e444e75",
+          "originalFunctionId": "7479710",
+          "name": "#~@0>@4*#debug",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 46533,
+            "end": 46750
+          },
+          "textSha256": "db5038dc432299f4139a29f4848815c139ebb1e82efbf6bacb067d0435f615cd",
+          "metrics": {
+            "characters": 217,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:73a78d82cc9a1e7b4974813f03ee5afb23e585600d03589f28b079ff8e444e75"
+        },
+        {
+          "entityKey": "sha256:91a80a7d6280f614a5585ff78fc1c44c1b343f055bd5faa762b40ef1e545e5cb",
+          "originalFunctionId": "7479739",
+          "name": "#~@0>@4*#error",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 46751,
+            "end": 46968
+          },
+          "textSha256": "434067285e5172d54f1e180d12274225b82db377d703b5fa45960ce9174d331a",
+          "metrics": {
+            "characters": 217,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:91a80a7d6280f614a5585ff78fc1c44c1b343f055bd5faa762b40ef1e545e5cb"
+        },
+        {
+          "entityKey": "sha256:7dd6f05d365edc59595cfb3903839850af6946c07991a63966399e79ad504db5",
+          "originalFunctionId": "7479826",
+          "name": "#~@0>@4*#report",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 46969,
+            "end": 47206
+          },
+          "textSha256": "955c28f996dcc8a54487828969d8429f7dd9ca45adb71cfd6a7e3440df3fd5e2",
+          "metrics": {
+            "characters": 237,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:7dd6f05d365edc59595cfb3903839850af6946c07991a63966399e79ad504db5"
+        }
+      ],
+      "syntax": "valid",
+      "ranges": 27
+    },
+    {
+      "label": "browser-ability",
+      "inputFile": "reports/xpanda-m0-m1/browser-ability.input.json",
+      "inputSha256": "e5efc52942d27eae4630e2ba265a353521690ae386e27d419bf24d6b8d998ad3",
+      "inputArtifact": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "moduleName": "L&entry/src/main/ets/abilities/MainAbility&;",
+      "bytecodeVersion": "13.0.1.0",
+      "beforeSha256": "2d3e361e02e78f2fa2eb1a9870a6bc9a1b4a61e66112c08e2e09c10126aedf47",
+      "metrics": {
+        "characters": 4890,
+        "statements": 49,
+        "temporaryDeclarations": 7,
+        "helpers": 12,
+        "dispatchers": 0,
+        "functions": 16
+      },
+      "reference": {
+        "commit": "0fac1a5af7fa4f4d52300abac764443dcf69e6f0",
+        "outputSha256": "7fef61d0ac2c047f86871e43a00fa05197dcbb4cb8bfa09c61aa81e16b2a1a3c",
+        "metrics": {
+          "characters": 1625,
+          "statements": 23,
+          "temporaryDeclarations": 1,
+          "helpers": 0,
+          "dispatchers": 0,
+          "functions": 15
+        },
+        "recordName": "L&entry/src/main/ets/abilities/MainAbility&;",
+        "error": null,
+        "syntaxClaim": false
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "originalFunctionId": "2342609",
+          "name": "#~@0=#MainAbility",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 174,
+            "end": 643
+          },
+          "textSha256": "f2b198e25b72904786aecd14375178b70b9420aedf39b157eef95397b17bf133",
+          "metrics": {
+            "characters": 469,
+            "statements": 10,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551"
+        },
+        {
+          "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+          "originalFunctionId": "2342473",
+          "name": "#~@0>#create",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 648,
+            "end": 739
+          },
+          "textSha256": "cc92ebb47cb99023304cfa3045b302153b19e571652adbe9fc5e7d1236d49e73",
+          "metrics": {
+            "characters": 91,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4"
+        },
+        {
+          "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+          "originalFunctionId": "2342804",
+          "name": "#~@0>#onConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 744,
+            "end": 851
+          },
+          "textSha256": "44941089add0ac908ff720d158551307e31efb736fb0e362fec5ca5047b478bd",
+          "metrics": {
+            "characters": 107,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7"
+        },
+        {
+          "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+          "originalFunctionId": "2342582",
+          "name": "#~@0>#onContinue",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 856,
+            "end": 932
+          },
+          "textSha256": "8749545551938016d18c468f772a9b1320f9aef850fe6f189c277cb3320ecd75",
+          "metrics": {
+            "characters": 76,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d"
+        },
+        {
+          "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+          "originalFunctionId": "2342723",
+          "name": "#~@0>#onWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 937,
+            "end": 1040
+          },
+          "textSha256": "d873752966296e2ac742b114ee1211d05e9f6824a410406b9541d89a374c8039",
+          "metrics": {
+            "characters": 103,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8"
+        },
+        {
+          "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+          "originalFunctionId": "2342777",
+          "name": "#~@0>#onWindowStageRestore",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1045,
+            "end": 1150
+          },
+          "textSha256": "d95d018213ba58a533c02f38ba1522986c3ac78eca90c0e321d6954cea887a76",
+          "metrics": {
+            "characters": 105,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10"
+        },
+        {
+          "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+          "originalFunctionId": "2342831",
+          "name": "#~@0>#onWindowStageWillDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1155,
+            "end": 1268
+          },
+          "textSha256": "7bb72492470ef4ad3fd80c926ac8f92453c59e6a5413042f6f00da397077efab",
+          "metrics": {
+            "characters": 113,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33"
+        },
+        {
+          "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+          "originalFunctionId": "2342750",
+          "name": "#~@0>#onWindowStageDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1273,
+            "end": 1370
+          },
+          "textSha256": "637cdf33b05d4e6d9d13e22d74e18217069b00f4a378d65909d0ca41b9465386",
+          "metrics": {
+            "characters": 97,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e"
+        },
+        {
+          "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+          "originalFunctionId": "2342669",
+          "name": "#~@0>#onForeground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1375,
+            "end": 1456
+          },
+          "textSha256": "30cf3b6bd3f7cf78bbbce833accb9d4f9218d5581c13d5765165591d9b61f97f",
+          "metrics": {
+            "characters": 81,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da"
+        },
+        {
+          "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+          "originalFunctionId": "2342642",
+          "name": "#~@0>#onBackground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1461,
+            "end": 1542
+          },
+          "textSha256": "e50575eb118ec42415cbb0eb279260b10a410d3af10467525847ea50d590420b",
+          "metrics": {
+            "characters": 81,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69"
+        },
+        {
+          "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+          "originalFunctionId": "2342555",
+          "name": "#~@0>#onNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1547,
+            "end": 1642
+          },
+          "textSha256": "96cc18d24c198ca943c75734a92af9249175f82e92ae150fdc1228ec5a14c77f",
+          "metrics": {
+            "characters": 95,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9"
+        },
+        {
+          "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+          "originalFunctionId": "2342696",
+          "name": "#~@0>#onBackPressed",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1647,
+            "end": 1691
+          },
+          "textSha256": "f276c7f148058d3cbb6142e893949f8f1e24160cbcc7359c1ba0a5fccd4dbc77",
+          "metrics": {
+            "characters": 44,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72"
+        },
+        {
+          "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+          "originalFunctionId": "2342500",
+          "name": "#~@0>#wrapper",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1696,
+            "end": 2048
+          },
+          "textSha256": "f2881d6637af83f01a5fd37d4f6176bb99b91dc7b934a866aecc7bb7966a0d42",
+          "metrics": {
+            "characters": 352,
+            "statements": 7,
+            "temporaryDeclarations": 2,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7"
+        },
+        {
+          "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+          "originalFunctionId": "2342527",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 2053,
+            "end": 2125
+          },
+          "textSha256": "d17d5a6b4183c9baf3f8f04d232fe7bace1e103fecb7b0b3c655ccba97f19ded",
+          "metrics": {
+            "characters": 72,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c"
+        },
+        {
+          "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+          "originalFunctionId": "2342858",
+          "name": "#~@0>#onPrepareToTerminateAsync",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 2130,
+            "end": 2234
+          },
+          "textSha256": "86802f9cf2cfd5ae5625347dece384cb3054a78080a59e7c2f3d209764a36334",
+          "metrics": {
+            "characters": 104,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846"
+        },
+        {
+          "entityKey": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61",
+          "originalFunctionId": "2342445",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 2248,
+            "end": 4889
+          },
+          "textSha256": "296d4587aba04932b424e7a7702908c36d5774a0da5b52ab1207175a7bf6b05f",
+          "metrics": {
+            "characters": 2641,
+            "statements": 9,
+            "temporaryDeclarations": 4,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61"
+        }
+      ],
+      "syntax": "valid",
+      "ranges": 16
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "inputFile": "reports/xpanda-m0-m1/browser-lazy-wrapper.input.json",
+      "inputSha256": "27d1ab931231757d13fcb066995ed2436e2abb2e7294161a77dfac2211fe8d66",
+      "inputArtifact": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+      "logicalPath": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+      "moduleName": "L&entry/src/main/ets/abilities/LazyMainAbilityWrapper&;",
+      "bytecodeVersion": "13.0.1.0",
+      "beforeSha256": "34df2f839d801111d332f2ccb91ec725ebf6c24cbb934f0278ef90d4a44debd6",
+      "metrics": {
+        "characters": 363627,
+        "statements": 5766,
+        "temporaryDeclarations": 1068,
+        "helpers": 779,
+        "dispatchers": 3,
+        "functions": 35
+      },
+      "reference": {
+        "commit": "0fac1a5af7fa4f4d52300abac764443dcf69e6f0",
+        "outputSha256": "c8082bd58b3d1769dc30cb5136e5b39d0f786bfa157779a8ae55a4006ee308d3",
+        "metrics": {
+          "characters": 19574,
+          "statements": 325,
+          "temporaryDeclarations": 25,
+          "helpers": 0,
+          "dispatchers": 0,
+          "functions": 35
+        },
+        "recordName": "L&entry/src/main/ets/abilities/LazyMainAbilityWrapper&;",
+        "error": null,
+        "syntaxClaim": false
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:5cc27ddbd96fab3255b234391fa0f14a68ca2cb1493444d5ad02cf3667460e66",
+          "originalFunctionId": "2342102",
+          "name": "#~@0=#LazyMainAbilityWrapper",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 196,
+            "end": 1524
+          },
+          "textSha256": "5eb1985ef93dcb6a32e5937f57b46169d19b2b4852e1ea3b1508e13003b7f1c5",
+          "metrics": {
+            "characters": 1328,
+            "statements": 22,
+            "temporaryDeclarations": 11,
+            "helpers": 14,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:5cc27ddbd96fab3255b234391fa0f14a68ca2cb1493444d5ad02cf3667460e66"
+        },
+        {
+          "entityKey": "sha256:103bdb406897281eab90fe5831d69b60afae62fb088d3b446d2f205d524c7a7c",
+          "originalFunctionId": "2341804",
+          "name": "#~@0>#setAbility",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1529,
+            "end": 1599
+          },
+          "textSha256": "8cdf5911b743120e8fb136e207fdc14af901d324e9bfe0c7678d44c0649054f4",
+          "metrics": {
+            "characters": 70,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:103bdb406897281eab90fe5831d69b60afae62fb088d3b446d2f205d524c7a7c"
+        },
+        {
+          "entityKey": "sha256:d5ebf30c7ece74eccbcff405804705e55644fe940441182848bf2d4c6c266ba9",
+          "originalFunctionId": "2342075",
+          "name": "#~@0>#setForegroundScene",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1604,
+            "end": 1690
+          },
+          "textSha256": "15fe34e4009c543dd7ddd97105065a4f52763ae7f8d4466d6101cad882062e77",
+          "metrics": {
+            "characters": 86,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d5ebf30c7ece74eccbcff405804705e55644fe940441182848bf2d4c6c266ba9"
+        },
+        {
+          "entityKey": "sha256:462181c88a9e2c8dc0121195e548dd396e93ad438904f89e915dcbf19bc38809",
+          "originalFunctionId": "2341994",
+          "name": "#~@0>#getForegroundScene",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1695,
+            "end": 1761
+          },
+          "textSha256": "0fb7a0a6cf4fb545f79d6956451c7b4d72db97a9fdc6d000808f9c41166cf3c9",
+          "metrics": {
+            "characters": 66,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:462181c88a9e2c8dc0121195e548dd396e93ad438904f89e915dcbf19bc38809"
+        },
+        {
+          "entityKey": "sha256:5fa32c878b62cb82112759b667485c9ae40eca5671122bbe44ffad6078530a81",
+          "originalFunctionId": "2341885",
+          "name": "#~@0>#setHotStarting",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1766,
+            "end": 1844
+          },
+          "textSha256": "11f2232d361817957d12c0b9481af65b5c0c31bbc8e07ceb5fdf9c12dbdfd9f6",
+          "metrics": {
+            "characters": 78,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:5fa32c878b62cb82112759b667485c9ae40eca5671122bbe44ffad6078530a81"
+        },
+        {
+          "entityKey": "sha256:f03d8e8e0b8c2df934e243162352a9284df9fcbe4e5b16137462ee4c3d8a9dae",
+          "originalFunctionId": "2341831",
+          "name": "#~@0>#isHotStarting",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1849,
+            "end": 1906
+          },
+          "textSha256": "02b456fa2816440c58819094974f3ee7f7265584e9c5a54f31654f156a825b3a",
+          "metrics": {
+            "characters": 57,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:f03d8e8e0b8c2df934e243162352a9284df9fcbe4e5b16137462ee4c3d8a9dae"
+        },
+        {
+          "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+          "originalFunctionId": "2341858",
+          "name": "#~@0>#handleOnCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 1911,
+            "end": 47721
+          },
+          "textSha256": "7c9c5a6488121e2597af66b02d081d8dbe8b665f430594dded4242a083387033",
+          "metrics": {
+            "characters": 45810,
+            "statements": 834,
+            "temporaryDeclarations": 226,
+            "helpers": 200,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f"
+        },
+        {
+          "entityKey": "sha256:0e448b9a3266aa9ea1e84a95512821ff6c5173697621db00c35b02202e9084cb",
+          "originalFunctionId": "2342215",
+          "name": "#~@0>#handleOnConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 47726,
+            "end": 50330
+          },
+          "textSha256": "481539b0a671f7fbf17bea41a6ca8b64c18b650d8a17748a9bc94edb54b46247",
+          "metrics": {
+            "characters": 2604,
+            "statements": 38,
+            "temporaryDeclarations": 19,
+            "helpers": 23,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:0e448b9a3266aa9ea1e84a95512821ff6c5173697621db00c35b02202e9084cb"
+        },
+        {
+          "entityKey": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405",
+          "originalFunctionId": "2341967",
+          "name": "#~@0>#handleOnContinue",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "structured-fallback",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 50335,
+            "end": 81614
+          },
+          "textSha256": "f4e294cefb2ccf5a9a8ae1e5e5cdbdce1250b6c869f36ab22d330927b895a231",
+          "metrics": {
+            "characters": 31279,
+            "statements": 422,
+            "temporaryDeclarations": 54,
+            "helpers": 28,
+            "dispatchers": 1,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405"
+        },
+        {
+          "entityKey": "sha256:b3a11bc2ff1c0a44b2cef989ab3a56ebbe857ed5682983630b4beef86cebfe70",
+          "originalFunctionId": "2341777",
+          "name": "#~@0>#appDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 81619,
+            "end": 82266
+          },
+          "textSha256": "ea310aff7bc59dcc9f6f50e56533b87592d5408c475bb2f791131feeaff7e318",
+          "metrics": {
+            "characters": 647,
+            "statements": 11,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:b3a11bc2ff1c0a44b2cef989ab3a56ebbe857ed5682983630b4beef86cebfe70"
+        },
+        {
+          "entityKey": "sha256:10c2a4683ea23a89cd3e233d0d51d908ea83d8bef85b7d69ad30498ded8464f4",
+          "originalFunctionId": "2342188",
+          "name": "#~@0>#handleOnWindowStageRestore",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 82271,
+            "end": 83854
+          },
+          "textSha256": "7c4027524c1fd51ccb6650df1ce3a697e72a38414e1f4fd62dd9ac30e3e5aecd",
+          "metrics": {
+            "characters": 1583,
+            "statements": 22,
+            "temporaryDeclarations": 8,
+            "helpers": 18,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:10c2a4683ea23a89cd3e233d0d51d908ea83d8bef85b7d69ad30498ded8464f4"
+        },
+        {
+          "entityKey": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b",
+          "originalFunctionId": "2342242",
+          "name": "#~@0>#handleOnWindowStageWillDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 83859,
+            "end": 86758
+          },
+          "textSha256": "f5feb0badc0a92efca1140769a1c5e36cb41b08c28f95c5c0b21f26bdd63d889",
+          "metrics": {
+            "characters": 2899,
+            "statements": 37,
+            "temporaryDeclarations": 13,
+            "helpers": 29,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b"
+        },
+        {
+          "entityKey": "sha256:e5ebbc86e364b67863fb421abb81746d797fd89a39d424310e26562820c4712f",
+          "originalFunctionId": "2342161",
+          "name": "#~@0>#handleOnWindowStageDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 86763,
+            "end": 87935
+          },
+          "textSha256": "a485a03b7783938da580522c4cc5c6c9173c1d2c84b2354bca92318075147243",
+          "metrics": {
+            "characters": 1172,
+            "statements": 17,
+            "temporaryDeclarations": 6,
+            "helpers": 16,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:e5ebbc86e364b67863fb421abb81746d797fd89a39d424310e26562820c4712f"
+        },
+        {
+          "entityKey": "sha256:2a56df0e472786ebf70e4fc6444a1f727d43ae93fcdc83408b32c3049869e59e",
+          "originalFunctionId": "2342048",
+          "name": "#~@0>#handleOnForeground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 87940,
+            "end": 91310
+          },
+          "textSha256": "cc145064b3b223a5757cced9f504099341e7e141ecc44c801fdca404cc19cdf2",
+          "metrics": {
+            "characters": 3370,
+            "statements": 42,
+            "temporaryDeclarations": 19,
+            "helpers": 34,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:2a56df0e472786ebf70e4fc6444a1f727d43ae93fcdc83408b32c3049869e59e"
+        },
+        {
+          "entityKey": "sha256:b6f252156bfcb89a6a7b13ee90ef811bac1d33e83cb4ea252548462d96ce3fa7",
+          "originalFunctionId": "2342021",
+          "name": "#~@0>#handleOnBackground",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 91315,
+            "end": 93800
+          },
+          "textSha256": "eeb15c2561673627f5cc82c438f2a046fe8bd85a8be46ff43dce5f3be1dd5dbe",
+          "metrics": {
+            "characters": 2485,
+            "statements": 32,
+            "temporaryDeclarations": 13,
+            "helpers": 28,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:b6f252156bfcb89a6a7b13ee90ef811bac1d33e83cb4ea252548462d96ce3fa7"
+        },
+        {
+          "entityKey": "sha256:b37963637cb68f79a0155405c1f6770e9e8dd1fc6e87489e484f66796519d16f",
+          "originalFunctionId": "2342269",
+          "name": "#~@0>#handleOnPrepareToTerminateAsync",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 93805,
+            "end": 94740
+          },
+          "textSha256": "cba02a5f67588a0c87fee28d5fe9fa3f5d6060b0be5e11cfa7e49328d23ec1ae",
+          "metrics": {
+            "characters": 935,
+            "statements": 8,
+            "temporaryDeclarations": 4,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:b37963637cb68f79a0155405c1f6770e9e8dd1fc6e87489e484f66796519d16f"
+        },
+        {
+          "entityKey": "sha256:0f94d43d07fbe32826833346bb9d3a9b537bf2c8fd2b5116d79213123ff710c0",
+          "originalFunctionId": "2341912",
+          "name": "#~@0>#handleOnDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 94745,
+            "end": 98764
+          },
+          "textSha256": "d343ab6fb415791b0c04d0cbe10e052d4838b773fb31a4005dd5478f6946c0c2",
+          "metrics": {
+            "characters": 4019,
+            "statements": 75,
+            "temporaryDeclarations": 24,
+            "helpers": 40,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:0f94d43d07fbe32826833346bb9d3a9b537bf2c8fd2b5116d79213123ff710c0"
+        },
+        {
+          "entityKey": "sha256:7f67f646fff01d0d4cb65cb9c18f4b5527d902e20730e30d76d257c6af17a300",
+          "originalFunctionId": "2341940",
+          "name": "#~@0>#handleOnNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 98769,
+            "end": 107929
+          },
+          "textSha256": "93cc7c3e93dc960840d5735a4be33c672ffc1a38fe870abef32097a3544cc27d",
+          "metrics": {
+            "characters": 9160,
+            "statements": 150,
+            "temporaryDeclarations": 72,
+            "helpers": 83,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:7f67f646fff01d0d4cb65cb9c18f4b5527d902e20730e30d76d257c6af17a300"
+        },
+        {
+          "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "originalFunctionId": "2342134",
+          "name": "#~@0>#handleOnWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "structured-fallback",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 107934,
+            "end": 290860
+          },
+          "textSha256": "ade04a75d0f92aef67f6aa3cdf15a6a573d91f7500662b2dd5652820d2712d1d",
+          "metrics": {
+            "characters": 182926,
+            "statements": 2765,
+            "temporaryDeclarations": 350,
+            "helpers": 131,
+            "dispatchers": 1,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6"
+        },
+        {
+          "entityKey": "sha256:755db84d498e63e6ca1f901e3cf1eb8166539c90b680866277823b76ec9903ad",
+          "originalFunctionId": "2341329",
+          "name": "#~@0=@0*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 290874,
+            "end": 291232
+          },
+          "textSha256": "2dfe592c69d5e0aab99149a167cd4057281a0d6616f48ec4da820fe37c47b86f",
+          "metrics": {
+            "characters": 358,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:755db84d498e63e6ca1f901e3cf1eb8166539c90b680866277823b76ec9903ad"
+        },
+        {
+          "entityKey": "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3",
+          "originalFunctionId": "2341525",
+          "name": "#~@0=@0*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "structured-fallback",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 291233,
+            "end": 351859
+          },
+          "textSha256": "373bd0ec66ae9cf2326c2254dcdafe78d5a11365b50d7534ab0ca0653ef9afff",
+          "metrics": {
+            "characters": 60626,
+            "statements": 1098,
+            "temporaryDeclarations": 192,
+            "helpers": 24,
+            "dispatchers": 1,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3"
+        },
+        {
+          "entityKey": "sha256:4bc294a42c875c66d94dbaeb3b14009f63281fe3ca11829736460929254c7ade",
+          "originalFunctionId": "2341357",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 11393,
+            "end": 11767
+          },
+          "textSha256": "b42dad3ba96233c06e8fe9b21ddcbb951cca6e9f129d2ccf3b900866942fe79b",
+          "metrics": {
+            "characters": 374,
+            "statements": 8,
+            "temporaryDeclarations": 3,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:4bc294a42c875c66d94dbaeb3b14009f63281fe3ca11829736460929254c7ade"
+        },
+        {
+          "entityKey": "sha256:0f8e5c663cedc4237c387236bcd9f4f56a9912dd154017a8ca7b1ea121f2f1d4",
+          "originalFunctionId": "2341553",
+          "name": "#~@0>@1*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 351860,
+            "end": 352177
+          },
+          "textSha256": "3f386ccbcd7bebd860d1c70cec0e560bc5d771f7d96aa5cd772d1d945ede8cc8",
+          "metrics": {
+            "characters": 317,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:0f8e5c663cedc4237c387236bcd9f4f56a9912dd154017a8ca7b1ea121f2f1d4"
+        },
+        {
+          "entityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+          "originalFunctionId": "2341749",
+          "name": "#~@0>@2**#u317",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 352178,
+            "end": 355011
+          },
+          "textSha256": "bb145f299962dac566275341f2c474dab97d20d03915073e5330a3a77edb7fdf",
+          "metrics": {
+            "characters": 2833,
+            "statements": 49,
+            "temporaryDeclarations": 17,
+            "helpers": 32,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697"
+        },
+        {
+          "entityKey": "sha256:9e7b5179a35db385bbad14ae4af5b5be66406ac3be7d2ad85f0d6ec4bac34c9d",
+          "originalFunctionId": "2341581",
+          "name": "#~@0>@2*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 355012,
+            "end": 355114
+          },
+          "textSha256": "1a9155fdfe874c7da6a63dadd75093650fd22a64746a8309903e2bf3e77ce679",
+          "metrics": {
+            "characters": 102,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:9e7b5179a35db385bbad14ae4af5b5be66406ac3be7d2ad85f0d6ec4bac34c9d"
+        },
+        {
+          "entityKey": "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9",
+          "originalFunctionId": "2341609",
+          "name": "#~@0>@2*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 355115,
+            "end": 355568
+          },
+          "textSha256": "35fc46554c1ad50adbf8eab318a2c77b4473813059147a9e3f2172ab96736877",
+          "metrics": {
+            "characters": 453,
+            "statements": 8,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9"
+        },
+        {
+          "entityKey": "sha256:f92c2f00acd7085e1173c922959fd6496f587224d2abd5175db06b42207b8c63",
+          "originalFunctionId": "2341721",
+          "name": "#~@0>@2*^3*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 355569,
+            "end": 355667
+          },
+          "textSha256": "39b184d63ef0d51433d318b005d5179dfd7937df0f59270ac3563128deae4f2c",
+          "metrics": {
+            "characters": 98,
+            "statements": 3,
+            "temporaryDeclarations": 1,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:f92c2f00acd7085e1173c922959fd6496f587224d2abd5175db06b42207b8c63"
+        },
+        {
+          "entityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+          "originalFunctionId": "2341665",
+          "name": "#~@0>@2*#^4",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 355668,
+            "end": 356193
+          },
+          "textSha256": "fbc6201cf1d82887d574d56e45d7a478cd387896119971e1e8655731e7932b2e",
+          "metrics": {
+            "characters": 525,
+            "statements": 10,
+            "temporaryDeclarations": 5,
+            "helpers": 8,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6"
+        },
+        {
+          "entityKey": "sha256:656688e873d26f6096a11fb0e955d6be0c997274bc1dbedbeeb1cd6e946b5596",
+          "originalFunctionId": "2341413",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 356194,
+            "end": 358755
+          },
+          "textSha256": "565303251ec6092e967191128bbbdea5de871157f3ea6c6142eedbcd857079e5",
+          "metrics": {
+            "characters": 2561,
+            "statements": 51,
+            "temporaryDeclarations": 19,
+            "helpers": 20,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:656688e873d26f6096a11fb0e955d6be0c997274bc1dbedbeeb1cd6e946b5596"
+        },
+        {
+          "entityKey": "sha256:d7d01f2d05c0957af55e0385190d3f9434d10c0cf19313e8cdc277ca11d1f6cf",
+          "originalFunctionId": "2341469",
+          "name": "#~@0>@3**#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 358756,
+            "end": 358795
+          },
+          "textSha256": "22f01f7e3bca8dd79a11038fa67b53c9a6676a19d0f2c33c85c777ed862a662b",
+          "metrics": {
+            "characters": 39,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:d7d01f2d05c0957af55e0385190d3f9434d10c0cf19313e8cdc277ca11d1f6cf"
+        },
+        {
+          "entityKey": "sha256:677b2708def13e8ae9565ec2b3b8db7dad5be31bca2effcbe27ea5788934895d",
+          "originalFunctionId": "2341497",
+          "name": "#~@0>@4**#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 94553,
+            "end": 94648
+          },
+          "textSha256": "45287351cbf0e3b799772182cc991e2285c48b2692a653425e0c0a65fab12159",
+          "metrics": {
+            "characters": 95,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:677b2708def13e8ae9565ec2b3b8db7dad5be31bca2effcbe27ea5788934895d"
+        },
+        {
+          "entityKey": "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0",
+          "originalFunctionId": "2341385",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 358796,
+            "end": 359730
+          },
+          "textSha256": "55aa64f11f8731aa245830fd4fcac1ab9a8f000585b1bf48182b9a8f5cff2678",
+          "metrics": {
+            "characters": 934,
+            "statements": 15,
+            "temporaryDeclarations": 3,
+            "helpers": 11,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0"
+        },
+        {
+          "entityKey": "sha256:6ac8b50cf03fe88b5270990f2155c87b945b07502793e11ebb9e29f93dbab318",
+          "originalFunctionId": "2341441",
+          "name": "#~@0>@4*#",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 94423,
+            "end": 94687
+          },
+          "textSha256": "c3fa51910d005ea6488e6388ca714e98485172de7b84dc271502ce1094655cf0",
+          "metrics": {
+            "characters": 264,
+            "statements": 5,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 2
+          },
+          "normalizedFunctionId": "sha256:6ac8b50cf03fe88b5270990f2155c87b945b07502793e11ebb9e29f93dbab318"
+        },
+        {
+          "entityKey": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760",
+          "originalFunctionId": "2341637",
+          "name": "#~@0>@2*#^3",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 359731,
+            "end": 360381
+          },
+          "textSha256": "2146b922820d9e5493d15612eefa48a6879820f050d2bf3d3f6b68c0dad6c7ad",
+          "metrics": {
+            "characters": 650,
+            "statements": 12,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760"
+        },
+        {
+          "entityKey": "sha256:314505572235e3a2bf55d3b9281e53497c712669bb62f21e4bfdf89cd79eb4e4",
+          "originalFunctionId": "2341693",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "classification": "readability",
+          "originalInstructionsAreOracle": true,
+          "range": {
+            "start": 360382,
+            "end": 363626
+          },
+          "textSha256": "7de0831eb38bd98afd4e05a90dcbadb0441a21f43a56bbbbaf6ca2b1b77a476b",
+          "metrics": {
+            "characters": 3244,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          },
+          "normalizedFunctionId": "sha256:314505572235e3a2bf55d3b9281e53497c712669bb62f21e4bfdf89cd79eb4e4"
+        }
+      ],
+      "syntax": "valid",
+      "ranges": 35
+    }
+  ],
+  "controlledFixtures": [
+    "fixtures/readable-ast/compiled.json",
+    "fixtures/v023-scopes/compiled.json",
+    "fixtures/v022-m1/compiled.json",
+    "fixtures/v022-m2/compiled.json"
+  ],
+  "semanticCounterexamples": "benchmarks/baselines/2026-11-05-xpanda-comparison.json",
+  "notes": [
+    "Only five source units from three applications; no full import or export.",
+    "Raw inputs and source text live in ignored reports; metrics and identities only are archived.",
+    "Reference output is not an equivalence oracle.",
+    "Entry wrappers may be inlined by xpanda; source function node counts are not supported-function counts."
+  ],
+  "additionalUnsupportedObservation": {
+    "source": "captured(seed) { return () => ++seed; }",
+    "sourceGroupSha256": "d7f749030f0188dc1c442fc38ceb579cd3e15f78f4cbe0c4e85bb8fb8dc3729b",
+    "abcVersion": "13.0.1.0",
+    "releaseAbcSha256": "760aa72b550d5fdc6bbdfc8c3016269daacb7baffb1c7553e06f2178266ede70",
+    "diagnostic": "Increment lacks ToNumeric input; dependent captured/initializer functions retain unsupported state.",
+    "classification": "unsupported",
+    "scope": "Existing lowering/capability restriction discovered while creating the new M1 fixture, not a value-transform regression; prefix increment kept for the later instruction work package."
+  }
+}

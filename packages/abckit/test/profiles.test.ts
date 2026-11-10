@@ -22,11 +22,11 @@ test("formal profiles have verified component digests and distinct exact epochs"
   const abc13 = await backendProfileForVersion("13.0.1.0");
   const abc24 = await backendProfileForVersion("24.0.0.0");
   assert.equal(abc12?.manifest.buildId,
-    "sha256:e0d46d15399ccf6f16907fc8e4b61241b7f38cd3dea3af7eefd363c25f5b4580");
+    "sha256:8db71fe08e6d39323f9c79921a9f36a1aeb434887326193cf6632d5167051ad2");
   assert.equal(abc24?.manifest.buildId,
-    "sha256:201f690dbe6b7558c72203ff9c7f612c1da7d1ffd140ce7ad20b5013d5fd84b6");
+    "sha256:057243b9533792f5cda4eae7325be17b0ef4363dcf3fe08d3ca16e856aca81b5");
   assert.equal(abc13?.manifest.buildId,
-    "sha256:0ce5d3bece13bf6f7e4de07fadb678abddc297c47d8ecc24316708ed918553f7");
+    "sha256:3a0aa51115ccd78e0d8ee31fe532e9066230babdbe42a10c7cdaec10b46fb34e");
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc24?.manifest.components.semantics.sha256);
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc13?.manifest.components.semantics.sha256);
   assert.equal(abc12?.compatibility.analysisPolicy.selection, "exact-epoch-only");

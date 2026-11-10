@@ -1,0 +1,5205 @@
+{
+  "schemaVersion": 1,
+  "kind": "readable-panel-comparison",
+  "capturedAt": "2026-11-10T11:58:23.956Z",
+  "baselinePath": "benchmarks/baselines/2026-11-06-readable-m0.json",
+  "baselineSha256": "094835ec4e60c0cf8aaeef2f1665ee327dea024158e54865711fd1fc41a4cab9",
+  "records": [
+    {
+      "label": "filemanager",
+      "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+      "inputArtifact": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+      "inputSha256": "203fcf44fcc565c31d2b1e6920ed099b3c093254ca4626e25a88de25f7b0bc4c",
+      "rawRegenerated": true,
+      "mappedOperations": 1574,
+      "operationsWithPcRanges": 1555,
+      "legacyParentSpans": 0,
+      "logicalPath": "phone/src/main/ets/abilities/filemanager/MainAbility.ts",
+      "syntax": "valid",
+      "before": {
+        "characters": 12794,
+        "statements": 206,
+        "temporaryDeclarations": 32,
+        "helpers": 14,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "after": {
+        "characters": 12703,
+        "statements": 204,
+        "temporaryDeclarations": 30,
+        "helpers": 13,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "textSha256": "2b7da774246bc0bfbdc833d4477e49711a50e3a69cfac9f2cb5e8a3bafb6f2a6",
+      "ranges": 23,
+      "nested": 8,
+      "conversionMs": 128,
+      "metrics": {
+        "inputParses": 1,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 111
+      },
+      "stageTimingsMs": {
+        "setup": 12.835875000000016,
+        "open": 11.842749999999995,
+        "raw": 83.49566199999992,
+        "cfg": 2.1479609999998956,
+        "sir": 178.01295800000014,
+        "ast": 23.131210000000067,
+        "summary": 5.286125000000027,
+        "print": 59.63279199999994,
+        "release": 0.004250000000070031
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d",
+          "name": "#~@0=#t1591",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                44,
+                46
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1929,
+            "end": 2174
+          },
+          "textSha256": "ef55b544ae158f563b02d206c58f7db2c9e424dc5635e712ebd2e7593078db5a",
+          "metrics": {
+            "characters": 245,
+            "statements": 5,
+            "temporaryDeclarations": 2,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5",
+          "name": "#~@0>#onCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                43,
+                48
+              ],
+              [
+                63,
+                66
+              ],
+              [
+                89,
+                92
+              ],
+              [
+                131,
+                136
+              ],
+              [
+                150,
+                152
+              ],
+              [
+                170,
+                175
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 2179,
+            "end": 2868
+          },
+          "textSha256": "ef81172e26aba03974fc28dc10103ddfb6acddcb6958d07dd90368f53484fa50",
+          "metrics": {
+            "characters": 689,
+            "statements": 11,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf",
+          "name": "#~@0>#onConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                48,
+                53
+              ],
+              [
+                59,
+                61
+              ],
+              [
+                79,
+                82
+              ],
+              [
+                103,
+                106
+              ],
+              [
+                156,
+                159
+              ],
+              [
+                224,
+                227
+              ],
+              [
+                229,
+                231
+              ],
+              [
+                267,
+                271
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 2873,
+            "end": 3671
+          },
+          "textSha256": "76390067242ef03a895f7bc7f5fa204e906f19cc4e99761e582cb8050f69a2cb",
+          "metrics": {
+            "characters": 798,
+            "statements": 14,
+            "temporaryDeclarations": 2,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23",
+          "name": "#~@0>#initParams",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                56,
+                58
+              ],
+              [
+                95,
+                97
+              ],
+              [
+                117,
+                119
+              ],
+              [
+                148,
+                150
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 3676,
+            "end": 4062
+          },
+          "textSha256": "ea18c25e75a99e2ba4c0248d637012e6e1e9f3b569520f395ab5c5df03371ecd",
+          "metrics": {
+            "characters": 386,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e",
+          "name": "#~@0>#initFromNotify",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                2
+              ],
+              [
+                16,
+                18
+              ],
+              [
+                37,
+                39
+              ],
+              [
+                103,
+                108
+              ],
+              [
+                127,
+                130
+              ],
+              [
+                291,
+                295
+              ],
+              [
+                297,
+                300
+              ],
+              [
+                314,
+                316
+              ],
+              [
+                430,
+                432
+              ],
+              [
+                481,
+                483
+              ],
+              [
+                532,
+                534
+              ],
+              [
+                747,
+                749
+              ],
+              [
+                778,
+                780
+              ],
+              [
+                869,
+                871
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 4067,
+            "end": 6762
+          },
+          "textSha256": "63c23f47644f7431eab0d65139609f9cbab77d982f13a0dd6a944f416db67498",
+          "metrics": {
+            "characters": 2695,
+            "statements": 55,
+            "temporaryDeclarations": 11,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc",
+          "name": "#~@0>#onNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 6767,
+            "end": 6940
+          },
+          "textSha256": "43c9d31094f479691265cb797bee25c83abc2d1f03ec092c62100099f5412948",
+          "metrics": {
+            "characters": 173,
+            "statements": 3,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 6945,
+            "end": 7008
+          },
+          "textSha256": "28e0373206037c16c7f8720e34f6fb6a7c25444af99d82ed533f074a9a799b53",
+          "metrics": {
+            "characters": 63,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+          "name": "#~@0>#initHeight",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 7013,
+            "end": 8311
+          },
+          "textSha256": "eba46bd8b1b6dcd3bfa155ac123d4dcbb9e6488da45cf4f4d00e1dc8a8782561",
+          "metrics": {
+            "characters": 1298,
+            "statements": 4,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 5
+          }
+        },
+        {
+          "entityKey": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683",
+          "name": "#~@0>#loadContentCallBack",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 8316,
+            "end": 8606
+          },
+          "textSha256": "914834ae8168d1b1118bdf28052b13028c4eeb956001dec240212d289b6be923",
+          "metrics": {
+            "characters": 290,
+            "statements": 5,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+          "name": "#~@0>#onWindowStageWillDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                36,
+                38
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 8611,
+            "end": 9503
+          },
+          "textSha256": "6fa4f21f8a32abccc6953fa48a46f98c5402c3ecee440e6074291a03189d80cf",
+          "metrics": {
+            "characters": 892,
+            "statements": 4,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 3
+          }
+        },
+        {
+          "entityKey": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b",
+          "name": "#~@0>#onWindowStageDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 9508,
+            "end": 9804
+          },
+          "textSha256": "2f54461cbd1545b2e4ea49898c330f1e01ba469a25e50485521a59611cbb4e9c",
+          "metrics": {
+            "characters": 296,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517",
+          "name": "#~@0>#onForeground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                39,
+                41
+              ],
+              [
+                70,
+                72
+              ],
+              [
+                92,
+                94
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 9809,
+            "end": 10258
+          },
+          "textSha256": "2e47072f61f131191abbb956024f15d0e5b2c48ffca1f131f8b0c0941db8afe1",
+          "metrics": {
+            "characters": 449,
+            "statements": 8,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46",
+          "name": "#~@0>#onBackground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 10263,
+            "end": 10663
+          },
+          "textSha256": "c5412898af585d0bc86f3786e96ce96996d3220bb5bf61b2d75bce2e81cf572f",
+          "metrics": {
+            "characters": 400,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+          "name": "#~@0>#onWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 10668,
+            "end": 12293
+          },
+          "textSha256": "3bcf6228b77575a9a932e7d4f4eaff35cc94a230ffa53ccce355abfd945d6517",
+          "metrics": {
+            "characters": 1625,
+            "statements": 13,
+            "temporaryDeclarations": 3,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 3
+          }
+        },
+        {
+          "entityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                2,
+                5
+              ],
+              [
+                7,
+                10
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 12304,
+            "end": 12671
+          },
+          "textSha256": "35d86c6ebb25132a8f2665822e39800e82bce010d594676eb2fb28a493a9eca8",
+          "metrics": {
+            "characters": 367,
+            "statements": 8,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:52eed3184124e6f2f601cfcb6c457115d244b54bba3b5b19c7945e243d7708eb",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                109,
+                110
+              ],
+              [
+                143,
+                144
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 11058,
+            "end": 11489
+          },
+          "textSha256": "a4a08da994a35ec4f3db5baca560a4dfdeb8275fe5e2e41784dd37f6ce8b7ce2",
+          "metrics": {
+            "characters": 431,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:dd747911b1b4b7b1a2b3b54571737e61c32285be6bd880b94084b7f941dcf1f7",
+          "name": "#~@0>@1*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 11550,
+            "end": 12089
+          },
+          "textSha256": "ec2a9e694514e0d3a99a1fcf312d108495f7ad631345a699b8b1d0bf9cb59536",
+          "metrics": {
+            "characters": 539,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:94b37b6946c11f9f075f7111319c7513a243713660dd34053a1fa5dad7addad2",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                13,
+                16
+              ],
+              [
+                112,
+                113
+              ],
+              [
+                146,
+                147
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 7069,
+            "end": 7552
+          },
+          "textSha256": "18d8e0172d5f1f7fc6b96e817081e67102814adfce7ff0f5599131babd9df925",
+          "metrics": {
+            "characters": 483,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d2069c5ae2ad26c616288592ba418a43d87d8306deedbd9168f1dddd0a1a1932",
+          "name": "#~@0>@2*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 7595,
+            "end": 7691
+          },
+          "textSha256": "afec0373da7036487c2308a4dda55e85c7591199af5e6ee8dce66df867fdf988",
+          "metrics": {
+            "characters": 96,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:627c9a3dd1d96e7020733930f574ad8a26af058ee9318d6bdac0d14961c39496",
+          "name": "#~@0>@2*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 7736,
+            "end": 7872
+          },
+          "textSha256": "159fcb451fdc335787ab507393d16684960f7687fb0b39ffff93dab66871eec4",
+          "metrics": {
+            "characters": 136,
+            "statements": 3,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:bf5d975dcb4e14e4de7fb757b77216cdc1d2640062f45c081226eacd226bc7d2",
+          "name": "#~@0>@2*#^3",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                18,
+                20
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 7912,
+            "end": 8302
+          },
+          "textSha256": "f139ce0203cbcb4894012f9724e6160bbd5166ca8cf0083a218a2f707c20e038",
+          "metrics": {
+            "characters": 390,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d48377ceae866ba0ea560b94a90f6ada8b9db324a7290bc7d88156d2395c1a14",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                117,
+                118
+              ],
+              [
+                151,
+                152
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 8768,
+            "end": 9313
+          },
+          "textSha256": "6353d9a98aee5103491c23eea1a182ef929977b7cfef5302657c0773474d695f",
+          "metrics": {
+            "characters": 545,
+            "statements": 9,
+            "temporaryDeclarations": 1,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:281a9292c0e1276e628e9a5bbd867dc295487e6ef384a88c4099333f7c2b6f00",
+          "name": "#~@0>@3*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                24,
+                27
+              ],
+              [
+                29,
+                30
+              ],
+              [
+                35,
+                36
+              ],
+              [
+                69,
+                70
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 9323,
+            "end": 9484
+          },
+          "textSha256": "cf99f5eb3c5a3b9986bf4645ce7dd30072b3539f970032726f124d6bdc1e547e",
+          "metrics": {
+            "characters": 161,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        }
+      ]
+    },
+    {
+      "label": "wallet-ability",
+      "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+      "inputArtifact": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "inputSha256": "0e7aec8768bbefcdb55e7cd2b441c514545570a1e9bfac127129aabfcda2773b",
+      "rawRegenerated": true,
+      "mappedOperations": 1542,
+      "operationsWithPcRanges": 1531,
+      "legacyParentSpans": 0,
+      "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+      "syntax": "valid",
+      "before": {
+        "characters": 26475,
+        "statements": 428,
+        "temporaryDeclarations": 157,
+        "helpers": 212,
+        "dispatchers": 0,
+        "functions": 24
+      },
+      "after": {
+        "characters": 25675,
+        "statements": 400,
+        "temporaryDeclarations": 141,
+        "helpers": 207,
+        "dispatchers": 0,
+        "functions": 24
+      },
+      "textSha256": "cc11de3addad7d84ba2bff0a4c308b5f3185673f8fedea552190ba490c4f83da",
+      "ranges": 23,
+      "nested": 14,
+      "conversionMs": 80,
+      "metrics": {
+        "inputParses": 1,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 71
+      },
+      "stageTimingsMs": {
+        "setup": 0.1646250000000009,
+        "open": 24.61658399999999,
+        "raw": 76.56670900000006,
+        "cfg": 1.561497999999915,
+        "sir": 164.10320799999977,
+        "ast": 16.521626000000197,
+        "summary": 1.6739169999999604,
+        "print": 35.19120799999996,
+        "release": 0.00354200000003857
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab",
+          "name": "#~@0=#MainAbility",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                22,
+                23
+              ],
+              [
+                33,
+                34
+              ],
+              [
+                44,
+                46
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 172,
+            "end": 645
+          },
+          "textSha256": "bb5153b955e7ebeef6ab0e2a48c285cdecc03c5b1d73f89cb1a5c94e9aa214cf",
+          "metrics": {
+            "characters": 473,
+            "statements": 11,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "name": "#~@0>#onCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                43,
+                46
+              ],
+              [
+                48,
+                51
+              ],
+              [
+                67,
+                70
+              ],
+              [
+                146,
+                147
+              ],
+              [
+                152,
+                153
+              ],
+              [
+                163,
+                165
+              ],
+              [
+                171,
+                172
+              ],
+              [
+                177,
+                178
+              ],
+              [
+                272,
+                277
+              ],
+              [
+                292,
+                295
+              ],
+              [
+                300,
+                301
+              ],
+              [
+                379,
+                381
+              ],
+              [
+                474,
+                476
+              ],
+              [
+                525,
+                532
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 650,
+            "end": 4121
+          },
+          "textSha256": "85725f36936248fe26a88f3f0845ece3f07439fdad6b4b71f1163ecfa20af73e",
+          "metrics": {
+            "characters": 3471,
+            "statements": 52,
+            "temporaryDeclarations": 18,
+            "helpers": 26,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:3250b083e11e3e73881d171dbd4ceb2e2064928b731a2660f957fbff7fd56cd8",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                120,
+                123
+              ],
+              [
+                482,
+                483
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 4126,
+            "end": 6781
+          },
+          "textSha256": "63c8158b53cdc98bbb3982e062e7cecc65c89a1ce7286f32a7281f66bda82bb8",
+          "metrics": {
+            "characters": 2655,
+            "statements": 32,
+            "temporaryDeclarations": 10,
+            "helpers": 26,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:e343df0e97b8b90863e9d9eb435212af43672afc8a411a0ce7cddc8bfcf5ba8a",
+          "name": "#~@0>#onNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                43,
+                46
+              ],
+              [
+                48,
+                58
+              ],
+              [
+                71,
+                75
+              ],
+              [
+                211,
+                212
+              ],
+              [
+                217,
+                218
+              ],
+              [
+                228,
+                230
+              ],
+              [
+                236,
+                237
+              ],
+              [
+                242,
+                243
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 6786,
+            "end": 10504
+          },
+          "textSha256": "7352c48cf77cf40a9e3a4f1ba0d20d919e92d23b4e84122ffad8793d2bed7fb4",
+          "metrics": {
+            "characters": 3718,
+            "statements": 61,
+            "temporaryDeclarations": 23,
+            "helpers": 31,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:bd98ef993682708dc7e88811dce593ba52b024cf61fc7903b14425d9e00dbfcd",
+          "name": "#~@0>#onBackground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 10509,
+            "end": 11064
+          },
+          "textSha256": "16b3b4f0dd8f703c868800e61ad6d1ada3357c7aa12f132a5664e443cdc27ce0",
+          "metrics": {
+            "characters": 555,
+            "statements": 7,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:6f741adb266d9914b54448d79bdd1ef3baca75814c0f1b3e2349ad7384803e17",
+          "name": "#~@0>#onForeground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                48,
+                49
+              ],
+              [
+                92,
+                97
+              ],
+              [
+                112,
+                115
+              ],
+              [
+                152,
+                154
+              ],
+              [
+                160,
+                162
+              ],
+              [
+                174,
+                176
+              ],
+              [
+                194,
+                197
+              ],
+              [
+                219,
+                226
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 11069,
+            "end": 14362
+          },
+          "textSha256": "d06f152a96df781e9ff5b693cd5c43ca615670a5339ed451c003288c7383e3fb",
+          "metrics": {
+            "characters": 3293,
+            "statements": 39,
+            "temporaryDeclarations": 15,
+            "helpers": 23,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:5c1d6cdc90447e061484d9578bbee2bee7aa543c96cac8c3022e8d3ea8421cc1",
+          "name": "#~@0>#onWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 14367,
+            "end": 19859
+          },
+          "textSha256": "dbcf9f44d142350432a967ef9e58ebabfa0e4bcb6c48f0d6339f349e1214885b",
+          "metrics": {
+            "characters": 5492,
+            "statements": 33,
+            "temporaryDeclarations": 13,
+            "helpers": 23,
+            "dispatchers": 0,
+            "functions": 4
+          }
+        },
+        {
+          "entityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+          "name": "#~@0>#asyncDestroyResource",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "acyclic",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge",
+              "protected-unmerged-handler"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                88,
+                93
+              ],
+              [
+                182,
+                184
+              ],
+              [
+                288,
+                289
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 19864,
+            "end": 25214
+          },
+          "textSha256": "514e493e3f92e5da8426aa67aed98c72b210e3a265caf5cb4062163409bba223",
+          "metrics": {
+            "characters": 5350,
+            "statements": 55,
+            "temporaryDeclarations": 23,
+            "helpers": 11,
+            "dispatchers": 0,
+            "functions": 6
+          }
+        },
+        {
+          "entityKey": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 3847,
+            "end": 4106
+          },
+          "textSha256": "ab2d13d285d62bc72e06b88fe6e5ce66652fa33314d0e4dbd2ef13e7f996ab14",
+          "metrics": {
+            "characters": 259,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:e21b1059e1336168d2deb8201afe469c90b408c725eef379de0ae9daff28f853",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 12594,
+            "end": 13165
+          },
+          "textSha256": "c00237ca77f255561c44bd0699cc28151fd2118d8c380d35bdb1b4473f735b04",
+          "metrics": {
+            "characters": 571,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                113,
+                114
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 20607,
+            "end": 21193
+          },
+          "textSha256": "6dcb77471f1966d2fa021f27073c544ca99a06dfaf10e89371e93e7855f4e7b3",
+          "metrics": {
+            "characters": 586,
+            "statements": 10,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:064aded738dc9a4733343906e32ff7754d00f17f513f429ea5deb13efc2c2eb3",
+          "name": "#~@0>@4*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                5
+              ],
+              [
+                7,
+                12
+              ],
+              [
+                27,
+                29
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 16510,
+            "end": 16921
+          },
+          "textSha256": "12312f8d80eaf2894a762d3a1b6170ce870d498a823a720103542004b2ad9d91",
+          "metrics": {
+            "characters": 411,
+            "statements": 5,
+            "temporaryDeclarations": 2,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:04e9d8c4a1cc1c41813301cb0c7c3ccc81d1ebc3d1dba0c408db7659602927a3",
+          "name": "#~@0>@2**#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                2
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 12814,
+            "end": 13152
+          },
+          "textSha256": "c898a7147a1d62a12bc73a27b8f5d9864f7eb3088594e66f78c83557e585dd9f",
+          "metrics": {
+            "characters": 338,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b82c37e299893c090c1cd3340ec91d4b49f7cba6e535cc80aa3ca9503ae9dede",
+          "name": "#~@0>@4**#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 16653,
+            "end": 16902
+          },
+          "textSha256": "c5de19de3ba1760a968fdb7586dd7b67d5c6ba90fb352b3c279a5bd8c2dab0d2",
+          "metrics": {
+            "characters": 249,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:ed284c1c9f3cd3b8388461752412553c32a7b3fa784974443358c0fff3731ac1",
+          "name": "#~@0>@3*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                104,
+                105
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 21197,
+            "end": 21749
+          },
+          "textSha256": "d6695c5330b34ea0cc8f9088185ea654841dde2e246572da4e0fbad1a8a255aa",
+          "metrics": {
+            "characters": 552,
+            "statements": 10,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:872a22a3af17270fa61f15a813aabf0c8f14c81d9b932dce257a9634f902128c",
+          "name": "#~@0>@3*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                113,
+                114
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 21753,
+            "end": 22326
+          },
+          "textSha256": "cc613fbc7c08a8908e26288be9a448d5e8d824d94f341a12bbbe9845b80734ed",
+          "metrics": {
+            "characters": 573,
+            "statements": 10,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:fc3974273391046747b1c0311a3555ab9daaee3f262a532bcec447955a05f183",
+          "name": "#~@0>@3*#^3",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                99,
+                100
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 22330,
+            "end": 22869
+          },
+          "textSha256": "353e5bcf02728360667d4092a9697d2211f328727d726184c87740db2d1fc1a0",
+          "metrics": {
+            "characters": 539,
+            "statements": 10,
+            "temporaryDeclarations": 3,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:24c23de6e63f32886a1c435fa649cadd0aca455c3b1a683995cb734ac6237532",
+          "name": "#~@0>@3*#^4",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 23025,
+            "end": 23774
+          },
+          "textSha256": "5469213e358dd4b9021cce33574dd825b1d5721f35db86d9cc56618031102a01",
+          "metrics": {
+            "characters": 749,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:32062abf90bf4a545dba7f5dbb41520eb2818d3925b1ad551a998ba74cf4bb4d",
+          "name": "#~@0>@4*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 16964,
+            "end": 19347
+          },
+          "textSha256": "5bf8934da52c1d362011d61c2c7b0706d875d909c07f36f67187d22b78bed84c",
+          "metrics": {
+            "characters": 2383,
+            "statements": 27,
+            "temporaryDeclarations": 9,
+            "helpers": 16,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:cb3103a6b89cc18f00fee606da856db29ba9789c162ca350320fb5c48d359ded",
+          "name": "#~@0>@4*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 19357,
+            "end": 19642
+          },
+          "textSha256": "87fd2e0d9186092d6b0d3b7ad23af9f478dea6a464a1cd4128d67c91b8ed00ec",
+          "metrics": {
+            "characters": 285,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:a95562824c369530c33beb5e07c87bea1eb97da12524af0ec8e5234a6d83b576",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                2,
+                5
+              ],
+              [
+                7,
+                12
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 25228,
+            "end": 25674
+          },
+          "textSha256": "4284820b3db914ea69fbe5c2c5c9c2eba477481056bd5bf7db2c8dda393de4f1",
+          "metrics": {
+            "characters": 446,
+            "statements": 8,
+            "temporaryDeclarations": 1,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:067addad82d4ed94ddf0953353c89866e788ca1d74a476a169cb27dfd82631d3",
+          "name": "#~@0>@3*^4*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                28,
+                30
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 23080,
+            "end": 23761
+          },
+          "textSha256": "3cdc34277c0eb682bef0f325c43d263b1c0c6db43c3ac15513220bb8a24ad8f2",
+          "metrics": {
+            "characters": 681,
+            "statements": 15,
+            "temporaryDeclarations": 5,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:71ac7d85fac7bb0ecc8bb9f819350d9c696b1e8de004b16c7f457bde4f436d2b",
+          "name": "#~@0>@4*^1*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 18809,
+            "end": 19091
+          },
+          "textSha256": "070a479261cdf96b3e42de578e2ffb70936401bb110ba3ad381484e02f9418b1",
+          "metrics": {
+            "characters": 282,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        }
+      ]
+    },
+    {
+      "label": "wallet-stage",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "inputArtifact": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "inputSha256": "ef127d8f1f2ca6e7a4b689c08d77ca91c24899fc8ad31509c934f0901d97461f",
+      "rawRegenerated": true,
+      "mappedOperations": 2241,
+      "operationsWithPcRanges": 2230,
+      "legacyParentSpans": 0,
+      "logicalPath": "phone/src/main/ets/Application/MyAbilityStage.ts",
+      "syntax": "valid",
+      "before": {
+        "characters": 44027,
+        "statements": 486,
+        "temporaryDeclarations": 151,
+        "helpers": 409,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "after": {
+        "characters": 43847,
+        "statements": 482,
+        "temporaryDeclarations": 149,
+        "helpers": 408,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "textSha256": "1eb56b3c41ddb535b3ba33d3de932a098838bb9bb4a5968e6fa6cf112dc8f728",
+      "ranges": 27,
+      "nested": 2,
+      "conversionMs": 75,
+      "metrics": {
+        "inputParses": 1,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 72
+      },
+      "stageTimingsMs": {
+        "setup": 0.11670800000001691,
+        "open": 22.530624999999986,
+        "raw": 110.0694580000004,
+        "cfg": 2.2530420000000504,
+        "sir": 242.11945799999944,
+        "ast": 43.37054200000034,
+        "summary": 2.3922499999998763,
+        "print": 44.480625000000146,
+        "release": 0.0019579999998313724
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423",
+          "name": "#~@0=#MyAbilityStage",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                22,
+                25
+              ],
+              [
+                35,
+                36
+              ],
+              [
+                83,
+                85
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 182,
+            "end": 806
+          },
+          "textSha256": "63fef52998ed461862a25fb18e3173ac55dc0450192e5fdbff56c65660a1b572",
+          "metrics": {
+            "characters": 624,
+            "statements": 12,
+            "temporaryDeclarations": 2,
+            "helpers": 9,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:aec6925be3242cbe8fe1473a7949ff2a11f95a2985a72a9bc95b34fd81123edb",
+          "name": "#~@0>#preLoad",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 811,
+            "end": 3575
+          },
+          "textSha256": "5a793fd03c022d70f502377d82636895f7a09efc4f47b92015538b4dd4a62178",
+          "metrics": {
+            "characters": 2764,
+            "statements": 21,
+            "temporaryDeclarations": 6,
+            "helpers": 32,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "name": "#~@0>#onCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                202,
+                203
+              ],
+              [
+                230,
+                231
+              ],
+              [
+                333,
+                334
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 3580,
+            "end": 5917
+          },
+          "textSha256": "2d610623aaf69b8686c9f5991e3acd9daf02380b6036d0e307642439a702aed4",
+          "metrics": {
+            "characters": 2337,
+            "statements": 37,
+            "temporaryDeclarations": 11,
+            "helpers": 30,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:74c8626112d4bc835b1b6c295e6e1ef2d98a7a53d669d8044d2dc259635debe4",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                54,
+                57
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 5922,
+            "end": 6862
+          },
+          "textSha256": "9f1486c3957af4094882596f23a44debff0a8a075c27066d829f7b7cd26eb415",
+          "metrics": {
+            "characters": 940,
+            "statements": 10,
+            "temporaryDeclarations": 3,
+            "helpers": 7,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:573364829e314a015cf0d286b681ddbbc098aef94d03c3fcad743d83a3a99cb2",
+          "name": "#~@0>#preImport",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                4,
+                9
+              ],
+              [
+                533,
+                534
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 6867,
+            "end": 9373
+          },
+          "textSha256": "13a9510b994f91daae82833cef4f542af921c6be7342c9a8ca707997fe37f0cc",
+          "metrics": {
+            "characters": 2506,
+            "statements": 18,
+            "temporaryDeclarations": 0,
+            "helpers": 18,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "name": "#~@0>#afterPreLoad",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                142,
+                144
+              ],
+              [
+                162,
+                167
+              ],
+              [
+                360,
+                365
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 9378,
+            "end": 21901
+          },
+          "textSha256": "2c3845318b144060641f8215e111c6c7bd83ecc3dd203ccd4390c199b2e69e0c",
+          "metrics": {
+            "characters": 12523,
+            "statements": 151,
+            "temporaryDeclarations": 61,
+            "helpers": 106,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c",
+          "name": "#~@0>#initCommonFwk",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 21906,
+            "end": 22731
+          },
+          "textSha256": "98cd7ab0b923775abef094c1cb3e34b8228e5e99bab1b65aee9ef563eff80a55",
+          "metrics": {
+            "characters": 825,
+            "statements": 3,
+            "temporaryDeclarations": 1,
+            "helpers": 3,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:afae639cbf9cf33141e638931ef6b4dcd9f0dc6c3d4b4fefa7090427a6134cc5",
+          "name": "#~@0>#initMainProcess",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 22736,
+            "end": 24814
+          },
+          "textSha256": "1cb3e13c39e89e99e677c110a0c56dd687e4662cb320f36bdd4e5f5e0be597d9",
+          "metrics": {
+            "characters": 2078,
+            "statements": 24,
+            "temporaryDeclarations": 10,
+            "helpers": 23,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:e55bf87f8cfdd7902101aca470d713eb5fd7c09244b250e9055a14e0f899ff86",
+          "name": "#~@0>#initProcessInfo",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                22,
+                29
+              ],
+              [
+                139,
+                140
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 24819,
+            "end": 25690
+          },
+          "textSha256": "60ce1567253d8594f219c39255d1a7df63b183a503537033539cda607e93133c",
+          "metrics": {
+            "characters": 871,
+            "statements": 14,
+            "temporaryDeclarations": 5,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:70b70998124858175cf36a69ed02835b7626e9e206e880d03522d92ea3f3c3ef",
+          "name": "#~@0>#isSnapShotStart",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                18,
+                25
+              ],
+              [
+                67,
+                68
+              ],
+              [
+                86,
+                88
+              ],
+              [
+                148,
+                149
+              ],
+              [
+                159,
+                161
+              ],
+              [
+                219,
+                220
+              ],
+              [
+                258,
+                259
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 25695,
+            "end": 28065
+          },
+          "textSha256": "8946e8108adf6221b33dce84aed8b91e66d394165457d6ce6b973f501e24a668",
+          "metrics": {
+            "characters": 2370,
+            "statements": 34,
+            "temporaryDeclarations": 9,
+            "helpers": 24,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b841c86c920429f4683a4f4321bdbb2e91ca7609a34a90ae7d792598fe0a9c1f",
+          "name": "#~@0>#dynamicInitAsync",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                4,
+                9
+              ],
+              [
+                40,
+                42
+              ],
+              [
+                78,
+                80
+              ],
+              [
+                116,
+                118
+              ],
+              [
+                154,
+                156
+              ],
+              [
+                192,
+                194
+              ],
+              [
+                230,
+                232
+              ],
+              [
+                268,
+                270
+              ],
+              [
+                306,
+                308
+              ],
+              [
+                344,
+                346
+              ],
+              [
+                382,
+                384
+              ],
+              [
+                420,
+                422
+              ],
+              [
+                458,
+                460
+              ],
+              [
+                496,
+                498
+              ],
+              [
+                534,
+                536
+              ],
+              [
+                572,
+                574
+              ],
+              [
+                610,
+                612
+              ],
+              [
+                648,
+                650
+              ],
+              [
+                686,
+                688
+              ],
+              [
+                724,
+                726
+              ],
+              [
+                762,
+                764
+              ],
+              [
+                800,
+                802
+              ],
+              [
+                838,
+                840
+              ],
+              [
+                876,
+                878
+              ],
+              [
+                914,
+                916
+              ],
+              [
+                952,
+                954
+              ],
+              [
+                990,
+                992
+              ],
+              [
+                999,
+                1000
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 28070,
+            "end": 32268
+          },
+          "textSha256": "493a8e4afcadb1a4c5e707088ba4e6b05ecc52f621c6ac40111c0ed72d6e49f3",
+          "metrics": {
+            "characters": 4198,
+            "statements": 26,
+            "temporaryDeclarations": 0,
+            "helpers": 26,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:7493e88495893dadd18baba01051c24e4ed04bd17b0c616ca06e4b271d361486",
+          "name": "#~@0>#dynamicDialogInit",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                36,
+                38
+              ],
+              [
+                45,
+                46
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 32273,
+            "end": 32446
+          },
+          "textSha256": "169d42ae7bd6fc50c90a435effbf543d2f04d2df8c28f0fabf50af0ad74f9b36",
+          "metrics": {
+            "characters": 173,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:8b26d8a2288fa89d5906f87f3e999558bc95d9178dedef0df212070c0b193464",
+          "name": "#~@0>#initForAllProcess",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 32451,
+            "end": 34261
+          },
+          "textSha256": "0bd7ae2c26543f996e402dbe07d29445368a93b3e4547e758a83b53fac2cd11e",
+          "metrics": {
+            "characters": 1810,
+            "statements": 15,
+            "temporaryDeclarations": 5,
+            "helpers": 20,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:1b5b7dd580e6fbf0648e642af361dab2944ad03c6bfddd18657bd47363fa9106",
+          "name": "#~@0>#onConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                40,
+                42
+              ],
+              [
+                60,
+                65
+              ],
+              [
+                172,
+                174
+              ],
+              [
+                192,
+                197
+              ],
+              [
+                254,
+                256
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 34266,
+            "end": 37748
+          },
+          "textSha256": "fb06c629e2cb498528b16c9568156dc3d60e429fced9d8554261957d2ee1008b",
+          "metrics": {
+            "characters": 3482,
+            "statements": 41,
+            "temporaryDeclarations": 18,
+            "helpers": 36,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:7a39ac78f530f223cbd99b660b2eda890436cca329317674e47ff025b8061827",
+          "name": "#~@0>#onLaunchFromHyperSnap",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 37753,
+            "end": 40431
+          },
+          "textSha256": "d6ca4f0d0331cbf57911d5cdf4244322f0aa4a16b9d77650d382234e32c852d6",
+          "metrics": {
+            "characters": 2678,
+            "statements": 18,
+            "temporaryDeclarations": 6,
+            "helpers": 32,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+          "name": "#~@0>#globalFeatureSceneInit",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                13,
+                15
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 40436,
+            "end": 41023
+          },
+          "textSha256": "e1e9a95f30cae613ba7aa7bd77a51b7cb2d262d51c2fc42bd327205cf13080a7",
+          "metrics": {
+            "characters": 587,
+            "statements": 7,
+            "temporaryDeclarations": 3,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:325487fb42d7e65a2139387188207e06b01e2591bbe6b23012e36528dadae9e6",
+          "name": "#~@0>#onAboutToCreateAbility",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 41028,
+            "end": 41564
+          },
+          "textSha256": "771026b0cf22a684253953e957f9b3190a91f3e5e8da59ded2a74c46fd52e6fd",
+          "metrics": {
+            "characters": 536,
+            "statements": 8,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 41578,
+            "end": 41908
+          },
+          "textSha256": "d7328c9602615b62b29a0b15ccae3575fde684afb9c4a5ce7dfc8a60d7447ee2",
+          "metrics": {
+            "characters": 330,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d464f27b2c7779ea8e0be8712ba18c124ac3dbcc175cd0afd9f15a8362c669ba",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 41466,
+            "end": 41545
+          },
+          "textSha256": "4b08d3d1c891a6682cc7c16cacb981c9362c40dbcefccf38e7e173c26dda361e",
+          "metrics": {
+            "characters": 79,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                2
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 41909,
+            "end": 42495
+          },
+          "textSha256": "d2862db0cd1b338b761240c6320887e73778c11b93883ded6199e8edd15a2583",
+          "metrics": {
+            "characters": 586,
+            "statements": 9,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:54dee4f04c708ae4ffd03cf7cbb59abf6b2ec6f79b52a9144dcf0f167cf8d806",
+          "name": "#~@0>@5*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 6527,
+            "end": 6645
+          },
+          "textSha256": "d40d54d911c211fe1fb16394eed68a96179f7129cb1233ef51fa8d5c44d9330f",
+          "metrics": {
+            "characters": 118,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:3d2c17c293f564aee951e15d01b9c235eb3f1e909f3f1a2fece38cfdc81abe42",
+          "name": "#~@0>@3*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 42496,
+            "end": 42580
+          },
+          "textSha256": "ac56b20ade7fa3f2b09f388a9ed1e33de278a03e5576053e6b3afd3b9f0dd007",
+          "metrics": {
+            "characters": 84,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                2,
+                5
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 42581,
+            "end": 43003
+          },
+          "textSha256": "91281b2a7cbd2db6dffda09aa1ed025508d1eb5148ab703525377e31bd2756e2",
+          "metrics": {
+            "characters": 422,
+            "statements": 7,
+            "temporaryDeclarations": 1,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:8e45e7d3844e6acbae7a9de3f9c21ae874b85b307832d8413cca9342cf668b15",
+          "name": "#~@0>@4*#info",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 43004,
+            "end": 43208
+          },
+          "textSha256": "1f33b401434ae0f907e038a0b97c29c54d62855dfef2ef1c9226ac007fac3186",
+          "metrics": {
+            "characters": 204,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:73a78d82cc9a1e7b4974813f03ee5afb23e585600d03589f28b079ff8e444e75",
+          "name": "#~@0>@4*#debug",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 43209,
+            "end": 43414
+          },
+          "textSha256": "af46c07a7881e2a44f59f60059b30eb3d240e136805a4b944633e4b9edb0a819",
+          "metrics": {
+            "characters": 205,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:91a80a7d6280f614a5585ff78fc1c44c1b343f055bd5faa762b40ef1e545e5cb",
+          "name": "#~@0>@4*#error",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 43415,
+            "end": 43620
+          },
+          "textSha256": "e9c01a70161ffaba5ce966f500fb965d2bb70f238eba9e35b95d82485efd8c04",
+          "metrics": {
+            "characters": 205,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:7dd6f05d365edc59595cfb3903839850af6946c07991a63966399e79ad504db5",
+          "name": "#~@0>@4*#report",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 43621,
+            "end": 43846
+          },
+          "textSha256": "16555fa5e3b1380d0ef7b15a1d8f3ebb40b1203ba36957b424f82e81f75e7249",
+          "metrics": {
+            "characters": 225,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        }
+      ]
+    },
+    {
+      "label": "browser-ability",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "inputArtifact": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "inputSha256": "fc38dabe46ff5d8f9e65282957c13e4f202d8ef4061e45ca85ef49acf92dd24d",
+      "rawRegenerated": true,
+      "mappedOperations": 157,
+      "operationsWithPcRanges": 143,
+      "legacyParentSpans": 0,
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "syntax": "valid",
+      "before": {
+        "characters": 2502,
+        "statements": 36,
+        "temporaryDeclarations": 6,
+        "helpers": 11,
+        "dispatchers": 0,
+        "functions": 16
+      },
+      "after": {
+        "characters": 2500,
+        "statements": 36,
+        "temporaryDeclarations": 6,
+        "helpers": 11,
+        "dispatchers": 0,
+        "functions": 16
+      },
+      "textSha256": "b7f323861b9efafbb45e06cd7da135ebca06d6817bc67090730c17d7276082c3",
+      "ranges": 16,
+      "nested": 0,
+      "conversionMs": 10,
+      "metrics": {
+        "inputParses": 1,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 36
+      },
+      "stageTimingsMs": {
+        "setup": 1.6088330000000042,
+        "open": 29.533707999999933,
+        "raw": 12.143622999999934,
+        "cfg": 0.23066700000026685,
+        "sir": 24.49362799999949,
+        "ast": 1.645457000000306,
+        "summary": 1.4261249999999563,
+        "print": 8.57337500000017,
+        "release": 0.0021669999998721323
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "name": "#~@0=#MainAbility",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                16,
+                17
+              ],
+              [
+                27,
+                29
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 174,
+            "end": 526
+          },
+          "textSha256": "5f3e59e54aea1c3849b622f1bc52d9d6dd0cf13cc8753e62d49ba6532e5f09b7",
+          "metrics": {
+            "characters": 352,
+            "statements": 8,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+          "name": "#~@0>#create",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 531,
+            "end": 606
+          },
+          "textSha256": "3a648eb2eb84a02a64178af8536309095e8f22a5c2f45e08dd5fb71ac8cec9d1",
+          "metrics": {
+            "characters": 75,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+          "name": "#~@0>#onConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 611,
+            "end": 702
+          },
+          "textSha256": "e877a46d7662abb4e99560c61bad5c11641865c28d37f8796e0c819776fd1bdd",
+          "metrics": {
+            "characters": 91,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+          "name": "#~@0>#onContinue",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 707,
+            "end": 783
+          },
+          "textSha256": "8749545551938016d18c468f772a9b1320f9aef850fe6f189c277cb3320ecd75",
+          "metrics": {
+            "characters": 76,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+          "name": "#~@0>#onWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 788,
+            "end": 875
+          },
+          "textSha256": "08420b251353ea25a1091334334c5a733d65ed1ccb0de3eb18702474444bda33",
+          "metrics": {
+            "characters": 87,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+          "name": "#~@0>#onWindowStageRestore",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 880,
+            "end": 969
+          },
+          "textSha256": "498acd9f8341c220f0f926b50942a383dbb05b9913ae1c354f76af1f373c5b42",
+          "metrics": {
+            "characters": 89,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+          "name": "#~@0>#onWindowStageWillDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 974,
+            "end": 1071
+          },
+          "textSha256": "e3ec24b754ddf1d36bc15e3f32408204983ed319d1c8dc2a705a53a474e1b11e",
+          "metrics": {
+            "characters": 97,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+          "name": "#~@0>#onWindowStageDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1076,
+            "end": 1157
+          },
+          "textSha256": "afcdc5bd1137ff6183d85f7bc7b530a00dedf7a530327adeb5592ea46724f95d",
+          "metrics": {
+            "characters": 81,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+          "name": "#~@0>#onForeground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1162,
+            "end": 1227
+          },
+          "textSha256": "cbc698dcc232b3f090018ac1214c16660933a63a7cbb9c2d2b01a44438ab5603",
+          "metrics": {
+            "characters": 65,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+          "name": "#~@0>#onBackground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1232,
+            "end": 1297
+          },
+          "textSha256": "b18d6a785c6eef8b202c0c61a57ddb3cfef5651e6d9bcb3f23cd00a06a8643b9",
+          "metrics": {
+            "characters": 65,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+          "name": "#~@0>#onNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1302,
+            "end": 1381
+          },
+          "textSha256": "0bd74e26c9cf6a3db95030835faf332c54177634b0d4101518b7b73d645ec0d7",
+          "metrics": {
+            "characters": 79,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+          "name": "#~@0>#onBackPressed",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1386,
+            "end": 1430
+          },
+          "textSha256": "f276c7f148058d3cbb6142e893949f8f1e24160cbcc7359c1ba0a5fccd4dbc77",
+          "metrics": {
+            "characters": 44,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+          "name": "#~@0>#wrapper",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                29,
+                31
+              ],
+              [
+                41,
+                43
+              ],
+              [
+                52,
+                54
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1435,
+            "end": 1785
+          },
+          "textSha256": "f3a5ed35b4ad994cbc8ce86b4d61ccef23bed95a885382826c893d42a36cbe0b",
+          "metrics": {
+            "characters": 350,
+            "statements": 7,
+            "temporaryDeclarations": 2,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+          "name": "#~@0>#onDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1790,
+            "end": 1862
+          },
+          "textSha256": "d17d5a6b4183c9baf3f8f04d232fe7bace1e103fecb7b0b3c655ccba97f19ded",
+          "metrics": {
+            "characters": 72,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+          "name": "#~@0>#onPrepareToTerminateAsync",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1867,
+            "end": 1971
+          },
+          "textSha256": "86802f9cf2cfd5ae5625347dece384cb3054a78080a59e7c2f3d209764a36334",
+          "metrics": {
+            "characters": 104,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                25,
+                33
+              ],
+              [
+                42,
+                43
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1985,
+            "end": 2499
+          },
+          "textSha256": "bce7ecca9ad96775735336f0b4f4df095c41215a31728bfd5eccee1defc079df",
+          "metrics": {
+            "characters": 514,
+            "statements": 7,
+            "temporaryDeclarations": 3,
+            "helpers": 5,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        }
+      ]
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+      "inputArtifact": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "inputSha256": "5e8d60d0af6a8819b00e046622ea2e15c9d1d0acb35adaf38c82ac14cf818f2e",
+      "rawRegenerated": true,
+      "mappedOperations": 3205,
+      "operationsWithPcRanges": 3181,
+      "legacyParentSpans": 0,
+      "logicalPath": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+      "syntax": "valid",
+      "before": {
+        "characters": 314672,
+        "statements": 4846,
+        "temporaryDeclarations": 932,
+        "helpers": 770,
+        "dispatchers": 2,
+        "functions": 35
+      },
+      "after": {
+        "characters": 310081,
+        "statements": 4724,
+        "temporaryDeclarations": 872,
+        "helpers": 751,
+        "dispatchers": 2,
+        "functions": 35
+      },
+      "textSha256": "a3c9a690ac5170ea49b9e6d10e0cf155956d6e6f99e97b139d2150947fdb269c",
+      "ranges": 35,
+      "nested": 3,
+      "conversionMs": 532,
+      "metrics": {
+        "inputParses": 1,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 100
+      },
+      "stageTimingsMs": {
+        "setup": 0.11295799999993505,
+        "open": 29.170875000000024,
+        "raw": 157.9901249999989,
+        "cfg": 2.638460999999552,
+        "sir": 393.2244960000012,
+        "ast": 112.2965849999996,
+        "summary": 3.5164999999997235,
+        "print": 146.75004200000012,
+        "release": 0.0037080000001878943
+      },
+      "functions": [
+        {
+          "entityKey": "sha256:5cc27ddbd96fab3255b234391fa0f14a68ca2cb1493444d5ad02cf3667460e66",
+          "name": "#~@0=#LazyMainAbilityWrapper",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                10,
+                13
+              ],
+              [
+                45,
+                46
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 196,
+            "end": 1524
+          },
+          "textSha256": "5eb1985ef93dcb6a32e5937f57b46169d19b2b4852e1ea3b1508e13003b7f1c5",
+          "metrics": {
+            "characters": 1328,
+            "statements": 22,
+            "temporaryDeclarations": 11,
+            "helpers": 14,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:103bdb406897281eab90fe5831d69b60afae62fb088d3b446d2f205d524c7a7c",
+          "name": "#~@0>#setAbility",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1529,
+            "end": 1583
+          },
+          "textSha256": "afb6c45e3e4b38cd74412daea7265ae73d2fe89d5749c5189b5ef3d6c2e99c50",
+          "metrics": {
+            "characters": 54,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d5ebf30c7ece74eccbcff405804705e55644fe940441182848bf2d4c6c266ba9",
+          "name": "#~@0>#setForegroundScene",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1588,
+            "end": 1658
+          },
+          "textSha256": "976245b2406f40050738d146aa4b145450e4110fee9a1467743691ca9ad6f6b6",
+          "metrics": {
+            "characters": 70,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:462181c88a9e2c8dc0121195e548dd396e93ad438904f89e915dcbf19bc38809",
+          "name": "#~@0>#getForegroundScene",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1663,
+            "end": 1729
+          },
+          "textSha256": "0fb7a0a6cf4fb545f79d6956451c7b4d72db97a9fdc6d000808f9c41166cf3c9",
+          "metrics": {
+            "characters": 66,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:5fa32c878b62cb82112759b667485c9ae40eca5671122bbe44ffad6078530a81",
+          "name": "#~@0>#setHotStarting",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1734,
+            "end": 1796
+          },
+          "textSha256": "dbe92eb16b93d83f565865ebbbfc49385d9e1040a608c2395fbfa4ea672f11d4",
+          "metrics": {
+            "characters": 62,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:f03d8e8e0b8c2df934e243162352a9284df9fcbe4e5b16137462ee4c3d8a9dae",
+          "name": "#~@0>#isHotStarting",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1801,
+            "end": 1858
+          },
+          "textSha256": "02b456fa2816440c58819094974f3ee7f7265584e9c5a54f31654f156a825b3a",
+          "metrics": {
+            "characters": 57,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+          "name": "#~@0>#handleOnCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "acyclic",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge",
+              "protected-unmerged-handler"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                78,
+                81
+              ],
+              [
+                115,
+                116
+              ],
+              [
+                121,
+                122
+              ],
+              [
+                156,
+                158
+              ],
+              [
+                264,
+                266
+              ],
+              [
+                278,
+                283
+              ],
+              [
+                542,
+                544
+              ],
+              [
+                550,
+                552
+              ],
+              [
+                593,
+                595
+              ],
+              [
+                615,
+                616
+              ],
+              [
+                652,
+                654
+              ],
+              [
+                668,
+                670
+              ],
+              [
+                676,
+                678
+              ],
+              [
+                1075,
+                1076
+              ],
+              [
+                1082,
+                1083
+              ],
+              [
+                1097,
+                1098
+              ],
+              [
+                1104,
+                1105
+              ],
+              [
+                1179,
+                1180
+              ],
+              [
+                1214,
+                1215
+              ],
+              [
+                1278,
+                1279
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 1863,
+            "end": 44322
+          },
+          "textSha256": "b2272fe1a34806aece164717f59475bd9c4fc88090bb0deeeaa77f8195bf4645",
+          "metrics": {
+            "characters": 42459,
+            "statements": 747,
+            "temporaryDeclarations": 202,
+            "helpers": 192,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:0e448b9a3266aa9ea1e84a95512821ff6c5173697621db00c35b02202e9084cb",
+          "name": "#~@0>#handleOnConfigurationUpdate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                83,
+                85
+              ],
+              [
+                103,
+                108
+              ],
+              [
+                139,
+                144
+              ],
+              [
+                155,
+                158
+              ],
+              [
+                245,
+                247
+              ],
+              [
+                253,
+                255
+              ],
+              [
+                259,
+                261
+              ],
+              [
+                279,
+                284
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 44327,
+            "end": 46812
+          },
+          "textSha256": "e36583e2022a91007471814e94c80971d61ed3a49f0889f53ce7a55a29fdb8f3",
+          "metrics": {
+            "characters": 2485,
+            "statements": 34,
+            "temporaryDeclarations": 17,
+            "helpers": 22,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405",
+          "name": "#~@0>#handleOnContinue",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                1,
+                6
+              ],
+              [
+                8,
+                9
+              ],
+              [
+                203,
+                205
+              ],
+              [
+                281,
+                286
+              ],
+              [
+                291,
+                293
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 46817,
+            "end": 49387
+          },
+          "textSha256": "2462f64883f225953de0e79f16d4148e953b650dfc28a32e1fe595163f82305a",
+          "metrics": {
+            "characters": 2570,
+            "statements": 54,
+            "temporaryDeclarations": 15,
+            "helpers": 27,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b3a11bc2ff1c0a44b2cef989ab3a56ebbe857ed5682983630b4beef86cebfe70",
+          "name": "#~@0>#appDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                18,
+                25
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 49392,
+            "end": 50034
+          },
+          "textSha256": "0a029b24698c0263fd7b2306cdda5163e26a11a457150d45980b1249818e5708",
+          "metrics": {
+            "characters": 642,
+            "statements": 11,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:10c2a4683ea23a89cd3e233d0d51d908ea83d8bef85b7d69ad30498ded8464f4",
+          "name": "#~@0>#handleOnWindowStageRestore",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                5
+              ],
+              [
+                92,
+                97
+              ],
+              [
+                135,
+                137
+              ],
+              [
+                169,
+                172
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 50039,
+            "end": 51409
+          },
+          "textSha256": "a0a5e01ef3d9445dfc7025598afbc4bf4a780833a14e35a8ecc1b93ef2fba503",
+          "metrics": {
+            "characters": 1370,
+            "statements": 15,
+            "temporaryDeclarations": 4,
+            "helpers": 16,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b",
+          "name": "#~@0>#handleOnWindowStageWillDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                1,
+                6
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 51414,
+            "end": 53626
+          },
+          "textSha256": "be4974ccb1cb4482fb1a215fd8e83623611ada4dc98a9aa641eaee6a267946d2",
+          "metrics": {
+            "characters": 2212,
+            "statements": 26,
+            "temporaryDeclarations": 9,
+            "helpers": 22,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:e5ebbc86e364b67863fb421abb81746d797fd89a39d424310e26562820c4712f",
+          "name": "#~@0>#handleOnWindowStageDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                35,
+                38
+              ],
+              [
+                54,
+                59
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 53631,
+            "end": 54787
+          },
+          "textSha256": "dd3bfa7db9b939110af025bac82e79ce24c99af0228299c2316789eaeb477b40",
+          "metrics": {
+            "characters": 1156,
+            "statements": 16,
+            "temporaryDeclarations": 6,
+            "helpers": 16,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:2a56df0e472786ebf70e4fc6444a1f727d43ae93fcdc83408b32c3049869e59e",
+          "name": "#~@0>#handleOnForeground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                5
+              ],
+              [
+                107,
+                110
+              ],
+              [
+                234,
+                236
+              ],
+              [
+                254,
+                257
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 54792,
+            "end": 58047
+          },
+          "textSha256": "692081cd8d247f6aef75fd9582f4ce88b3f3dd4a59ed6a5d81449cf9ce21ddc4",
+          "metrics": {
+            "characters": 3255,
+            "statements": 38,
+            "temporaryDeclarations": 17,
+            "helpers": 33,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b6f252156bfcb89a6a7b13ee90ef811bac1d33e83cb4ea252548462d96ce3fa7",
+          "name": "#~@0>#handleOnBackground",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                35,
+                38
+              ],
+              [
+                54,
+                59
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 58052,
+            "end": 60521
+          },
+          "textSha256": "3deeee34527fd078ab38f922327db431d3f89285b15b0f16d5f3046c67e49976",
+          "metrics": {
+            "characters": 2469,
+            "statements": 31,
+            "temporaryDeclarations": 13,
+            "helpers": 28,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b37963637cb68f79a0155405c1f6770e9e8dd1fc6e87489e484f66796519d16f",
+          "name": "#~@0>#handleOnPrepareToTerminateAsync",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                94,
+                96
+              ],
+              [
+                117,
+                119
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 60526,
+            "end": 61417
+          },
+          "textSha256": "d2770d1ace5ef7d5634eaf8d0024978cac64b81f442557fa0a8fcd70586d2d34",
+          "metrics": {
+            "characters": 891,
+            "statements": 8,
+            "temporaryDeclarations": 4,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:0f94d43d07fbe32826833346bb9d3a9b537bf2c8fd2b5116d79213123ff710c0",
+          "name": "#~@0>#handleOnDestroy",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                4,
+                9
+              ],
+              [
+                475,
+                476
+              ],
+              [
+                481,
+                482
+              ],
+              [
+                495,
+                496
+              ],
+              [
+                501,
+                502
+              ],
+              [
+                546,
+                547
+              ],
+              [
+                552,
+                553
+              ],
+              [
+                558,
+                560
+              ],
+              [
+                580,
+                582
+              ],
+              [
+                589,
+                590
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 61422,
+            "end": 65425
+          },
+          "textSha256": "0644142b6eba9c2b4b2b950a09c273d1930a6f147f9b8269f7b01b357f1937cb",
+          "metrics": {
+            "characters": 4003,
+            "statements": 74,
+            "temporaryDeclarations": 24,
+            "helpers": 40,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:7f67f646fff01d0d4cb65cb9c18f4b5527d902e20730e30d76d257c6af17a300",
+          "name": "#~@0>#handleOnNewWant",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                5
+              ],
+              [
+                106,
+                109
+              ],
+              [
+                119,
+                120
+              ],
+              [
+                125,
+                126
+              ],
+              [
+                318,
+                324
+              ],
+              [
+                354,
+                361
+              ],
+              [
+                366,
+                369
+              ],
+              [
+                520,
+                521
+              ],
+              [
+                526,
+                527
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 65430,
+            "end": 73177
+          },
+          "textSha256": "d8bda13a40c665d010f8f6dff9d1c356480c6d422206c9f7b97db24528d14cea",
+          "metrics": {
+            "characters": 7747,
+            "statements": 114,
+            "temporaryDeclarations": 52,
+            "helpers": 78,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "name": "#~@0>#handleOnWindowStageCreate",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "dispatcher",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge",
+              "protected-unmerged-handler",
+              "acyclic-handler-budget",
+              "natural-loop-handler-budget"
+            ],
+            "unstructuredTransferCount": 166,
+            "unstructuredTransfers": [
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1001@edge:512",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1009@edge:516",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1015@edge:520",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1030@edge:524",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1045@edge:529",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:104@edge:41",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1051@edge:532",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1061@edge:535",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1065@edge:537",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1068@edge:538",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1068@edge:539",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1076@edge:540",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1076@edge:541",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:107@edge:44",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1087@edge:545",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1091@edge:547",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1096@edge:550",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1099@edge:552",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1102@edge:553",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1102@edge:554",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1110@edge:555",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1110@edge:556",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1121@edge:560",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1125@edge:562",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1130@edge:565",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1133@edge:567",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1140@edge:570",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:114@edge:48",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:118@edge:51",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:125@edge:55",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1262@edge:577",
+              "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1262@edge:578"
+            ]
+          },
+          "originDiff": {
+            "lost": [
+              [
+                30,
+                32
+              ]
+            ],
+            "gained": [
+              [
+                1,
+                6
+              ],
+              [
+                18,
+                19
+              ],
+              [
+                21,
+                26
+              ],
+              [
+                547,
+                552
+              ],
+              [
+                1070,
+                1071
+              ],
+              [
+                1076,
+                1077
+              ],
+              [
+                1104,
+                1105
+              ],
+              [
+                1110,
+                1111
+              ],
+              [
+                1262,
+                1267
+              ],
+              [
+                1272,
+                1274
+              ]
+            ]
+          },
+          "classification": "structured-fallback",
+          "range": {
+            "start": 73182,
+            "end": 247607
+          },
+          "textSha256": "e46ae0c7902bdacc525aaa8f58762e824c6ff441429c27082cf1af92fccb73d7",
+          "metrics": {
+            "characters": 174425,
+            "statements": 2526,
+            "temporaryDeclarations": 329,
+            "helpers": 131,
+            "dispatchers": 1,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:755db84d498e63e6ca1f901e3cf1eb8166539c90b680866277823b76ec9903ad",
+          "name": "#~@0=@0*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 247621,
+            "end": 247967
+          },
+          "textSha256": "ea74fca5906299482a500a4bcdc4ec79043858e46040ba03e470595c25fb4596",
+          "metrics": {
+            "characters": 346,
+            "statements": 5,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3",
+          "name": "#~@0=@0*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "dispatcher",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge",
+              "protected-unmerged-handler",
+              "acyclic-handler-budget",
+              "natural-loop-handler-budget"
+            ],
+            "unstructuredTransferCount": 79,
+            "unstructuredTransfers": [
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:101@edge:39",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:101@edge:40",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:114@edge:44",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:11@edge:6",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:120@edge:46",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:120@edge:47",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:126@edge:48",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:126@edge:49",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:139@edge:53",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:145@edge:55",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:145@edge:56",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:152@edge:58",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:157@edge:60",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:157@edge:61",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:163@edge:62",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:163@edge:63",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:176@edge:67",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:182@edge:69",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:182@edge:70",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:189@edge:72",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:194@edge:74",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:194@edge:75",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:19@edge:9",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:200@edge:76",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:200@edge:77",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:213@edge:81",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:219@edge:83",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:219@edge:84",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:226@edge:86",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:231@edge:89",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:235@edge:91",
+              "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3@block:238@edge:92"
+            ]
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                36,
+                37
+              ],
+              [
+                42,
+                43
+              ],
+              [
+                67,
+                68
+              ],
+              [
+                95,
+                96
+              ],
+              [
+                101,
+                102
+              ],
+              [
+                126,
+                127
+              ],
+              [
+                163,
+                164
+              ],
+              [
+                200,
+                201
+              ],
+              [
+                240,
+                242
+              ],
+              [
+                433,
+                434
+              ],
+              [
+                467,
+                468
+              ],
+              [
+                502,
+                503
+              ]
+            ]
+          },
+          "classification": "structured-fallback",
+          "range": {
+            "start": 247968,
+            "end": 301743
+          },
+          "textSha256": "c932027c5c1b28574b526cf4a6c67b9f19ce77f7884f77f1a896db329e3853aa",
+          "metrics": {
+            "characters": 53775,
+            "statements": 848,
+            "temporaryDeclarations": 118,
+            "helpers": 24,
+            "dispatchers": 1,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:4bc294a42c875c66d94dbaeb3b14009f63281fe3ca11829736460929254c7ade",
+          "name": "#~@0>@1*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                15,
+                18
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 10550,
+            "end": 10904
+          },
+          "textSha256": "593fd9463717f3d4886d2e41c22b293a77f391640a4fd1132b4b079e74023c33",
+          "metrics": {
+            "characters": 354,
+            "statements": 7,
+            "temporaryDeclarations": 3,
+            "helpers": 2,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:0f8e5c663cedc4237c387236bcd9f4f56a9912dd154017a8ca7b1ea121f2f1d4",
+          "name": "#~@0>@1*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 301744,
+            "end": 302049
+          },
+          "textSha256": "197083b14cb8544fe6eb9bc4c69e2684c06d37bd3860f6f8ce2e9816159a87d5",
+          "metrics": {
+            "characters": 305,
+            "statements": 4,
+            "temporaryDeclarations": 1,
+            "helpers": 4,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+          "name": "#~@0>@2**#u317",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                38,
+                41
+              ],
+              [
+                60,
+                63
+              ],
+              [
+                120,
+                121
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 302050,
+            "end": 304489
+          },
+          "textSha256": "95e385cb2aae042c6c1c3581dfdabf19d0f89844a20e8770f3f7a1d3cf05a4e7",
+          "metrics": {
+            "characters": 2439,
+            "statements": 33,
+            "temporaryDeclarations": 10,
+            "helpers": 30,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:9e7b5179a35db385bbad14ae4af5b5be66406ac3be7d2ad85f0d6ec4bac34c9d",
+          "name": "#~@0>@2*#^1",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 304490,
+            "end": 304580
+          },
+          "textSha256": "2c0c04138403db0d8d94c54beb8a2d697d564fec7ef80a48745295b2efd7b75b",
+          "metrics": {
+            "characters": 90,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9",
+          "name": "#~@0>@2*#^2",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 304581,
+            "end": 305022
+          },
+          "textSha256": "234fc74aeda2b1b6b4170bca3d1df6dc72bb1d2ba1dd85188e030ac33543d96a",
+          "metrics": {
+            "characters": 441,
+            "statements": 7,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:f92c2f00acd7085e1173c922959fd6496f587224d2abd5175db06b42207b8c63",
+          "name": "#~@0>@2*^3*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 305023,
+            "end": 305121
+          },
+          "textSha256": "39b184d63ef0d51433d318b005d5179dfd7937df0f59270ac3563128deae4f2c",
+          "metrics": {
+            "characters": 98,
+            "statements": 3,
+            "temporaryDeclarations": 1,
+            "helpers": 1,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+          "name": "#~@0>@2*#^4",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 305122,
+            "end": 305635
+          },
+          "textSha256": "f0044956b6c5f204dc8b75f69e062d08e0c2bb5275803cbfc8f12ddee0485253",
+          "metrics": {
+            "characters": 513,
+            "statements": 9,
+            "temporaryDeclarations": 5,
+            "helpers": 8,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:656688e873d26f6096a11fb0e955d6be0c997274bc1dbedbeeb1cd6e946b5596",
+          "name": "#~@0>@3*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                0,
+                3
+              ],
+              [
+                42,
+                43
+              ],
+              [
+                48,
+                49
+              ],
+              [
+                189,
+                190
+              ],
+              [
+                195,
+                196
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 305636,
+            "end": 308173
+          },
+          "textSha256": "828a7f8c0728c5445b350b5c073989b9819bb5ef741dfdad2ecde5da0cff6ba1",
+          "metrics": {
+            "characters": 2537,
+            "statements": 48,
+            "temporaryDeclarations": 20,
+            "helpers": 20,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:d7d01f2d05c0957af55e0385190d3f9434d10c0cf19313e8cdc277ca11d1f6cf",
+          "name": "#~@0>@3**#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": []
+          },
+          "classification": "readability",
+          "range": {
+            "start": 308174,
+            "end": 308201
+          },
+          "textSha256": "58c831d5d157ee4306dd0d7ff12d5b52d98f6da3f0dc79dc2e7189af768a02d7",
+          "metrics": {
+            "characters": 27,
+            "statements": 1,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:677b2708def13e8ae9565ec2b3b8db7dad5be31bca2effcbe27ea5788934895d",
+          "name": "#~@0>@4**#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                4,
+                7
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 61274,
+            "end": 61345
+          },
+          "textSha256": "a05c6ca47b7a6baf82c8cc058991305f80deeb167b03a51d13848bf3521ed8b1",
+          "metrics": {
+            "characters": 71,
+            "statements": 2,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0",
+          "name": "#~@0>@2*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                2,
+                7
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 308202,
+            "end": 309131
+          },
+          "textSha256": "3b1b6e4acc544b40241a3dc7dace256b67f93993465e4f2bfdbc96140754bc7a",
+          "metrics": {
+            "characters": 929,
+            "statements": 15,
+            "temporaryDeclarations": 3,
+            "helpers": 11,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:6ac8b50cf03fe88b5270990f2155c87b945b07502793e11ebb9e29f93dbab318",
+          "name": "#~@0>@4*#",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                19,
+                26
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 61144,
+            "end": 61364
+          },
+          "textSha256": "6002cae64fa2b3fa1b4a7905a90ce80fc27e255089b5ef36a9e1946b7a951de3",
+          "metrics": {
+            "characters": 220,
+            "statements": 4,
+            "temporaryDeclarations": 0,
+            "helpers": 0,
+            "dispatchers": 0,
+            "functions": 2
+          }
+        },
+        {
+          "entityKey": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760",
+          "name": "#~@0>@2*#^3",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                39,
+                40
+              ],
+              [
+                45,
+                46
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 309132,
+            "end": 309770
+          },
+          "textSha256": "a0d955d840c9d9a154e260b877d061054c8401d4ded68b7f07aee4524b4f5363",
+          "metrics": {
+            "characters": 638,
+            "statements": 11,
+            "temporaryDeclarations": 2,
+            "helpers": 6,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        },
+        {
+          "entityKey": "sha256:314505572235e3a2bf55d3b9281e53497c712669bb62f21e4bfdf89cd79eb4e4",
+          "name": "func_main_0",
+          "status": "emitted",
+          "reasons": [],
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          },
+          "originDiff": {
+            "lost": [],
+            "gained": [
+              [
+                2,
+                5
+              ],
+              [
+                7,
+                10
+              ]
+            ]
+          },
+          "classification": "readability",
+          "range": {
+            "start": 309771,
+            "end": 310080
+          },
+          "textSha256": "3470ca864e9b1ad1ace1c2d5e1f91148100a4c3691d6f691b8094fcdb72b6a70",
+          "metrics": {
+            "characters": 309,
+            "statements": 6,
+            "temporaryDeclarations": 1,
+            "helpers": 3,
+            "dispatchers": 0,
+            "functions": 1
+          }
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Only the fixed source units were regenerated from original ABC; no whole-app import or export.",
+    "Structural metrics measure readability, not semantic equivalence. Timing is a single observation, not a performance benchmark.",
+    "Emitted function identities and syntax are checked, including nested callbacks."
+  ],
+  "comparison": "Workspace before M0–M3 against final production cold generation from the same original ABCs.",
+  "ssa": {
+    "base": {
+      "rawBlocks": 870,
+      "rawException": 172,
+      "blocks": 1276,
+      "edges": 1678,
+      "exception": 403,
+      "phi": 1139,
+      "catchPhi": 29,
+      "deadPhi": 733,
+      "aliased": 573,
+      "scheduledPhi": 349,
+      "copies": 1153
+    },
+    "probe": {
+      "rawBlocks": 870,
+      "rawException": 172,
+      "blocks": 1276,
+      "edges": 1678,
+      "exception": 403,
+      "phi": 406,
+      "catchPhi": 29,
+      "deadPhi": 0,
+      "aliased": 220,
+      "scheduledPhi": 215,
+      "copies": 685
+    }
+  },
+  "validationCalls": {
+    "functions": 14,
+    "before": {
+      "sir": 112,
+      "analysis": 56,
+      "schedule": 42
+    },
+    "after": {
+      "sir": 42,
+      "analysis": 0,
+      "schedule": 0
+    }
+  },
+  "originLosses": [
+    {
+      "label": "browser-lazy-wrapper",
+      "name": "#~@0>#handleOnWindowStageCreate",
+      "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "lost": [
+        [
+          30,
+          32
+        ]
+      ],
+      "opcode": "MOV_V4_V4",
+      "operation": "Core.Move",
+      "ssaUsers": 0,
+      "observable": false,
+      "reason": "The old statement represented an unused, non-throwing register copy. No emitted expression survives to link, but Panda and the function-level origin remain."
+    }
+  ]
+}

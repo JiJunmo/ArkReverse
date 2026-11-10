@@ -1,5 +1,8 @@
 import * as ts from "typescript";
 import { recoverReadableConditional } from "./readable-conditions.js";
+import { transformReadableValues } from './readable-values.js';
+import { simplifyReadableControl } from './readable-control.js';
+import { recoverReadableFinally } from './readable-finally.js';
 import { copyExpression, singleAssignment } from "./readable-ast.js";
 import { temporary, unwrap, helper, declaredName, writeIdentifier, facts, stable, isReadonlyAt, statementIn, firstEvaluation, equalBranchCopies, type Bindings } from "./readable-analysis.js";
 /** Source positions from replaced nodes must not dictate new line breaks. */
@@ -56,10 +59,14 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
         // Rebuild structural facts from this revision. Factory nodes have no reliable source positions.
         if (metrics)
             metrics.rounds++;
-        const bindings = facts(root, parameters), index = bindings.index;
+        const control = simplifyReadableControl(root);
+        root = control.body;
+        const values = transformReadableValues(root, parameters);
+        root = values.body;
+        const bindings = values.changed ? facts(root, parameters) : values.bindings, index = bindings.index;
         const branchCopies = pass < 6 ? equalBranchCopies(root, bindings) : new Map<string, ts.Expression>();
         const branchCopyReads = new Set([...branchCopies.keys()].flatMap(name => bindings.get(name)!.reads));
-        let changed = false;
+        let changed = values.changed || control.changed;
         const knownModuleValue = (input: ts.Expression, at: ts.Node, seen = new Set<string>()): boolean => {
             const node = unwrap(input);
             if (!ts.isIdentifier(node) || seen.has(node.text))
@@ -303,5 +310,5 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
         }]);
     const output = cleanup.transformed[0]!;
     cleanup.dispose();
-    return output;
+    return recoverReadableFinally(output, parameters);
 }
