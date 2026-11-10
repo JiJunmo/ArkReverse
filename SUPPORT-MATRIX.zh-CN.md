@@ -1,6 +1,8 @@
-# ArkReverse 0.3.0 支持矩阵
+# ArkReverse 0.3.1 支持矩阵
 
 范围冻结于 2026-11-10。发布包适用于 Apple 芯片 Mac，最低系统版本为 macOS 13。固定五文件共 124 个函数生成，浏览器包装层两个整函数调度恢复为结构化异常处理。详细范围见[发布说明](docs/releases/RELEASE-0.3.0.zh-CN.md)和[核心流程验收](docs/history/readable/CORE-M0-M3.zh-CN.md#m4-收口)。
+
+0.3.1 本地 MCP 可按请求打开项目。固定目录可选，显式授权目录和共享 HTTP 的权限边界仍适用。见 [MCP 配置说明](docs/releases/RELEASE-0.3.1.zh-CN.md)。
 
 | 能力 | 本版支持 | 边界与未实现项 |
 |---|---|---|

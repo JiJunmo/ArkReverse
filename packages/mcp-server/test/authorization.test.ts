@@ -51,3 +51,31 @@ test("project root authorization rejects sibling and symlink escapes", async () 
     await rm(fixture, { recursive: true, force: true });
   }
 });
+
+test("explicit local paths allow only supported projects and analysis inputs", async () => {
+  const fixture = await mkdtemp(join(tmpdir(), "arkreverse-mcp-local-"));
+  try {
+    const project = join(fixture, "example.arkr");
+    const input = join(fixture, "entry.hap");
+    const unrelated = join(fixture, "data.txt");
+    await mkdir(project);
+    await writeFile(input, "fixture");
+    await writeFile(unrelated, "fixture");
+    const authorizer = await ProjectRootAuthorizer.create({
+      allowedRoots: [], permission: "analysis-write", explicitLocalPaths: true,
+    });
+    assert.deepEqual(authorizer.allowedRoots, []);
+    assert.equal((await authorizer.authorizeExistingProject(project)).realPath, await realpath(project));
+    assert.equal((await authorizer.authorizeExistingFile(input, "analysis-write")).realPath, await realpath(input));
+    await assert.rejects(authorizer.authorizeExistingProject(fixture), { code: "INVALID_ARGUMENT" });
+    await assert.rejects(authorizer.authorizeExistingFile(unrelated, "analysis-write"), { code: "INVALID_ARGUMENT" });
+    await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "new")), { code: "INVALID_ARGUMENT" });
+    await symlink(join(fixture, "missing"), join(fixture, "linked.arkr"));
+    await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "linked.arkr")), { code: "CONFLICT" });
+    await assert.rejects(ProjectRootAuthorizer.create({
+      allowedRoots: [], permission: "manage", explicitLocalPaths: true,
+    }), { code: "INVALID_ARGUMENT" });
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+});

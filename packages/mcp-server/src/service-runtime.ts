@@ -10,6 +10,7 @@ import { McpProjectRegistry } from "./project-registry.js";
 import { McpTextResourceStore } from "./resource-store.js";
 
 export interface ServiceRuntimeOptions {
+  readonly transport?: "stdio" | "streamable-http";
   readonly allowedProjectRoots?: readonly string[];
   readonly permission?: McpPermissionMode;
   readonly workerPath?: string;
@@ -57,7 +58,8 @@ export class McpServiceRuntime {
     let runtime: McpServiceRuntime | undefined;
     try {
       const authorizer = await ProjectRootAuthorizer.create({ allowedRoots: [...options.allowedProjectRoots ?? [],
-        ...dataDirectory === undefined ? [] : [dataDirectory]], permission: options.permission ?? "read-only" });
+        ...dataDirectory === undefined ? [] : [dataDirectory]], permission: options.permission ?? "read-only",
+        explicitLocalPaths: options.transport === "stdio" && dataDirectory === undefined });
       runtime = new McpServiceRuntime(authorizer, { ...options, ...(dataDirectory === undefined ? {} : { dataDirectory }) });
       await runtime.artifacts?.initialize(); await runtime.jobs.initialize(); return runtime;
     } catch (error) {
@@ -156,6 +158,8 @@ export class McpServiceRuntime {
       throw new McpAdapterError("INVALID_ARGUMENT", "Retry requires recorded input and native worker");
     const stored = state.occurrences.find(occurrence =>
       occurrence.parentOccurrenceId === undefined && occurrence.artifactId === run.config.inputIdentity);
+    if (stored === undefined && this.authorizer.explicitLocalPaths)
+      throw new McpAdapterError("INVALID_ARGUMENT", "Retry without project roots requires an input stored in the project");
     const workerPath = this.projects.rawWorkerPath;
     if (this.projects.has(projectId)) await this.closeProject(projectId);
     const job = this.jobs.start(projectId, "project-import", async (signal, progress) => {

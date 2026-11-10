@@ -50,7 +50,7 @@ export interface VersionInfo {
 export function getVersionInfo(): VersionInfo {
   return {
     name: "ArkReverse",
-    version: "0.3.0",
+    version: "0.3.1",
     protocol: PROTOCOL_VERSION,
     status: "engineering-baseline",
   };

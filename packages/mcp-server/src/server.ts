@@ -8,12 +8,11 @@ import { registerArkReverseTools } from "./tools.js";
 import { McpServiceRuntime, type ServiceRuntimeOptions } from "./service-runtime.js";
 import { registerInvestigationTools } from "./investigation-tools.js";
 
-export const ARKREVERSE_MCP_VERSION = "0.3.0";
+export const ARKREVERSE_MCP_VERSION = "0.3.1";
 export const ARKREVERSE_SERVER_INFO_URI = "arkreverse://server/info";
 
 export interface ArkReverseMcpServerOptions extends ServiceRuntimeOptions {
   readonly runtime?: McpServiceRuntime;
-  readonly transport?: "stdio" | "streamable-http";
 }
 
 export interface ArkReverseMcpServerInstance {

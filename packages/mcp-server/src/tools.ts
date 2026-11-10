@@ -33,7 +33,7 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
 
   server.registerTool("arkreverse_project_open", {
     title: "Open ArkReverse project",
-    description: "Open an authorized local ArkReverse project and load its lightweight baseline context.",
+    description: "Open an ArkReverse project by absolute .arkr path or by a project ID available to this service.",
     inputSchema: z.object({ projectPath: z.string().min(1).max(4096).optional(), projectId: projectId.optional() }).strict(),
   }, async ({ projectPath, projectId: id }) => toolResult(async () => {
     if ((projectPath === undefined) === (id === undefined)) throw new Error("Provide exactly one projectPath or projectId");

@@ -3,7 +3,9 @@
 根目录保留当前使用入口、开发状态、支持矩阵、变更日志、项目管理说明和当前版本规划。
 
 - [项目使用](../README.md)、[开发状态](../DEVELOPMENT.md)、[支持边界](../SUPPORT-MATRIX.zh-CN.md)、[项目管理](../PROJECT-MANAGEMENT.zh-CN.md)
-- [当前 0.2.3 规划](../ROADMAP-0.2.3.zh-CN.md)、[0.2.3 交付](history/0.2.3/DELIVERY.zh-CN.md)
+- [后续可读性优化规划与 xpanda 对照](design/XPANDA-COMPARISON-AND-PLAN.zh-CN.md)、[M0/M1 交付](history/readable/M0-M1.zh-CN.md)、[M2/M3 交付](history/readable/M2-M3.zh-CN.md)、[M4/M5 交付](history/readable/M4-M5.zh-CN.md)
+- [当前反编译审计与下一轮优化计划](design/DECOMPILER-AUDIT-AND-NEXT-PLAN.zh-CN.md)、[核心流程 M0–M3 交付](history/readable/CORE-M0-M3.zh-CN.md)
+- [0.3.1 发布与安装](releases/RELEASE-0.3.1.zh-CN.md)、[0.3.0 发布](releases/RELEASE-0.3.0.zh-CN.md)、[0.2.3 历史规划](../ROADMAP-0.2.3.zh-CN.md)、[0.2.3 交付](history/0.2.3/DELIVERY.zh-CN.md)
 - [0.2.3 最终版：可读源码 AST 管线整改](history/0.2.3/READABLE-AST-REFACTOR.zh-CN.md)
 - [0.2.2 规划](../ROADMAP-0.2.2.zh-CN.md)
 - [0.2.2 M0 基线与循环修复](history/0.2.2/M0-DELIVERY.zh-CN.md)

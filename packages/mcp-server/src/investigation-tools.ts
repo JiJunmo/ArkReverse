@@ -130,7 +130,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
     const result = projects.require(input.projectId).undoAnnotation(input.entityKey, input.expectedRevision, input.kind);
     resources.clear(); return jsonResult(result); }));
   server.registerTool("arkreverse_list_projects", {
-    description: "List shared open/discovered projects within configured roots, depth two and 500-project budget. Read-only.",
+    description: "List open projects and discover projects within configured roots, if any. Read-only.",
     inputSchema: z.object({}).strict(),
   }, () => toolResult(async () => jsonResult(await projects.listAvailable())));
   server.registerTool("arkreverse_project_close", {

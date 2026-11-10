@@ -2,7 +2,7 @@
 
 文档入口见[文档导航](docs/README.md)和[核心流程实施记录](docs/history/readable/CORE-M0-M3.zh-CN.md)。
 
-当前版本为 **0.3.0（macOS arm64）**。本版改善条件表达式、嵌套异常处理、函数生成与最终视图缓存，并修复无索引项目的只读浏览。安装与使用见 [0.3.0 发布说明](docs/releases/RELEASE-0.3.0.zh-CN.md)和[支持矩阵](SUPPORT-MATRIX.zh-CN.md)。
+当前版本为 **0.3.1（macOS arm64）**。本版修复本地 MCP 对固定项目目录的依赖。安装与使用见 [0.3.1 发布说明](docs/releases/RELEASE-0.3.1.zh-CN.md)和[支持矩阵](SUPPORT-MATRIX.zh-CN.md)。
 
 [0.2.0 规划](docs/history/0.2.0/ROADMAP-0.2.0.zh-CN.md)的 M1–M4 已实现，M5 按本机预览分发范围收口。验收、性能、跳过与未执行的独立设备检查见 [M5 记录](docs/history/0.2.0/M5-DELIVERY.zh-CN.md)，开发状态与遗留工作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
@@ -31,10 +31,12 @@ pnpm cli -- import /path/to/application.hap --project /path/to/MyApp.arkr
 pnpm cli -- files --project /path/to/MyApp.arkr --json
 pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr
 pnpm cli -- source '<source-unit-key>' --project /path/to/MyApp.arkr --source-mode low-level-js
-pnpm mcp -- --stdio --project-root /path/to/projects --access read-only
+pnpm mcp --stdio
 ```
 
 M4 已提供 33 个 MCP 工具，以及可独立于 GUI 运行的本地 stdio / 可信多人共享 HTTP 服务。包内命令为 `ArkReverse.app/Contents/MacOS/arkreverse-mcp`，支持 `--self-check`；桌面菜单“AI / MCP 设置…”可复制配置和启动命令。共享服务使用 `--http --listen HOST:PORT --data-dir PATH --access manage`。完整使用、任务/清理语义和范围见 [M4 交付记录](docs/history/0.2.0/M4-DELIVERY.zh-CN.md)。当前仍只交付 macOS arm64。
+
+本地 MCP 默认只读。用 `arkreverse_project_open` 传入项目的绝对路径。可选的 `--project-root` 会限制项目发现与访问范围。导入时显式设置 `--access analysis-write`，并在工具请求中指定输入和新项目路径。
 
 支持的动态 ABC 精确纪元为 `12.0.6.0`、`13.0.1.0`、`24.0.0.0`，分别使用独立 profile/buildId；共享锁定 ISA 来源不等于全部指令语义都已支持。未知纪元拒绝自动回退。
 

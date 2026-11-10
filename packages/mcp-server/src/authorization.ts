@@ -1,5 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import { lstat, realpath, stat } from "node:fs/promises";
+import { basename, dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { McpAdapterError } from "./errors.js";
 
 export type McpPermissionMode = "read-only" | "analysis-write" | "manage";
@@ -7,20 +7,22 @@ export type McpPermissionMode = "read-only" | "analysis-write" | "manage";
 export interface AuthorizedProjectRoot {
   readonly requestedPath: string;
   readonly realPath: string;
-  readonly allowedRoot: string;
+  readonly allowedRoot?: string;
   readonly permission: McpPermissionMode;
 }
 
 export interface ProjectRootAuthorizerOptions {
   readonly allowedRoots: readonly string[];
   readonly permission?: McpPermissionMode;
+  readonly explicitLocalPaths?: boolean;
 }
 
 export class ProjectRootAuthorizer {
   readonly permission: McpPermissionMode;
   readonly #allowedRoots: readonly string[];
 
-  private constructor(allowedRoots: readonly string[], permission: McpPermissionMode) {
+  private constructor(allowedRoots: readonly string[], permission: McpPermissionMode,
+                      readonly explicitLocalPaths: boolean) {
     this.#allowedRoots = allowedRoots;
     this.permission = permission;
   }
@@ -43,7 +45,11 @@ export class ProjectRootAuthorizer {
         });
       }
     }));
-    return new ProjectRootAuthorizer([...new Set(roots)].sort(), options.permission ?? "read-only");
+    const permission = options.permission ?? "read-only";
+    const explicitLocalPaths = roots.length === 0 && options.explicitLocalPaths === true;
+    if (explicitLocalPaths && permission === "manage")
+      throw new McpAdapterError("INVALID_ARGUMENT", "Local manage access requires an explicit --project-root");
+    return new ProjectRootAuthorizer([...new Set(roots)].sort(), permission, explicitLocalPaths);
   }
 
   get allowedRoots(): readonly string[] {
@@ -68,7 +74,7 @@ export class ProjectRootAuthorizer {
     }
     const requested = resolve(projectPath);
     try {
-      await stat(requested);
+      await lstat(requested);
       throw new McpAdapterError("CONFLICT", `Project destination already exists: ${projectPath}`);
     } catch (error) {
       if (error instanceof McpAdapterError) throw error;
@@ -84,6 +90,11 @@ export class ProjectRootAuthorizer {
         { cause: error });
     }
     const canonical = resolve(canonicalParent, basename(requested));
+    if (this.explicitLocalPaths) {
+      if (extname(canonical) !== ".arkr")
+        throw new McpAdapterError("INVALID_ARGUMENT", "Project destination must end in .arkr");
+      return { requestedPath: projectPath, realPath: canonical, permission: this.permission };
+    }
     const allowedRoot = this.#allowedRoots.find(root => isContainedPath(root, canonical));
     if (allowedRoot === undefined) {
       throw new McpAdapterError("PERMISSION_DENIED", "Project destination is outside the configured project roots",
@@ -106,6 +117,13 @@ export class ProjectRootAuthorizer {
     } catch (error) {
       if (error instanceof McpAdapterError) throw error;
       throw new McpAdapterError("NOT_FOUND", `${label} path cannot be resolved: ${path}`, { cause: error });
+    }
+    if (this.explicitLocalPaths) {
+      const extension = extname(canonical);
+      const supported = expected === "directory" ? extension === ".arkr" :
+        [".abc", ".hap", ".app", ".hsp", ".zip"].includes(extension.toLowerCase());
+      if (!supported) throw new McpAdapterError("INVALID_ARGUMENT", `${label} must be a supported ArkReverse path`);
+      return { requestedPath: path, realPath: canonical, permission: this.permission };
     }
     const allowedRoot = this.#allowedRoots.find(root => isContainedPath(root, canonical));
     if (allowedRoot === undefined) {

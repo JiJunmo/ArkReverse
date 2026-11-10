@@ -13,7 +13,7 @@ struct VersionInfo final {
 
 [[nodiscard]] constexpr VersionInfo GetVersionInfo() noexcept
 {
-    return {"ArkReverse", "0.3.0", "1.0", "engineering-baseline"};
+    return {"ArkReverse", "0.3.1", "1.0", "engineering-baseline"};
 }
 
 }  // namespace arkreverse::model

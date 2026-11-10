@@ -1,6 +1,6 @@
 # 开发状态与下一阶段
 
-当前构建版本为 **0.3.0**，站外分享包及安装步骤见[发布说明](docs/releases/RELEASE-0.3.0.zh-CN.md)。
+当前构建版本为 **0.3.1**，本地 MCP 配置与安装步骤见[发布说明](docs/releases/RELEASE-0.3.1.zh-CN.md)。
 
 核心流程审计计划已完成 M0–M4。M3 精简异常前状态并验证逐函数来源。M4 修复浏览器包装层的两个整函数分派，并验证旧项目在工作台、CLI 和包内 MCP 的两种视图与双向定位。macOS arm64 预览输出在 `packages/desktop/out/core-m34/`。见[实施与收口记录](docs/history/readable/CORE-M0-M3.zh-CN.md#m4-收口)。
 
@@ -132,6 +132,6 @@ Raw/CFG/SIR/AST 属于单元工作集，默认不持久化全应用副本。原�
 
 ## 版本与文档约定
 
-根包、16 个工作区 package.json、CLI、MCP 和原生版本统一为 0.3.0。项目、协议和缓存 schema 按各自契约演进。0.2.3 及以前的标签是历史版本。
+根包、16 个工作区 package.json、CLI、MCP 和原生版本统一为 0.3.1。项目、协议和缓存 schema 按各自契约演进。0.2.3 及以前的标签是历史版本。
 
 README、CHANGELOG、本文、docs 导航、history/releases 和现有白名单设计文档进入 Git；其余内部设计、reports 和最初调研稿沿用忽略规则，不强制添加。打包目录、真实 HAP、原生工具链和分析产物均不提交；无关 PPTX 不纳入归档。
