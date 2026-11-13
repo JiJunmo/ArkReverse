@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
   BaselineSearchResult, EntityQueryResult } from "@arkreverse/index";
 import type { RecoveryContextV1 } from "@arkreverse/recover";
-import type { SourceUnit, SourceUnitCatalogV1 } from "@arkreverse/source";
+import { refreshCatalogMemberEvidence, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
 import { DecompilerCodeCacheService,
   type DecompilerCacheIdentity } from "./decompiler-code-cache-service.js";
@@ -598,11 +598,14 @@ async function loadArtifacts(project: ProjectService, workerPath?: string): Prom
     const catalogPath = project.artifacts.objectPath(descriptor.catalogArtifactId);
     const recoveryContextPath = descriptor.recoveryContextArtifactId === undefined ? undefined :
       project.artifacts.objectPath(descriptor.recoveryContextArtifactId);
-    const catalog = validateCatalog(JSON.parse(await readFile(catalogPath, "utf8")), descriptor.abcArtifactId);
+    const persistedCatalog = validateCatalog(JSON.parse(await readFile(catalogPath, "utf8")), descriptor.abcArtifactId);
     const recoveryContext = descriptor.recoveryContextArtifactId === undefined ? undefined
       : JSON.parse(await readFile(recoveryContextPath!, "utf8")) as RecoveryContextV1;
+    const catalog = recoveryContext ? refreshCatalogMemberEvidence(persistedCatalog, recoveryContext) : persistedCatalog;
     return { descriptor, abcPath: project.artifacts.objectPath(descriptor.abcArtifactId), catalog,
-      catalogPath, cacheIdentity: descriptor.cacheIdentity,
+      catalogPath, cacheIdentity: catalog === persistedCatalog ? descriptor.cacheIdentity : { ...descriptor.cacheIdentity,
+        packageContextHash: canonicalHash({ previous: descriptor.cacheIdentity.packageContextHash,
+          catalogId: catalog.catalogId, build: 'catalog-member-evidence@1' }) },
       ...(recoveryContext === undefined ? {} : { recoveryContext }),
       ...(recoveryContextPath === undefined ? {} : { recoveryContextPath }),
       ...(workerPath === undefined ? {} : { workerPath }) };

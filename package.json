@@ -1,6 +1,6 @@
 {
   "name": "arkreverse",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "HarmonyOS application static analysis and decompilation workspace",
   "license": "UNLICENSED",
@@ -37,7 +37,6 @@
     "check:sir-fixtures": "node scripts/verify-sir-fixtures.mjs",
     "check:corpus": "node scripts/check-controlled-corpus.mjs",
     "sample:assess": "node scripts/assess-real-sample.mjs",
-    "baseline:capture": "node scripts/capture-architecture-baseline.mjs",
     "project:storage:validate": "node scripts/validate-project-storage.mjs",
     "project:index:raw": "node scripts/index-raw-shards.mjs",
     "project:workers:validate": "node scripts/validate-worker-supervisor.mjs",

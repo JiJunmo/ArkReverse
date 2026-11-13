@@ -10,7 +10,7 @@ function transform(input:string):string{
  const block=recoverReadableConstructor(fn.body!,fn.parameters,ts.factory.createIdentifier('Child'));
  return ts.createPrinter().printNode(ts.EmitHint.Unspecified,block,source);
 }
-test('M3 native super forwarding retains actual arity, new.target, replacement objects and errors',()=>{
+test('native super forwarding retains actual arity, new.target, replacement objects and errors',()=>{
  const output=transform(body);assert.match(output,/super\(\.\.\.actual\)/);assert.doesNotMatch(output,/__ark_super|tmp0/);
  const Child=runInNewContext(`class Parent {constructor(...args){if(args[0]==='throw')throw args[1];if(args[0]==='replace')return {args};this.args=args;this.target=new.target;}}class Child extends Parent{constructor(arg0)${output}}\nChild`);
  assert.equal(Child.length,1);
@@ -22,7 +22,7 @@ test('M3 native super forwarding retains actual arity, new.target, replacement o
  const marker={};assert.throws(()=>new Child('throw',marker),error=>error===marker);
 });
 
-test('M3 uncertain initialization, repeated super, mutated/captured receiver and helper shadows keep the runtime form',()=>{
+test('uncertain initialization, repeated super, mutated/captured receiver and helper shadows keep the runtime form',()=>{
  for(const candidate of [
   body.replace('const actual=', 'this.before;const actual='),
   body.replace('tmp0.ready=true;', 'tmp0={};tmp0.ready=true;'),

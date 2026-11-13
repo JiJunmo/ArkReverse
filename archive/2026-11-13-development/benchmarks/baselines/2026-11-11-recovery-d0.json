@@ -1,0 +1,3889 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-d0-production-baseline",
+  "manifest": {
+    "path": "benchmarks/panels/recovery-d0-inputs.json",
+    "sha256": "87e4bfdc54d226f3fd296b34727e756452f2b3455e16990844f6e16cd6a5ff94"
+  },
+  "productionHelpers": {
+    "packages/application/src/lightweight-catalog-service.ts": "975114c823e4bdd82bd3b3444e4842c2c71e22c9eaeb5ae0b577896f49a303fa",
+    "packages/application/src/decompiler-session-service.ts": "c916d146b6714febf61446a56ef00d8d7504a7d65f3f86eb6cf07f012581c27e"
+  },
+  "scope": {
+    "units": 7,
+    "functions": 148,
+    "fullApplicationAnalysis": false
+  },
+  "records": [
+    {
+      "label": "filemanager",
+      "artifactId": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+      "bytecodeVersion": "12.0.6.0",
+      "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+      "moduleName": "Lcom.huawei.hmos.filemanager/phone/ets/abilities/filemanager/MainAbility;",
+      "recordEntityIds": [
+        "1307860"
+      ],
+      "moduleRecordEntityId": "6624522",
+      "imports": 22,
+      "exports": 1,
+      "requests": 6,
+      "nativeRecordHash": "7abbdf3124a75043486a6edafefd5941726195812efc7115027ae73f38b9f721",
+      "catalogId": "sha256:d5e8a90b6438091adada1723bb62ca27931573eb9fd8b9e2e97aee27b68723ab",
+      "recoveryContextId": "sha256:19cdb5eb9beb1e28fa447704e4fb701cbfc0d7ec777f47a6fa8e2598df5e78a2",
+      "bindingsHash": "df08d263e4ce7179d261c0aeb57b45270f8178394534b369de468f928a0ca414",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d",
+          "baseClass": {
+            "kind": "named",
+            "displayName": "UIAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538@pc:14:op"
+          },
+          "members": [
+            {
+              "entityKey": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "3afe53889aa3c0a624ed0e7e73cc4d75dc5fcb787ace4d7d09e40246c03b87b5",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 12336,
+        "statements": 197,
+        "temporaryDeclarations": 25,
+        "helpers": 9,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "coverage": {
+        "functions": 23,
+        "emittedFunctions": 23,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 1698,
+        "representedOperations": 1585
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 23,
+        "resolvedGuards": 23
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-06-readable-m0.json",
+        "sha256": "f26efe6ff61206e61559998e12afc4e355029a47c670a4e8cfde6229a141e452",
+        "imports": 22,
+        "moduleRecordEntityId": "6624522",
+        "baseClasses": [
+          {
+            "kind": "named",
+            "displayName": "UIAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538@pc:14:op"
+          }
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:52eed3184124e6f2f601cfcb6c457115d244b54bba3b5b19c7945e243d7708eb",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:dd747911b1b4b7b1a2b3b54571737e61c32285be6bd880b94084b7f941dcf1f7",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:94b37b6946c11f9f075f7111319c7513a243713660dd34053a1fa5dad7addad2",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:d2069c5ae2ad26c616288592ba418a43d87d8306deedbd9168f1dddd0a1a1932",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:627c9a3dd1d96e7020733930f574ad8a26af058ee9318d6bdac0d14961c39496",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:bf5d975dcb4e14e4de7fb757b77216cdc1d2640062f45c081226eacd226bc7d2",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d48377ceae866ba0ea560b94a90f6ada8b9db324a7290bc7d88156d2395c1a14",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:281a9292c0e1276e628e9a5bbd867dc295487e6ef384a88c4099333f7c2b6f00",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc12",
+        "isaVersion": "12.0.6.0",
+        "catalogHash": "08a38154386bc566fee68c9981835db97d31717048b450397da7b924b25fa3df",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    },
+    {
+      "label": "wallet-ability",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "bytecodeVersion": "12.0.6.0",
+      "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+      "moduleName": "L&phone/src/main/ets/Ability/MainAbility&;",
+      "recordEntityIds": [
+        "7468220"
+      ],
+      "moduleRecordEntityId": "18686770",
+      "imports": 39,
+      "exports": 1,
+      "requests": 38,
+      "nativeRecordHash": "a43a5330abc0bc5f712d8f7b0bb91e74fd775da8cc07cfc3caf29daf204a0180",
+      "catalogId": "sha256:84f6648ea1158d19fded91d0dec15dad527c448da5c04bf8da6030ce201f4ed0",
+      "recoveryContextId": "sha256:0155ca3a84b929e8059a8895f8d97f061daa092ea4455a6a370fa725d07c86ea",
+      "bindingsHash": "64f8f7867e0237d158aa48084ed5a8ba73a56f54741ca392768ca6d32d94a821",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab",
+          "baseClass": {
+            "kind": "named",
+            "displayName": "BaseUiAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:a95562824c369530c33beb5e07c87bea1eb97da12524af0ec8e5234a6d83b576@pc:17:op"
+          },
+          "members": [
+            {
+              "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:3250b083e11e3e73881d171dbd4ceb2e2064928b731a2660f957fbff7fd56cd8",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:e343df0e97b8b90863e9d9eb435212af43672afc8a411a0ce7cddc8bfcf5ba8a",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:bd98ef993682708dc7e88811dce593ba52b024cf61fc7903b14425d9e00dbfcd",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:6f741adb266d9914b54448d79bdd1ef3baca75814c0f1b3e2349ad7384803e17",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:5c1d6cdc90447e061484d9578bbee2bee7aa543c96cac8c3022e8d3ea8421cc1",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "04e1aad0dbeeab2e4a683600d9aac182b1df56cfc078e332a6ad04cfb8189953",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 29428,
+        "statements": 377,
+        "temporaryDeclarations": 124,
+        "helpers": 198,
+        "dispatchers": 0,
+        "functions": 24
+      },
+      "coverage": {
+        "functions": 23,
+        "emittedFunctions": 23,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 1643,
+        "representedOperations": 1542
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 33,
+        "resolvedGuards": 26
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-06-readable-m0.json",
+        "sha256": "6c20111d93589ba933647f4e4398da7e2651689ec60c9080f26bc7b51ef2696f",
+        "imports": 0,
+        "moduleRecordEntityId": "7468220",
+        "baseClasses": [
+          null
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:3250b083e11e3e73881d171dbd4ceb2e2064928b731a2660f957fbff7fd56cd8",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:e343df0e97b8b90863e9d9eb435212af43672afc8a411a0ce7cddc8bfcf5ba8a",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:bd98ef993682708dc7e88811dce593ba52b024cf61fc7903b14425d9e00dbfcd",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:6f741adb266d9914b54448d79bdd1ef3baca75814c0f1b3e2349ad7384803e17",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:5c1d6cdc90447e061484d9578bbee2bee7aa543c96cac8c3022e8d3ea8421cc1",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "acyclic",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge",
+              "protected-unmerged-handler"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:a95562824c369530c33beb5e07c87bea1eb97da12524af0ec8e5234a6d83b576",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:e21b1059e1336168d2deb8201afe469c90b408c725eef379de0ae9daff28f853",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:064aded738dc9a4733343906e32ff7754d00f17f513f429ea5deb13efc2c2eb3",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:04e9d8c4a1cc1c41813301cb0c7c3ccc81d1ebc3d1dba0c408db7659602927a3",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b82c37e299893c090c1cd3340ec91d4b49f7cba6e535cc80aa3ca9503ae9dede",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:ed284c1c9f3cd3b8388461752412553c32a7b3fa784974443358c0fff3731ac1",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:872a22a3af17270fa61f15a813aabf0c8f14c81d9b932dce257a9634f902128c",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:fc3974273391046747b1c0311a3555ab9daaee3f262a532bcec447955a05f183",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:24c23de6e63f32886a1c435fa649cadd0aca455c3b1a683995cb734ac6237532",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:32062abf90bf4a545dba7f5dbb41520eb2818d3925b1ad551a998ba74cf4bb4d",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:cb3103a6b89cc18f00fee606da856db29ba9789c162ca350320fb5c48d359ded",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:067addad82d4ed94ddf0953353c89866e788ca1d74a476a169cb27dfd82631d3",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:71ac7d85fac7bb0ecc8bb9f819350d9c696b1e8de004b16c7f457bde4f436d2b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc12",
+        "isaVersion": "12.0.6.0",
+        "catalogHash": "08a38154386bc566fee68c9981835db97d31717048b450397da7b924b25fa3df",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    },
+    {
+      "label": "wallet-stage",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "bytecodeVersion": "12.0.6.0",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "moduleName": "L&phone/src/main/ets/Application/MyAbilityStage&;",
+      "recordEntityIds": [
+        "7479295"
+      ],
+      "moduleRecordEntityId": "18694628",
+      "imports": 36,
+      "exports": 1,
+      "requests": 31,
+      "nativeRecordHash": "397b931c16b68275af07dc4bfb0d587652388063d8c4b3f788aef7ec4c4a84f3",
+      "catalogId": "sha256:b621127bed949f6be8cd1ec06514e48c328992abaa99bf6d6fcf7ff2dca6bec9",
+      "recoveryContextId": "sha256:a73f27fe780146379e846114a6e58becc665bc6cf6ad48d2b5f10513a46cf1d9",
+      "bindingsHash": "bdfe69d1d13e7357b653b65d1c8fd550d7d56aa734ad3221021b43e2856902fa",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423",
+          "baseClass": {
+            "kind": "named",
+            "displayName": "BaseAbilityStage",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24@pc:10:op"
+          },
+          "members": [
+            {
+              "entityKey": "sha256:aec6925be3242cbe8fe1473a7949ff2a11f95a2985a72a9bc95b34fd81123edb",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:74c8626112d4bc835b1b6c295e6e1ef2d98a7a53d669d8044d2dc259635debe4",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:573364829e314a015cf0d286b681ddbbc098aef94d03c3fcad743d83a3a99cb2",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:afae639cbf9cf33141e638931ef6b4dcd9f0dc6c3d4b4fefa7090427a6134cc5",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:e55bf87f8cfdd7902101aca470d713eb5fd7c09244b250e9055a14e0f899ff86",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:70b70998124858175cf36a69ed02835b7626e9e206e880d03522d92ea3f3c3ef",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:b841c86c920429f4683a4f4321bdbb2e91ca7609a34a90ae7d792598fe0a9c1f",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:7493e88495893dadd18baba01051c24e4ed04bd17b0c616ca06e4b271d361486",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:8b26d8a2288fa89d5906f87f3e999558bc95d9178dedef0df212070c0b193464",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:1b5b7dd580e6fbf0648e642af361dab2944ad03c6bfddd18657bd47363fa9106",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:7a39ac78f530f223cbd99b660b2eda890436cca329317674e47ff025b8061827",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:325487fb42d7e65a2139387188207e06b01e2591bbe6b23012e36528dadae9e6",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "ea62e49d74880a4fd05baf4c5e927853b6c0b37c5472a34d4a2ff7ba9d11b851",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 44191,
+        "statements": 436,
+        "temporaryDeclarations": 113,
+        "helpers": 336,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "coverage": {
+        "functions": 27,
+        "emittedFunctions": 27,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 2423,
+        "representedOperations": 2241
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 24,
+        "resolvedGuards": 21
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-06-readable-m0.json",
+        "sha256": "44965bea92c5ec8e4edb72797239438362e67529f42b66d1cd93b159dbe4be95",
+        "imports": 0,
+        "moduleRecordEntityId": "7479295",
+        "baseClasses": [
+          null
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:aec6925be3242cbe8fe1473a7949ff2a11f95a2985a72a9bc95b34fd81123edb",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:74c8626112d4bc835b1b6c295e6e1ef2d98a7a53d669d8044d2dc259635debe4",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:573364829e314a015cf0d286b681ddbbc098aef94d03c3fcad743d83a3a99cb2",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:afae639cbf9cf33141e638931ef6b4dcd9f0dc6c3d4b4fefa7090427a6134cc5",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:e55bf87f8cfdd7902101aca470d713eb5fd7c09244b250e9055a14e0f899ff86",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:70b70998124858175cf36a69ed02835b7626e9e206e880d03522d92ea3f3c3ef",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b841c86c920429f4683a4f4321bdbb2e91ca7609a34a90ae7d792598fe0a9c1f",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:7493e88495893dadd18baba01051c24e4ed04bd17b0c616ca06e4b271d361486",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:8b26d8a2288fa89d5906f87f3e999558bc95d9178dedef0df212070c0b193464",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:1b5b7dd580e6fbf0648e642af361dab2944ad03c6bfddd18657bd47363fa9106",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:7a39ac78f530f223cbd99b660b2eda890436cca329317674e47ff025b8061827",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:325487fb42d7e65a2139387188207e06b01e2591bbe6b23012e36528dadae9e6",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d464f27b2c7779ea8e0be8712ba18c124ac3dbcc175cd0afd9f15a8362c669ba",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:54dee4f04c708ae4ffd03cf7cbb59abf6b2ec6f79b52a9144dcf0f167cf8d806",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:3d2c17c293f564aee951e15d01b9c235eb3f1e909f3f1a2fece38cfdc81abe42",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:8e45e7d3844e6acbae7a9de3f9c21ae874b85b307832d8413cca9342cf668b15",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:73a78d82cc9a1e7b4974813f03ee5afb23e585600d03589f28b079ff8e444e75",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:91a80a7d6280f614a5585ff78fc1c44c1b343f055bd5faa762b40ef1e545e5cb",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:7dd6f05d365edc59595cfb3903839850af6946c07991a63966399e79ad504db5",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc12",
+        "isaVersion": "12.0.6.0",
+        "catalogHash": "08a38154386bc566fee68c9981835db97d31717048b450397da7b924b25fa3df",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    },
+    {
+      "label": "MainAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "bytecodeVersion": "13.0.1.0",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "moduleName": "L&entry/src/main/ets/abilities/MainAbility&;",
+      "recordEntityIds": [
+        "2342296"
+      ],
+      "moduleRecordEntityId": "18102912",
+      "imports": 2,
+      "exports": 1,
+      "requests": 2,
+      "nativeRecordHash": "6fa68b6c2eacb80d4131fb80c8a0c3db4b77a9846217a28aecf70bdccc5ff48f",
+      "catalogId": "sha256:c3286d6a0af4c203a04d4ddfcb61ebe93a3dbe3456e16ccdf5f65010222b4b08",
+      "recoveryContextId": "sha256:1e71faf221440d81060de2114363d2d785627f106aeb3f778246b18b76824102",
+      "bindingsHash": "372f4e6afd536fadcc71e4046c29b0d30bbb07479f0c308d24ef5b20f576e2ca",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "baseClass": {
+            "kind": "named",
+            "displayName": "BaseUIAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61@pc:2:op"
+          },
+          "members": [
+            {
+              "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "ab11b0ba9f866edaf01a94115bb77c125de4bb3736a298eafa92adf20af39194",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 2447,
+        "statements": 32,
+        "temporaryDeclarations": 5,
+        "helpers": 5,
+        "dispatchers": 0,
+        "functions": 16
+      },
+      "coverage": {
+        "functions": 16,
+        "emittedFunctions": 16,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 214,
+        "representedOperations": 157
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 0,
+        "resolvedGuards": 0
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-11-bindings-r0.json",
+        "sha256": "f504193c582705df68a56ac33f7196facdaf26f9dc51a1a633e3ee07d3bf7387",
+        "imports": 2,
+        "moduleRecordEntityId": "18102912",
+        "baseClasses": [
+          {
+            "kind": "named",
+            "displayName": "BaseUIAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61@pc:2:op"
+          }
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc13",
+        "isaVersion": "13.0.1.0",
+        "catalogHash": "ca7adb8ce7bd5daef741a50bb400eaf2b1a8e14606fa6073226eacf09f32e5a5",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "bytecodeVersion": "13.0.1.0",
+      "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+      "moduleName": "L&entry/src/main/ets/abilities/LazyMainAbilityWrapper&;",
+      "recordEntityIds": [
+        "2341169"
+      ],
+      "moduleRecordEntityId": "18102140",
+      "imports": 32,
+      "exports": 1,
+      "requests": 15,
+      "nativeRecordHash": "2f63e0ce78575a52d7db8254326fa3bf8fc12d37865d15739ba648b4d1c3682a",
+      "catalogId": "sha256:0855bce21e4144e2ec4f536d9915267dd8cbde2e4b945a4cd55e73963e815529",
+      "recoveryContextId": "sha256:6d5536b57b554c1333a0b95401d9310dccf85126fec5467de8c8fc324233e4c6",
+      "bindingsHash": "5bc28533ce13375859660c3a51a56342865b400dd307833852445515709744b3",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:5cc27ddbd96fab3255b234391fa0f14a68ca2cb1493444d5ad02cf3667460e66",
+          "baseClass": null,
+          "members": [
+            {
+              "entityKey": "sha256:103bdb406897281eab90fe5831d69b60afae62fb088d3b446d2f205d524c7a7c",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:d5ebf30c7ece74eccbcff405804705e55644fe940441182848bf2d4c6c266ba9",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:462181c88a9e2c8dc0121195e548dd396e93ad438904f89e915dcbf19bc38809",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:5fa32c878b62cb82112759b667485c9ae40eca5671122bbe44ffad6078530a81",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:f03d8e8e0b8c2df934e243162352a9284df9fcbe4e5b16137462ee4c3d8a9dae",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:0e448b9a3266aa9ea1e84a95512821ff6c5173697621db00c35b02202e9084cb",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:b3a11bc2ff1c0a44b2cef989ab3a56ebbe857ed5682983630b4beef86cebfe70",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:10c2a4683ea23a89cd3e233d0d51d908ea83d8bef85b7d69ad30498ded8464f4",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:e5ebbc86e364b67863fb421abb81746d797fd89a39d424310e26562820c4712f",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:2a56df0e472786ebf70e4fc6444a1f727d43ae93fcdc83408b32c3049869e59e",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:b6f252156bfcb89a6a7b13ee90ef811bac1d33e83cb4ea252548462d96ce3fa7",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:b37963637cb68f79a0155405c1f6770e9e8dd1fc6e87489e484f66796519d16f",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:0f94d43d07fbe32826833346bb9d3a9b537bf2c8fd2b5116d79213123ff710c0",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:7f67f646fff01d0d4cb65cb9c18f4b5527d902e20730e30d76d257c6af17a300",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "6e693c6c29cf7d511f51f252f909869143019616db3c2e741965ff624b8a6a77",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 50086,
+        "statements": 1030,
+        "temporaryDeclarations": 236,
+        "helpers": 143,
+        "dispatchers": 0,
+        "functions": 35
+      },
+      "coverage": {
+        "functions": 35,
+        "emittedFunctions": 35,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 3436,
+        "representedOperations": 3213
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 44,
+        "resolvedGuards": 44
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-06-readable-m0.json",
+        "sha256": "27d1ab931231757d13fcb066995ed2436e2abb2e7294161a77dfac2211fe8d66",
+        "imports": 0,
+        "moduleRecordEntityId": "2341169",
+        "baseClasses": [
+          null
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:5cc27ddbd96fab3255b234391fa0f14a68ca2cb1493444d5ad02cf3667460e66",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:103bdb406897281eab90fe5831d69b60afae62fb088d3b446d2f205d524c7a7c",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d5ebf30c7ece74eccbcff405804705e55644fe940441182848bf2d4c6c266ba9",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:462181c88a9e2c8dc0121195e548dd396e93ad438904f89e915dcbf19bc38809",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:5fa32c878b62cb82112759b667485c9ae40eca5671122bbe44ffad6078530a81",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f03d8e8e0b8c2df934e243162352a9284df9fcbe4e5b16137462ee4c3d8a9dae",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:0e448b9a3266aa9ea1e84a95512821ff6c5173697621db00c35b02202e9084cb",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:b3a11bc2ff1c0a44b2cef989ab3a56ebbe857ed5682983630b4beef86cebfe70",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:10c2a4683ea23a89cd3e233d0d51d908ea83d8bef85b7d69ad30498ded8464f4",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:e5ebbc86e364b67863fb421abb81746d797fd89a39d424310e26562820c4712f",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:2a56df0e472786ebf70e4fc6444a1f727d43ae93fcdc83408b32c3049869e59e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b6f252156bfcb89a6a7b13ee90ef811bac1d33e83cb4ea252548462d96ce3fa7",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b37963637cb68f79a0155405c1f6770e9e8dd1fc6e87489e484f66796519d16f",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:0f94d43d07fbe32826833346bb9d3a9b537bf2c8fd2b5116d79213123ff710c0",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:7f67f646fff01d0d4cb65cb9c18f4b5527d902e20730e30d76d257c6af17a300",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:314505572235e3a2bf55d3b9281e53497c712669bb62f21e4bfdf89cd79eb4e4",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:755db84d498e63e6ca1f901e3cf1eb8166539c90b680866277823b76ec9903ad",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:4bc294a42c875c66d94dbaeb3b14009f63281fe3ca11829736460929254c7ade",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:0f8e5c663cedc4237c387236bcd9f4f56a9912dd154017a8ca7b1ea121f2f1d4",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:9e7b5179a35db385bbad14ae4af5b5be66406ac3be7d2ad85f0d6ec4bac34c9d",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f92c2f00acd7085e1173c922959fd6496f587224d2abd5175db06b42207b8c63",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:656688e873d26f6096a11fb0e955d6be0c997274bc1dbedbeeb1cd6e946b5596",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:d7d01f2d05c0957af55e0385190d3f9434d10c0cf19313e8cdc277ca11d1f6cf",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:677b2708def13e8ae9565ec2b3b8db7dad5be31bca2effcbe27ea5788934895d",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:6ac8b50cf03fe88b5270990f2155c87b945b07502793e11ebb9e29f93dbab318",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc13",
+        "isaVersion": "13.0.1.0",
+        "catalogHash": "ca7adb8ce7bd5daef741a50bb400eaf2b1a8e14606fa6073226eacf09f32e5a5",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    },
+    {
+      "label": "AccountPluginManager",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "bytecodeVersion": "13.0.1.0",
+      "sourceUnitKey": "source-unit:v1:sha256:42651e7ec571f5b67769f86822e99c540e87e13f61c4f0d0aa856c354702d4c2",
+      "moduleName": "L&@hwbr/account/src/main/ets/jsbr/AccountPluginManager&1.0.0;",
+      "recordEntityIds": [
+        "1888429"
+      ],
+      "moduleRecordEntityId": "17809040",
+      "imports": 5,
+      "exports": 1,
+      "requests": 4,
+      "nativeRecordHash": "d30de351398b0a928b2d3b89ad31ee06dbabff173f211a60dadd6aa9bf5bddf3",
+      "catalogId": "sha256:982b42a70784830719ed9da380c34fda60944e482adc54678bb0b598155fd4ec",
+      "recoveryContextId": "sha256:dc7f3cc68f06f1e35233a5b78f654ad6244b54595b5a7ac6011589829001f47f",
+      "bindingsHash": "90867199a3a38d7a2ef2e440939dcfb9c6711255c807bb29246c4f9008c2febb",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:e4ef0d0dfbc3958b5092c51155e0a2b67898533f08b2ddcd387f230c7f3afe9a",
+          "baseClass": null,
+          "members": [
+            {
+              "entityKey": "sha256:de3549bd02fb05596d4fa7dc04f8ef03e5bc145e3f8b7b6ecb58c9db1df42ebb",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:6427c82ec366fc6c0a431faa3a298a4c3a7c52b9c4a93fd117392690f15ced59",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:c0a55db6691dbcdb438bd87655fb7bed427437deb97e81ac6fecb6c2a27260e3",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:b712a593d16fa40514869f9c9560f8c5fe151b4167eb9de5594e3413317662bd",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "5a84a5b07b7afc5d123d8642c0939eb94b50e079f3218c25f2c82a551ae2c238",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 38054,
+        "statements": 651,
+        "temporaryDeclarations": 102,
+        "helpers": 33,
+        "dispatchers": 1,
+        "functions": 10
+      },
+      "coverage": {
+        "functions": 10,
+        "emittedFunctions": 10,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 531,
+        "representedOperations": 470
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 4,
+        "resolvedGuards": 4
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-11-bindings-r0.json",
+        "sha256": "4292214746de784b1eb1f4174430428c2365138be38f65bf5fbd6e0be681b10f",
+        "imports": 5,
+        "moduleRecordEntityId": "17809040",
+        "baseClasses": [
+          null
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:e4ef0d0dfbc3958b5092c51155e0a2b67898533f08b2ddcd387f230c7f3afe9a",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:de3549bd02fb05596d4fa7dc04f8ef03e5bc145e3f8b7b6ecb58c9db1df42ebb",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:6427c82ec366fc6c0a431faa3a298a4c3a7c52b9c4a93fd117392690f15ced59",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:c0a55db6691dbcdb438bd87655fb7bed427437deb97e81ac6fecb6c2a27260e3",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:b712a593d16fa40514869f9c9560f8c5fe151b4167eb9de5594e3413317662bd",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "dispatcher",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge",
+              "protected-unmerged-handler",
+              "acyclic-cycle",
+              "natural-loop-handler-budget"
+            ],
+            "unstructuredTransferCount": 34,
+            "unstructuredTransfers": [
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:0@edge:0",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:0@edge:1",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:128@edge:10",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:128@edge:9",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:160@edge:14",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:166@edge:17",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:170@edge:19",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:174@edge:20",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:174@edge:21",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:182@edge:22",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:182@edge:23",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:193@edge:27",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:197@edge:29",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:19@edge:2",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:19@edge:3",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:203@edge:30",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:203@edge:31",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:212@edge:34",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:218@edge:37",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:228@edge:40",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:232@edge:42",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:239@edge:45",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:244@edge:48",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:247@edge:50",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:254@edge:53",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:261@edge:56",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:265@edge:58",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:275@edge:61",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:275@edge:62",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:286@edge:65",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:293@edge:68",
+              "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:296@edge:69"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:1ceef26f2a360550d9d0b1ffaad1abb9a744a9c6119ced123b71a3eba8799589",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:88751ffbefdb31dd6e84abdd342ecf1a66156671c7885c9e1eb716f2f76d8a19",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:413a53e0ff20fab967102fd172d0b8cc167ea09362375b08fbba07c68112d216",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc13",
+        "isaVersion": "13.0.1.0",
+        "catalogHash": "ca7adb8ce7bd5daef741a50bb400eaf2b1a8e14606fa6073226eacf09f32e5a5",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    },
+    {
+      "label": "DevToolsAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "bytecodeVersion": "13.0.1.0",
+      "sourceUnitKey": "source-unit:v1:sha256:fb1cf68906deb7f33367493bf09b6f1b514705f943292dc78d8b6a617c3dccf7",
+      "moduleName": "L&entry/src/main/ets/abilities/DevToolsAbility&;",
+      "recordEntityIds": [
+        "2340260"
+      ],
+      "moduleRecordEntityId": "18101644",
+      "imports": 10,
+      "exports": 1,
+      "requests": 5,
+      "nativeRecordHash": "82fbac4cf7ca54e71b23365dd807a398fc0f2ee7aa04834f00400f60defda689",
+      "catalogId": "sha256:591be51e9db0597211b728ff7c1fc1dc6d91f4121a50d4b855d09163a57790f3",
+      "recoveryContextId": "sha256:23edc4b81cdc0e1640a475b9de7ff5d41c57826b3f380aa0cc028b426d062a45",
+      "bindingsHash": "288d9dd2c33113ebabbf706164dd01e3cac1b87acc679a503d2f168a7ee2fed2",
+      "classFacts": [
+        {
+          "constructorEntityKey": "sha256:e319af264474cb0402b0ea75335a3f617b5057ff21ca4d03a477db5aeed32a27",
+          "baseClass": {
+            "kind": "named",
+            "displayName": "BaseUIAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:ee0316161a7e30f19c26e055c883362ceeb66d3cc6b3369bd30d63eaf827b0a7@pc:9:op"
+          },
+          "members": [
+            {
+              "entityKey": "sha256:7801445d2999771b87724137e33e952a86966f8f8ec107189848e7494e317313",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:1d0f94d613a323ceec1020b4882d03067916eb49cef1706fe8f2102bff23bb7b",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:0c83c1fba6cb704765c96fa0cfb0c156bae3dc960b0b5405ee51270c964a3c66",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:30b2b199adb9dac1da190616357b259b56f72222a65af31afc4e313c62d5b47e",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:7e999f11c3224e7dfc9b57035975c37375a457a4594663f3be3d752a1678706b",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:f08c247a28b64774ca46794b6fe6dfe5949c5579f69444f3ad2d65a79f6c909b",
+              "memberKind": "method"
+            },
+            {
+              "entityKey": "sha256:3ee91e9b4952e5bf8397dba73a92b1bbaec885f53805b3fb54b491917879a297",
+              "memberKind": "method"
+            }
+          ]
+        }
+      ],
+      "sourceHash": "c8308ae29398e0174fd2a6229654a12f60d7e96c67d8f94f7c9c78e28d27ce43",
+      "traceReplayMatchesProduction": true,
+      "metrics": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaryDeclarations": 32,
+        "helpers": 30,
+        "dispatchers": 0,
+        "functions": 14
+      },
+      "coverage": {
+        "functions": 14,
+        "emittedFunctions": 14,
+        "unsupportedFunctions": 0,
+        "failedFunctions": 0,
+        "operations": 915,
+        "representedOperations": 828
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 8,
+        "resolvedGuards": 8
+      },
+      "historicalSeed": {
+        "manifest": "benchmarks/baselines/2026-11-11-bindings-r0.json",
+        "sha256": "a2491fcf73842d30f405491f9670b1eaac86edfa622cf778f39d8251445c66a2",
+        "imports": 10,
+        "moduleRecordEntityId": "18101644",
+        "baseClasses": [
+          {
+            "kind": "named",
+            "displayName": "BaseUIAbility",
+            "targetClassUnitKey": null,
+            "targetConstructorKey": null,
+            "certainty": "candidate",
+            "evidenceOperationId": "sha256:ee0316161a7e30f19c26e055c883362ceeb66d3cc6b3369bd30d63eaf827b0a7@pc:9:op"
+          }
+        ]
+      },
+      "diagnostics": [],
+      "functionEntities": [
+        {
+          "entityKey": "sha256:e319af264474cb0402b0ea75335a3f617b5057ff21ca4d03a477db5aeed32a27",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:7801445d2999771b87724137e33e952a86966f8f8ec107189848e7494e317313",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:1d0f94d613a323ceec1020b4882d03067916eb49cef1706fe8f2102bff23bb7b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:0c83c1fba6cb704765c96fa0cfb0c156bae3dc960b0b5405ee51270c964a3c66",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:30b2b199adb9dac1da190616357b259b56f72222a65af31afc4e313c62d5b47e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:7e999f11c3224e7dfc9b57035975c37375a457a4594663f3be3d752a1678706b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:f08c247a28b64774ca46794b6fe6dfe5949c5579f69444f3ad2d65a79f6c909b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "normal-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:3ee91e9b4952e5bf8397dba73a92b1bbaec885f53805b3fb54b491917879a297",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "protected-regions",
+            "localDispatchers": 0,
+            "rejected": [
+              "normal-exception-or-resume-edge"
+            ]
+          }
+        },
+        {
+          "entityKey": "sha256:ee0316161a7e30f19c26e055c883362ceeb66d3cc6b3369bd30d63eaf827b0a7",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:69c167d30f29bd7497213f1bf0f807dbbfc78f7cafa138ef9b36d340aa81d05b",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:ebec846af33d2a480665930b82546277051186dfcdf6c18587b7579f4a7c27af",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:15d829914c6cd8a6287f53a3d119972e2989967820fc7526b63c53cac42e2f6a",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:555764c603e2e9194a674087759df676965c00459858c62cc2031b5116b16644",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        },
+        {
+          "entityKey": "sha256:13587e08c3c21221ca277aa1d5ed3e6957366038b3f378754206f19951261e0e",
+          "status": "emitted",
+          "hasBody": true,
+          "controlFlow": {
+            "strategy": "sir-regions",
+            "localDispatchers": 0,
+            "rejected": []
+          }
+        }
+      ],
+      "semantics": {
+        "profileId": "openharmony-7.0-release-p0-abc13",
+        "isaVersion": "13.0.1.0",
+        "catalogHash": "ca7adb8ce7bd5daef741a50bb400eaf2b1a8e14606fa6073226eacf09f32e5a5",
+        "officialSource": {
+          "authority": "OpenHarmony",
+          "path": "arkcompiler/runtime_core/isa/isa.yaml",
+          "sha256": "690d960793e07d18c94d81a644e916592bb29962c48c7e2f5f48376989f530f9"
+        }
+      }
+    }
+  ],
+  "capturedDate": "2026-11-11",
+  "repeatedCaptureEqual": true,
+  "implementation": {
+    "sourceFingerprint": "fecb33db042f27f1a8faea2ed9bfe3154480d90053ab14b5f24ebd50bba1c3e2",
+    "files": [
+      {
+        "path": "packages/abckit/src/abc-header.ts",
+        "sha256": "c6313797efb8a46287ff9f00970b9711eda09a776a2001c0fc1cb48e4ce45a53"
+      },
+      {
+        "path": "packages/abckit/src/analyze.ts",
+        "sha256": "8b8cb1a46e8f243ed00527120660f6e27ad2e3028008729a0ab9e046665d5c84"
+      },
+      {
+        "path": "packages/abckit/src/application-bytecode-cfg.ts",
+        "sha256": "1e96728368c227b10d2e4beff59d725f4de79ee0898bf03f199ffc19feeb6609"
+      },
+      {
+        "path": "packages/abckit/src/bytecode-cfg-model.ts",
+        "sha256": "49576d98060fe82ac2b175ca2a58b02f988a65a10d6ef8ef127e60c5bf5f99f9"
+      },
+      {
+        "path": "packages/abckit/src/bytecode-cfg-shards.ts",
+        "sha256": "8532710a4e7b86889126f562ac7fd49bda33b954fb129fd5c6a3f0876d0f40a9"
+      },
+      {
+        "path": "packages/abckit/src/bytecode-cfg.ts",
+        "sha256": "44ca419cb3e340a5db8dfedf326ca04ac6297f33c268d2c9fb218e98c1da328b"
+      },
+      {
+        "path": "packages/abckit/src/entity-key.ts",
+        "sha256": "fb0490a5b7c298ecc14e7e9a056c3ef1a771b9b1a15148a0cc5ed5fd4e32e3ab"
+      },
+      {
+        "path": "packages/abckit/src/file-digest.ts",
+        "sha256": "549fa00387c886612c766bd09e8db2d6605bd39c2241139c63491068d35df7b9"
+      },
+      {
+        "path": "packages/abckit/src/graph-shards.ts",
+        "sha256": "6b56d0f62eac1d93a1fc4fb42cd0908ff45f687d8418624b11f5bad8bdd03f38"
+      },
+      {
+        "path": "packages/abckit/src/graph-snapshot-model.ts",
+        "sha256": "88c0fc03b093bb62d1d637b5ea59f457a445b927fc8354cd6cce5adbbeafe8dc"
+      },
+      {
+        "path": "packages/abckit/src/graph-snapshot.ts",
+        "sha256": "929ab351bcfb2f4eea0747473bcc3a487ca708058b135655f401d5c2361db3f5"
+      },
+      {
+        "path": "packages/abckit/src/index.ts",
+        "sha256": "a93cccae55eab00259762c4a34d59a64a78de095069fce58c3787201ebd7ee17"
+      },
+      {
+        "path": "packages/abckit/src/model.ts",
+        "sha256": "8837c3fe1b75687a7928d9a83139b273f5b56598bb2b6756ae00fbd66da7c19f"
+      },
+      {
+        "path": "packages/abckit/src/mutf8.ts",
+        "sha256": "c1ce5c7b2006000a9c7b17445e0863509759ceade782eac2e17d91ee4b260e50"
+      },
+      {
+        "path": "packages/abckit/src/profiles.ts",
+        "sha256": "22415a7856603c51dc4a81c81470c1721dc1b1d7afaea35a48fd215d12571f8d"
+      },
+      {
+        "path": "packages/abckit/src/raw-model.ts",
+        "sha256": "79776d751899f14927adc525816cfdb7f80ec9a650f31f0af2d4efc612bbd2d8"
+      },
+      {
+        "path": "packages/abckit/src/raw-random-access.ts",
+        "sha256": "1e09ca5b6ccd307dd69ab3345e94138f964a29020c9fc0c46d34a034dafb501d"
+      },
+      {
+        "path": "packages/abckit/src/raw-shards.ts",
+        "sha256": "6111512b6c50dda4bd42a26066b7d7f0d1a7ded5361224d4201ea63ef0d91283"
+      },
+      {
+        "path": "packages/abckit/src/raw-snapshot-model.ts",
+        "sha256": "402702acc09984ffe4b049b0d33e052c9ad6aefd7f78a7221e6d40c6152f69df"
+      },
+      {
+        "path": "packages/abckit/src/raw-snapshot.ts",
+        "sha256": "546408fa274be62d1ebeebf22717ae924aba6f8c2c674fcd27ae212131f47611"
+      },
+      {
+        "path": "packages/abckit/src/raw.ts",
+        "sha256": "3c18d74b2f0f28c98f4b135ae37c21ceb4884a4b8da34846accf27c20be33081"
+      },
+      {
+        "path": "packages/abckit/src/runtime-root.ts",
+        "sha256": "557c84cf9cddf3e6ac8ce381d5802fb462630437af1ac0a83e53c19a7317100c"
+      },
+      {
+        "path": "packages/abckit/src/semantics.ts",
+        "sha256": "77b27c08aed8da1388f8370afc3a3dad6a44359f2dde3ef47ebd605fec6e889d"
+      },
+      {
+        "path": "packages/abckit/src/strict-lf-lines.ts",
+        "sha256": "c7049b22138916575f280442700abb3e43d65fab8ae75e94c59bc31d3da70a4f"
+      },
+      {
+        "path": "packages/sir/src/analysis-model.ts",
+        "sha256": "7d386cbcc40b0b8fbc5283cccffd85e972022724131e336f80f2c1fd632754d6"
+      },
+      {
+        "path": "packages/sir/src/analyze-cfg.ts",
+        "sha256": "712ae1f4ddaacd9e185ac78c4364d8c3e348adc9ddc0001e5d194c84d58a5026"
+      },
+      {
+        "path": "packages/sir/src/analyze-environments.ts",
+        "sha256": "6b1461195bc4c730a5111ac3e29aed3130e874f54cb7b67abb3dae37a2ac994a"
+      },
+      {
+        "path": "packages/sir/src/analyze-initialization.ts",
+        "sha256": "b02bf5be0cee254ca3d7e802b32cb59964f8302c7552401f4a81c30ee0d37b09"
+      },
+      {
+        "path": "packages/sir/src/ast-builder.ts",
+        "sha256": "83128a070c5eeb15e4ce4999beab02534319b95b8ac0f8830a7ef8ff44466934"
+      },
+      {
+        "path": "packages/sir/src/ast-model.ts",
+        "sha256": "dfdbca7a540284232c0d8129e0f98aa0412137bfb7280ba40859012a6511bf41"
+      },
+      {
+        "path": "packages/sir/src/canonical.ts",
+        "sha256": "899fb29e5eca2d4e3c95c658b48910f82958317e37e01e102b31ff864995ff69"
+      },
+      {
+        "path": "packages/sir/src/condition-code.ts",
+        "sha256": "86192dd9c5b542ee0e8934a53516b1f47edff425b4e8a407bc22942595e51da0"
+      },
+      {
+        "path": "packages/sir/src/environment-model.ts",
+        "sha256": "f6734b727a581ada49be155273ed8046c02529e6e5b8e0360d4b551c4fe143d6"
+      },
+      {
+        "path": "packages/sir/src/expression-policy.ts",
+        "sha256": "0556455109cac780a0bf3b66f9177c25b1205d8760335c1935af5747025d0efc"
+      },
+      {
+        "path": "packages/sir/src/import-graph.ts",
+        "sha256": "499f14adc881410186fd31abb96340007a8262f24d4b8123b2db096d759c43a0"
+      },
+      {
+        "path": "packages/sir/src/import-raw-cfg.ts",
+        "sha256": "4018d1011bb9cd1248a46a9c9303708371065b3c60dc08400e4af6299cd971c2"
+      },
+      {
+        "path": "packages/sir/src/index.ts",
+        "sha256": "698db74d57be98baf4dded8e482cb0a9162b6e6a364a1ee7892fcffd3fdd087f"
+      },
+      {
+        "path": "packages/sir/src/lower.ts",
+        "sha256": "7517ed12d223cdf608dced23a82b9e83bf312193fa1d5bb751089d5b42010f97"
+      },
+      {
+        "path": "packages/sir/src/model.ts",
+        "sha256": "671ff8ce870a5ed8cfa775efa4d8474c50153d30f7f8701f833e9b5b0efa333d"
+      },
+      {
+        "path": "packages/sir/src/normal-regions.ts",
+        "sha256": "3a4532d6213d6e9d8666fba343dfa8dd63926390d99aed3e855d062e04864a96"
+      },
+      {
+        "path": "packages/sir/src/protected-regions.ts",
+        "sha256": "ee30fbf7b08646190dc083ef33965ecc0d1a68bc34589b80c7f1b97d6809f157"
+      },
+      {
+        "path": "packages/sir/src/raw-sir-build-worker.ts",
+        "sha256": "7dd2058835dff0e4b5dc3870b27b83ed4a4dd86ad87e6f8f36d1b221373970b1"
+      },
+      {
+        "path": "packages/sir/src/raw-sir-shards.ts",
+        "sha256": "15ce047b5f4c04770018df47b1ed6b7fd535e8a11e5a1b1a2319ca5ec66832d9"
+      },
+      {
+        "path": "packages/sir/src/schedule-model.ts",
+        "sha256": "0a7e8681dc8b5ec1b526cb0307ec6f85fdd70e4d51dd9ee7c96f0c5f8b655329"
+      },
+      {
+        "path": "packages/sir/src/schedule.ts",
+        "sha256": "d9361271779bf776d1b048d0d0df3f020207d416af2e775753f285820097f070"
+      },
+      {
+        "path": "packages/sir/src/sir.ts",
+        "sha256": "6cc18e06cf2f46de79bc2c77e5bcbe1e4ca5d80bd240bab9bff64a6f53243c3d"
+      },
+      {
+        "path": "packages/sir/src/structure-model.ts",
+        "sha256": "931f007a77188f0ae301ad5ad0b3170e4338f08080b041f352cbc43a837b51a7"
+      },
+      {
+        "path": "packages/sir/src/structure.ts",
+        "sha256": "1d89b3857fa5e15bb7595c74a3648cb79998d6e71560053d25068db2847c747c"
+      },
+      {
+        "path": "packages/sir/src/validate-ast.ts",
+        "sha256": "70b750fb17467830b85d8db2be0a63307274ecfd9f31f1bcfe57f7d4751cc931"
+      },
+      {
+        "path": "packages/sir/src/validate-structure.ts",
+        "sha256": "fa37c6cb8c3dbc23780290fd0bb8a5a215b33a728d9ca55e0abb923c578ef25c"
+      },
+      {
+        "path": "packages/sir/src/validate.ts",
+        "sha256": "1590e9eba58beba292e1ce7bd95ca0749aa563a6be6d4fc1ec572b72618e3754"
+      },
+      {
+        "path": "packages/recover/src/bindings.ts",
+        "sha256": "dd165738a5bed73f8d4709c168006d2fa28a3a7f0a40fb7de8d4b165125a374e"
+      },
+      {
+        "path": "packages/recover/src/class-inheritance.ts",
+        "sha256": "db85f0c5f5cdf113d509e3a5e6779c4cd4e0641c16051b73e0df931e578b1a03"
+      },
+      {
+        "path": "packages/recover/src/context.ts",
+        "sha256": "6eb750e8456954d0a47c5a7a66a40da94ae2242093a2462ccaa2a02251e73eae"
+      },
+      {
+        "path": "packages/recover/src/control-flow-plan.ts",
+        "sha256": "1ae7ce68ce7f23ae9d1ed153dac1e60fdf25c341af345d825a6ec5665debb987"
+      },
+      {
+        "path": "packages/recover/src/expression-plan.ts",
+        "sha256": "77b9c27fcbeaa975f4943ba554d8716c15753c5594fec7c0c7bc64dc755d99f3"
+      },
+      {
+        "path": "packages/recover/src/expression.ts",
+        "sha256": "2dfc3e2df6c585591a24e0c470fe228cbb05e2a7d89b296e703a042076ad2910"
+      },
+      {
+        "path": "packages/recover/src/index.ts",
+        "sha256": "389c92f3cf5436decc44cbc4c893b0807a7a56b56683cb6414188172c083e3db"
+      },
+      {
+        "path": "packages/recover/src/model.ts",
+        "sha256": "a0b0548699f1cd9d263fdceff7bdc35478f4efe1607dace4504096ecb796d22f"
+      },
+      {
+        "path": "packages/recover/src/operation-utils.ts",
+        "sha256": "f623f28e80fc2b79050ab5e31293513eaeb1b2588c0f7d158ee827328750fe84"
+      },
+      {
+        "path": "packages/recover/src/source-plan.ts",
+        "sha256": "c6241303b7f849684a424259c228f57ff4cf3c92b419e7057cae9615e7e33c59"
+      },
+      {
+        "path": "packages/recover/src/validate.ts",
+        "sha256": "0d61c9aceac85d1b8e477f0990f9ac09558a666607cdda2a25a26ad6c6c91a75"
+      },
+      {
+        "path": "packages/printer/src/index.ts",
+        "sha256": "b37e52ce5841cfd377dca1f8687e0e015a1c66342f97049140218e191b16b7c4"
+      },
+      {
+        "path": "packages/printer/src/javascript-adapter.ts",
+        "sha256": "53244a76427d1ee97b66ee5e4961e2693ce3b6f05dc84bd49c09827fd72f23fd"
+      },
+      {
+        "path": "packages/printer/src/javascript-expression.ts",
+        "sha256": "2a73db46e9dd5280835bf7c505a14191ec5fb8dec0a12c21045ab85b523f0581"
+      },
+      {
+        "path": "packages/printer/src/model.ts",
+        "sha256": "fce102293b865aaf8920b5c941cb159de9be1909f1610035e163882322233dae"
+      },
+      {
+        "path": "packages/printer/src/normal-control-flow.ts",
+        "sha256": "67193308213ee943ce7d744b0cd30f98abca79b2eb86286d34b5db44e9810b9d"
+      },
+      {
+        "path": "packages/printer/src/resource-references.ts",
+        "sha256": "3bb05da2587648b89d8e32f97be0e870bd610e80dc7d7b2d90b0ebd9a0a21786"
+      },
+      {
+        "path": "packages/printer/src/source-origins.ts",
+        "sha256": "7b0074a08780a36b79a40d2ff9ed3173caf8f149a23ad0ee1ed236f9dea3413d"
+      },
+      {
+        "path": "packages/printer/src/source-symbols.ts",
+        "sha256": "63482fdb8b652b52a9dea22f0cd3c310797a57ccce1e061d8a253d2138e811d2"
+      },
+      {
+        "path": "packages/printer/src/validate-javascript.ts",
+        "sha256": "690f3a3d556b716a0a3ecb647d7e99bb12261bd0159afe2fe6929e90ebd9b719"
+      },
+      {
+        "path": "packages/printer/src/validate.ts",
+        "sha256": "43739d38cec155b8c0ed0a10453cb9770321750b0eaddccfd577d38b9654b045"
+      },
+      {
+        "path": "packages/printer/src/writer.ts",
+        "sha256": "e60be175eea83678860ca207edcafcff9dae81c8d9ac418d13404ab4efaf67ef"
+      },
+      {
+        "path": "packages/source/src/extract.ts",
+        "sha256": "b94c39285a2c1ef85e9c4f24eec7d9f230b9455515e4ce7d707c3ec3453509fa"
+      },
+      {
+        "path": "packages/source/src/index.ts",
+        "sha256": "7edabd7c3e9b3ecc8556dab2a1ebddd81b89bb844de32e936148d3e144582d37"
+      },
+      {
+        "path": "packages/source/src/model.ts",
+        "sha256": "13dd3e0c4fd52a5ece7b2a8d3afa3336c92a434d60cfab193afae9d795ceb406"
+      },
+      {
+        "path": "packages/source/src/readable-abi.ts",
+        "sha256": "c72001b20302eb8cf43820bb880759f20f4cb94a84fa0d6c71f415c30a17b670"
+      },
+      {
+        "path": "packages/source/src/readable-analysis.ts",
+        "sha256": "a97146a039503cfa27340be1ce95abc38e4183634579b6aaf8f4b3c45819f829"
+      },
+      {
+        "path": "packages/source/src/readable-ast.ts",
+        "sha256": "d5bf51aaf59ed90cccf19d21b88deff026abed1688ca12bcfea2255b43f2102d"
+      },
+      {
+        "path": "packages/source/src/readable-conditions.ts",
+        "sha256": "5290e3d8f528b123bdbbf1dd819ad781e4ce8a8f5eeaa4f41b63073d96b641e8"
+      },
+      {
+        "path": "packages/source/src/readable-constructor.ts",
+        "sha256": "cb6cbccbbe3ee24d7b41ab1465f4807c1c2b9f5dfee2c73684785af3af597861"
+      },
+      {
+        "path": "packages/source/src/readable-control.ts",
+        "sha256": "8393477172ad82320dfb06ef9f845dc4ee1f5a4d0479cceeab4f93af59cd8219"
+      },
+      {
+        "path": "packages/source/src/readable-effects.ts",
+        "sha256": "72c297aa8b0e18e657c1e6b72c0de94016fc841012c557d19ebf687c63af3e8e"
+      },
+      {
+        "path": "packages/source/src/readable-entry.ts",
+        "sha256": "d9de8819708c2887234bfabe93b0edfaf1e45f1c8b668ed31cd61c2d088cc0f8"
+      },
+      {
+        "path": "packages/source/src/readable-environment-flow.ts",
+        "sha256": "a2c1f024a3d25180e4bf0f9d9e7293dc5d1c33521cec605b150a7dc277a83e1a"
+      },
+      {
+        "path": "packages/source/src/readable-finally.ts",
+        "sha256": "f975bcbe5aed1667fddf91543cb60138954f0a451f4010dd82271cb7b7ded9a9"
+      },
+      {
+        "path": "packages/source/src/readable-module-classes.ts",
+        "sha256": "7e2615307c89261dcae7fa4dacf50c64df3a10c9e4d132dfbae419af64e18948"
+      },
+      {
+        "path": "packages/source/src/readable-module.ts",
+        "sha256": "7f89762dca7a43193f4693baeb29d227c6fcc7627c49b8283271ab867d3c2b7e"
+      },
+      {
+        "path": "packages/source/src/readable-origins.ts",
+        "sha256": "51e5e893f514c699fbf8563352ff3f39ad8c3f5e59dfbabcb2aa6e5d54e1242b"
+      },
+      {
+        "path": "packages/source/src/readable-scopes.ts",
+        "sha256": "4166b25eb97d8cfce5735691d6e64d07f62da71e00d60125abec6153666cabcd"
+      },
+      {
+        "path": "packages/source/src/readable-source.ts",
+        "sha256": "7d34c5c33e735254b909c2a38db1fd3cc0521b3baa72112c68defb645b44a3c6"
+      },
+      {
+        "path": "packages/source/src/readable-transforms.ts",
+        "sha256": "fff6f3f4bbc3e18581bdc7a82393558d52c31e9e0e9907b7f9090244554487de"
+      },
+      {
+        "path": "packages/source/src/readable-values.ts",
+        "sha256": "37410b8d4a942aa6a744ed26e6a838f0837138d96fa90e03997772a22bb8c0db"
+      },
+      {
+        "path": "packages/source/src/source-project.ts",
+        "sha256": "28d25cba438801692db2fda027f924cb9b2c764150e6339becaab84d37ccefcd"
+      },
+      {
+        "path": "packages/source/src/source-unit-catalog.ts",
+        "sha256": "b98289c1e248a18109e5fa068ad3830bfd1de7bec2c75a0757921f45745b1afd"
+      },
+      {
+        "path": "packages/source/src/source-unit-file.ts",
+        "sha256": "02d079e1753ea391ca03c27e612a483c7a34e6139e87347005ba1908eccfebfc"
+      },
+      {
+        "path": "packages/application/src/annotation-service.ts",
+        "sha256": "b79a481aaf474d2364a2fae94f1d7075c4a1529882b8717699bc5d3fe8faf74a"
+      },
+      {
+        "path": "packages/application/src/app-info-service.ts",
+        "sha256": "93c300fccd0778c04ac0a806d4a852a7484fac6cc053f67d1ed799195e53e061"
+      },
+      {
+        "path": "packages/application/src/baseline-indexer.ts",
+        "sha256": "9bf28c377cac368cfdde6ca3580aac1f6a2f9a4799b0c6c92785f43c3713b771"
+      },
+      {
+        "path": "packages/application/src/decompiler-code-cache-service.ts",
+        "sha256": "5bfaed5ebc2e19364e95a59ce333187d4a6be2de89eb0d14b004316d68887a85"
+      },
+      {
+        "path": "packages/application/src/decompiler-session-service.ts",
+        "sha256": "c916d146b6714febf61446a56ef00d8d7504a7d65f3f86eb6cf07f012581c27e"
+      },
+      {
+        "path": "packages/application/src/diagnostic-service.ts",
+        "sha256": "121d06e4f9c26eb0e7dc8667533fff97394895f9658051ea0442a676e36afba1"
+      },
+      {
+        "path": "packages/application/src/export-service.ts",
+        "sha256": "d2f009b31f10770d58bbff669bf3b959a9a8eac7b601391066d27c4206c69272"
+      },
+      {
+        "path": "packages/application/src/headless-application-service.ts",
+        "sha256": "60657a15ca84f61136743e579933a24baf393732dc9fe44639443faf512a4b62"
+      },
+      {
+        "path": "packages/application/src/index.ts",
+        "sha256": "437c6283a585310a189aac55631c7c40b8e587af6bb998eda1fff6b1303ebde6"
+      },
+      {
+        "path": "packages/application/src/json-stream.ts",
+        "sha256": "d0737d4bba968e1ec255cbef48addf6238c262abec62c54881b274e3ed7b56f7"
+      },
+      {
+        "path": "packages/application/src/legacy-project-migration-service.ts",
+        "sha256": "35ce9eadfb6f470b43803879ab0b39ca5db74dba732e7535c0e1cda8eeaf53f3"
+      },
+      {
+        "path": "packages/application/src/lightweight-catalog-service.ts",
+        "sha256": "975114c823e4bdd82bd3b3444e4842c2c71e22c9eaeb5ae0b577896f49a303fa"
+      },
+      {
+        "path": "packages/application/src/lightweight-project-preparation-service.ts",
+        "sha256": "51c8bb73057465e62c0e2848966604119b9ca167a8c43831adc2862c7ae075b4"
+      },
+      {
+        "path": "packages/application/src/low-level-view-service.ts",
+        "sha256": "f8625fc0a17f27aec9e71bf7ff16f49164ae8ee63c2e18d847be709865047159"
+      },
+      {
+        "path": "packages/application/src/navigation-service.ts",
+        "sha256": "cee597f83e020ab324e89bc052118b597de97a811f6cd1633573050b51a99cf3"
+      },
+      {
+        "path": "packages/application/src/package-file-service.ts",
+        "sha256": "9558c2131e8522e8d2408a21342b289304557a924d1f9b0cdc5f98e6dcd57a24"
+      },
+      {
+        "path": "packages/application/src/package-resource-service.ts",
+        "sha256": "496aa909b1d35b0857a736415468e84e9e5673daa7339b55cfce385c8220fbeb"
+      },
+      {
+        "path": "packages/application/src/project-analysis-pipeline.ts",
+        "sha256": "a1523bd48ca7a850dc7b976ef5140a5f9f0afe35d12bd8bc8f70834a08a425e1"
+      },
+      {
+        "path": "packages/application/src/project-cleanup-service.ts",
+        "sha256": "fcc0c0377f58883a6572b1d1f6ac7dea9f8f5f139a785608f16dd48a0430f77f"
+      },
+      {
+        "path": "packages/application/src/project-import-service.ts",
+        "sha256": "facb20c13454cfffb748154b7e419a1d7f4dbb8b6a35a73e2933ab32a3f75b08"
+      },
+      {
+        "path": "packages/application/src/project-query-service.ts",
+        "sha256": "7d78aa90acc12c41c66b1ad9a707654dac5f845b73e114d739ad0728f423c9d2"
+      },
+      {
+        "path": "packages/application/src/project-service.ts",
+        "sha256": "3c76a7345db008ab55c6d2fb479db7509fad9b2291ba1d683f53fc1db67f7d3c"
+      },
+      {
+        "path": "packages/application/src/project-storage-policy.ts",
+        "sha256": "4b21372b8a03e35eb1df3429ca01eb3f433d0bcf771c19b6bbfc0e36c317b6f7"
+      },
+      {
+        "path": "packages/application/src/query-cursor.ts",
+        "sha256": "13fa30d309df2847451d3caf0ddeddb67b1789d5f9bae3573bbbb5bbea3a628c"
+      },
+      {
+        "path": "packages/application/src/raw-indexer.ts",
+        "sha256": "633d1be9a155e9af05685383a82a7f4b4e60e74dcc0d862e054432849f6e559c"
+      },
+      {
+        "path": "packages/application/src/readable-unit-generation.ts",
+        "sha256": "133aaac0d2912f29aca083484c7de208708f665b31eb81f8119ec01c07721d69"
+      },
+      {
+        "path": "packages/application/src/recovery-gap-report.ts",
+        "sha256": "bf85f0c6d61d9478b04c820802454be2204aa38b6cb6a06232247a68c9263fc8"
+      },
+      {
+        "path": "packages/application/src/source-export-archive.ts",
+        "sha256": "1807a0506190921bd1a522d661a24038f6e8de8dd7ca5c4c53b27cfd313acfc0"
+      },
+      {
+        "path": "packages/application/src/source-search-service.ts",
+        "sha256": "13efe16b110a5cf11d78b47827ea9403269f6da82b595e63497c0023ae768092"
+      },
+      {
+        "path": "packages/application/src/source-search-task-service.ts",
+        "sha256": "a91470d8957bf7994f6f39707381a238e5790c6757bc168861ccddefe8201a6e"
+      },
+      {
+        "path": "packages/application/src/source-view-service.ts",
+        "sha256": "4ebd9c876c12e4d5e667179e6ff5f5f32aec2eb5505ad1f9e21a6f888e5bcf69"
+      },
+      {
+        "path": "packages/application/src/streaming-decompiler-worker.ts",
+        "sha256": "9e67c81877a00d25fb0f50cb94c838db4702370ceef5a468ed620ebdd220fb4b"
+      },
+      {
+        "path": "packages/application/src/streaming-source-export-service.ts",
+        "sha256": "ea73f808d55cf2fd363951369d4fd0e6f7a9001863e0f200bcd33db49f9fbd07"
+      },
+      {
+        "path": "packages/application/src/task-scheduler.ts",
+        "sha256": "c6eddd6997fce067a934df06c51ab3193411a202a8903a9d28641138a337e947"
+      },
+      {
+        "path": "packages/application/src/worker-supervisor.ts",
+        "sha256": "853388ff1546f44e73dda4d33c3899f7e837822f82a1d86b1b0514c8b2fe5146"
+      }
+    ],
+    "workerHash": "6837da3a64c0636c587ab215ca2d9b52ae50e1cd0085fb75d1209182a6316de8",
+    "node": "v26.4.0",
+    "auditTools": [
+      {
+        "path": "scripts/capture-recovery-d0.mjs",
+        "sha256": "441b99d0292b01ba5bd2fc91fe820b835a08f17cef7cb7d4a1011cca8341b17b"
+      },
+      {
+        "path": "scripts/analyze-recovery-d0.mjs",
+        "sha256": "6b3a60b917d812c0093640fcbe664d4f46219e04f116c0a2de61782c222b6e92"
+      },
+      {
+        "path": "scripts/check-recovery-targets.mjs",
+        "sha256": "a83391e8ec2b771bdba35c8f3c4f4b1e2402516c10fd034b82ba80d0227ba764"
+      },
+      {
+        "path": "scripts/freeze-recovery-d0.mjs",
+        "sha256": "7d776a3b2a84f28f42b7ba8ccd371b45cae80c7d6164e46457c07701ac0f2a0b"
+      },
+      {
+        "path": "scripts/lib/recovery-d0-ledger.mjs",
+        "sha256": "fc1f5c18f7b6a84f6e16638d7be33c36163aa7ef14565e5134ccd599bb0560e1"
+      },
+      {
+        "path": "scripts/verify-recovery-d0-proofs.mjs",
+        "sha256": "2743e7d0e0c112ac900f8b05ffc7ef3d8d22b131432fe68d6ebd234f75c334f9"
+      },
+      {
+        "path": "benchmarks/panels/recovery-d0-reviews.json",
+        "sha256": "356b5bf0eeebac39e59faf26433c74584ed38bcb6372358e41f26865ca3a0d67"
+      },
+      {
+        "path": "benchmarks/panels/recovery-d0-targets.json",
+        "sha256": "5d95926ef40bd60f1093bba54209ebd6248880b8dcaf9105de31ea040f1309d3"
+      }
+    ]
+  },
+  "ledger": {
+    "path": "benchmarks/baselines/2026-11-11-recovery-d0-ledger.json",
+    "declarations": 146,
+    "totals": {
+      "recoverable": 32,
+      "necessary": 1,
+      "unresolved": 113
+    }
+  },
+  "targetResults": {
+    "schemaVersion": 1,
+    "kind": "recovery-target-check",
+    "summary": {
+      "pass": 0,
+      "fail": 12,
+      "not-measured": 5
+    },
+    "results": [
+      {
+        "id": "member.getter",
+        "phase": "D1",
+        "status": "fail",
+        "actual": "method",
+        "expected": "getter"
+      },
+      {
+        "id": "capture.async-parent",
+        "phase": "D2",
+        "status": "fail",
+        "actual": false,
+        "expected": true
+      },
+      {
+        "id": "capture.async-child",
+        "phase": "D2",
+        "status": "fail",
+        "actual": false,
+        "expected": true
+      },
+      {
+        "id": "capture.exception-child",
+        "phase": "D2",
+        "status": "fail",
+        "actual": false,
+        "expected": true
+      },
+      {
+        "id": "module.named-readable",
+        "phase": "D3",
+        "status": "fail",
+        "actual": 13,
+        "expected": 0
+      },
+      {
+        "id": "structure.iterator",
+        "phase": "D4",
+        "status": "fail",
+        "actual": 0,
+        "expected": 1
+      },
+      {
+        "id": "structure.no-dispatch",
+        "phase": "D4",
+        "status": "fail",
+        "actual": 1,
+        "expected": 0
+      },
+      {
+        "id": "expression.no-literal-noise",
+        "phase": "D5",
+        "status": "fail",
+        "actual": 2,
+        "expected": 0
+      },
+      {
+        "id": "expression.optional",
+        "phase": "D5",
+        "status": "fail",
+        "actual": 6,
+        "expected": 0
+      },
+      {
+        "id": "expression.native-method-call",
+        "phase": "D5",
+        "status": "fail",
+        "actual": 2,
+        "expected": 0
+      },
+      {
+        "id": "architecture.direct-module-consumer",
+        "phase": "D1",
+        "status": "not-measured",
+        "actual": null,
+        "expected": "evidence with source identity and observations"
+      },
+      {
+        "id": "semantics.lazy-read-timing",
+        "phase": "D3",
+        "status": "not-measured",
+        "actual": null,
+        "expected": "evidence with source identity and observations"
+      },
+      {
+        "id": "expression.reviewed-obligations",
+        "phase": "D5",
+        "status": "not-measured",
+        "actual": null,
+        "expected": "evidence with source identity and observations"
+      },
+      {
+        "id": "generality.held-out",
+        "phase": "D6",
+        "status": "not-measured",
+        "actual": null,
+        "expected": "evidence with source identity and observations"
+      },
+      {
+        "id": "delivery.packaged-cold",
+        "phase": "D7",
+        "status": "not-measured",
+        "actual": null,
+        "expected": "evidence with source identity and observations"
+      },
+      {
+        "id": "capture.visible-async",
+        "phase": "D2",
+        "status": "fail",
+        "actual": 2,
+        "expected": 0
+      },
+      {
+        "id": "capture.visible-exception",
+        "phase": "D2",
+        "status": "fail",
+        "actual": 2,
+        "expected": 0
+      }
+    ]
+  },
+  "chains": [
+    {
+      "id": "module-and-capture",
+      "phases": [
+        "D1",
+        "D2",
+        "D3"
+      ],
+      "getter": {
+        "functionEntityKey": "sha256:1ceef26f2a360550d9d0b1ffaad1abb9a744a9c6119ced123b71a3eba8799589",
+        "operationId": "sha256:1ceef26f2a360550d9d0b1ffaad1abb9a744a9c6119ced123b71a3eba8799589@pc:45:op",
+        "pc": "45",
+        "kind": "Dyn.DefineGetterSetterByValue",
+        "opcode": "DEFINEGETTERSETTERBYVALUE",
+        "blockId": "sha256:1ceef26f2a360550d9d0b1ffaad1abb9a744a9c6119ced123b71a3eba8799589@block:0",
+        "inputRoles": [
+          "receiver",
+          "key",
+          "getter",
+          "setter",
+          "enumerable"
+        ]
+      },
+      "captureFacts": [
+        {
+          "label": "wallet-ability",
+          "guardName": "y124",
+          "guard": {
+            "functionEntityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+            "operationId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@pc:8:op",
+            "pc": "8",
+            "kind": "Guard.DefinedLexical",
+            "opcode": "THROWUNDEFINEDIFHOLEWITHNAME",
+            "blockId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@block:4",
+            "inputRoles": [
+              "value"
+            ]
+          },
+          "load": {
+            "functionEntityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+            "operationId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@pc:4:op",
+            "pc": "4",
+            "kind": "Binding.LexicalLoad",
+            "opcode": "LDLEXVAR",
+            "blockId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@block:4",
+            "inputRoles": []
+          },
+          "siteId": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3:environment:sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3@pc:1:op",
+          "slot": 0,
+          "ownerFunctionEntityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+          "ownerName": "#~@0>#asyncDestroyResource",
+          "ownerHasException": true,
+          "ownerHasGeneratorProtocol": true,
+          "directReadResolved": false,
+          "legacySourceAlreadyHasCaptureAlias": true,
+          "firstBlocker": "recover/bindings.ts local cell eligibility excludes exception/generator owners; initialization/callback placement also needs language-level binding proof"
+        },
+        {
+          "label": "wallet-ability",
+          "guardName": "y124",
+          "guard": {
+            "functionEntityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+            "operationId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@pc:90:op",
+            "pc": "90",
+            "kind": "Guard.DefinedLexical",
+            "opcode": "THROWUNDEFINEDIFHOLEWITHNAME",
+            "blockId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@block:86",
+            "inputRoles": [
+              "value"
+            ]
+          },
+          "load": {
+            "functionEntityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+            "operationId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@pc:86:op",
+            "pc": "86",
+            "kind": "Binding.LexicalLoad",
+            "opcode": "LDLEXVAR",
+            "blockId": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87@block:86",
+            "inputRoles": []
+          },
+          "siteId": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3:environment:sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3@pc:1:op",
+          "slot": 0,
+          "ownerFunctionEntityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+          "ownerName": "#~@0>#asyncDestroyResource",
+          "ownerHasException": true,
+          "ownerHasGeneratorProtocol": true,
+          "directReadResolved": false,
+          "legacySourceAlreadyHasCaptureAlias": true,
+          "firstBlocker": "recover/bindings.ts local cell eligibility excludes exception/generator owners; initialization/callback placement also needs language-level binding proof"
+        },
+        {
+          "label": "browser-lazy-wrapper",
+          "guardName": "o317",
+          "guard": {
+            "functionEntityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+            "operationId": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:127:op",
+            "pc": "127",
+            "kind": "Guard.DefinedLexical",
+            "opcode": "THROWUNDEFINEDIFHOLEWITHNAME",
+            "blockId": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@block:68",
+            "inputRoles": [
+              "value"
+            ]
+          },
+          "load": {
+            "functionEntityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+            "operationId": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:123:op",
+            "pc": "123",
+            "kind": "Binding.LexicalLoad",
+            "opcode": "LDLEXVAR",
+            "blockId": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@block:68",
+            "inputRoles": []
+          },
+          "siteId": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6:environment:sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:8:op",
+          "slot": 0,
+          "ownerFunctionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "ownerName": "#~@0>#handleOnWindowStageCreate",
+          "ownerHasException": true,
+          "ownerHasGeneratorProtocol": false,
+          "directReadResolved": false,
+          "legacySourceAlreadyHasCaptureAlias": true,
+          "firstBlocker": "recover/bindings.ts local cell eligibility excludes exception/generator owners; initialization/callback placement also needs language-level binding proof"
+        }
+      ],
+      "moduleReads": [
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:0:op",
+          "pc": "0",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:0",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:26:op",
+          "pc": "26",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:0",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:86:op",
+          "pc": "86",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:0",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:119:op",
+          "pc": "119",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:111",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:219:op",
+          "pc": "219",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:211",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:246:op",
+          "pc": "246",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:246",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:310:op",
+          "pc": "310",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:310",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:336:op",
+          "pc": "336",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:310",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:359:op",
+          "pc": "359",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:310",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:386:op",
+          "pc": "386",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:310",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:446:op",
+          "pc": "446",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:310",
+          "inputRoles": []
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:481:op",
+          "pc": "481",
+          "kind": "Binding.LazyModuleLoad",
+          "opcode": "CALLRUNTIMELDLAZYMODULEVAR",
+          "blockId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:310",
+          "inputRoles": []
+        }
+      ],
+      "firstBlockers": [
+        "accessor definition kind is absent from member catalog despite explicit raw operation",
+        "new capture eligibility still excludes selected owner shapes",
+        "module table knows lazy slots, but module-load/guard events are not emitted as high-level bindings"
+      ],
+      "requiredPreservation": [
+        "one runtime allocation per original creation",
+        "shared mutable cell identity",
+        "declaration and initialization timing",
+        "read-before-initialization error",
+        "per-event lazy read order and failure"
+      ],
+      "hypotheses": [
+        "D1 direct creation-driven consumer replaces helper reconstruction",
+        "D2 native binding semantics preserve errors at original initialization positions",
+        "D3 separates import identity from per-event lazy reading"
+      ]
+    },
+    {
+      "id": "loop-and-cleanup",
+      "phases": [
+        "D4"
+      ],
+      "functionEntityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+      "currentStrategy": {
+        "strategy": "dispatcher",
+        "localDispatchers": 0,
+        "rejected": [
+          "normal-exception-or-resume-edge",
+          "protected-unmerged-handler",
+          "acyclic-cycle",
+          "natural-loop-handler-budget"
+        ],
+        "unstructuredTransferCount": 34,
+        "unstructuredTransfers": [
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:0@edge:0",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:0@edge:1",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:128@edge:10",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:128@edge:9",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:160@edge:14",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:166@edge:17",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:170@edge:19",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:174@edge:20",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:174@edge:21",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:182@edge:22",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:182@edge:23",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:193@edge:27",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:197@edge:29",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:19@edge:2",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:19@edge:3",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:203@edge:30",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:203@edge:31",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:212@edge:34",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:218@edge:37",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:228@edge:40",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:232@edge:42",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:239@edge:45",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:244@edge:48",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:247@edge:50",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:254@edge:53",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:261@edge:56",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:265@edge:58",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:275@edge:61",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:275@edge:62",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:286@edge:65",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:293@edge:68",
+          "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:296@edge:69"
+        ]
+      },
+      "exceptionRegions": [
+        {
+          "startPc": "284",
+          "endPcExclusive": "303",
+          "entryBlockId": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:284",
+          "protectedBlockIds": [
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:284",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:286",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:290",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:293",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:296",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:298",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:300"
+          ],
+          "handlerBlockId": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:305",
+          "catchAll": true
+        },
+        {
+          "startPc": "156",
+          "endPcExclusive": "272",
+          "entryBlockId": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:156",
+          "protectedBlockIds": [
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:156",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:160",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:164",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:166",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:170",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:174",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:182",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:188",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:191",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:193",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:197",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:203",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:208",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:212",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:216",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:218",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:222",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:228",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:232",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:235",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:239",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:242",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:244",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:247",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:250",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:254",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:259",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:261",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:265",
+            "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:269"
+          ],
+          "handlerBlockId": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:275",
+          "catchAll": true
+        }
+      ],
+      "protocolOperations": [
+        {
+          "functionEntityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+          "operationId": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@pc:115:op",
+          "pc": "115",
+          "kind": "Dyn.GetIterator",
+          "opcode": "GETITERATOR",
+          "blockId": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e@block:113",
+          "inputRoles": [
+            "iterable"
+          ]
+        }
+      ],
+      "firstBlocker": "protected-unmerged-handler prevents composing iterator loop and cleanup; subsequent whole-function fallbacks reject cycle/handler shape",
+      "requiredPreservation": [
+        "next/done/value event order",
+        "return getter/call count",
+        "break/return/throw completion",
+        "original versus close-error precedence",
+        "shared tail once"
+      ],
+      "hypothesis": "D4 reduces protocol and protected subregions into one loop region before composing outer flow, without dropping exception edges"
+    },
+    {
+      "id": "cross-branch-expression",
+      "phases": [
+        "D5"
+      ],
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "declarationIds": [
+        "3b55976cc79360b26c60918baca43bebe790e157557483a6d5f7b42bb27f9f9c",
+        "cdc2acb22c66307c9b10225c72eefbb0aaf86cbac85684937404f41b1b1e03e6",
+        "03b7748dfaa160e09e41770ff6fe36e45733fea1a4be7f60feb19fc992b6da2e",
+        "72f57cd9f62b6b23172f5c8259a11c90702e796890847ba137f75aea0faeca84",
+        "2a4bd6cef592c8a2e00e58f7ed80c8d8b3d4668862a9c9285b91bd0c3b7d9be3",
+        "4543b81f3afb8e193523be0945eff80c9387761591bec9dd60b52a0554eec96e",
+        "90c060809022d1a1ee710b6a9172d103c0c12630240ad1a4580a96b8816e2054",
+        "7fe6daf3d5cf2426f9d1e3e268b84040744e68b5489268e55ecaa56bbb331e6c",
+        "a878e06fbe0157dbac578421f2407a73081982cd2cfb9eb5d18d03ebf57cd56a",
+        "1f24532f19d4f37d3dcdfb55efbb1f643dded5badf5284627b2cf0a7f0645cb8",
+        "d0634189fb190806c08c15ed18afe514f70cac42e335fb283e0f4bc18471ca8b",
+        "77a34f7b97fc5107321c4df0abd4fbd4af2ff616fa9840633b0e879aa72d22ed",
+        "c4c1a4948282dc1a712666096796e9c43c1f4ccb927290ed8e2e013fb4546a1b",
+        "987cf36f4ff0fcc126a761fa79bc0508912b2b11575117023699271ef0653c73",
+        "2f665323e30c3ac7691cc549d2cb1beabab3a96dce8b8759a3182142e5ee1a79",
+        "b9994df7ae6bf6b14575d704a1dcf5b422c5e31cc1f6481c845a23ba92ed2b1a",
+        "0324a19c0b21be5e8ae1941090f8528603274dd75f8d90c1da6b4605e6a10b13",
+        "34a842e7524600b5f9c05c51f72269bc73bb39292930e2913bf846a10e878c4d",
+        "c534d03e81fde2693fd96f4ca63af9ebb816841ab2c896550b51cb7b4978fdc2",
+        "53caecc1803a7e43670903de357c968309e02fa27edc3dc98c91f648b0af87e9",
+        "daef62fbca941f5a51b158169d2e380bb061dfe0ec38ede2c5e1530d3cafd6ce",
+        "d4a7aad835938fa714a5972251c631c4e2f7cab4d5acd40b0623924f1c47f4e5",
+        "c93e73d847f4cf9bdc1ea824c81b75e42759a1ee7f88d152a269796959bfb75a",
+        "c4187d48d4f76d339357bd5b94188811152571a67e314d59728ffc3f91cb834f",
+        "d85cb6871c201c0460e17d286ea0f5c346a4e32e95a4f65ed747c9fc4288ba35",
+        "1820dffb18bf2ca467082d3b3c5791e56631b30e1c21f9a67d1070b7d0a082de",
+        "1dc349436c0b0ebc61d6935bd89455b1703c62e3d6b55638cc7847c91167831b",
+        "f06d1190d7baddc4a44b9194726151e37d6123a76c176850df8c724f0d28bac2",
+        "248ac11b506fdd84e3e053d12c485437737c82ff678bbed3de56a0c5dee8d9d3",
+        "f392382aa065112ecd03614ede70177ed59395beabd1f4e9cb0e12fd97b8a3ee",
+        "61c83d28debfbe57282001e576d20c3dcd322f11daf4d426539188e9f95db537",
+        "ae4785fd136af1e781e6e4d3c14ac02e623b5250a829a8ec1f141222fd4171de"
+      ],
+      "firstBlocker": "shape, effect and identity facts are split across early SIR decisions and later AST rewrites; some existing post rules never see a consumable region",
+      "requiredPreservation": [
+        "callee receiver and method snapshot",
+        "argument order",
+        "single getter read",
+        "list snapshot across logger callback",
+        "no repeated module read"
+      ],
+      "hypothesis": "D5 exposes conditional/call/literal forms after D2-D4 and reruns affected fact-aware transforms; all listed recoverable declarations are discharged"
+    }
+  ],
+  "fixtureInventory": [
+    {
+      "family": "bindings",
+      "manifestHash": "43d67875591e4714e2c82c222ddf3fc5729a71d45b393a1a7e82d13dfbfe8ab0",
+      "source": "fixtures/bindings/source.js",
+      "sourceHash": "b30b2c975ff99e0b5ffc85bcb2cd0312847caccb0772a5e6345ec8285950fe4d",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "eb254fd3d167ca9344c82487c39896ef3b3df8fda98b27f20d29ba99baa12867"
+        },
+        {
+          "id": "debug",
+          "sha256": "c368c6eb99c38060520144c39a55a2bc6f983f474650d16c84d18974c128636f"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    },
+    {
+      "family": "v023-scopes",
+      "manifestHash": "b4e8bae8e9f067a19b14f0304e925f3236a488087acc689f34d2f0dcab867ab2",
+      "source": "fixtures/v023-scopes/source.js",
+      "sourceHash": "135bbbb20bc9a8ef66913d78fd383f6c4ab1fad4fbd1f9a6e4ea1c357bc3d66d",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "a2083bd6f5fa6611d10fc1bf4429e7cc112ee523a29e0a44a90fa27a5099fc79"
+        },
+        {
+          "id": "debug",
+          "sha256": "f2e83c6312b3df195587357d12e2261576032cc2af2380bd77d5cf7deae23b88"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    },
+    {
+      "family": "v022-m2",
+      "manifestHash": "775f861134f2a9566d0600bac52e6f1d3eb24771602bd7672f21c579a6b9b013",
+      "source": "fixtures/v022-m2/source.js",
+      "sourceHash": "087c460ab7e7c3b0ed5b0ac505fdbb48611f9a360ff55b422454b474158d69ef",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "7cc91e1a33da3e5274f8020e14887ef7e94e1063f0c3e0ee8f71ce8ac3186fbc"
+        },
+        {
+          "id": "debug",
+          "sha256": "7505b108d46bd25cc196c42f61397256fd949fc22dbc2cc46c5ecccf2580aeac"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    },
+    {
+      "family": "readable-values",
+      "manifestHash": "ecf77a7049c1cda3c0126d8e78919b6945b82f7b1224427cb09327da605dc1b4",
+      "source": "fixtures/readable-values/source.js",
+      "sourceHash": "c6e6d0bd6353e57c30f212958eaef145595997a098d31adfa8c6f2bb6c942468",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "1cfb991e9a759f7b22c85f865e0d3e6e0d1558833d383ab30cb32c7779833e9a"
+        },
+        {
+          "id": "debug",
+          "sha256": "e713402e54ae086f3fc9d4b0bef58a51a1746a63b106ca8fbb338bf25b27f0f4"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    },
+    {
+      "family": "readable-regions",
+      "manifestHash": "38456e73bae459879135c943a5aa6aff738ec446ab67461b8bbc1672cdee5887",
+      "source": "fixtures/readable-regions/source.js",
+      "sourceHash": "037ecfaeab611e0d40a308f8d292c6c93e645428ecc5f86dfce48075eb460d44",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "b25a4924373bf993018cc6b8e61f3f3e36af99dbf01ce7575f5a4bf8cbc69e30"
+        },
+        {
+          "id": "debug",
+          "sha256": "a2078880729647e64b99e7ec93c47de92b5cc6b9f4f9bbd57834800d331bc2aa"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    },
+    {
+      "family": "readable-exceptions",
+      "manifestHash": "21f8ae3c581a5bc0f759d847f8cd939b653230291c69b44b1c498e0481c0311b",
+      "source": "fixtures/readable-exceptions/source.js",
+      "sourceHash": "9d646eb0203bc3f52cc0ec6dd4a17113a11dc0ea038d992b166a2d12e2fad0bc",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "087d7d01db8fb63505ddf9a2f43cf455cf1fe4b8bb914a46b16f40edcf45e25b"
+        },
+        {
+          "id": "debug",
+          "sha256": "d778087aaf3c92de7350b4c0757910c8e2d079df698db6847433b74f14893ec4"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    },
+    {
+      "family": "readable-protected-relay",
+      "manifestHash": "fe590b670ed9ffa5204c41f8420d76cb56217e03ae02e5d2f666f010fd30b8f9",
+      "source": "fixtures/readable-protected-relay/source.js",
+      "sourceHash": "e21614952f54999c383e2be19907a8ccddb07ff96db158b26b7c612b7a03812b",
+      "compiler": {
+        "producer": "Official DevEco Studio SDK es2abc, macOS arm64",
+        "sha256": "4d921b123d050309231436be967860a2facb79cd2c241b5b37f3b08f74b54bca"
+      },
+      "variants": [
+        {
+          "id": "release",
+          "sha256": "f7d313427fe17d22997d91de076a593dd82e5bdd0f4d5428ef5d97746e2cddce"
+        },
+        {
+          "id": "debug",
+          "sha256": "b196c8f250496b5a3c98ebdf7f46e98bdf0c4e172ceac97bb63ca1d46271ada8"
+        }
+      ],
+      "execution": "inventory-verified; not rerun as a full suite in D0"
+    }
+  ],
+  "reference": {
+    "version": "3.1.1",
+    "commit": "7dbdb2cfece5486c53fdca784215ba5593dc544d",
+    "outputs": [
+      {
+        "label": "filemanager",
+        "artifactId": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+        "sourceHash": "d7ea16c85d75699389d88c73c975df593ed20bf0f21f527cd107060432cdb9df"
+      },
+      {
+        "label": "wallet-ability",
+        "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+        "sourceHash": "5c92063fda7cae3b05ca6fef7b3930d8697f1c3f7945e09d91f8fd52223efb42"
+      },
+      {
+        "label": "wallet-stage",
+        "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+        "sourceHash": "da812ddbeb5942bcc1a1c8b6478df676828350c06413aaba9b7e01a5eb87d17f"
+      },
+      {
+        "label": "MainAbility",
+        "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+        "sourceHash": "7fef61d0ac2c047f86871e43a00fa05197dcbb4cb8bfa09c61aa81e16b2a1a3c"
+      },
+      {
+        "label": "browser-lazy-wrapper",
+        "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+        "sourceHash": "d6247b92d1da62120e5d807290ac61a2972ad4ade604610b27e85341fced6c5b"
+      },
+      {
+        "label": "AccountPluginManager",
+        "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+        "sourceHash": "77fb99c6674f1c79f8068c6d38a72abc91630da75bd2abde823cf80417688a18"
+      },
+      {
+        "label": "DevToolsAbility",
+        "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+        "sourceHash": "ae776f519ae1e2fbf852ebb9a510829cbecbd7af979ba52e1e80d04f3921a3b9"
+      }
+    ],
+    "controlled": [
+      {
+        "family": "bindings",
+        "id": "release",
+        "syntax": "valid",
+        "earlyReferenceError": {
+          "expected": true,
+          "actual": false
+        },
+        "sharedWrite": {
+          "expected": 6,
+          "actual": 6
+        }
+      },
+      {
+        "family": "bindings",
+        "id": "debug",
+        "syntax": "valid",
+        "earlyReferenceError": {
+          "expected": true,
+          "actual": false
+        },
+        "sharedWrite": {
+          "expected": 6,
+          "actual": 6
+        }
+      },
+      {
+        "family": "v023-scopes",
+        "id": "release",
+        "syntax": "valid",
+        "sharedCapture": {
+          "expected": [
+            6,
+            7,
+            7
+          ],
+          "actual": [
+            6,
+            7,
+            7
+          ]
+        },
+        "registerCapture": {
+          "expected": [
+            6,
+            7
+          ],
+          "actual": [
+            6,
+            6
+          ]
+        },
+        "unregisterIdentity": true
+      },
+      {
+        "family": "v023-scopes",
+        "id": "debug",
+        "syntax": "valid",
+        "sharedCapture": {
+          "expected": [
+            6,
+            7,
+            7
+          ],
+          "actual": [
+            6,
+            7,
+            7
+          ]
+        },
+        "registerCapture": {
+          "expected": [
+            6,
+            7
+          ],
+          "actual": [
+            6,
+            6
+          ]
+        },
+        "unregisterIdentity": true
+      },
+      {
+        "family": "v022-m2",
+        "id": "release",
+        "syntax": "invalid",
+        "syntaxError": "'super' keyword unexpected here"
+      },
+      {
+        "family": "v022-m2",
+        "id": "debug",
+        "syntax": "invalid",
+        "syntaxError": "'super' keyword unexpected here"
+      }
+    ],
+    "realMethodEquivalence": "not established; no real application code executed",
+    "structuralReference": "reports/xpanda-r34-review/*.xpanda.js",
+    "snapshotCountermodel": "The reference register output repeats the list property and nullable API property; our own minimal callback/getter models demonstrate why repetition needs proof. Not a claim of observed real-app failure."
+  }
+}

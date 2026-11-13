@@ -13,6 +13,7 @@ interface WorkerInitialization {
 }
 
 interface DecompileMessage {
+  readonly outputMode?: "readable-js" | "low-level-js";
   readonly type: "decompile";
   readonly requestId: number;
   readonly sourceUnit: SourceUnit;
@@ -53,6 +54,7 @@ port.on("message", (message: DecompileMessage | CloseMessage) => {
         recoveryContextId: message.recoveryContext?.contextId ?? initialization.catalog.recoveryContextId,
         units: [message.sourceUnit] };
       const result = await decompiler.decompileSourceUnit({ abcPath: initialization.abcPath, catalog,
+        ...(message.outputMode === undefined ? {} : { outputMode: message.outputMode }),
         sourceUnitKey: message.sourceUnit.sourceUnitKey, randomAccessSession: randomAccess,
         functionNamesByEntityId: functionNames, classNamesByEntityId: classNames,
         ...(message.recoveryContext === undefined ? {} : { recoveryContext: message.recoveryContext }),

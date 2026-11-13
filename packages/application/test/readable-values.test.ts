@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectService } from '../src/index.js';
 import { sourceScript } from './source-script-helper.js';
 
-test('M1 official release/debug ABC preserve snapshots, effects, partial literals, captures and suspension in both views', async t => {
+test('official release/debug ABC preserve snapshots, effects, partial literals, captures and suspension in both views', async t => {
   const workspace = new URL('../../../../', import.meta.url).pathname;
   const workerPath = join(workspace, 'build/dev/native/arkr-raw-inspect');
   try { await access(workerPath); } catch { t.skip('Native worker unavailable'); return; }
@@ -16,7 +16,8 @@ test('M1 official release/debug ABC preserve snapshots, effects, partial literal
   const source = await readFile(join(workspace, manifest.source), 'utf8');
   const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
   assert.equal(hash(source), manifest.sourceSha256);
-  const names = ['snapshot', 'ordered', 'literal', 'partial', 'caught', 'retained', 'captured', 'suspended', 'optional'];
+  const names = ['snapshot', 'ordered', 'literal', 'partial', 'caught', 'retained', 'captured', 'suspended', 'optional',
+    'reservedProperties', 'literalTemplate', 'interpolate', 'effectfulCondition', 'optionalProperty', 'readKey', 'readFirst', 'writeKey'];
   const original = runInNewContext(source.replace(/^export /gm, '') + '\n({' + names.join(',') + '})');
   const temporary = await mkdtemp(join(tmpdir(), 'arkreverse-readable-values-'));
   try { for (const fixture of manifest.fixtures) {
@@ -32,6 +33,8 @@ test('M1 official release/debug ABC preserve snapshots, effects, partial literal
       const raw = await session.getSource({ sourceUnitKey: unit.sourceUnitKey, mode: 'low-level-js' });
       const readable = await session.getSource({ sourceUnitKey: unit.sourceUnitKey });
       assert.equal(readable.view.syntax, 'valid');
+      assert.doesNotMatch(readable.view.text, /__ark_pushLexicalEnvironment\s*\(|\b(?:let|const)\s+__ark_(?:env|moduleEnvironment)\b/,
+        'fully recovered native captures must not allocate compatibility frames');
       assert.equal(readable.view.coverage.counts.generated, unit.functionCount,
         JSON.stringify(readable.view.functions.filter(fn => fn.state !== 'generated')));
       assert.ok(readable.view.functions.every(fn => fn.bodyRange !== null));
@@ -45,6 +48,34 @@ test('M1 official release/debug ABC preserve snapshots, effects, partial literal
       });
       const low = runInNewContext(raw.view.text + '\n({' + expressions.join(',') + '})', {}, { timeout: 1000 });
       for (const candidate of [original, low, api]) {
+        const reserved = { __ark_thisValue: 7, this: 9, __ark_funcObj: 11, __ark_newTarget: 12 };
+        assert.deepEqual(Array.from(candidate.reservedProperties(reserved)), [7, 9, 11, 12]);
+        assert.equal(candidate.literalTemplate(), original.literalTemplate());
+        assert.equal(candidate.interpolate({ label: '中文😀', count: 7 }), '中文😀:7');
+        for (const first of [false, true]) {
+          const run = (fn: (action: () => boolean) => unknown) => {
+            let calls = 0; const value = fn(() => ++calls === 1 ? first : false); return { value, calls };
+          };
+          assert.deepEqual(run(candidate.effectfulCondition), run(original.effectfulCondition));
+        }
+        for (const nil of [null, undefined]) assert.equal(candidate.optionalProperty(nil), undefined);
+        const propertyEvents: string[] = [];
+        assert.equal(candidate.optionalProperty({ get parameters() {
+          propertyEvents.push('parameters'); return { get dispatcherName() { propertyEvents.push('name'); return 'Dispatcher'; } };
+        } }), 'Dispatcher');
+        assert.deepEqual(propertyEvents, ['parameters', 'name']);
+        const propertyError = {};
+        assert.throws(() => candidate.optionalProperty({ get parameters() { throw propertyError; } }), error => error === propertyError);
+        const key = Symbol('key'), propertyOrder: string[] = [];
+        const target = new Proxy({ [key]: 7, 0: 9 }, {
+          get(object, property) { propertyOrder.push('get'); return Reflect.get(object, property); },
+          set(object, property, value) { propertyOrder.push('set'); return Reflect.set(object, property, value); },
+        });
+        assert.equal(candidate.readKey(target, key), 7); assert.deepEqual(propertyOrder, ['get']); propertyOrder.length = 0;
+        assert.equal(candidate.readFirst(target), 9); assert.deepEqual(propertyOrder, ['get']); propertyOrder.length = 0;
+        assert.equal(candidate.writeKey(target, key, 11), 11); assert.deepEqual(propertyOrder, ['set', 'get']);
+        assert.equal(candidate.readFirst([]), undefined);
+        assert.throws(() => candidate.readKey(null, 'x'), error => (error as Error).name === 'TypeError');
         const events: string[] = [];
         const object = { get method() { events.push('method'); return function(this: unknown, value: number) {
           events.push('old'); assert.equal(this, object); return value;

@@ -31,3 +31,25 @@ export function optional(action, target) {
   const value = action();
   return target?.(value);
 }
+
+// ABI-looking property keys are user data, never hidden parameter references.
+export function reservedProperties(value) {
+  return [value.__ark_thisValue, value.this, value.__ark_funcObj, value.__ark_newTarget];
+}
+export function literalTemplate() {
+  return `text
+tmp0 = void 0;
+tmp1 = tmp0;
+phi0 = tmp1;
+end`;
+}
+export function interpolate(value) { return `${value.label}:${value.count}`; }
+export function effectfulCondition(action) {
+  let value;
+  if (action()) { value = action(); } else { value = 9; }
+  return value;
+}
+export function optionalProperty(value) { return value?.parameters?.dispatcherName; }
+export function readKey(object, key) { return object[key]; }
+export function readFirst(object) { return object[0]; }
+export function writeKey(object, key, value) { object[key] = value; return object[key]; }

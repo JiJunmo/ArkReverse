@@ -49,6 +49,16 @@ export interface FunctionDefinitionSiteInputV1 {
   readonly kind: "function" | "method" | "class-constructor" | "class-method";
   /** Present on class-constructor sites when the SIR records the class's base operand. */
   readonly baseClass?: ClassBaseEvidenceV1;
+  readonly member?: ClassMemberEvidenceV1;
+}
+
+/** Post-class member definitions are separate from the method-creation event. */
+export interface ClassMemberEvidenceV1 {
+  readonly constructorKey: string;
+  readonly name: string;
+  readonly kind: "method" | "getter" | "setter";
+  readonly static: boolean;
+  readonly definitionOperationId: string;
 }
 
 export interface ClassBaseEvidenceV1 {
@@ -218,6 +228,10 @@ export function validateRecoveryContextV1(context: RecoveryContextV1): readonly 
     if (fn.definitionSites.some((item) => !functionKeys.has(item.ownerRawEntityKey)))
       errors.push(`Recovery function ${fn.rawEntityKey} has a definition site outside the context`);
     for (const site of fn.definitionSites) {
+      if (site.member && (site.kind !== "class-method" || !functionKeys.has(site.member.constructorKey) ||
+          !["method", "getter", "setter"].includes(site.member.kind) || typeof site.member.name !== "string" ||
+          typeof site.member.static !== "boolean" || !site.member.definitionOperationId))
+        errors.push(`Recovery function ${fn.rawEntityKey} has invalid member evidence`);
       if (site.baseClass !== undefined) {
         const base = site.baseClass;
         if (site.kind !== "class-constructor" || base.valueId.length === 0 ||

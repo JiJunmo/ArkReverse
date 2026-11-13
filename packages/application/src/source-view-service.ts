@@ -2,13 +2,13 @@ import { assertSourceResult, createSourceViewCacheKey, createSourceViewId, class
   type SourceOutputMode, type SourceResultV1, type SourceViewIdentityV1, type SourceDiagnosticV1,
   type SourceFunctionResultV1, type SourceOriginV1 } from "@arkreverse/protocol";
 import { inspectJavaScriptSyntax, inspectSourceSymbols, type SourceSpan, type SourceSymbolSeed } from "@arkreverse/printer";
-import { renderReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { renderReadableSource, restoreReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { CodeCacheStore } from "@arkreverse/storage";
 import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@0.2.3-protected-exits-1";
+export const SOURCE_VIEW_BUILD = "source-view@native-bindings-v2";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
@@ -37,13 +37,13 @@ export class SourceViewService {
     const hit = await this.readFinalCache(input);
     input.signal?.throwIfAborted();
     if (hit !== null) return hit;
-    const core = await this.core.getSource(input);
+    const core = await this.core.getSource({ ...input, outputMode: input.mode ?? "readable-js" });
     return { view: await this.materializeView(core, input), cacheStatus: core.cacheStatus, overlayId: core.overlayId };
   }
 
   async getSource(input: SourceViewInput): Promise<ViewedSource> {
     input.signal?.throwIfAborted();
-    const raw = await this.core.getSource(input);
+    const raw = await this.core.getSource({ ...input, outputMode: input.mode ?? "readable-js" });
     input.signal?.throwIfAborted();
     return this.fromCore(raw, input);
   }
@@ -82,7 +82,7 @@ export class SourceViewService {
       };
       return { ...fn, status: generated?.state === "generated" ? "emitted" as const : "unsupported" as const,
         reasons: generated?.diagnostics.map(value => value.message) ?? fn.reasons,
-        functionSpan: span, operationSpans: lowLevel ? fn.operationSpans : [] };
+        functionSpan: span, operationSpans: fn.operationSpans };
     });
     const successful = view.coverage.counts.generated;
     return { ...raw, view, result: { ...raw.result, text: view.text, sourceId: view.sourceId, functions,
@@ -95,9 +95,10 @@ export class SourceViewService {
 }
 
 export function sourceViewIdentity(input: Pick<SourceViewInput, "catalog" | "cacheIdentity" | "sourceUnitKey" |
-  "mode" | "nameOverlays" | "overlayRevision">): SourceViewIdentityV1 {
+  "mode" | "nameOverlays" | "overlayRevision" | "bindingEngine">): SourceViewIdentityV1 {
   return { ...input.cacheIdentity, artifactId: input.catalog.artifactId as `sha256:${string}`,
-    sourceUnitKey: input.sourceUnitKey, sourceMode: input.mode ?? "readable-js", viewBuildId: SOURCE_VIEW_BUILD,
+    sourceUnitKey: input.sourceUnitKey, sourceMode: input.mode ?? "readable-js",
+    viewBuildId: SOURCE_VIEW_BUILD + (input.bindingEngine === "legacy" ? "/legacy" : ""),
     projectRevision: canonicalHash({ catalog: input.catalog.catalogId, context: input.catalog.recoveryContextId }),
     overlayId: createNameOverlayId(input.nameOverlays) as `sha256:${string}` | null,
     overlayRevision: input.overlayRevision ?? 0 };
@@ -123,13 +124,19 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
     const reasons=failure?[failure.message]:core?.status==='unsupported'?core.reasons:[];
     return reasons.length?[`未能还原 ${JSON.stringify(overlays?.[fn.entityKey]??fn.displayName)}: ${reasons.join('; ')}`]:[];
   });
-  const rendered=identity.sourceMode==='readable-js'?renderReadableSource(file,raw.result.text,new Map(Object.entries(overlays??{})),comments):undefined;
+  const rendered=identity.sourceMode==='readable-js'?(raw.result.readableSource ?
+    restoreReadableSource(raw.result.text, raw.result.readableSource) :
+    renderReadableSource(file,raw.result.text,new Map(Object.entries(overlays??{})),comments)):undefined;
   if(rendered){
     for(const [key,range]of rendered.functionRanges)ranges.set(key,range);
     for(const [entityKey,range]of rendered.classRanges)classes.push({entityKey,...range,kind:'class'});
     moduleWarnings.push(...rendered.warnings);classNames=rendered.classNames;
     for(const fact of rendered.scopes)scopes.set(fact.entityKey,fact);
     for(const [original,alias]of rendered.importNames){const keys=imports.get(original);if(keys)bindings.set(alias,keys);}
+    for (const binding of raw.result.readableSource?.importBindings ?? []) {
+      const keys = imports.get(binding.localName);
+      if (keys) bindings.set(binding.descriptorName ?? binding.name, keys);
+    }
   }
   const text=rendered?.text??(comments.length
     ? raw.result.text+'\n'+comments.map(message=>'// '+message.replace(/[\r\n\u2028\u2029]/g,' ')).join('\n')+'\n'
@@ -165,20 +172,25 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   const finalId=sourceId;
   const finalFunctions = functions.map(fn => ({ ...fn, bodyRange: fn.bodyRange === null ? null : { ...fn.bodyRange, sourceId: finalId } }));
   const mappedOrigins: SourceOriginV1[] = [];
-  if (identity.sourceMode === "low-level-js") {
+  if (raw.result.origins?.length) {
     const origins = new Map(raw.result.origins?.map(origin => [origin.originSetId, origin]));
     for (const fn of raw.result.functions) for (const span of fn.operationSpans) {
       const evidence = span.originSetIds.flatMap(key => origins.get(key) ?? []);
       if (!evidence.length) continue;
       const locations = evidence.flatMap(origin => origin.pcRanges.map(range => ({ artifactId: identity.artifactId,
         functionEntityKey: origin.functionEntityKey, ...range })));
-      mappedOrigins.push({ precision: evidence.every(origin => origin.precision === "instruction_exact") ? "instruction" : "region",
+      mappedOrigins.push({ precision: identity.sourceMode === "low-level-js" && evidence.every(origin => origin.precision === "instruction_exact") ? "instruction" : "region",
         range: { sourceId: finalId, start: span.start.offset, end: span.end.offset }, locations });
     }
   }
+  const bindingDiagnostics: SourceDiagnosticV1[] = identity.sourceMode === "readable-js" ?
+    (raw.result.readableSource?.bindingDiagnostics ?? []).map(item => ({
+      code: item.code, category: "context", stage: "semantic-bindings", severity: "info",
+      message: bindingDiagnosticMessage(item.code), functionEntityKey: item.functionEntityKey, location: null,
+    })) : [];
   const view: SourceResultV1 = { schemaVersion: 1, kind: "source-view-result", identity, sourceId: finalId,
     logicalPath: unit.logicalPath, language: "javascript", text, syntax: syntaxErrors.length ? "invalid" : "valid",
-    functions: finalFunctions, ...(identity.sourceMode==='readable-js'?{classNames}:{}),coverage: { totalFunctions: all.length, counts }, diagnostics: [...functions.flatMap(fn => fn.diagnostics),
+    functions: finalFunctions, ...(identity.sourceMode==='readable-js'?{classNames}:{}),coverage: { totalFunctions: all.length, counts }, diagnostics: [...functions.flatMap(fn => fn.diagnostics), ...bindingDiagnostics,
       ...moduleWarnings.map((message): SourceDiagnosticV1 => ({ code: "SOURCE_MODULE_BINDING_PARTIAL", category: "context",
         stage: "readable-module", severity: "warning", message, functionEntityKey: null, location: null }))],
     symbols: inspectSourceSymbols(text, [...classes, ...[...ranges].map(([entityKey, range]) => ({ entityKey,
@@ -189,6 +201,23 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
     origins: [...mappedOrigins, ...all.map(fn => ({ precision: "function" as const, sourceId: finalId,
       artifactId: identity.artifactId, functionEntityKey: fn.entityKey }))] };
   assertSourceResult(view); return view;
+}
+
+function bindingDiagnosticMessage(code: string): string {
+  const messages: Readonly<Record<string, string>> = {
+    ENVIRONMENT_JOIN_AMBIGUOUS: "不同路径的捕获环境尚未确认，保留对应环境读取",
+    ENVIRONMENT_ANALYSIS_BUDGET: "环境分析达到预算，保留运行辅助",
+    RESUME_ENVIRONMENT_UNKNOWN: "挂起恢复位置的环境尚未确认，保留对应运行辅助",
+    CAPTURE_CONTEXT_AMBIGUOUS: "同一函数存在不同的捕获上下文，保留有关环境读取",
+    CAPTURE_FRAME_RETAINED: "部分消费者尚不能安全内嵌，此环境保留运行时表示",
+    CREATION_OR_PROTOCOL_UNSUPPORTED: "创建方式或环境使用尚未完整确认，保留对应运行辅助",
+    INITIALIZATION_PROOF_MISSING: "尚未确认此次读取已初始化，保留检查",
+    LAZY_MODULE_READ_RETAINED: "保留模块的延迟读取时机",
+    CAPTURE_PLACEMENT_UNPROVEN: "捕获变量的声明范围尚未确认，此单元使用兼容生成",
+    READABLE_AST_INVALID: "新生成路径未通过语法校验，此单元使用兼容生成",
+    READABLE_BODY_MISSING: "新生成路径未保留全部函数体，此单元使用兼容生成",
+  };
+  return messages[code] ?? code;
 }
 
 const moduleIndexes = new WeakMap<SourceUnitCatalogV1, Map<string, readonly SourceUnit[]>>();

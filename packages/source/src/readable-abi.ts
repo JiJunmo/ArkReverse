@@ -1,3 +1,4 @@
+import { retainRewriteOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { LexicalBindings, copyExpression } from './readable-ast.js';
 const hidden = ['__ark_env', '__ark_funcObj', '__ark_newTarget', '__ark_thisValue'];
@@ -44,7 +45,8 @@ export function rewriteReadableAbi(fn: ts.FunctionDeclaration, self: ts.Expressi
                     return;
                 return copyExpression(value(node.text), context);
             };
-            const visit: ts.Visitor = node => {
+            const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
                 if (ts.isShorthandPropertyAssignment(node)) {
                     const next = replacement(node.name);
                     if (next)

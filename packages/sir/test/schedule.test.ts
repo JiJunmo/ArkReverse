@@ -45,6 +45,19 @@ test("materializes a pure value that crosses a basic-block boundary", () => {
   assert.equal(schedule.values.find((item) => item.valueId === "v")?.disposition, "temporary");
 });
 
+test("reproduces dominating immutable leaves across blocks but retains stateful computations", () => {
+  const operations = [op("literal", "b0", 0, "Literal.String", [], "text", pure),
+    op("getter", "b0", 1, "Property.Get", [], "snapshot", getter),
+    op("nan", "b0", 2, "Literal.NaN", [], "nanValue", pure),
+    op("use", "b1", 0, "Core.Use", ["text", "snapshot", "nanValue"], "out", pure)];
+  const fn = fixtureFunction(["b0", "b1"], [edge("next", "b0", "b1")], operations);
+  const facts = analyzeFunction(fn), scheduled = scheduleFunction(fn, facts);
+  assert.equal(scheduled.values.find(value => value.valueId === "text")?.disposition, "inline");
+  assert.equal(scheduled.values.find(value => value.valueId === "snapshot")?.disposition, "temporary");
+  assert.equal(scheduled.values.find(value => value.valueId === "nanValue")?.disposition, "temporary");
+  assert.throws(() => scheduleFunction(fn, { ...facts, graphRevision: 2 }), /revision/);
+});
+
 test("aliases only a fully-bound Phi whose incoming values are identical", () => {
   const edges = [edge("e0", "b0", "b1", 0), edge("e1", "b0", "b1", 1)];
   const definition = op("def", "b0", 0, "Core.ConstantBits", [], "v", pure);

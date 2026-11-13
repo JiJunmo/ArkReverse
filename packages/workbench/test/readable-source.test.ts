@@ -181,7 +181,7 @@ test("retains unresolved environments and lazy imports instead of guessing names
   assert.doesNotMatch(output, /^\s*WalletLog\.i;\s*$/m);
 });
 
-test("retains proven local cells and nested chained callbacks when super receiver aliases stay explicit", () => {
+test("retains proven local cells, matching super receivers and nested chained callbacks", () => {
   const constructor = sourceFunction("constructor-key", "__ark_impl_constructor", "constructor",
     "MainAbility", "constructor");
   const method = sourceFunction("method-key", "__ark_impl_method", "onWindowStageCreate",
@@ -211,7 +211,8 @@ test("retains proven local cells and nested chained callbacks when super receive
     "function __ark_impl_rejected(__ark_env, __ark_funcObj, __ark_newTarget, __ark_thisValue, arg0) { throw arg0; }",
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
-  assert.match(output, /__ark_superGet\(MainAbility\.prototype\["onWindowStageCreate"\], tmp0, "onWindowStageCreate"\)/);
+  // A temporary can disappear; verify the receiver identity, not its spelling.
+  assert.match(output, /__ark_call\(__ark_superGet\(MainAbility\.prototype\["onWindowStageCreate"\], ([$\w]+), "onWindowStageCreate"\), \1, \[/);
   assert.match(output, /let capture0 = __ark_hole, capture1 = __ark_hole/);
   assert.match(output, /\.getMainWindow\(\)\.then\(\(function anonymous_1/);
   assert.match(output, /\.catch\(\(function anonymous_2/);

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0-abc13",
-  "buildId": "sha256:3a0aa51115ccd78e0d8ee31fe532e9066230babdbe42a10c7cdaec10b46fb34e",
+  "buildId": "sha256:1eb5bb958824ee1e877d263dbf0e16e68b86174122d082776fd763f8c346f580",
   "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
@@ -72,9 +72,33 @@
         "packages/printer/src/source-symbols.ts",
         "packages/printer/src/validate-javascript.ts",
         "packages/application/src/decompiler-session-service.ts",
-        "packages/application/src/source-view-service.ts"
+        "packages/application/src/source-view-service.ts",
+        "packages/sir/src/environment-model.ts",
+        "packages/sir/src/analyze-environments.ts",
+        "packages/sir/src/analyze-initialization.ts",
+        "packages/recover/src/bindings.ts",
+        "packages/recover/src/model.ts",
+        "packages/application/src/readable-unit-generation.ts",
+        "packages/recover/src/operation-utils.ts",
+        "packages/recover/src/expression-plan.ts",
+        "packages/recover/src/control-flow-plan.ts",
+        "packages/recover/src/source-plan.ts",
+        "packages/printer/src/source-origins.ts",
+        "packages/source/src/readable-origins.ts",
+        "packages/sir/src/expression-policy.ts",
+        "packages/recover/src/member-evidence.ts",
+        "packages/recover/src/unit-creation-plan.ts",
+        "packages/recover/src/import-bindings.ts",
+        "packages/recover/src/iterator-regions.ts",
+        "packages/sir/src/region-workgraph.ts",
+        "packages/recover/src/iterator-protocol.ts",
+        "packages/sir/src/finally-regions.ts",
+        "packages/source/src/readable-flow.ts",
+        "packages/source/src/readable-copies.ts",
+        "packages/source/src/readable-tails.ts",
+        "packages/recover/src/runtime-environments.ts"
       ],
-      "sha256": "ace69354a207f08fc60bdff766622f70fcabc7fb0e7a81f45f1a0186beecf08b"
+      "sha256": "d96e245fe284947980a180c7df2d67c449620a58332e6cb9e8bc05173fe26dc8"
     }
   },
   "backendRequirements": [

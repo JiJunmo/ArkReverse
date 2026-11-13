@@ -59,7 +59,7 @@ test("an explicitly resolved module import binds only unshadowed identifier uses
   assert.equal(symbols[0]!.exact, true);
 });
 
-test('0.2.3 nested function expressions bind their variable and self without leaking into siblings',()=>{
+test('nested function expressions bind their variable and self without leaking into siblings',()=>{
  const callback='function callback(arg0){return arg0?callback(arg0-1):1;}';
  const text=`function owner(){const tmp0=(${callback});function shadow(tmp0){return tmp0();}return tmp0();}\ncallback();tmp0();`;
  const start=text.indexOf(callback),symbols=inspectSourceSymbols(text,[

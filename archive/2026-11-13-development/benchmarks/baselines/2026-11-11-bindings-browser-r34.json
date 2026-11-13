@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "kind": "bindings-production-view-check",
+  "implementation": "R3-R4 working tree",
+  "baseline": {
+    "path": "benchmarks/baselines/2026-11-11-bindings-r0.json",
+    "sha256": "0b4d75da00a8c1552938ea8d3c2b9cd7d6b491dfd7be4d8bd585748ae4adb073"
+  },
+  "records": [
+    {
+      "label": "AccountPluginManager",
+      "sourceUnitKey": "source-unit:v1:sha256:42651e7ec571f5b67769f86822e99c540e87e13f61c4f0d0aa856c354702d4c2",
+      "sourceId": "sha256:8c54d7b615561711b706cfe180da45de0566102bd2c589d8365ca34ea66ad6a7",
+      "characters": 38054,
+      "definedLexical": 4,
+      "syntax": "valid",
+      "coverage": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 10,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 4,
+        "resolvedGuards": 4
+      },
+      "regionalMappings": 618,
+      "lowPcCoveragePreserved": true,
+      "lowLevelUnchanged": true,
+      "sha256": "5a84a5b07b7afc5d123d8642c0939eb94b50e079f3218c25f2c82a551ae2c238",
+      "diagnosticCodes": [
+        "SOURCE_FUNCTION_DISPATCHER",
+        "SOURCE_CAPTURE_PARTIAL",
+        "LAZY_MODULE_READ_RETAINED",
+        "SOURCE_MODULE_BINDING_PARTIAL"
+      ]
+    },
+    {
+      "label": "DevToolsAbility",
+      "sourceUnitKey": "source-unit:v1:sha256:fb1cf68906deb7f33367493bf09b6f1b514705f943292dc78d8b6a617c3dccf7",
+      "sourceId": "sha256:fbe6bcdf85618aaa393c1dee5de3e57366ff0808251476fb6c71e35aa4b23f70",
+      "characters": 8408,
+      "definedLexical": 14,
+      "syntax": "valid",
+      "coverage": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 14,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 8,
+        "resolvedGuards": 8
+      },
+      "regionalMappings": 693,
+      "lowPcCoveragePreserved": true,
+      "lowLevelUnchanged": true,
+      "sha256": "c8308ae29398e0174fd2a6229654a12f60d7e96c67d8f94f7c9c78e28d27ce43",
+      "diagnosticCodes": [
+        "LAZY_MODULE_READ_RETAINED",
+        "INITIALIZATION_PROOF_MISSING",
+        "ENVIRONMENT_JOIN_AMBIGUOUS",
+        "SOURCE_MODULE_BINDING_PARTIAL"
+      ]
+    },
+    {
+      "label": "MainAbility",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "sourceId": "sha256:83aa486e4b95a48d3418eb0c12dc06b03ad76969d7aed7b32a00b5101073e1fe",
+      "characters": 2447,
+      "definedLexical": 1,
+      "syntax": "valid",
+      "coverage": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 16,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 0,
+        "resolvedGuards": 0
+      },
+      "regionalMappings": 117,
+      "lowPcCoveragePreserved": true,
+      "lowLevelUnchanged": true,
+      "sha256": "ab11b0ba9f866edaf01a94115bb77c125de4bb3736a298eafa92adf20af39194",
+      "diagnosticCodes": [
+        "SOURCE_CAPTURE_PARTIAL",
+        "LAZY_MODULE_READ_RETAINED",
+        "SOURCE_MODULE_BINDING_PARTIAL"
+      ]
+    }
+  ]
+}

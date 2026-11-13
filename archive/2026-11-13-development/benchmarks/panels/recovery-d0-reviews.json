@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "kind": "d0-declaration-reviews",
+  "note": "Analysis-only judgments pinned to source and declaration identities; never imported by production decompiler. Countermodels establish relevant obligations, not full real-app equivalence.",
+  "records": [
+    {
+      "label": "AccountPluginManager",
+      "sourceHash": "5a84a5b07b7afc5d123d8642c0939eb94b50e079f3218c25f2c82a551ae2c238",
+      "declarationIds": [
+        "3b55976cc79360b26c60918baca43bebe790e157557483a6d5f7b42bb27f9f9c",
+        "03b7748dfaa160e09e41770ff6fe36e45733fea1a4be7f60feb19fc992b6da2e",
+        "2a4bd6cef592c8a2e00e58f7ed80c8d8b3d4668862a9c9285b91bd0c3b7d9be3"
+      ],
+      "classification": "recoverable",
+      "reason": "guarded_property_value_can_use_optional_chain",
+      "proofId": "guarded-property-to-optional",
+      "explanation": "Complete null/undefined branches and one successful property read; preserve snapshot of the optional receiver. Repeated error paths are mutually exclusive."
+    },
+    {
+      "label": "AccountPluginManager",
+      "sourceHash": "5a84a5b07b7afc5d123d8642c0939eb94b50e079f3218c25f2c82a551ae2c238",
+      "declarationIds": [
+        "72f57cd9f62b6b23172f5c8259a11c90702e796890847ba137f75aea0faeca84",
+        "4543b81f3afb8e193523be0945eff80c9387761591bec9dd60b52a0554eec96e",
+        "90c060809022d1a1ee710b6a9172d103c0c12630240ad1a4580a96b8816e2054",
+        "7fe6daf3d5cf2426f9d1e3e268b84040744e68b5489268e55ecaa56bbb331e6c",
+        "a878e06fbe0157dbac578421f2407a73081982cd2cfb9eb5d18d03ebf57cd56a",
+        "cdc2acb22c66307c9b10225c72eefbb0aaf86cbac85684937404f41b1b1e03e6"
+      ],
+      "classification": "recoverable",
+      "reason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "proofId": "method-call-preserves-receiver-and-argument-order",
+      "explanation": "The receiver and method are selected before argument evaluation. Preserve this order and callback-observable snapshots; do not repeat imported binding or property reads."
+    },
+    {
+      "label": "AccountPluginManager",
+      "sourceHash": "5a84a5b07b7afc5d123d8642c0939eb94b50e079f3218c25f2c82a551ae2c238",
+      "declarationIds": [
+        "b499db25cde8d2137f4c2cf8e7a190e364c869c6dabc6383d2132c765786e6f4"
+      ],
+      "classification": "necessary",
+      "reason": "snapshot_observed_after_user_callback",
+      "proofId": "property-snapshot-across-callback",
+      "explanation": "One property read supplies the log argument, a later length test, and plugin registration. A logging callback can replace the property; repeating the property read changes which list is used."
+    },
+    {
+      "label": "wallet-ability",
+      "sourceHash": "04e1aad0dbeeab2e4a683600d9aac182b1df56cfc078e332a6ad04cfb8189953",
+      "declarationIds": [
+        "1f24532f19d4f37d3dcdfb55efbb1f643dded5badf5284627b2cf0a7f0645cb8",
+        "d0634189fb190806c08c15ed18afe514f70cac42e335fb283e0f4bc18471ca8b",
+        "77a34f7b97fc5107321c4df0abd4fbd4af2ff616fa9840633b0e879aa72d22ed",
+        "987cf36f4ff0fcc126a761fa79bc0508912b2b11575117023699271ef0653c73"
+      ],
+      "classification": "recoverable",
+      "reason": "boolean_short_circuit_phi_materialization",
+      "proofId": "boolean-short-circuit-forwarding",
+      "explanation": "Equality results are booleans; the successful path forwards the same condition. Recover a short-circuit chain without eagerly evaluating its later module reads."
+    },
+    {
+      "label": "wallet-ability",
+      "sourceHash": "04e1aad0dbeeab2e4a683600d9aac182b1df56cfc078e332a6ad04cfb8189953",
+      "declarationIds": [
+        "c4c1a4948282dc1a712666096796e9c43c1f4ccb927290ed8e2e013fb4546a1b",
+        "2f665323e30c3ac7691cc549d2cb1beabab3a96dce8b8759a3182142e5ee1a79",
+        "b9994df7ae6bf6b14575d704a1dcf5b422c5e31cc1f6481c845a23ba92ed2b1a"
+      ],
+      "classification": "recoverable",
+      "reason": "orient_strict_equality_to_keep_property_read_before_module_load",
+      "proofId": "strict-comparison-orientation-keeps-read-before-load",
+      "explanation": "action is read before the lazy module; strict comparison orientation can retain that ordering. Module read/guard remain separate obligations, never become eager imports."
+    },
+    {
+      "label": "wallet-ability",
+      "sourceHash": "04e1aad0dbeeab2e4a683600d9aac182b1df56cfc078e332a6ad04cfb8189953",
+      "declarationIds": [
+        "0324a19c0b21be5e8ae1941090f8528603274dd75f8d90c1da6b4605e6a10b13"
+      ],
+      "classification": "recoverable",
+      "reason": "single_use_receiver_at_immediately_following_assignment",
+      "proofId": "adjacent-single-use-assignment-receiver",
+      "explanation": "getInstance() result is consumed as the immediate next assignment receiver; keep allocation/call before RHS and property setter evaluation."
+    }
+  ]
+}

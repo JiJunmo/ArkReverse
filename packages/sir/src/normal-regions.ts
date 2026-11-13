@@ -3,6 +3,9 @@ import type { SirFunction } from "./model.js";
 
 export type NormalRegionItem =
   | { kind: "block"; blockId: string }
+  | { kind: "finally"; regionId: string; body: NormalRegionItem[]; cleanup: NormalRegionItem[]; operationIds: string[];
+      /** Original returns already carry their cleanup and bypass this epilogue. */
+      preserveReturnBypass?: boolean }
   | { kind: "copies"; edgeId: string }
   | { kind: "if"; blockId: string; yes: NormalRegionItem[]; no: NormalRegionItem[] }
   | { kind: "loop"; regionId: string; body: NormalRegionItem[] }

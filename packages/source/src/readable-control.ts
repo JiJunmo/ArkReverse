@@ -1,3 +1,4 @@
+import { retainRewriteOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { bindingIdentifiers } from './readable-ast.js';
 
@@ -83,7 +84,8 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
             f.updateBlock(node.statement, statements));
     };
     const transformed = ts.transform(body, [context => {
-        const visit: ts.Visitor = node => {
+        const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
             if (ts.isFunctionLike(node) || ts.isClassLike(node)) return node;
             if (ts.isLabeledStatement(node) && ts.isWhileStatement(node.statement)) {
                 const visited = ts.visitEachChild(node.statement, visit, context);
@@ -99,6 +101,9 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                 return f.updateLabeledStatement(node, node.label, statement);
             }
             const next = ts.visitEachChild(node, visit, context);
+            if(ts.isIfStatement(next)&&ts.isBlock(next.thenStatement)&&!next.thenStatement.statements.length&&next.elseStatement){
+                changed=true;return f.updateIfStatement(next,normalizeTruthTest(negate(next.expression)),next.elseStatement,undefined);
+            }
             if (ts.isIfStatement(next))
                 return f.updateIfStatement(next, normalizeTruthTest(next.expression), next.thenStatement, next.elseStatement);
             if (ts.isConditionalExpression(next))

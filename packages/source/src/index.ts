@@ -5,3 +5,4 @@ export * from "./readable-scopes.js";
 export * from "./source-project.js";
 export * from "./source-unit-catalog.js";
 export * from "./source-unit-file.js";
+export * from "./readable-origins.js";

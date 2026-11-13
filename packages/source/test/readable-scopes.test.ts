@@ -11,7 +11,7 @@ const constructor=`function __ark_impl_constructor(${abi}){return __ark_thisValu
 const helpers=`const __ark_hole=Symbol('hole');const __ark_definedLexical=(value)=>{if(value===__ark_hole)throw new ReferenceError('uninitialized');return value;};`;
 const evaluate=(text:string)=>runInNewContext(helpers+'\n'+text+'\nExample',{}, {timeout:500});
 
-test('0.2.3 nested callbacks preserve per-invocation cells, mutations, this capture and shadowed arguments',()=>{
+test('nested callbacks preserve per-invocation cells, mutations, this capture and shadowed arguments',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){
  __ark_env=__ark_pushLexicalEnvironment(__ark_env,2);
  __ark_storeLexical(__ark_env,0,0,__ark_thisValue);
@@ -32,7 +32,7 @@ function __ark_impl_callback(${abi},arg0){
  assert.ok(spans.get('callback')![0]>spans.get('make')![0]);assert.ok(spans.get('callback')![1]<spans.get('make')![1]);
 });
 
-test('0.2.3 does not flatten multiple creation sites or conditional allocation environments',()=>{
+test('does not flatten multiple creation sites or conditional allocation environments',()=>{
  for(const body of [
   `__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);return [__ark_createClosure("callback",__ark_env,"callback",0),__ark_createClosure("callback",__ark_env,"callback",0)];`,
   `if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}return __ark_createClosure("callback",__ark_env,"callback",0);`,
@@ -44,7 +44,7 @@ function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
  }
 });
 
-test('0.2.3 module constants retain slot identity without mistaking a log label for a class name',()=>{
+test('module constants retain slot identity without mistaking a log label for a class name',()=>{
  const init=fn('func_main_0','top-level'),f=file({functions:[init],functionCount:4});
  const raw=constructor+`function __ark_impl_func_main_0(${abi}){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,"LogLabel");__ark_createClass("constructor",__ark_env,"Example",0,null,[]);}
 function __ark_impl_make(${abi},arg0){return __ark_definedLexical(__ark_loadLexical(__ark_env,0,0),"tag");}
@@ -54,19 +54,19 @@ function __ark_impl_callback(${abi}){return 3;}`;
  assert.match(renderReadableSourceFile(f,changed),/__ark_loadLexical/);
 });
 
-test('0.2.3 callbacks created before initialization retain lexical-hole exceptions',()=>{
+test('callbacks created before initialization retain lexical-hole exceptions',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);const tmp0=__ark_createClosure("callback",__ark_env,"callback",0);if(arg0){tmp0();}__ark_storeLexical(__ark_env,0,0,8);return tmp0;}
 function __ark_impl_callback(${abi}){return __ark_definedLexical(__ark_loadLexical(__ark_env,0,0),"value");}`;
  const Example=evaluate(renderReadableSourceFile(file(),raw));assert.throws(()=>new Example().make(true),error=>(error as Error).name==='ReferenceError');assert.equal(new Example().make(false)(),8);
 });
 
-test('0.2.3 nested allocation levels and independent dynamic this are preserved',()=>{
+test('nested allocation levels and independent dynamic this are preserved',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);__ark_env=__ark_pushLexicalEnvironment(__ark_env,0);return __ark_createClosure("callback",__ark_env,"callback",0);}
 function __ark_impl_callback(${abi}){return [__ark_thisValue.value,__ark_loadLexical(__ark_env,1,0)];}`;
  const Example=evaluate(renderReadableSourceFile(file(),raw)),callback=new Example().make(7);assert.deepEqual(Array.from(callback.call({value:9})),[9,7]);
 });
 
-test('0.2.3 escaping environments and direct eval retain the original environment',()=>{
+test('escaping environments and direct eval retain the original environment',()=>{
  for(const escape of ['const alias=__ark_env;','returnUnknown({environment:__ark_env});','eval("__ark_env");']){
   const raw=constructor+`function __ark_impl_make(${abi},arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);${escape}return __ark_createClosure("callback",__ark_env,"callback",0);}
 function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
@@ -75,7 +75,7 @@ function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
  }
 });
 
-test('0.2.3 shared frames fall back together when one callback cannot be nested',()=>{
+test('shared frames fall back together when one callback cannot be nested',()=>{
  const other=fn('other'),f=file({internalFunctions:[child,other],functionCount:4});
  const raw=constructor+`function __ark_impl_make(${abi},arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);return [__ark_createClosure("callback",__ark_env,"callback",0),__ark_createClosure("other",__ark_env,"other",0)];}
 function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}
@@ -84,7 +84,7 @@ function __ark_impl_other(${abi}){return [__ark_funcObj,__ark_loadLexical(__ark_
  const text=renderReadableSourceFile(f,raw);assert.match(text,/__ark_pushLexicalEnvironment/);assert.match(text,/__ark_storeLexical/);assert.doesNotMatch(text,/let capture\d/);
 });
 
-test('0.2.3 module aliases must be initialized before their store and must not mutate',()=>{
+test('module aliases must be initialized before their store and must not mutate',()=>{
  const init=fn('func_main_0','top-level'),f=file({functions:[init],functionCount:4});
  for(const statements of ['__ark_storeLexical(__ark_env,0,0,label);const label="later";', 'let label=1;label++;__ark_storeLexical(__ark_env,0,0,label);','let label;if(__ark_thisValue){label="conditional";}__ark_storeLexical(__ark_env,0,0,label);']){
   const raw=constructor+`function __ark_impl_func_main_0(${abi}){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);${statements}__ark_createClass("constructor",__ark_env,"Example",0,null,[]);}
@@ -93,7 +93,7 @@ function __ark_impl_make(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
  }
 });
 
-test('0.2.3 public class aliases come from module cells and never replace the original class name',()=>{
+test('public class aliases come from module cells and never replace the original class name',()=>{
  const init=fn('func_main_0','top-level');
  const exports:SourceFileSummary['exports']=[{kind:'local',localCellIndex:0,exportedName:'PublicName',localName:'irrelevant',moduleRequest:null,resolvedModuleName:'Lfile;'},
   {kind:'local',localCellIndex:1,exportedName:'WrongAlias',localName:'Example',moduleRequest:null,resolvedModuleName:'Lfile;'},
@@ -108,19 +108,19 @@ function __ark_impl_make(${abi}){return "LogName";}`;
  assert.match(text,/export \{ Example as PublicName \}/);
 });
 
-test('0.2.3 unused local allocation and its matching pop are removed together',()=>{
+test('unused local allocation and its matching pop are removed together',()=>{
  const raw=constructor+`function __ark_impl_make(${abi}){__ark_env=__ark_pushLexicalEnvironment(__ark_env,0);__ark_env=__ark_popLexicalEnvironment(__ark_env);return 7;}`;
  const text=renderReadableSourceFile(file({internalFunctions:[],functionCount:2}),raw);assert.doesNotMatch(text,/__ark_(?:push|pop)LexicalEnvironment/);assert.equal(new (evaluate(text))().make(),7);
 });
 
-test('0.2.3 neutral capture bindings do not shadow user rename overlays',()=>{
+test('neutral capture bindings do not shadow user rename overlays',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);return __ark_createClosure("callback",__ark_env,"callback",0);}
 function __ark_impl_callback(${abi}){return __ark_loadLexical(__ark_env,0,0);}`;
  const text=renderReadableSourceFile(file(),raw,new Map([['constructor','capture0']]));assert.match(text,/class capture0/);assert.doesNotMatch(text,/let capture0\b/);
  const Example=runInNewContext(helpers+'\n'+text+'\ncapture0');assert.equal(new Example().make(12)(),12);
 });
 
-test('0.2.3 observed function reflection and construction keep closure runtime metadata',()=>{
+test('observed function reflection and construction keep closure runtime metadata',()=>{
  for(const use of ['return tmp0.name;','const alias=tmp0;return alias.length;','return new tmp0();','return Object.getOwnPropertyDescriptor(tmp0,"prototype");']){
   const raw=constructor+`function __ark_impl_make(${abi}){const tmp0=__ark_createClosure("callback",__ark_env,"#*#callback",0);${use}}
 function __ark_impl_callback(${abi}){return 1;}`;
@@ -128,7 +128,7 @@ function __ark_impl_callback(${abi}){return 1;}`;
  }
 });
 
-test('M3 balanced branch environments retain branch-local cell identity and repeated invocation independence',()=>{
+test('balanced branch environments retain branch-local cell identity and repeated invocation independence',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){
  if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,arg0);return __ark_createClosure("callback",__ark_env,"callback",1);}
  return null;
@@ -140,7 +140,7 @@ test('M3 balanced branch environments retain branch-local cell identity and repe
  const first=object.make(5),second=object.make(10);assert.notEqual(first,second);assert.equal(first(2),7);assert.equal(second(3),13);assert.equal(first(1),8);
 });
 
-test('M3 matching branch push/pop joins recover the common outer frame and retain lexical holes',()=>{
+test('matching branch push/pop joins recover the common outer frame and retain lexical holes',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){
  __ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,7);
  if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);__ark_storeLexical(__ark_env,0,0,99);__ark_env=__ark_popLexicalEnvironment(__ark_env);}
@@ -150,7 +150,7 @@ test('M3 matching branch push/pop joins recover the common outer frame and retai
  const Example=evaluate(text);assert.equal(new Example().make(true)(),7);assert.equal(new Example().make(false)(),7);
 });
 
-test('M3 repeated loop allocations, incompatible joins and exceptional environment changes retain the runtime',()=>{
+test('repeated loop allocations, incompatible joins and exceptional environment changes retain the runtime',()=>{
  for(const prefix of [
  `while(arg0--){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}`,
  `if(arg0){__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}else{__ark_env=__ark_pushLexicalEnvironment(__ark_env,1);}`,

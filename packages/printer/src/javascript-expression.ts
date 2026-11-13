@@ -41,14 +41,33 @@ export interface ModuleRuntimeImportBinding {
   readonly targetSlot: number | null;
 }
 
+export type RecoveredCreationExpression = Extract<RecoveredExpressionV1, {
+  readonly kind: "intrinsic-create-closure" | "intrinsic-create-method" | "intrinsic-create-class";
+}>;
+export interface CreationNodeFactory extends ts.NodeFactory {
+  readonly recoveredCreation?: (expression: RecoveredCreationExpression) => ts.Expression | undefined;
+  readonly recoveredEnvironment?: ts.Expression;
+}
+
 export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV1,
                                                 requiredIntrinsics: Set<RecoveredIntrinsic>,
                                                 factory: ts.NodeFactory = ts.factory): ts.Expression {
+  if (expression.kind === "intrinsic-create-closure" || expression.kind === "intrinsic-create-method" || expression.kind === "intrinsic-create-class") {
+    const direct = (factory as CreationNodeFactory).recoveredCreation?.(expression);
+    if (direct) return direct;
+  }
   if (expression.kind === "intrinsic-rest-arguments") {
     requiredIntrinsics.add("rest-arguments");
     return factory.createCallExpression(factory.createIdentifier("__ark_restArgs"), undefined,
       [factory.createIdentifier("__ark_args"), factory.createNumericLiteral(expression.start),
         factory.createArrayLiteralExpression(expression.declaredValues.map(value => recoveredExpressionToJavaScript(value, requiredIntrinsics, factory)))]);
+  }
+  if (expression.kind === 'intrinsic-import-read') {
+    requiredIntrinsics.add('module-runtime');
+    return factory.createCallExpression(factory.createIdentifier('__ark_readImport'), undefined, [
+    factory.createIdentifier(expression.bindingName), expression.lazy ? factory.createTrue() : factory.createFalse(),
+    ...('checkName' in expression ? [expression.checkName === null ? factory.createNull() : factory.createStringLiteral(expression.checkName!)] : []),
+  ]);
   }
   if (expression.kind === "intrinsic-rest-array-copy") {
     requiredIntrinsics.add("rest-arguments");
@@ -69,7 +88,7 @@ export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV
   if (expression.kind === "intrinsic-object-buffer") {
     requiredIntrinsics.add("class-runtime");
     return factory.createCallExpression(factory.createIdentifier("__ark_objectFromBuffer"), undefined, [
-      factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
+      (factory as CreationNodeFactory).recoveredEnvironment ?? factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
       factory.createArrayLiteralExpression(expression.properties.map(property => factory.createObjectLiteralExpression([
         factory.createPropertyAssignment("kind", factory.createStringLiteral(property.kind)),
         factory.createPropertyAssignment("property", recoveredExpressionToJavaScript(property.key, requiredIntrinsics, factory)),
@@ -219,16 +238,16 @@ export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV
       expression.name === null ? factory.createNull() : factory.createStringLiteral(expression.name)]);
   if (expression.kind === "intrinsic-create-closure") return factory.createCallExpression(
     factory.createIdentifier(CREATE_CLOSURE_INTRINSIC_HELPER), undefined, [
-      factory.createStringLiteral(expression.rawFunctionEntityKey), factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
+      factory.createStringLiteral(expression.rawFunctionEntityKey), (factory as CreationNodeFactory).recoveredEnvironment ?? factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
       factory.createStringLiteral(expression.name), factory.createNumericLiteral(expression.length)]);
   if (expression.kind === "intrinsic-create-method") return factory.createCallExpression(
     factory.createIdentifier(CREATE_METHOD_INTRINSIC_HELPER), undefined, [
-      factory.createStringLiteral(expression.rawFunctionEntityKey), factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
+      factory.createStringLiteral(expression.rawFunctionEntityKey), (factory as CreationNodeFactory).recoveredEnvironment ?? factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
       factory.createStringLiteral(expression.name), factory.createNumericLiteral(expression.length),
       recoveredExpressionToJavaScript(expression.homeObject, requiredIntrinsics, factory)]);
   if (expression.kind === "intrinsic-create-class") return factory.createCallExpression(
     factory.createIdentifier(CREATE_CLASS_INTRINSIC_HELPER), undefined, [
-      factory.createStringLiteral(expression.rawConstructorEntityKey), factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
+      factory.createStringLiteral(expression.rawConstructorEntityKey), (factory as CreationNodeFactory).recoveredEnvironment ?? factory.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER),
       factory.createStringLiteral(expression.name), factory.createNumericLiteral(expression.length),
       recoveredExpressionToJavaScript(expression.baseClass, requiredIntrinsics, factory),
       factory.createArrayLiteralExpression(expression.methods.map((method) => factory.createObjectLiteralExpression([
@@ -707,4 +726,17 @@ function binaryOperator(operator: RecoveredBinaryOperator, factory: ts.NodeFacto
   if (operator === ">>") return factory.createToken(ts.SyntaxKind.GreaterThanGreaterThanToken);
   if (operator === ">>>") return factory.createToken(ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken);
   return factory.createToken(ts.SyntaxKind.InstanceOfKeyword);
+}
+
+/** One executable definition shared by readable generation and runtime tests. */
+export function createImportReadRuntimeHelper(): ts.FunctionDeclaration {
+  const f = ts.factory;
+  const property = (object: string, name: string) => f.createPropertyAccessExpression(f.createIdentifier(object), name);
+  return f.createFunctionDeclaration(undefined, undefined, '__ark_readImport', undefined,
+    ['binding', 'lazy', 'checkName'].map(name => f.createParameterDeclaration(undefined, undefined, name)), undefined, f.createBlock([
+      f.createVariableStatement(undefined, f.createVariableDeclarationList([f.createVariableDeclaration('value', undefined, undefined,
+        f.createCallExpression(f.createIdentifier('__ark_loadExternalModule'), undefined, [property('binding','owner'), property('binding','slot'), f.createIdentifier('lazy')]))], ts.NodeFlags.Const)),
+      f.createReturnStatement(f.createConditionalExpression(f.createBinaryExpression(property('arguments','length'), ts.SyntaxKind.GreaterThanToken, f.createNumericLiteral(2)), undefined,
+        f.createCallExpression(f.createIdentifier('__ark_definedLexical'), undefined, [f.createIdentifier('value'), f.createIdentifier('checkName')]), undefined, f.createIdentifier('value'))),
+    ], true));
 }

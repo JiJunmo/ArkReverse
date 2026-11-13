@@ -11,6 +11,8 @@ export interface RecoveryDefinitionSiteInput {
   readonly operationId: string;
   readonly kind: "function" | "method" | "class-constructor" | "class-method";
   readonly baseClass?: ClassBaseEvidenceInput;
+  readonly member?: { readonly constructorKey: string; readonly name: string;
+    readonly kind: "method" | "getter" | "setter"; readonly static: boolean; readonly definitionOperationId: string };
 }
 
 export interface ClassBaseEvidenceInput {
@@ -71,6 +73,7 @@ export type SourceMemberKind = "constructor" | "method" | "static-method" | "get
   "top-level" | "anonymous" | "internal";
 
 export interface SourceFunctionSummary extends FunctionSummary {
+  readonly staticMember?: boolean;
   readonly symbolName: string;
   readonly qualifiedName: string;
   readonly memberKind: SourceMemberKind;
@@ -167,6 +170,26 @@ export interface SourceProjectTree {
   readonly lazyFiles?: boolean;
 }
 
+/** Build the application-wide identity lookup once, then reuse it for every file.
+ * Keeping this factory separate prevents a catalog refresh from scanning all
+ * functions again for each module (quadratic work on real application catalogs). */
+export function createSourceMemberEvidence(context: RecoveryContextInput): (file: SourceFileSummary) => SourceFileSummary {
+  const functions = new Map(context.functions.map(fn => [fn.rawEntityKey, fn]));
+  return file => ({ ...file, classes: file.classes.map(cls => ({ ...cls, methods: cls.methods.map(fn => {
+    const facts = functions.get(fn.id)?.definitionSites.flatMap(site => site.member ? [site.member] : []) ?? [];
+    const first = facts[0];
+    if (!first || !facts.every(m => m.constructorKey === cls.constructor.id && m.name === first.name && m.kind === first.kind && m.static === first.static)) return fn;
+    return { ...fn, symbolName: fn.userRenamed ? fn.symbolName : first.name,
+      memberKind: first.kind === 'method' && first.static ? 'static-method' as const : first.kind,
+      staticMember: first.static };
+  }) })) });
+}
+
+/** Refresh a standalone unit without inferring members from emitted text. */
+export function applySourceMemberEvidence(file: SourceFileSummary, context: RecoveryContextInput): SourceFileSummary {
+  return createSourceMemberEvidence(context)(file);
+}
+
 export interface SourceProjectBuildInput {
   readonly functions: readonly FunctionSummary[];
   readonly debug: readonly SourceDebugInput[];
@@ -211,10 +234,16 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
   }
 
   for (const fn of input.context?.functions ?? []) {
+    const members = fn.definitionSites.flatMap(site => site.member ? [site.member] : []);
+    if (members.length && members.every(m => m.constructorKey === members[0]!.constructorKey &&
+      m.name === members[0]!.name && m.kind === members[0]!.kind && m.static === members[0]!.static)) {
+      const owner = classByConstructor.get(members[0]!.constructorKey);
+      if (owner) classByFunction.set(fn.rawEntityKey, owner);
+    }
     const site = fn.definitionSites.find((item) => item.kind === "class-method");
     if (site === undefined) continue;
     const owner = classByDefinition.get(moduleKey(fn.moduleName, siteSignature(site)));
-    if (owner !== undefined) classByFunction.set(fn.rawEntityKey, owner);
+    if (owner !== undefined && !classByFunction.has(fn.rawEntityKey)) classByFunction.set(fn.rawEntityKey, owner);
   }
 
   for (const fn of input.functions) {
@@ -233,7 +262,10 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
     const source = debug.get(fn.id);
     const resolved = resolveSourcePath(source?.sourceFile ?? null, context?.moduleName ?? null, fn.entityId ?? fn.id);
     const owner = classByFunction.get(fn.id) ?? null;
-    const metadata = owner?.methodMetadata.get(fn.id);
+    const memberEvidence = context?.definitionSites.flatMap(site => site.member ? [site.member] : []);
+    const member = memberEvidence?.length && memberEvidence.every(m => m.constructorKey === owner?.constructorFunctionId &&
+      m.name === memberEvidence[0]!.name && m.kind === memberEvidence[0]!.kind && m.static === memberEvidence[0]!.static) ? memberEvidence[0] : undefined;
+    const metadata = member ? { ...member, rawFunctionEntityKey: fn.id, length: 0 } : owner?.methodMetadata.get(fn.id);
     const encoded = parseEncodedName(context?.name ?? fn.displayName);
     const memberKind = sourceMemberKind(fn.id === owner?.constructorFunctionId, metadata, encoded, context?.role);
     const symbolName = fn.id === owner?.constructorFunctionId ? "constructor" :
@@ -241,7 +273,7 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
       metadata?.name ?? encoded?.symbolName ?? cleanFunctionName(context?.name ?? fn.displayName, fn.emittedName);
     const summary: SourceFunctionSummary = { ...fn, symbolName,
       qualifiedName: owner === null ? symbolName : `${owner.name}.${symbolName}`,
-      memberKind, sourcePath: resolved.path, sourceLine: validLine(source?.lineStart), className: owner?.name ?? null };
+      memberKind, ...(metadata?.static ? { staticMember: true } : {}), sourcePath: resolved.path, sourceLine: validLine(source?.lineStart), className: owner?.name ?? null };
     const file = files.get(resolved.path) ?? { path: resolved.path, moduleName: context?.moduleName ?? "<unknown>",
       evidence: resolved.evidence, functions: [] };
     file.functions.push(summary); files.set(resolved.path, file);
@@ -257,7 +289,7 @@ export function buildSourceProjectTree(input: SourceProjectBuildInput): SourcePr
       .map((item): SourceClassSummary => {
         const constructor = fileFunctionsById.get(item.constructorFunctionId)!;
         return { id: item.id, name: item.name, constructorFunctionId: item.constructorFunctionId, constructor,
-          methods: normalizeAccessors(uniqueFunctions(item.methods), contextFunctions).sort(compareSourceFunctions),
+          methods: uniqueFunctions(item.methods).sort(compareSourceFunctions),
           confidence: item.methodMetadata.size > 0 ? "exact" : "recovered",
           baseClass: sourceBaseClass(item.baseClassEvidence, classByConstructor) };
       }).sort((a, b) => a.name.localeCompare(b.name));
@@ -422,27 +454,6 @@ function cleanFunctionName(value: string, fallback: string): string {
 function siteSignature(site: RecoveryDefinitionSiteInput): string { return `${site.ownerRawEntityKey}\u0000${site.operationId}`; }
 function uniqueFunctions(values: readonly SourceFunctionSummary[]): SourceFunctionSummary[] {
   return [...new Map(values.map((item) => [item.id, item])).values()];
-}
-function normalizeAccessors(values: readonly SourceFunctionSummary[],
-                            contextFunctions: ReadonlyMap<string, RecoveryFunctionInput>): SourceFunctionSummary[] {
-  const byName = new Map<string, SourceFunctionSummary[]>();
-  for (const value of values) {
-    const group = byName.get(value.symbolName) ?? []; group.push(value); byName.set(value.symbolName, group);
-  }
-  const accessors = new Map<string, "getter" | "setter">();
-  for (const group of byName.values()) {
-    if (group.length !== 2 || group.some((item) => item.memberKind !== "method")) continue;
-    const ordered = [...group].sort((left, right) =>
-      (contextFunctions.get(left.id)?.parameterCount ?? Number.MAX_SAFE_INTEGER) -
-      (contextFunctions.get(right.id)?.parameterCount ?? Number.MAX_SAFE_INTEGER));
-    const first = contextFunctions.get(ordered[0]!.id); const second = contextFunctions.get(ordered[1]!.id);
-    if (first?.parameterCount === undefined || second?.parameterCount !== first.parameterCount + 1 ||
-        (!/\^[0-9a-z]+$/i.test(first.name) && !/\^[0-9a-z]+$/i.test(second.name))) continue;
-    accessors.set(ordered[0]!.id, "getter"); accessors.set(ordered[1]!.id, "setter");
-  }
-  return values.map((item) => {
-    const kind = accessors.get(item.id); return kind === undefined ? item : { ...item, memberKind: kind };
-  });
 }
 function compareSourceFunctions(left: SourceFunctionSummary, right: SourceFunctionSummary): number {
   if (left.sourceLine !== null && right.sourceLine !== null && left.sourceLine !== right.sourceLine)

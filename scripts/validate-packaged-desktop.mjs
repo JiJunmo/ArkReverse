@@ -70,12 +70,19 @@ async function main() {
     const { stdout } = await promisify(execFile)(process.execPath, [join(workspace, "packages/cli/dist/src/main.js"),
       "source", record.sourceUnitKey, "--project", project], { maxBuffer: 8 * 1024 * 1024 });
     assert.equal(hash(stdout), record.sourceSha256, "CLI and desktop text differ");
+    // Only this verifier's disposable project is cleared. Prove equality after
+    // final-code cache removal, not just agreement on an existing disk entry.
+    await rm(join(project, "code-cache"), { recursive: true, force: true });
+    const { stdout: coldCli } = await promisify(execFile)(process.execPath, [join(workspace, "packages/cli/dist/src/main.js"),
+      "source", record.sourceUnitKey, "--project", project], { maxBuffer: 8 * 1024 * 1024 });
+    assert.equal(hash(coldCli), record.sourceSha256, "Cold CLI and desktop text differ");
+    record.coldCacheRemoved = true;
     const { Client } = await import("@modelcontextprotocol/client");
     const { StdioClientTransport } = await import("@modelcontextprotocol/client/stdio");
     const client = new Client({ name: "m5-desktop-cross-entry", version: "1" });
     try {
       await client.connect(new StdioClientTransport({ command: join(options.app, "Contents/MacOS/arkreverse-mcp"),
-        args: ["--stdio", "--project-root", temporary], cwd: temporary, env: environment, stderr: "pipe" }));
+        args: ["--stdio"], cwd: temporary, env: environment, stderr: "pipe" }));
       const call = async (name, args) => {
         const result = await client.callTool({ name: `arkreverse_${name}`, arguments: args });
         assert.notEqual(result.isError, true, JSON.stringify(result)); return result.structuredContent;

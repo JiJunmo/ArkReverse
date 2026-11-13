@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "kind": "semantic-bindings-baseline",
+  "version": "0.3.1",
+  "sourceCommit": "321961f",
+  "engine": "legacy",
+  "records": [
+    {
+      "label": "AccountPluginManager",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:42651e7ec571f5b67769f86822e99c540e87e13f61c4f0d0aa856c354702d4c2",
+      "logicalPath": "@hwbr/account/src/main/ets/jsbr/AccountPluginManager.ts",
+      "functions": 10,
+      "characters": 40170,
+      "definedLexical": 14,
+      "lexicalLoads": 6,
+      "sourceSha256": "fdfeffaef677282d626423513b67dc1f2b29f1ed319f6af0441c6da76f7a1d7a",
+      "seedSha256": "4292214746de784b1eb1f4174430428c2365138be38f65bf5fbd6e0be681b10f",
+      "inputFile": "reports/core-bindings-r0/AccountPluginManager.ts.input.json",
+      "functionEntities": [
+        {
+          "entityKey": "sha256:e4ef0d0dfbc3958b5092c51155e0a2b67898533f08b2ddcd387f230c7f3afe9a",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:de3549bd02fb05596d4fa7dc04f8ef03e5bc145e3f8b7b6ecb58c9db1df42ebb",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:6427c82ec366fc6c0a431faa3a298a4c3a7c52b9c4a93fd117392690f15ced59",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:c0a55db6691dbcdb438bd87655fb7bed427437deb97e81ac6fecb6c2a27260e3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b712a593d16fa40514869f9c9560f8c5fe151b4167eb9de5594e3413317662bd",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1ceef26f2a360550d9d0b1ffaad1abb9a744a9c6119ced123b71a3eba8799589",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:88751ffbefdb31dd6e84abdd342ecf1a66156671c7885c9e1eb716f2f76d8a19",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:413a53e0ff20fab967102fd172d0b8cc167ea09362375b08fbba07c68112d216",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ]
+    },
+    {
+      "label": "DevToolsAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:fb1cf68906deb7f33367493bf09b6f1b514705f943292dc78d8b6a617c3dccf7",
+      "logicalPath": "entry/src/main/ets/abilities/DevToolsAbility.ts",
+      "functions": 14,
+      "characters": 8518,
+      "definedLexical": 14,
+      "lexicalLoads": 0,
+      "sourceSha256": "034d9555216d0c20a8f110fc82482b5b3e2ce36ee119bb1d63947df7b72e9a48",
+      "seedSha256": "a2491fcf73842d30f405491f9670b1eaac86edfa622cf778f39d8251445c66a2",
+      "inputFile": "reports/core-bindings-r0/DevToolsAbility.ts.input.json",
+      "functionEntities": [
+        {
+          "entityKey": "sha256:e319af264474cb0402b0ea75335a3f617b5057ff21ca4d03a477db5aeed32a27",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7801445d2999771b87724137e33e952a86966f8f8ec107189848e7494e317313",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1d0f94d613a323ceec1020b4882d03067916eb49cef1706fe8f2102bff23bb7b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0c83c1fba6cb704765c96fa0cfb0c156bae3dc960b0b5405ee51270c964a3c66",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:30b2b199adb9dac1da190616357b259b56f72222a65af31afc4e313c62d5b47e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7e999f11c3224e7dfc9b57035975c37375a457a4594663f3be3d752a1678706b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f08c247a28b64774ca46794b6fe6dfe5949c5579f69444f3ad2d65a79f6c909b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3ee91e9b4952e5bf8397dba73a92b1bbaec885f53805b3fb54b491917879a297",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:ee0316161a7e30f19c26e055c883362ceeb66d3cc6b3369bd30d63eaf827b0a7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:69c167d30f29bd7497213f1bf0f807dbbfc78f7cafa138ef9b36d340aa81d05b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:ebec846af33d2a480665930b82546277051186dfcdf6c18587b7579f4a7c27af",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:15d829914c6cd8a6287f53a3d119972e2989967820fc7526b63c53cac42e2f6a",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:555764c603e2e9194a674087759df676965c00459858c62cc2031b5116b16644",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:13587e08c3c21221ca277aa1d5ed3e6957366038b3f378754206f19951261e0e",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ]
+    },
+    {
+      "label": "MainAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "functions": 16,
+      "characters": 2447,
+      "definedLexical": 1,
+      "lexicalLoads": 0,
+      "sourceSha256": "ab11b0ba9f866edaf01a94115bb77c125de4bb3736a298eafa92adf20af39194",
+      "seedSha256": "f504193c582705df68a56ac33f7196facdaf26f9dc51a1a633e3ee07d3bf7387",
+      "inputFile": "reports/core-bindings-r0/MainAbility.ts.input.json",
+      "functionEntities": [
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ]
+    }
+  ],
+  "previousPanel": {
+    "path": "benchmarks/baselines/2026-11-10-core-m03.json",
+    "sha256": "958ba4d3dd7fe3eb62cf31ec4aa0b37fdda8be492ba36e46325942589b7ce44c"
+  }
+}

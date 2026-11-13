@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { createSourceUnitKey, type SourceUnitKey } from "@arkreverse/protocol";
+import { sourceUnitFile } from "./source-unit-file.js";
 import type { FunctionSummary } from "./model.js";
 import {
-  buildSourceProjectTree,
+  buildSourceProjectTree, createSourceMemberEvidence,
   type RecoveryContextInput,
   type SourceBaseClassSummary,
   type SourceFunctionSummary,
@@ -39,6 +40,7 @@ export interface SourceUnitCatalogBuildInput {
 }
 
 export interface SourceUnitFunction {
+  readonly staticMember?: boolean;
   readonly entityKey: string;
   readonly originalEntityId: string;
   readonly originalRecordEntityId: string;
@@ -106,6 +108,28 @@ export interface SourceUnitCatalogV1 {
     readonly assignedFunctions: number;
   };
   readonly units: readonly SourceUnit[];
+}
+
+/** Refresh persisted summaries from available typed facts. No instructions are
+ * decoded, identities regrouped or annotations copied into the immutable catalog. */
+export function refreshCatalogMemberEvidence(catalog: SourceUnitCatalogV1, context: RecoveryContextInput): SourceUnitCatalogV1 {
+  let changed = false;
+  const applyMembers = createSourceMemberEvidence(context);
+  const units = catalog.units.map(unit => {
+    if (!unit.classes.length) return unit;
+    const file = applyMembers(sourceUnitFile(unit));
+    const members = new Map(file.classes.flatMap(cls => cls.methods.map(fn => [fn.id, fn] as const)));
+    const classes = unit.classes.map(cls => ({ ...cls, methods: cls.methods.map(fn => {
+      const fact = members.get(fn.entityKey);
+      if (!fact || fact.symbolName === fn.displayName && fact.memberKind === fn.memberKind && !!fact.staticMember === !!fn.staticMember) return fn;
+      changed = true;
+      return { ...fn, displayName: fact.symbolName, memberKind: fact.memberKind, staticMember: !!fact.staticMember };
+    }) }));
+    return { ...unit, classes };
+  });
+  if (!changed) return catalog;
+  const { catalogId: _old, ...unsigned } = { ...catalog, units };
+  return { ...unsigned, catalogId: canonicalHash(unsigned) };
 }
 
 /**
@@ -254,6 +278,7 @@ function catalogFunction(
     displayName: fn.symbolName,
     qualifiedName: fn.qualifiedName,
     memberKind: fn.memberKind,
+    ...(fn.staticMember ? { staticMember: true } : {}),
     sourceLine: fn.sourceLine,
     hasBody: raw.hasBody,
     instructionCount: raw.instructionCount,

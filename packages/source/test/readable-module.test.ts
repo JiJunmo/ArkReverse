@@ -8,7 +8,7 @@ const file=(changes:Partial<SourceFileSummary>={}):SourceFileSummary=>({id:'f',p
 const runtime=`function __ark_impl_1(__ark_env,__ark_funcObj,__ark_newTarget,__ark_thisValue,arg0){ return arg0; }
  function __ark_impl_2(){const tmp1=__ark_createClosure(${JSON.stringify(key)},null,'value',1);__ark_storeLocalModule('Lowner;',0,tmp1);}`;
 
-test('M3 module kinds, slot identity, ordering and aliases are restored without arrow comments',()=>{
+test('module kinds, slot identity, ordering and aliases are restored without arrow comments',()=>{
  const f=file({moduleRequests:['./setup','./default','./named','./namespace','./forward','./star'],
   imports:[{kind:'regular',recordIndex:0,localName:'Default',importedName:'default',moduleRequest:'./default',resolvedModuleName:null},
    {kind:'regular',recordIndex:1,localName:'localItem',importedName:'item',moduleRequest:'./named',resolvedModuleName:null},
@@ -23,7 +23,7 @@ test('M3 module kinds, slot identity, ordering and aliases are restored without 
  assert.equal(rewriteReadableModuleBody(body,plan),'{\n    return [localItem, ns, userRenamed];\n}');
 });
 
-test('M3 imports avoid declaration/argument collisions and missing exports stay diagnostic',()=>{
+test('imports avoid declaration/argument collisions and missing exports stay diagnostic',()=>{
  const f=file({imports:[{kind:'regular',recordIndex:0,localName:'arg0',importedName:'value',moduleRequest:'./dep',resolvedModuleName:null}],
   exports:[{kind:'local',recordIndex:0,localCellIndex:9,exportedName:'missing',localName:'value',moduleRequest:null,resolvedModuleName:'Lowner;'},
    {kind:'indirect',recordIndex:0,exportedName:'unknownOriginal',localName:null,moduleRequest:'./dep',resolvedModuleName:null}]});
@@ -34,7 +34,7 @@ test('M3 imports avoid declaration/argument collisions and missing exports stay 
  assert.deepEqual(planReadableModule(file({exports:[{kind:'local',localCellIndex:0,exportedName:'value',localName:'value',moduleRequest:null,resolvedModuleName:'Lowner;'}]}),written,new Map([[key,'value']])).footer,[]);
 });
 
-test('M3 lazy loading and legacy unknown namespaces are not silently changed to eager imports',()=>{
+test('lazy loading and legacy unknown namespaces are not silently changed to eager imports',()=>{
  const f=file({moduleRequests:['./lazy'],imports:[{kind:'regular',recordIndex:0,localName:'Lazy',importedName:'default',moduleRequest:'./lazy',resolvedModuleName:null}]});
  const plan=planReadableModule(f,runtime+`function __ark_impl_3(){return __ark_loadExternalModule('Lowner;',0,true);}`,new Map());
  assert.doesNotMatch(plan.header.join('\n'),/^import/m);assert.match(plan.header.join('\n'),/延迟导入/);

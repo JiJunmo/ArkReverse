@@ -30,8 +30,9 @@ export interface SourceFunctionScopeV1 {
   readonly parentEntityKey: string | null;
   readonly placement: "nested" | "independent";
   readonly creationSites: readonly {readonly ownerEntityKey:string;readonly environmentId:string|null;
-    /** UTF-16 offset in the core low-level text, not a PC or final readable-source location. */
-    readonly offset:number;readonly kind:"function"|"class"}[];
+    readonly offsetKind?: "source-utf16" | "ast-order";
+    /** Legacy UTF-16 position, or traversal position when offsetKind is ast-order. Never a PC. */
+    readonly offset:number;readonly kind:"function"|"class"|"method"}[];
   readonly captures: readonly {readonly environmentId:string;readonly slot:number;readonly binding:string|null;
     readonly access:"read"|"write"}[];
   readonly reasons:readonly string[];
@@ -114,7 +115,8 @@ export function assertSourceResult(value: unknown): asserts value is SourceResul
       contract(scope.parentEntityKey!==fn.entityKey,"a function cannot own itself");
       contract(Array.isArray(scope.creationSites)&&Array.isArray(scope.captures)&&Array.isArray(scope.reasons),"scope facts must be arrays");
       for(const value of scope.creationSites){const site=object(value,"creation site");text(site.ownerEntityKey,"creation owner");count(site.offset,"creation offset");
-        member(site.kind,["function","class"],"creation kind");if(site.environmentId!==null)text(site.environmentId,"creation environment");}
+        if(site.offsetKind!==undefined)member(site.offsetKind,["source-utf16","ast-order"],"creation offset kind");
+        member(site.kind,["function","class","method"],"creation kind");if(site.environmentId!==null)text(site.environmentId,"creation environment");}
       for(const value of scope.captures){const capture=object(value,"capture");text(capture.environmentId,"capture environment");count(capture.slot,"capture slot");
         member(capture.access,["read","write"],"capture access");if(capture.binding!==null)text(capture.binding,"capture binding");}
       for(const reason of scope.reasons)text(reason,"scope reason");

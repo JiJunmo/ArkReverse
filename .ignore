@@ -1,0 +1,3 @@
+# Keep ordinary code searches focused on the current implementation.
+# Historical records remain in Git; use rg --no-ignore archive when needed.
+archive/

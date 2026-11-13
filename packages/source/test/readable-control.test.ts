@@ -32,7 +32,7 @@ test('discarding an unread assignment retains writes performed by its right side
  }
 });
 
-test('M2 guard cleanup keeps repeated headers, outer transfers, scopes and exact exception identity',()=>{
+test('guard cleanup keeps repeated headers, outer transfers, scopes and exact exception identity',()=>{
  const body=`{let result=0;outer:while(true){if(!test()){break outer;}else{let value=read();if(value<0){continue outer;}else{result+=value;}}continue outer;}return result;}`;
  const text=simplifyReadableAst(body,['test','read']);assert.doesNotMatch(text,/else/);assert.match(text,/while \(/);
  const original=runInNewContext(`(function(test,read)${body})`),restored=runInNewContext(`(function(test,read)${text})`);
@@ -44,20 +44,20 @@ test('M2 guard cleanup keeps repeated headers, outer transfers, scopes and exact
  }
 });
 
-test('M2 an observable header stays inside its loop and abrupt else blocks retain declarations',()=>{
+test('an observable header stays inside its loop and abrupt else blocks retain declarations',()=>{
  const body=`{let count=0;loop:while(true){const condition=test();if(condition){count+=1;}else{break loop;}continue loop;}if(count){return count;}else{let count=7;return count;}}`;
  const output=simplifyReadableAst(body,['test']);
  const fn=runInNewContext(`(function(test)${output})`);let count=0;assert.equal(fn(()=>count++<2),2);assert.equal(count,3);
  assert.equal(fn(()=>false),7);assert.match(output,/while \(true\)/);
 });
 
-test('M2 loop guard motion preserves the lexical binding and its uninitialized state',()=>{
+test('loop guard motion preserves the lexical binding and its uninitialized state',()=>{
  const output=simplifyReadableAst(`{while(true){if(arg0){break;}let arg0=7;return arg0;}}`,['arg0']);
  const fn=runInNewContext(`(function(arg0)${output})`);
  assert.throws(()=>fn(false),error=>(error as Error).name==='ReferenceError');
 });
 
-test('M4 counted loop keeps its counter visible after exit and does not change continue semantics',()=>{
+test('counted loop keeps its counter visible after exit and does not change continue semantics',()=>{
  const body=`{let i;i=0;while(i<limit){visit(i);i=i+1;}return i;}`;
  const output=simplifyReadableAst(body,['limit','visit']);
  assert.match(output,/for \(i = 0; i < limit; i = i \+ 1\)/);

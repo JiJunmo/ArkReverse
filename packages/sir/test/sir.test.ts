@@ -513,7 +513,7 @@ function rawRangeCfgFixture(): { method: RawSnapshotFunction; cfg: BytecodeCfgFu
   return { method, cfg, catalog };
 }
 
-test('M2 recovery refines indirect exceptions and follows table order without mutating raw CFG', async()=>{
+test('recovery refines indirect exceptions and follows table order without mutating raw CFG', async()=>{
  const {buildBytecodeCfg}=await import('@arkreverse/abckit');
  const catalog=await loadBytecodeSemanticsCatalog();assert.ok(catalog);
  const base=rawCfgFixture().method;const key=base.entityKey!;

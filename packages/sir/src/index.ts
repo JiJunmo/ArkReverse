@@ -19,3 +19,8 @@ export * from "./validate-structure.js";
 export * from "./validate-ast.js";
 export * from "./sir.js";
 export * from "./validate.js";
+export * from "./environment-model.js";
+export * from "./analyze-environments.js";
+export * from "./analyze-initialization.js";
+
+export * from "./region-workgraph.js";

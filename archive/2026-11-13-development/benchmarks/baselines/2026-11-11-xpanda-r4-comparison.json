@@ -1,0 +1,576 @@
+{
+  "schemaVersion": 1,
+  "kind": "xpanda-r4-targeted-review",
+  "capturedDate": "2026-11-11",
+  "arkImplementation": "R0-R4 working tree, base 321961f, product 0.3.1",
+  "xpanda": {
+    "version": "3.1.1",
+    "commit": "7dbdb2cfece5486c53fdca784215ba5593dc544d"
+  },
+  "scope": {
+    "uniqueModules": 7,
+    "uniqueBytecodeFunctions": 148,
+    "applications": 3,
+    "freshCatalogModules": [
+      "wallet-ability",
+      "wallet-stage",
+      "browser-lazy-wrapper",
+      "AccountPluginManager"
+    ],
+    "realBusinessCodeExecuted": false,
+    "wholeApplicationsReanalyzed": false
+  },
+  "limitations": [
+    "Targeted panel, not application-wide readability coverage.",
+    "Formatted character counts include comments, imports and synthetic scaffolding; not correctness or performance scores.",
+    "AST function counts differ with module initializer flattening and compiler-generated helpers; not missing-function counts.",
+    "No path-by-path semantic equivalence proof for real application methods."
+  ],
+  "records": [
+    {
+      "label": "filemanager",
+      "artifactId": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+      "moduleName": "Lcom.huawei.hmos.filemanager/phone/ets/abilities/filemanager/MainAbility;",
+      "catalogSource": "R34 verified source-unit catalog",
+      "ark": {
+        "characters": 12336,
+        "statements": 197,
+        "temporaries": 25,
+        "declarations": 33,
+        "functions": 23,
+        "ifCount": 13,
+        "maxIfDepth": 3,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 5,
+        "finallys": 0,
+        "helpers": 9,
+        "helperKinds": {
+          "__ark_restArgs": 1,
+          "__ark_loadExternalModule": 2,
+          "__ark_definedLexical": 2,
+          "__ark_pushLexicalEnvironment": 1,
+          "__ark_storeLexical": 2,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 9445,
+        "statements": 167,
+        "temporaries": 12,
+        "declarations": 21,
+        "functions": 22,
+        "ifCount": 13,
+        "maxIfDepth": 4,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 5,
+        "finallys": 0,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 1.306
+    },
+    {
+      "label": "wallet-ability",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "moduleName": "L&phone/src/main/ets/Ability/MainAbility&;",
+      "catalogSource": "native targeted record + official initializer recovery",
+      "ark": {
+        "characters": 29428,
+        "statements": 377,
+        "temporaries": 124,
+        "declarations": 134,
+        "functions": 24,
+        "ifCount": 12,
+        "maxIfDepth": 2,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 3,
+        "finallys": 0,
+        "helpers": 198,
+        "helperKinds": {
+          "__ark_restArgs": 1,
+          "__ark_loadExternalModule": 81,
+          "__ark_definedLexical": 97,
+          "__ark_call": 9,
+          "__ark_superGet": 6,
+          "__ark_pushLexicalEnvironment": 1,
+          "__ark_storeLexical": 2,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 11941,
+        "statements": 177,
+        "temporaries": 5,
+        "declarations": 13,
+        "functions": 22,
+        "ifCount": 11,
+        "maxIfDepth": 2,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 0,
+        "finallys": 0,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 2.464
+    },
+    {
+      "label": "wallet-stage",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "moduleName": "L&phone/src/main/ets/Application/MyAbilityStage&;",
+      "catalogSource": "native targeted record + official initializer recovery",
+      "ark": {
+        "characters": 44191,
+        "statements": 436,
+        "temporaries": 113,
+        "declarations": 115,
+        "functions": 27,
+        "ifCount": 15,
+        "maxIfDepth": 5,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 0,
+        "finallys": 0,
+        "helpers": 336,
+        "helperKinds": {
+          "__ark_superCall": 1,
+          "__ark_superCorrectCall": 4,
+          "__ark_loadExternalModule": 129,
+          "__ark_definedLexical": 129,
+          "__ark_call": 7,
+          "__ark_superGet": 1,
+          "__ark_dynamicImport": 46,
+          "__ark_pushLexicalEnvironment": 2,
+          "__ark_storeLexical": 2,
+          "__ark_loadLexical": 11,
+          "__ark_createClosure": 2,
+          "__ark_objectFromBuffer": 1,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 16102,
+        "statements": 229,
+        "temporaries": 4,
+        "declarations": 8,
+        "functions": 26,
+        "ifCount": 13,
+        "maxIfDepth": 2,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 0,
+        "finallys": 0,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 2.744
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "moduleName": "L&entry/src/main/ets/abilities/LazyMainAbilityWrapper&;",
+      "catalogSource": "native targeted record + official initializer recovery",
+      "ark": {
+        "characters": 50086,
+        "statements": 1030,
+        "temporaries": 236,
+        "declarations": 252,
+        "functions": 35,
+        "ifCount": 62,
+        "maxIfDepth": 4,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 7,
+        "finallys": 0,
+        "helpers": 143,
+        "helperKinds": {
+          "__ark_pushLexicalEnvironment": 3,
+          "__ark_storeLexical": 5,
+          "__ark_loadLexical": 46,
+          "__ark_createClosure": 5,
+          "__ark_loadExternalModule": 15,
+          "__ark_definedLexical": 34,
+          "__ark_call": 25,
+          "__ark_defineOwn": 9,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 19599,
+        "statements": 326,
+        "temporaries": 25,
+        "declarations": 42,
+        "functions": 35,
+        "ifCount": 30,
+        "maxIfDepth": 3,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 5,
+        "finallys": 2,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 2.556
+    },
+    {
+      "label": "AccountPluginManager",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "moduleName": "L&@hwbr/account/src/main/ets/jsbr/AccountPluginManager&1.0.0;",
+      "catalogSource": "R34 verified source-unit catalog",
+      "ark": {
+        "characters": 38054,
+        "statements": 651,
+        "temporaries": 102,
+        "declarations": 121,
+        "functions": 10,
+        "ifCount": 29,
+        "maxIfDepth": 3,
+        "loops": 1,
+        "forOf": 0,
+        "catches": 18,
+        "finallys": 0,
+        "helpers": 33,
+        "helperKinds": {
+          "__ark_call": 10,
+          "__ark_loadExternalModule": 2,
+          "__ark_definedLexical": 4,
+          "__ark_getIterator": 1,
+          "__ark_assertObject": 1,
+          "__ark_pushLexicalEnvironment": 1,
+          "__ark_storeLexical": 1,
+          "__ark_createMethod": 6,
+          "__ark_defineAccessor": 1,
+          "__ark_defineOwn": 5,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 3076,
+        "statements": 67,
+        "temporaries": 5,
+        "declarations": 6,
+        "functions": 9,
+        "ifCount": 11,
+        "maxIfDepth": 2,
+        "loops": 1,
+        "forOf": 1,
+        "catches": 0,
+        "finallys": 0,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 1,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 12.371
+    },
+    {
+      "label": "DevToolsAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "moduleName": "L&entry/src/main/ets/abilities/DevToolsAbility&;",
+      "catalogSource": "R34 verified source-unit catalog",
+      "ark": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaries": 32,
+        "declarations": 39,
+        "functions": 14,
+        "ifCount": 4,
+        "maxIfDepth": 1,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 2,
+        "finallys": 0,
+        "helpers": 30,
+        "helperKinds": {
+          "__ark_superCall": 1,
+          "__ark_superCorrectCall": 5,
+          "__ark_loadExternalModule": 6,
+          "__ark_definedLexical": 14,
+          "__ark_call": 1,
+          "__ark_pushLexicalEnvironment": 1,
+          "__ark_storeLexical": 1,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 5288,
+        "statements": 79,
+        "temporaries": 3,
+        "declarations": 10,
+        "functions": 13,
+        "ifCount": 4,
+        "maxIfDepth": 1,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 2,
+        "finallys": 0,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 1.59
+    },
+    {
+      "label": "MainAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "moduleName": "L&entry/src/main/ets/abilities/MainAbility&;",
+      "catalogSource": "R34 verified source-unit catalog",
+      "ark": {
+        "characters": 2447,
+        "statements": 32,
+        "temporaries": 5,
+        "declarations": 5,
+        "functions": 16,
+        "ifCount": 1,
+        "maxIfDepth": 1,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 0,
+        "finallys": 0,
+        "helpers": 5,
+        "helperKinds": {
+          "__ark_loadExternalModule": 1,
+          "__ark_definedLexical": 1,
+          "__ark_createMethod": 1,
+          "__ark_defineAccessor": 1,
+          "__ark_storeLocalModule": 1
+        },
+        "getters": 0,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "xpanda": {
+        "characters": 1625,
+        "statements": 23,
+        "temporaries": 1,
+        "declarations": 1,
+        "functions": 15,
+        "ifCount": 1,
+        "maxIfDepth": 1,
+        "loops": 0,
+        "forOf": 0,
+        "catches": 0,
+        "finallys": 0,
+        "helpers": 0,
+        "helperKinds": {},
+        "getters": 1,
+        "setters": 0,
+        "standardSyntax": "valid"
+      },
+      "characterRatio": 1.506
+    }
+  ],
+  "selectedFunctions": [
+    {
+      "label": "filemanager",
+      "method": "onCreate",
+      "ark": {
+        "characters": 689,
+        "formattedLines": 13
+      },
+      "xpanda": {
+        "characters": 603,
+        "formattedLines": 12
+      }
+    },
+    {
+      "label": "wallet-ability",
+      "method": "onCreate",
+      "ark": {
+        "characters": 3471,
+        "formattedLines": 61
+      },
+      "xpanda": {
+        "characters": 1276,
+        "formattedLines": 25
+      }
+    },
+    {
+      "label": "wallet-stage",
+      "method": "afterPreLoad",
+      "ark": {
+        "characters": 11618,
+        "formattedLines": 144
+      },
+      "xpanda": {
+        "characters": 2262,
+        "formattedLines": 44
+      }
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "method": "handleOnWindowStageCreate",
+      "ark": {
+        "characters": 22340,
+        "formattedLines": 554
+      },
+      "xpanda": {
+        "characters": 4296,
+        "formattedLines": 95
+      }
+    },
+    {
+      "label": "AccountPluginManager",
+      "method": "createPluginList",
+      "ark": {
+        "characters": 31089,
+        "formattedLines": 606
+      },
+      "xpanda": {
+        "characters": 733,
+        "formattedLines": 20
+      }
+    }
+  ],
+  "dispatcherEvidence": {
+    "label": "AccountPluginManager",
+    "method": "createPluginList",
+    "strategy": "dispatcher",
+    "rejected": [
+      "normal-exception-or-resume-edge",
+      "protected-unmerged-handler",
+      "acyclic-cycle",
+      "natural-loop-handler-budget"
+    ]
+  },
+  "accessorEvidence": {
+    "label": "AccountPluginManager",
+    "property": "jsPluginManager",
+    "bytecodeAccessorExplicit": true,
+    "arkCatalogMemberKind": "method",
+    "arkOutputKind": "method",
+    "xpandaOutputKind": "get"
+  },
+  "controlledXpandaProbes": [
+    {
+      "family": "bindings",
+      "id": "release",
+      "syntax": "valid",
+      "earlyReferenceError": {
+        "expected": true,
+        "actual": false
+      },
+      "sharedWrite": {
+        "expected": 6,
+        "actual": 6
+      }
+    },
+    {
+      "family": "bindings",
+      "id": "debug",
+      "syntax": "valid",
+      "earlyReferenceError": {
+        "expected": true,
+        "actual": false
+      },
+      "sharedWrite": {
+        "expected": 6,
+        "actual": 6
+      }
+    },
+    {
+      "family": "v023-scopes",
+      "id": "release",
+      "syntax": "valid",
+      "sharedCapture": {
+        "expected": [
+          6,
+          7,
+          7
+        ],
+        "actual": [
+          6,
+          7,
+          7
+        ]
+      },
+      "registerCapture": {
+        "expected": [
+          6,
+          7
+        ],
+        "actual": [
+          6,
+          6
+        ]
+      },
+      "unregisterIdentity": true
+    },
+    {
+      "family": "v023-scopes",
+      "id": "debug",
+      "syntax": "valid",
+      "sharedCapture": {
+        "expected": [
+          6,
+          7,
+          7
+        ],
+        "actual": [
+          6,
+          7,
+          7
+        ]
+      },
+      "registerCapture": {
+        "expected": [
+          6,
+          7
+        ],
+        "actual": [
+          6,
+          6
+        ]
+      },
+      "unregisterIdentity": true
+    },
+    {
+      "family": "v022-m2",
+      "id": "release",
+      "syntax": "invalid",
+      "syntaxError": "'super' keyword unexpected here"
+    },
+    {
+      "family": "v022-m2",
+      "id": "debug",
+      "syntax": "invalid",
+      "syntaxError": "'super' keyword unexpected here"
+    }
+  ]
+}

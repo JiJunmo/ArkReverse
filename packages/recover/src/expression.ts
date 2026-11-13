@@ -210,7 +210,7 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
     kind: "intrinsic-define-accessor", intrinsic: "class-runtime",
     receiver: value(roleValue(operation, "receiver")), property: value(roleValue(operation, "key")),
     getter: value(roleValue(operation, "getter")), setter: value(roleValue(operation, "setter")),
-    setName: value(roleValue(operation, "enumerable")),
+    setName: value(roleValue(operation, operation.operandRoles.includes("setName") ? "setName" : "enumerable")),
   };
   if (operation.kind === "Dyn.Supercallthisrange") return {
     kind: "intrinsic-super-call", intrinsic: "class-runtime",

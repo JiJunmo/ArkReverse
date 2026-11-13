@@ -13,7 +13,7 @@ const evaluate = (body: string, extra: object = {}) => runInNewContext(
   '"use strict"; (function(arg0,arg1,arg2) ' + body + ')', { ...helpers, ...extra }, { timeout: 500 });
 const restored = (body: string) => simplifyReadableAst(body, ['arg0', 'arg1', 'arg2']);
 
-test('M1 primitive lexical guards disappear without dropping evaluation of other arguments', () => {
+test('primitive lexical guards disappear without dropping evaluation of other arguments', () => {
   const body = '{__ark_definedLexical("tag","slot");return __ark_definedLexical(7,"slot");}';
   const text = restored(body);
   assert.doesNotMatch(text, /__ark_definedLexical/); assert.equal(evaluate(text)(), 7);
@@ -23,7 +23,7 @@ test('M1 primitive lexical guards disappear without dropping evaluation of other
   assert.equal(evaluate(restored(shadow))(), 9);
 });
 
-test('M1 call reconstruction preserves getter order and a saved method changed by an argument getter', () => {
+test('call reconstruction preserves getter order and a saved method changed by an argument getter', () => {
   const body = '{const tmp0=arg0;const tmp1=tmp0.method;const tmp2=arg0.argument;return __ark_call(tmp1,tmp0,[tmp2]);}';
   const run = (text: string) => {
     const events: string[] = [];
@@ -36,7 +36,7 @@ test('M1 call reconstruction preserves getter order and a saved method changed b
   assert.deepEqual(run(text), run(body));
 });
 
-test('M1 strict comparison orientation keeps producer reads before later comparison operands', () => {
+test('strict comparison orientation keeps producer reads before later comparison operands', () => {
   const body = '{const tmp0=arg0.first;const tmp1=arg0.second;return __ark_call(arg1,void 0,[tmp0===tmp1]);}';
   const run = (text: string) => {
     const events: string[] = [], value = evaluate(text)({ get first() { events.push('first'); return 7; },
@@ -51,7 +51,7 @@ test('M1 strict comparison orientation keeps producer reads before later compari
   assert.deepEqual(coercionEvents, ['produce', 'read', 'convert']);
 });
 
-test('M1 forwarding never crosses dependent writes, unknown calls or conditional evaluation', () => {
+test('forwarding never crosses dependent writes, unknown calls or conditional evaluation', () => {
   assert.equal(evaluate(restored('{const tmp0=arg0;arg0=9;return tmp0;}'))(7), 7);
   for (const body of ['{const tmp0=arg0();arg1();return tmp0;}', '{const tmp0=arg0();return arg1&&tmp0;}']) {
     const events: string[] = [];
@@ -67,7 +67,7 @@ test('M1 forwarding never crosses dependent writes, unknown calls or conditional
   assert.deepEqual(events, ['produce', 'lookup']);
 });
 
-test('M1 dead stores preserve getter effects, old catch values, finally reads and loop observations', () => {
+test('dead stores preserve getter effects, old catch values, finally reads and loop observations', () => {
   const body = '{let tmp0;tmp0=arg0.x;tmp0=arg0.y;return tmp0;}';
   const events: string[] = [];
   assert.equal(evaluate(restored(body))({ get x() { events.push('x'); return 3; }, get y() { events.push('y'); return 4; } }), 4);
@@ -82,7 +82,7 @@ test('M1 dead stores preserve getter effects, old catch values, finally reads an
   assert.equal(evaluate(restored(conditional))(false), 1);
 });
 
-test('M1 optional calls and computed optional keys never swallow an unconditional producer', () => {
+test('optional calls and computed optional keys never swallow an unconditional producer', () => {
   for (const body of ['{const tmp0=arg0();return arg1?.(tmp0);}',
     '{const tmp0=arg0();return arg1?.method(tmp0);}', '{const tmp0=arg0();return arg1?.[tmp0];}']) {
     let calls = 0;
@@ -91,7 +91,7 @@ test('M1 optional calls and computed optional keys never swallow an unconditiona
   }
 });
 
-test('M1 constant assignment errors and captured writes remain observable', () => {
+test('constant assignment errors and captured writes remain observable', () => {
   assert.throws(() => evaluate(restored('{const tmp0=1;tmp0=2;return 3;}'))(), { name: 'TypeError' });
   let calls = 0;
   const constantBarrier = '{const tmp1=arg0();const tmp0=1;tmp0=2;return tmp1;}';
@@ -109,7 +109,7 @@ test('M1 constant assignment errors and captured writes remain observable', () =
   assert.throws(() => evaluate(restored(tdz))(), { name: 'ReferenceError' });
 });
 
-test('M1 redundant rethrow shells retain lexical scope and the same exception identity', () => {
+test('redundant rethrow shells retain lexical scope and the same exception identity', () => {
   const body = '{let tmp0=1;try{let tmp0=2;arg0(tmp0);}catch(error){throw error;}return tmp0;}';
   const text = restored(body); assert.doesNotMatch(text, /catch/);
   const seen: unknown[] = []; assert.equal(evaluate(text)((value: unknown) => seen.push(value)), 1);
@@ -120,7 +120,7 @@ test('M1 redundant rethrow shells retain lexical scope and the same exception id
   assert.equal(calls, 1);
 });
 
-test('M1 fresh literal assembly preserves field values, getter order, descriptors and array holes', () => {
+test('fresh literal assembly preserves field values, getter order, descriptors and array holes', () => {
   const body = '{const tmp0={left:null,right:null};__ark_defineOwn(tmp0,"left",arg0.left);__ark_defineOwn(tmp0,"right",arg0.right);return tmp0;}';
   const text = restored(body); assert.doesNotMatch(text, /__ark_defineOwn/);
   const events: string[] = [], result = evaluate(text)({ get left() { events.push('left'); return 3; },
@@ -137,7 +137,7 @@ test('M1 fresh literal assembly preserves field values, getter order, descriptor
   assert.notEqual(Object.getPrototypeOf(object), prototype);
 });
 
-test('M1 literals keep partial initialization, duplicate stores, escaping identity and anonymous function names', () => {
+test('literals keep partial initialization, duplicate stores, escaping identity and anonymous function names', () => {
   const partial = '{let tmp0;try{tmp0={};__ark_defineOwn(tmp0,"x",1);__ark_defineOwn(tmp0,"y",arg0());}catch(error){arg1(tmp0);}return tmp0;}';
   let observed: unknown;
   const object = evaluate(restored(partial))(() => { throw 'marker'; }, (value: unknown) => observed = value);

@@ -16,6 +16,7 @@ import {
   buildRecoveryContextV1,
   recoverClassBaseEvidenceV1,
   resolveClassBaseEvidenceV1,
+  recoverMemberDefinitions,
   validateRecoveryContextV1,
   type FunctionDefinitionSiteInputV1,
   type FunctionEnvironmentEventInputV1,
@@ -24,6 +25,8 @@ import {
   type RecoveryFunctionInputV1,
   type RecoveryModuleInputV1,
 } from "@arkreverse/recover";
+import type { ReadableSourceMetadata } from "@arkreverse/source";
+import { generateReadableUnit } from "./readable-unit-generation.js";
 import {
   buildSir,
   canonicalHash,
@@ -48,6 +51,8 @@ export interface DecompilerSessionProgress {
 }
 
 export interface DecompileSourceUnitInput {
+  readonly outputMode?: "readable-js" | "low-level-js";
+  readonly bindingEngine?: "legacy" | "semantic";
   readonly abcPath: string;
   readonly catalog: SourceUnitCatalogV1;
   readonly sourceUnitKey: string;
@@ -74,6 +79,9 @@ export interface DecompilerFunctionFailure {
 }
 
 export interface DecompiledSourceUnitV1 {
+  readonly readableSource?: ReadableSourceMetadata;
+  readonly generation?: { readonly engine: string; readonly fallbackReason: string | null;
+    readonly resolvedReads: number; readonly resolvedGuards: number };
   readonly origins?: readonly { readonly originSetId: string; readonly functionEntityKey: string;
     readonly precision: "instruction_exact" | "region"; readonly pcRanges: readonly { readonly startPc: string; readonly endPcExclusive: string }[] }[];
   readonly schemaVersion: 1;
@@ -208,11 +216,13 @@ export class DecompilerSessionService {
         session, input.catalog, sourceUnit, functions, workset.units.map((item) => item.program),
         workset.referencedLiteralArrayIds, input.signal, input.recoveryContext);
       onProgress?.(progress(input.sourceUnitKey, "print", functions.length, functions.length, null));
-      const printed = printJavaScriptApplication(workset.units, recoveryContext,
+      const readable = input.outputMode === "readable-js" ? generateReadableUnit(workset.units, recoveryContext,
+        sourceUnit, nameOverlays, input.bindingEngine) : undefined;
+      const printed = readable ?? printJavaScriptApplication(workset.units, recoveryContext,
         { moduleNames: [sourceUnit.moduleName], nameOverlays });
       const failedText = failures.length === 0 ? "" : failures.map((item) =>
         `// ArkReverse 未能还原 ${safeComment(item.displayName)} (${item.stage}): ${safeComment(item.message)}`).join("\n");
-      const headerText = `// ArkReverse 按需反编译\n// 原始路径：${safeComment(sourceUnit.logicalPath)}\n`;
+      const headerText = readable ? "" : `// ArkReverse 按需反编译\n// 原始路径：${safeComment(sourceUnit.logicalPath)}\n`;
       const text = `${headerText}${printed.text}${printed.text.length > 0 && failedText.length > 0 ? "\n" : ""}${failedText}${
         failedText.length > 0 ? "\n" : ""}`;
       const finalFunctions = shiftFunctionResults(printed.functions, headerText);
@@ -228,6 +238,7 @@ export class DecompilerSessionService {
       return {
         schemaVersion: 1,
         kind: "decompiled-source-unit",
+        ...(readable ? { readableSource: readable.readableSource, generation: readable.generation } : {}),
         ...(recoveryContext.modules.find(module => module.moduleName === sourceUnit.moduleName) === undefined ? {} :
           { moduleBindings: recoveryContext.modules.find(module => module.moduleName === sourceUnit.moduleName)! }),
         sourceUnitKey: sourceUnit.sourceUnitKey,
@@ -407,6 +418,9 @@ async function buildSourceUnitRecoveryContext(
   const entityKeyById = new Map(catalogFunctionsInUnit.map((item) => [item.originalEntityId, item.entityKey] as const));
   for (const fn of programFunctions) {
     if (fn.rawFunctionEntityKey === null) continue;
+    for (const definition of recoverMemberDefinitions(fn).definitions)
+      addSite(definition.targetKey, { ownerRawEntityKey: definition.ownerKey, operationId: definition.operationId,
+        kind: "class-method", member: definition.member });
     for (const operation of fn.operations) {
       if (operation.kind === "Definition.Function" || operation.kind === "Definition.Method") {
         const target = operation.payload.values.find((item) => item.kind === "function")?.rawEntityKey ?? undefined;

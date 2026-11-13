@@ -13,7 +13,7 @@ const abi='__ark_env,__ark_funcObj,__ark_newTarget,__ark_thisValue';
 const init=`const parent=__ark_createClass("parent",__ark_env,"Parent",0,__ark_hole,[]);__ark_storeLocalModule("Lfile;",1,parent);const alias=__ark_loadLocalModule("Lfile;",1);__ark_definedLexical(alias,"Parent");const child=__ark_createClass("child",__ark_env,"Child",0,alias,[]);__ark_storeLocalModule("Lfile;",0,child);`;
 const runtime=(body=init)=>`function __ark_impl_parent(${abi}){return __ark_thisValue;}function __ark_impl_child(${abi}){return __ark_thisValue;}function __ark_impl_entry(${abi}){${body}}__ark_entryFunctions["entry"]=__ark_createClosure("entry",null,"func_main_0",0);`;
 const bases=(body:string)=>readableLocalClassBases(file,ts.createSourceFile('runtime.js',runtime(body),ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS));
-test('M3 local module cells recover evidenced parent identity, initialization order, entry name, renames and entity ranges',()=>{
+test('local module cells recover evidenced parent identity, initialization order, entry name, renames and entity ranges',()=>{
  assert.equal(bases(init).get('child'),'parent');
  const result=renderReadableSource(file,runtime(),new Map([['parent','RenamedParent']]));
  assert.match(result.text,/class Child extends RenamedParent/);assert.match(result.text,/function func_main_0\(/);
@@ -21,7 +21,7 @@ test('M3 local module cells recover evidenced parent identity, initialization or
  assert.equal(result.functionRanges.size,3);assert.equal(result.classRanges.size,2);assert.deepEqual(result.warnings,[]);
  assert.equal(file.classes[0]!.baseClass!.kind,'unknown'); // view evidence never overwrites the input catalog
 });
-test('M3 uncertain module writes, early reads, unknown calls, conditional initialization and repeated class creation are not guessed',()=>{
+test('uncertain module writes, early reads, unknown calls, conditional initialization and repeated class creation are not guessed',()=>{
  for(const body of [
   init.replace('const alias=', '__ark_storeLocalModule("Lfile;",1,parent);const alias='),
   init.replace('const alias=', 'mutate();const alias='),

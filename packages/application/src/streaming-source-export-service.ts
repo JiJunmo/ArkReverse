@@ -186,7 +186,7 @@ export class StreamingSourceExportService {
         onProgress?.(progress(exportId, "decompile", completed.size, plans.length,
           plan.unit.sourceUnitKey, plan.unit.logicalPath, resumedUnits));
         try {
-          const sourceInput = { abcPath: plan.artifact.abcPath,
+          const sourceInput = { abcPath: plan.artifact.abcPath, outputMode: input.mode ?? "readable-js" as const,
             catalog: plan.artifact.catalog, sourceUnitKey: plan.unit.sourceUnitKey,
             cacheIdentity: plan.artifact.cacheIdentity,
             ...(plan.artifact.recoveryContext === undefined ? {} : { recoveryContext: plan.artifact.recoveryContext }),
@@ -199,7 +199,7 @@ export class StreamingSourceExportService {
           const generate = async () => parallelDecompiler.supports(plan.artifact)
             ? await this.decompiler.getSourceWithGenerator(sourceInput, () => parallelDecompiler.decompile(
               plan.artifact, plan.unit,
-              input.nameOverlaysBySourceUnit?.[plan.unit.sourceUnitKey]))
+              input.nameOverlaysBySourceUnit?.[plan.unit.sourceUnitKey], sourceInput.outputMode))
             : await this.decompiler.getSource({ ...sourceInput,
               randomAccessSession: await randomAccess.get(plan.artifact) },
               (item) => onProgress?.(sessionProgress(exportId, completed.size, plans.length,
@@ -503,7 +503,7 @@ class StreamingDecompilerWorkerPool {
   supports(_artifact: StreamingExportArtifactInput): boolean { return true; }
 
   decompile(artifact: StreamingExportArtifactInput, sourceUnit: SourceUnit,
-            nameOverlays?: Readonly<Record<string, string>>): Promise<DecompiledSourceUnitV1> {
+            nameOverlays?: Readonly<Record<string, string>>, outputMode: SourceOutputMode = "low-level-js"): Promise<DecompiledSourceUnitV1> {
     if (!this.supports(artifact)) throw new Error("Parallel export requires immutable catalog/context paths");
     const key = `${resolve(artifact.abcPath)}\0${artifact.catalog.catalogId}\0${artifact.recoveryContext?.contextId ?? ""}`;
     let pool = this.#artifacts.get(key);
@@ -513,7 +513,7 @@ class StreamingDecompilerWorkerPool {
         usefulWorkers, Math.max(1, artifact.catalog.units.length)));
       this.#artifacts.set(key, pool);
     }
-    return pool.decompile(sourceUnit, nameOverlays);
+    return pool.decompile(sourceUnit, nameOverlays, outputMode);
   }
 
   async close(): Promise<void> {
@@ -535,11 +535,11 @@ class ArtifactDecompilerWorkers {
   }
 
   async decompile(sourceUnit: SourceUnit,
-                  nameOverlays?: Readonly<Record<string, string>>): Promise<DecompiledSourceUnitV1> {
+                  nameOverlays?: Readonly<Record<string, string>>, outputMode: SourceOutputMode = "low-level-js"): Promise<DecompiledSourceUnitV1> {
     const available = this.#workers.filter((item) => !item.retiring);
     const candidates = available.length === 0 ? this.#workers : available;
     const target = candidates.reduce((best, item) => item.load < best.load ? item : best);
-    const result = await target.decompile(sourceUnit, this.#recovery.slice(sourceUnit), nameOverlays);
+    const result = await target.decompile(sourceUnit, this.#recovery.slice(sourceUnit), nameOverlays, outputMode);
     if (target.retiring) await this.recycle(target);
     return result;
   }
@@ -586,14 +586,14 @@ class DecompilerWorkerClient {
   get retiring(): boolean { return this.#retiring; }
 
   async decompile(sourceUnit: SourceUnit, recoveryContext: RecoveryContextV1 | undefined,
-                  nameOverlays?: Readonly<Record<string, string>>): Promise<DecompiledSourceUnitV1> {
+                  nameOverlays?: Readonly<Record<string, string>>, outputMode: SourceOutputMode = "low-level-js"): Promise<DecompiledSourceUnitV1> {
     if (this.#closed) throw new Error("Streaming decompiler worker is closed");
     await this.#ready;
     const requestId = this.#nextRequestId++;
     const result = new Promise<DecompiledSourceUnitV1>((accept, reject) => {
       this.#pending.set(requestId, { resolve: accept, reject });
     });
-    this.#worker.postMessage({ type: "decompile", requestId, sourceUnit,
+    this.#worker.postMessage({ type: "decompile", requestId, sourceUnit, outputMode,
       ...(recoveryContext === undefined ? {} : { recoveryContext }),
       ...(nameOverlays === undefined ? {} : { nameOverlays }) });
     return result;

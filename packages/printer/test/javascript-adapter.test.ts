@@ -1,14 +1,182 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import * as ts from 'typescript';
 import { canonicalHash, type AstFunctionPlan, type SirAstV1, type SirFunction,
   type SirOperation, type SirOriginSet, type SirProgramV1 } from "@arkreverse/sir";
-import { buildRecoveryContextV1 } from "@arkreverse/recover";
-import { printJavaScriptApplication, printJavaScriptSource, validateJavaScriptSource } from "../src/index.js";
+import { buildRecoveryContextV1, recoverBindingFacts, recoverImportBindings } from "@arkreverse/recover";
+import { createImportReadRuntimeHelper, printJavaScriptApplication, printJavaScriptSource, validateJavaScriptSource } from "../src/index.js";
 
 const artifactId = `sha256:${"a".repeat(64)}`;
 const sirId = `sha256:${"b".repeat(64)}`;
 const origin = makeOrigin();
+
+test("unreachable missing global payload does not invalidate an otherwise complete function", () => {
+  const fn = functionFixture("dead-global", "deadGlobal", ["entry", "dead"], [
+    stringOperation("alive", "entry", "alive"), operation("return", "entry", "Control.Return", ["alive"], ["value"]),
+    operation("missing-global", "dead", "Dyn.Tryldglobalbyname", [], []),
+  ], [], []);
+  const { program, ast } = sourceFixture(fn, planFixture(fn, []));
+  const context = buildRecoveryContextV1(artifactId, [], [{ rawEntityKey: fn.functionId, entityId: "1",
+    functionId: fn.functionId, moduleName: "entry", name: "deadGlobal", role: "top-level", target: "dynamic",
+    parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] }]);
+  const source = printJavaScriptApplication([{ program, ast }], context);
+  assert.equal(source.functions[0]?.status, "emitted", source.functions[0]?.reasons.join(";"));
+  assert.match(source.text, /return "alive"/);
+});
+
+test("semantic captures keep initialization checks and join every creation environment", () => {
+  const parentKey = "capture-owner", childKey = "capture-child";
+  const push = { ...operation("environment", "entry", "Environment.Push", [], []),
+    immediates: [{ index: 0, value: "1", bitWidth: 8 }] };
+  const create = { ...operation("closure", "entry", "Definition.Function", [], []),
+    payload: { status: "complete" as const, values: [{ kind: "function" as const, rawEntityKey: childKey,
+      backendRawName: "child", evidence: "raw-operand" as const }], unavailableReason: null } };
+  const write = { ...operation("write", "entry", "Binding.LexicalStore", ["text"], ["value"]),
+    immediates: [{ index: 0, value: "0", bitWidth: 8 }, { index: 1, value: "0", bitWidth: 8 }] };
+  const read = { ...operation("read", "child-entry", "Binding.LexicalLoad", [], []),
+    immediates: [{ index: 0, value: "0", bitWidth: 8 }, { index: 1, value: "0", bitWidth: 8 }] };
+  const guard = operation("check", "child-entry", "Guard.DefinedLexical", ["read"], ["value"]);
+  const child = functionFixture(childKey, "child", ["child-entry"], [read, guard], [], []);
+  const context = buildRecoveryContextV1(artifactId, [], [
+    { rawEntityKey: parentKey, entityId: "1", functionId: parentKey, moduleName: "entry",
+      name: "owner", role: "method", target: "dynamic", parameterCount: 3,
+      definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
+    { rawEntityKey: childKey, entityId: "2", functionId: childKey, moduleName: "entry",
+      name: "child", role: "anonymous", target: "dynamic", parameterCount: 3,
+      definitionSites: [{ ownerRawEntityKey: parentKey, operationId: create.operationId, kind: "function" }],
+      lexicalAccesses: [], environmentEvents: [] },
+  ]);
+  const asProgram = (fn: SirFunction) => sourceFixture(fn, planFixture(fn, [])).program;
+  const parent = functionFixture(parentKey, "owner", ["entry"],
+    [push, create, stringOperation("text", "entry", "capture0"), write], [], []);
+  const facts = recoverBindingFacts([asProgram(parent), asProgram(child)], context, new Set(["capture0"]));
+  const childPlan = facts.functions.get(childKey)!;
+  assert.ok(childPlan.reads.has(read.operationId));
+  assert.equal(childPlan.initializedGuards.has(guard.operationId), false);
+  assert.notEqual(facts.cells[0]!.name, "capture0");
+  const secondPush = { ...push, operationId: "op:second-environment", resultValueIds: ["second-environment"] };
+  const secondCreate = { ...create, operationId: "op:second-closure", resultValueIds: ["second-closure"] };
+  const changed = { ...parent, operations: [...parent.operations, secondPush, secondCreate],
+    blocks: parent.blocks.map(block => ({ ...block, operationIds: [...block.operationIds,
+      secondPush.operationId, secondCreate.operationId] })) };
+  const ambiguous = recoverBindingFacts([asProgram(changed), asProgram(child)], context);
+  assert.equal(ambiguous.functions.get(childKey)!.reads.has(read.operationId), false);
+  assert.ok(ambiguous.diagnostics.some(item => item.code === "ENVIRONMENT_JOIN_AMBIGUOUS"));
+});
+
+test('an ambiguous writer retains only its possible slot, not a safe sibling', () => {
+  const parentKey = 'partial-owner', childKey = 'partial-child';
+  const push = { ...operation('partial-env', 'entry', 'Environment.Push', [], []), immediates: [{index:0,value:'2',bitWidth:8}] };
+  const create = { ...operation('partial-create', 'entry', 'Definition.Function', [], []), payload: {status:'complete' as const,
+    values:[{kind:'function' as const,rawEntityKey:childKey,backendRawName:'child',evidence:'raw-operand' as const}], unavailableReason:null} };
+  const store = (id: string, block: string, slot: number, value: string) => ({...operation(id,block,'Binding.LexicalStore',[value],['value']),
+    immediates:[{index:0,value:'0',bitWidth:8},{index:1,value:String(slot),bitWidth:8}]});
+  const read = {...operation('partial-read','entry','Binding.LexicalLoad',[],[]),immediates:[{index:0,value:'0',bitWidth:8},{index:1,value:'1',bitWidth:8}]};
+  const parent = functionFixture(parentKey,'owner',['entry'],[push,stringOperation('partial-text','entry','value'),
+    store('partial-bad','entry',0,'partial-text'),store('partial-good','entry',1,'partial-text'),read,create,
+    {...push,operationId:'op:partial-env2',resultValueIds:['partial-env2']},
+    {...create,operationId:'op:partial-create2',resultValueIds:['partial-create2']}],[],[]);
+  const child = functionFixture(childKey,'child',['child-entry'],[stringOperation('child-text','child-entry','changed'),
+    store('child-write','child-entry',0,'child-text')],[],[]);
+  const context = buildRecoveryContextV1(artifactId,[],[
+    {rawEntityKey:parentKey,entityId:'1',functionId:parentKey,moduleName:'entry',name:'owner',role:'method',target:'dynamic',parameterCount:3,
+      definitionSites:[],lexicalAccesses:[],environmentEvents:[]},
+    {rawEntityKey:childKey,entityId:'2',functionId:childKey,moduleName:'entry',name:'child',role:'anonymous',target:'dynamic',parameterCount:3,
+      definitionSites:[{ownerRawEntityKey:parentKey,operationId:create.operationId,kind:'function'}],lexicalAccesses:[],environmentEvents:[]},
+  ]);
+  const programs = [parent,child].map(fn=>sourceFixture(fn,planFixture(fn,[])).program);
+  const facts = recoverBindingFacts(programs,context);
+  assert.ok(facts.functions.get(parentKey)!.reads.has(read.operationId));
+  assert.ok(facts.cells.some(cell=>cell.slot===1));
+  assert.ok(!facts.cells.some(cell=>cell.slot===0));
+  assert.ok(!facts.functions.get(childKey)!.writes.size);
+});
+
+test('a separated guard keeps error timing and an unknown import slot stays unresolved', () => {
+  const load = {...operation('import-read','entry','Binding.ExternalModuleLoad',[],[]),immediates:[{index:0,value:'0',bitWidth:8}]};
+  const guard = {...operation('import-guard','entry','Guard.DefinedLexical',['import-read'],['value']),payload:{status:'complete' as const,
+    values:[{kind:'string' as const,displayText:'value',rawEntityKey:null,evidence:'raw-operand' as const}],unavailableReason:null}};
+  const effects = {...operation('observe','entry','Dyn.Callarg0',[],[]),effects:{reads:[],writes:[],mayInvokeUserCode:true,mayThrow:true,maySuspend:false,allocatesIdentity:false,orderBarrier:true}} as SirOperation;
+  const fn = functionFixture('import-owner','read',['entry'],[load,effects,guard],[],[]);
+  const context=buildRecoveryContextV1(artifactId,[],[],[{moduleName:'entry',moduleRecordEntityId:'1',moduleRequests:['dep'],imports:[
+    {kind:'regular',recordIndex:0,localName:'value',importedName:'value',moduleRequest:'dep',resolvedModuleName:null}],exports:[]}]);
+  const plan=recoverImportBindings([sourceFixture(fn,planFixture(fn,[])).program],context,new Set());
+  const expression=plan.reads.get(load.operationId)!;
+  assert.equal(expression.kind,'intrinsic-import-read');
+  assert.ok(!('checkName' in expression)); assert.equal(plan.removedGuards.size,0);
+  assert.equal(plan.events[0]!.fusedCheck,false);
+  assert.equal(recoverBindingFacts([sourceFixture(fn,planFixture(fn,[])).program],context).functions.get(fn.functionId)!.initializedGuards.has(guard.operationId),false);
+  const secondRead = {...load,operationId:'op:second-import-read',resultValueIds:['second-import-read']};
+  const secondGuard = {...guard,operationId:'op:second-import-guard',resultValueIds:['second-import-guard'],operandValueIds:['second-import-read']};
+  const mixed = functionFixture('import-owner','read',['entry'],[load,effects,guard,secondRead,secondGuard],[],[]);
+  const combined = recoverImportBindings([sourceFixture(mixed,planFixture(mixed,[])).program],context,new Set());
+  assert.deepEqual(combined.events.map(e=>e.representation),['deferred','native']);
+  assert.equal(combined.bindings[0]!.native,true); assert.ok(combined.bindings[0]!.descriptorName);
+  const unknown=functionFixture('import-owner','read',['entry'],[{...load,immediates:[{index:0,value:'99',bitWidth:8}]},guard],[],[]);
+  const unresolved=recoverImportBindings([sourceFixture(unknown,planFixture(unknown,[])).program],context,new Set());
+  assert.equal(unresolved.reads.size,0); assert.equal(unresolved.removedGuards.size,0);
+});
+
+test('import checks cross pure branches but not effects, exits, cycles or changed handlers', () => {
+  const load = { ...operation('path-load','entry','Binding.ExternalModuleLoad',[],[]), immediates: [{index:0,value:'0',bitWidth:8}] };
+  const guard = operation('path-guard','check','Guard.DefinedLexical',['path-load'],['value']);
+  const context = buildRecoveryContextV1(artifactId,[],[],[{moduleName:'entry',moduleRecordEntityId:'1',imports:[
+    {kind:'regular',recordIndex:0,localName:'value',importedName:'value',moduleRequest:'dep',resolvedModuleName:null}],exports:[]}]);
+  const ops = [operation('choice','entry','Core.Parameter',[],[],3),load,
+    operation('branch','entry','Control.If',['choice'],['condition']),
+    operation('left-jump','left','Control.Jump',[],[]),stringOperation('right-literal','right','pure'),
+    operation('right-jump','right','Control.Jump',[],[]),guard,
+    operation('path-return','check','Control.Return',['path-load'],['value'])];
+  const edges = [edge('yes','entry','left',0,'true'),edge('no','entry','right',1,'false'),
+    edge('left-check','left','check',0,'fallthrough'),edge('right-check','right','check',0,'fallthrough')];
+  const fn = functionFixture('path-import','read',['entry','left','right','check'],ops,edges,['choice']);
+  const recover = (value:SirFunction) => recoverImportBindings([sourceFixture(value,planFixture(value,[])).program],context,new Set());
+  assert.equal(recover(fn).reads.get(load.operationId)!.kind,'identifier');
+  const effect = {...operation('observe-path','left','Dyn.Callarg0',[],[]),effects:{...load.effects,mayInvokeUserCode:true,mayThrow:true}};
+  assert.equal(recover({...fn,operations:[...fn.operations,effect],blocks:fn.blocks.map(block=>block.blockId==='left'?{...block,operationIds:[effect.operationId,...block.operationIds]}:block)}).events[0]!.representation,'deferred');
+  const exit = {...fn,edges:fn.edges.filter(edge=>edge.edgeId!=='left-check')};
+  assert.equal(recover(exit).events[0]!.representation,'deferred');
+  assert.equal(recover({...fn,edges:[...fn.edges,edge('again','left','left',1,'true')]}).events[0]!.representation,'deferred');
+  assert.equal(recover({...fn,edges:[...fn.edges,edge('handler','check','catch',2,'exception')]}).events[0]!.representation,'deferred');
+  const unknown=operation('mixed-value','check','Core.Phi',['path-load','right-literal'],['value','value']);
+  const mixed={...fn,operations:[...fn.operations.map(op=>op===guard?{...op,operandValueIds:['mixed-value']}:op),unknown],
+    blocks:fn.blocks.map(block=>block.blockId==='check'?{...block,operationIds:[unknown.operationId,...block.operationIds]}:block)};
+  assert.equal(recover(mixed).events[0]!.representation,'deferred');
+  const lazy={...fn,operations:fn.operations.map(op=>op===load?{...op,kind:'Binding.LazyModuleLoad'}:op)};
+  assert.equal(recover(lazy).bindings[0]!.native,false);
+  assert.equal(recover(lazy).events[0]!.lazy,true);
+});
+
+test('runtime keeps a separated check after its callback and checks the original snapshot', () => {
+  const parameters = Array.from({length:4},(_,i)=>operation('timingP'+i,'entry','Core.Parameter',[],[],i));
+  const load = {...operation('timingRead','entry','Binding.ExternalModuleLoad',[],[]),immediates:[{index:0,value:'0',bitWidth:8}],
+    effects:{reads:['module'] as const,writes:[],mayInvokeUserCode:true,mayThrow:true,maySuspend:false,allocatesIdentity:false,orderBarrier:true}};
+  const call = {...operation('timingCall','entry','Dyn.Callarg0',['timingP3'],['callee']),effects:{reads:[],writes:[],mayInvokeUserCode:true,mayThrow:true,maySuspend:false,allocatesIdentity:false,orderBarrier:true}} as SirOperation;
+  const guard = {...operation('timingGuard','entry','Guard.DefinedLexical',['timingRead'],['value']),effects:{reads:['environment'] as const,writes:[],mayInvokeUserCode:false,mayThrow:true,maySuspend:false,allocatesIdentity:false,orderBarrier:true},payload:{status:'complete' as const,
+    values:[{kind:'string' as const,displayText:'value',rawEntityKey:null,evidence:'raw-operand' as const}],unavailableReason:null}};
+  const fn = functionFixture('timing-owner','timing',['entry'],[...parameters,load,call,guard,
+    operation('timingReturn','entry','Control.Return',['timingRead'],['value'])],[],parameters.map(p=>p.resultValueIds[0]!));
+  const {program,ast}=sourceFixture(fn,planFixture(fn,[],[{bindingId:'timing-snapshot',name:'snapshot',valueId:'timingRead',kind:'temporary',declarationScopeId:'scope'}]));
+  const context=buildRecoveryContextV1(artifactId,[],[{rawEntityKey:fn.functionId,entityId:'1',functionId:fn.functionId,moduleName:'entry',name:'timing',role:'method',target:'dynamic',parameterCount:4,
+    definitionSites:[],lexicalAccesses:[],environmentEvents:[]}],[{moduleName:'entry',moduleRecordEntityId:'2',imports:[
+    {kind:'regular',recordIndex:0,localName:'value',importedName:'value',moduleRequest:'dep',resolvedModuleName:null}],exports:[]}]);
+  const facts=recoverBindingFacts([program],context);
+  const source=printJavaScriptApplication([{program,ast}],context,{bindingFacts:facts});
+  assert.equal(source.functions[0]!.status,'emitted',source.functions[0]!.reasons.join(';'));
+  const helper=ts.createPrinter().printNode(ts.EmitHint.Unspecified,createImportReadRuntimeHelper(),ts.createSourceFile('helper.js','',ts.ScriptTarget.ES2022));
+  for(const missing of [false,true]){
+    const log:string[]=[];
+    const result=runInNewContext(source.text+'\n'+helper+`
+const ${facts.imports.bindings[0]!.descriptorName ?? facts.imports.bindings[0]!.name}={owner:'entry',slot:0};
+__ark_externalModules.dep={value:${missing?'__ark_hole':'2'}};
+let failure, result; try {result=__ark_impl_1(null,null,null,null,()=>{log.push('event');__ark_externalModules.dep.value=9})}catch(e){failure=e}
+({failure,result})`,{log});
+    assert.deepEqual(log,['event']);
+    if(missing){assert.equal(result.failure?.name,'ReferenceError');assert.equal(result.failure.message,'value is not defined')}
+    else assert.equal(result.result,2);
+  }
+});
 
 test("shared non-adjacent comparison results are evaluated once and remain available to both branches", () => {
   const id = "shared-condition", entry = `${id}:entry`, yes = `${id}:yes`, no = `${id}:no`;
@@ -1110,7 +1278,7 @@ test("acyclic exception recovery routes a protected throw through CatchPhi", () 
   assert.equal(caughtValue(marker), marker);
 });
 
-test("0.2.3 a single protected range emits one catch without swallowing prefix or handler errors", () => {
+test("a single protected range emits one catch without swallowing prefix or handler errors", () => {
   const id="ordinary-catch", prefix=id+":prefix", handler=id+":handler", exit=id+":exit";
   const protectedBlocks=Array.from({length:12},(_,index)=>id+":try"+index);
   const parameters=Array.from({length:6},(_,index)=>operation("regionP"+index,prefix,"Core.Parameter",[],[],index));
@@ -1316,7 +1484,7 @@ function makeOrigin(): SirOriginSet {
   return { ...unsigned, originSetId: canonicalHash(unsigned) };
 }
 
-test('M2 irreducible SCC uses a numeric local dispatcher without swallowing prefix/tail or origin mappings', () => {
+test('irreducible SCC uses a numeric local dispatcher without swallowing prefix/tail or origin mappings', () => {
   const id = 'local-irreducible', blocks = ['entry', 'choose', 'left', 'right', 'tail'].map(name => `${id}:${name}`);
   const [entry, choose, left, right, tail] = blocks as [string, string, string, string, string];
   const parameters = [0, 1, 2, 3].map(i => operation(`localP${i}`, entry, 'Core.Parameter', [], [], i));

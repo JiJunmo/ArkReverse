@@ -1,13 +1,15 @@
+import { retainRewriteOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { analyzeEnvironmentFlow, type EnvironmentFlow } from './readable-environment-flow.js';
 import { readableModuleInitializers } from './readable-entry.js';
-import { copyExpression, isReferenceIdentifier, LexicalBindings } from './readable-ast.js';
+import { copyExpression, isReferenceIdentifier, LexicalBindings, runtimeNodeOffset } from './readable-ast.js';
 import type { SourceFileSummary, SourceFunctionSummary } from './source-project.js';
 export interface ReadableCreationSite {
+    readonly offsetKind?: 'source-utf16' | 'ast-order';
     readonly ownerEntityKey: string;
     readonly offset: number;
     readonly environmentId: string | null;
-    readonly kind: 'function' | 'class';
+    readonly kind: 'function' | 'class' | 'method';
 }
 export interface ReadableCapture {
     readonly environmentId: string;
@@ -261,6 +263,12 @@ export class ReadableScopePlan {
                 found = true; });
             return found;
         };
+        // The catalog can put named module declarations in internalFunctions.
+        // Their emitted bodies are independent roots, so their children need not
+        // require that root itself to be inlined into the module initializer.
+        const moduleOwnedRoots = new Set(creations.filter(site => site.kind === 'function' &&
+            infos.get(site.owner)?.module && creations.filter(other => other.target === site.target).length === 1)
+            .map(site => site.target));
         const candidates = new Set([...infos.values()].filter(fn => {
             const sites = creations.filter(c => c.target === fn.summary.id);
             return internal.has(fn.summary.id) && sites.length === 1 && sites[0]!.kind === 'function' &&
@@ -273,7 +281,7 @@ export class ReadableScopePlan {
             changed = false;
             for (const key of [...candidates]) {
                 const site = creations.find(c => c.target === key)!, owner = infos.get(site.owner)!;
-                if (internal.has(owner.summary.id) && !owner.module && !candidates.has(owner.summary.id)) {
+                if (internal.has(owner.summary.id) && !owner.module && !moduleOwnedRoots.has(owner.summary.id) && !candidates.has(owner.summary.id)) {
                     candidates.delete(key);
                     changed = true;
                     continue;
@@ -341,29 +349,29 @@ export class ReadableScopePlan {
                         if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(n.operator) && ts.isIdentifier(n.operand))
                             mutated.add(n.operand.text);
                     });
-                    const literal = (n: ts.Expression, seen = new Set<string>(), before = store.call.getStart(source)): ts.Expression | undefined => {
+                    const literal = (n: ts.Expression, seen = new Set<string>(), before = runtimeNodeOffset(store.call, source)): ts.Expression | undefined => {
                         n = unwrap(n);
                         if (primitive(n))
                             return n;
                         if (!ts.isIdentifier(n) || seen.has(n.text) || mutated.has(n.text))
                             return;
                         const d = defs.get(n.text);
-                        if (d?.length !== 1 || d[0]!.getStart(source) >= before)
+                        if (d?.length !== 1 || runtimeNodeOffset(d[0]!, source) >= before)
                             return;
                         let statement: ts.Node = d[0]!;
                         while (statement.parent && statement.parent !== fn.node.body)
                             statement = statement.parent;
                         if (statement.parent !== fn.node.body || !ts.isVariableStatement(statement) && !ts.isExpressionStatement(statement))
                             return;
-                        return literal(d[0]!, new Set([...seen, n.text]), d[0]!.getStart(source));
+                        return literal(d[0]!, new Set([...seen, n.text]), runtimeNodeOffset(d[0]!, source));
                     };
                     const value = literal(store.value!);
                     let statement: ts.Node = store.call;
                     while (statement.parent && statement.parent !== fn.node.body)
                         statement = statement.parent;
-                    const firstCreation = Math.min(...creations.filter(c => c.owner === frame.owner && resolve(c.ref)?.id === frame.id).map(c => c.call.getStart(source)));
+                    const firstCreation = Math.min(...creations.filter(c => c.owner === frame.owner && resolve(c.ref)?.id === frame.id).map(c => runtimeNodeOffset(c.call, source)));
                     if (value && store.fn === frame.owner && ts.isExpressionStatement(statement) && statement.parent === fn.node.body &&
-                        statement.getStart(source) < firstCreation && list.filter(a => a.kind === 'load' && a.fn === frame.owner).every(a => a.call.getStart(source) > statement.getStart(source)))
+                        runtimeNodeOffset(statement, source) < firstCreation && list.filter(a => a.kind === 'load' && a.fn === frame.owner).every(a => runtimeNodeOffset(a.call, source) > runtimeNodeOffset(statement, source)))
                         constants.set(cell, value);
                 }
                 else if (!infos.get(frame.owner)!.opaque && list.every(a => a.fn === frame.owner || candidates.has(a.fn)))
@@ -384,7 +392,8 @@ export class ReadableScopePlan {
                 }
                 if (accesses.filter(a => a.fn === key).some(a => a.frame && frames.get(a.frame)!.owner !== key &&
                     !constants.has(`${a.frame}:${a.slot}`) && (!cells.has(`${a.frame}:${a.slot}`) || !ancestors.has(frames.get(a.frame)!.owner))) ||
-                    (internal.has(creations.find(c => c.target === key)!.owner) && !infos.get(creations.find(c => c.target === key)!.owner)!.module && !candidates.has(creations.find(c => c.target === key)!.owner))) {
+                    (internal.has(creations.find(c => c.target === key)!.owner) && !infos.get(creations.find(c => c.target === key)!.owner)!.module &&
+                        !moduleOwnedRoots.has(creations.find(c => c.target === key)!.owner) && !candidates.has(creations.find(c => c.target === key)!.owner))) {
                     candidates.delete(key);
                     changed = true;
                 }
@@ -431,7 +440,7 @@ export class ReadableScopePlan {
                 current = next.length === 1 ? next[0]!.owner : null;
             }
             functions.set(fn.summary.id, { entityKey: fn.summary.id, parentEntityKey: parent,
-                placement: nested ? 'nested' : 'independent', creationSites: sites.map(c => ({ ownerEntityKey: c.owner, offset: c.call.getStart(source), environmentId: resolve(c.ref)?.id ?? null, kind: c.kind })),
+                placement: nested ? 'nested' : 'independent', creationSites: sites.map(c => ({ ownerEntityKey: c.owner, offset: runtimeNodeOffset(c.call, source), environmentId: resolve(c.ref)?.id ?? null, kind: c.kind })),
                 captures: [...new Map(captures.map(a => { const constant = constants.get(`${a.frame}:${a.slot}`); const binding = cells.get(`${a.frame}:${a.slot}`) ?? (constant ? printer.printNode(ts.EmitHint.Expression, constant, source) : null); return [`${a.frame}:${a.slot}:${a.kind}`, { environmentId: a.frame!, slot: a.slot, binding, access: a.kind === 'store' ? 'write' as const : 'read' as const }]; })).values()], reasons });
         }
         return new ReadableScopePlan(file, infos, frames, entries, constants, cells, functions);
@@ -470,7 +479,8 @@ export class ReadableScopePlan {
                     const id = `${frame.id}:${slot}`, name = this.cells.get(id), constant = this.constants.get(id);
                     return { ...(name === undefined ? {} : { name }), ...(constant === undefined ? {} : { constant }) };
                 };
-                const visit: ts.Visitor = node => {
+                const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
                     if (ts.isFunctionLike(node))
                         return node;
                     if (ts.isCallExpression(node)) {

@@ -1,0 +1,1295 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-d23-verification",
+  "capturedDate": "2026-11-12",
+  "baselinePath": "benchmarks/baselines/2026-11-12-recovery-d1.json",
+  "sourceFingerprint": "sha256:f88689394d2c865d34bd714826d1218037d6e80299147a5c80703b4587fd3dbb",
+  "implementation": {
+    "fixtures/recovery-d23/compiled.json": "49c5bdf4a8d70d6b455b4d730077662d0ab93cc08fc34beb3c58947b00ed23e2",
+    "packages/application/src/decompiler-code-cache-service.ts": "bdfac35701bf83698f9de4f86838a4f4a32318eedd15a40a14708cd66b2b6c06",
+    "packages/application/src/decompiler-session-service.ts": "3d2ea6cac0ba6a3a856c687f705d4e90382728b3a286bce879efb2f1d8e1fbe4",
+    "packages/application/src/readable-unit-generation.ts": "f1c9bad88f8ac017490705bb00556f5678eb98924865d6a3afea3fee4311f2f0",
+    "packages/application/src/source-view-service.ts": "e03f2b1e0f46ec5aa256f9cc131c3ff5e3743ec988d3931300eda97a59c4dae7",
+    "packages/application/test/creation-plan.test.ts": "2e8b60d802bf4f67c7bb8996390c8a8dfc58ed5a5a15d524aa2decd5decc82d5",
+    "packages/application/test/recovery-d23.test.ts": "a53f204f9cc13eb8252b799a621faa1f89443b63d3aa91d3966855febfc25630",
+    "packages/printer/src/index.ts": "c28ba81abca0ff4b73c3df3be4fdfd8b471816d0cd005d47d277162e556d1dc6",
+    "packages/printer/src/javascript-adapter.ts": "4276f69cd253b3d47392ffbb31607ec9e9205b53357b8a21157a53ca31fd6951",
+    "packages/printer/src/javascript-expression.ts": "1bc57cf15cdffcb859fce895587cb7a3040a9160248441d77d4433e913b7bcb0",
+    "packages/printer/test/javascript-adapter.test.ts": "1adb83d9f57375f7b00557db9f5fb051db5648db17c1f20f4f272bed12c871b6",
+    "packages/protocol/src/source-result.ts": "16548e23f2edcda8632704417451d41732faf28c9a462d89af0a8e3e3b026f4a",
+    "packages/recover/src/context.ts": "57e6b451f89639f4fe33eeaf2c35f01ddc15c9f00c5ecd73cae417a1984f0149",
+    "packages/recover/src/expression.ts": "f984f6f0f952eadc4a47d352070683ff65349ce978edfd7b13d63ff0288be07a",
+    "packages/recover/src/import-bindings.ts": "c6843f291d3cfcb9c983573b9c23e5b20ab28a6fc75a6c290567f824e42c82c9",
+    "packages/recover/src/index.ts": "64b683f746c2560793259dea21b965df4305e8a025b5d9ddceaa7ee41c4324c3",
+    "packages/recover/src/member-evidence.ts": "5c46b3af10d3d9095eece0c3378c5e3689cf59b856c368e8dbc920ad20cd2ed8",
+    "packages/recover/src/unit-creation-plan.ts": "44314ee7036db4fce5f7d8257b4a79aff22a97ba13507dc51624b5e571e4b98e",
+    "packages/recover/test/member-evidence.test.ts": "8a35cbeee95b631e8db5bce3a24c1ef4c826579762cc5dfc726d91b82e753a78",
+    "packages/sir/src/analyze-initialization.ts": "8a81a41b7a60a56a66e05301fa73744e3f7e95cb56c6a55c6aeeec371bd5e6fc",
+    "packages/sir/src/lower.ts": "7bce7df458446ae49a9f14fb671d918465053aa701bb4c714fe76706a28a95bc",
+    "packages/source/src/readable-module.ts": "4d77c2d4d7bf3e6dafb2bc1c0257bce97882f6e77528686d85fc8cfa790a7fac",
+    "packages/source/src/readable-scopes.ts": "9ea9ef8e703d540b5469901616d65be86322c42b252f902bdb3d8c0852e3ecda",
+    "packages/source/src/readable-source.ts": "c515335e7b188564345605fc4287eca3d5bae5fbd8313cf0eb10a1afc0fb08c9",
+    "packages/source/src/source-project.ts": "a9ec072bc5b53659faaf68ef269f1c739a3687cb2fc76eb10d5b5717b05978fb",
+    "packages/source/src/source-unit-catalog.ts": "c1a74d946f0a26d54bab080df4a5240940794999c960eed7b64fb3cc0472e28c",
+    "packages/source/src/source-unit-file.ts": "5d2aded80f729a5b1afca1eb4baca360590056899bf2aed0dd02fd4e65c540ec",
+    "packages/workbench/test/source-project.test.ts": "4c9e815d16141181457352fe61113201994e3c53aafc04b3b4b0e655160ad585",
+    "scripts/capture-recovery-d0.mjs": "48881c5227bd9f4fec16f41cd390f923f7094cb8d5d26a5cc3da4c097c251939",
+    "scripts/verify-recovery-d23.mjs": "4cab61586c92f95238ed86d11b50c06fa7d603a7acb73412a2168c2ab8d7bfae"
+  },
+  "controlledTests": {
+    "passed": true,
+    "skipped": 0,
+    "files": [
+      "packages/application/dist/test/recovery-d23.test.js",
+      "packages/application/dist/test/v022-m3-modules.test.js",
+      "packages/application/dist/test/creation-plan.test.js",
+      "packages/printer/dist/test/javascript-adapter.test.js"
+    ],
+    "outputHash": "ba5d3bf7c0b624929cb427e77dcb6df48c8a04658dd6cfaf643f424c509811dd",
+    "fixtureManifestHash": "49c5bdf4a8d70d6b455b4d730077662d0ab93cc08fc34beb3c58947b00ed23e2"
+  },
+  "totals": {
+    "nativeReads": 242,
+    "removedChecks": 242,
+    "lazyReads": 229,
+    "compactReads": 256,
+    "retainedChecks": 256,
+    "unobservedBindings": 0
+  },
+  "records": [
+    {
+      "label": "filemanager",
+      "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+      "sourceHash": "7a3241de8e08b5de9180a2a581859901f6fc6c4ea657664b37126eb8227d6a65",
+      "lowHash": "d5c981e9360867c371e9bb0a2217603458dcdb6730425f35c38af55541f7095b",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 23,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [
+          "CLASS_CREATION_RUNTIME_RETAINED"
+        ],
+        "directCreations": 8,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 0,
+          "literalReads": 23,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 10
+        },
+        "after": {
+          "nativeCellReads": 7,
+          "literalReads": 23,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 3
+        }
+      },
+      "imports": {
+        "nativeReads": 79,
+        "removedChecks": 79,
+        "lazyReads": 2,
+        "compactReads": 4,
+        "retainedChecks": 4,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 12336,
+        "statements": 197,
+        "temporaryDeclarations": 25,
+        "helpers": 9,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "after": {
+        "characters": 17169,
+        "statements": 236,
+        "temporaryDeclarations": 36,
+        "helpers": 25,
+        "dispatchers": 0,
+        "functions": 31
+      },
+      "temporaryDelta": 11,
+      "originEventsVerified": 83
+    },
+    {
+      "label": "wallet-ability",
+      "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+      "sourceHash": "842ead78dd97479334f86c64a145f2439e8c524aef5b26436717743662124118",
+      "lowHash": "a1dc1909ef26857c104d8f029df4c526093578beccffbda7db6ed4eadabd9f2c",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 23,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [
+          "CLASS_CREATION_RUNTIME_RETAINED"
+        ],
+        "directCreations": 14,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 7,
+          "literalReads": 26,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 16
+        },
+        "after": {
+          "nativeCellReads": 23,
+          "literalReads": 26,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 0
+        }
+      },
+      "imports": {
+        "nativeReads": 1,
+        "removedChecks": 1,
+        "lazyReads": 81,
+        "compactReads": 81,
+        "retainedChecks": 81,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 29428,
+        "statements": 377,
+        "temporaryDeclarations": 124,
+        "helpers": 198,
+        "dispatchers": 0,
+        "functions": 24
+      },
+      "after": {
+        "characters": 31681,
+        "statements": 220,
+        "temporaryDeclarations": 23,
+        "helpers": 104,
+        "dispatchers": 0,
+        "functions": 37
+      },
+      "temporaryDelta": -101,
+      "originEventsVerified": 82
+    },
+    {
+      "label": "wallet-stage",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "sourceHash": "38faa483a30f6d72a926b331da3c00727944d5009b6452a1b29b3f804c316a36",
+      "lowHash": "27664a2c13b61c60ea6b2363b107498c6ca4629b4b43070e46e1717314ae31dc",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 27,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [
+          "CLASS_CREATION_RUNTIME_RETAINED"
+        ],
+        "directCreations": 6,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 13,
+          "literalReads": 21,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 11
+        },
+        "after": {
+          "nativeCellReads": 24,
+          "literalReads": 21,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 0
+        }
+      },
+      "imports": {
+        "nativeReads": 5,
+        "removedChecks": 5,
+        "lazyReads": 122,
+        "compactReads": 122,
+        "retainedChecks": 122,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 44191,
+        "statements": 436,
+        "temporaryDeclarations": 113,
+        "helpers": 336,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "after": {
+        "characters": 41924,
+        "statements": 270,
+        "temporaryDeclarations": 7,
+        "helpers": 192,
+        "dispatchers": 0,
+        "functions": 35
+      },
+      "temporaryDelta": -106,
+      "originEventsVerified": 127
+    },
+    {
+      "label": "MainAbility",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "sourceHash": "b662e0d3f1c3cc248c98e2c3867093585228ffd082cd78eff9e8542aca9c47db",
+      "lowHash": "d32392ba88bcf6f14362fd6c329492fc6735a6ab00319d8a5ce24375368b1d1c",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 16,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [
+          "CLASS_CREATION_RUNTIME_RETAINED",
+          "METHOD_HOME_OBJECT_RUNTIME_RETAINED"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 0,
+          "literalReads": 0,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 0
+        },
+        "after": {
+          "nativeCellReads": 0,
+          "literalReads": 0,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 0
+        }
+      },
+      "imports": {
+        "nativeReads": 1,
+        "removedChecks": 1,
+        "lazyReads": 1,
+        "compactReads": 1,
+        "retainedChecks": 1,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 2451,
+        "statements": 32,
+        "temporaryDeclarations": 5,
+        "helpers": 5,
+        "dispatchers": 0,
+        "functions": 16
+      },
+      "after": {
+        "characters": 5003,
+        "statements": 36,
+        "temporaryDeclarations": 5,
+        "helpers": 7,
+        "dispatchers": 0,
+        "functions": 17
+      },
+      "temporaryDelta": 0,
+      "originEventsVerified": 2
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+      "sourceHash": "d02ea46bf8d3217356edd083e8bed712e9e96d7248d59f75e93651495373a64a",
+      "lowHash": "ad95acd0d003371d01c2d4e4636656dc55c6ae1dcb90bf390fa713a9a7234e6b",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 35,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [],
+        "directCreations": 18,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 0,
+          "literalReads": 44,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 81
+        },
+        "after": {
+          "nativeCellReads": 53,
+          "literalReads": 44,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 28
+        }
+      },
+      "imports": {
+        "nativeReads": 123,
+        "removedChecks": 123,
+        "lazyReads": 15,
+        "compactReads": 38,
+        "retainedChecks": 38,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 50086,
+        "statements": 1030,
+        "temporaryDeclarations": 236,
+        "helpers": 143,
+        "dispatchers": 0,
+        "functions": 35
+      },
+      "after": {
+        "characters": 60661,
+        "statements": 1157,
+        "temporaryDeclarations": 257,
+        "helpers": 156,
+        "dispatchers": 0,
+        "functions": 67
+      },
+      "temporaryDelta": 21,
+      "originEventsVerified": 161
+    },
+    {
+      "label": "AccountPluginManager",
+      "sourceUnitKey": "source-unit:v1:sha256:42651e7ec571f5b67769f86822e99c540e87e13f61c4f0d0aa856c354702d4c2",
+      "sourceHash": "79285816cc591da4c52f76474f4bb6d0c7a9f8fd78f4fedf31634bb388f2ba67",
+      "lowHash": "1abc37838bd07d2528d3fcfc2e235e7cf3b675413bdf0f94da5935985e871c7e",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 10,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [],
+        "directCreations": 9,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 0,
+          "literalReads": 4,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 0
+        },
+        "after": {
+          "nativeCellReads": 0,
+          "literalReads": 4,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 0
+        }
+      },
+      "imports": {
+        "nativeReads": 6,
+        "removedChecks": 6,
+        "lazyReads": 2,
+        "compactReads": 4,
+        "retainedChecks": 4,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 37287,
+        "statements": 650,
+        "temporaryDeclarations": 100,
+        "helpers": 21,
+        "dispatchers": 1,
+        "functions": 10
+      },
+      "after": {
+        "characters": 38226,
+        "statements": 652,
+        "temporaryDeclarations": 99,
+        "helpers": 23,
+        "dispatchers": 1,
+        "functions": 11
+      },
+      "temporaryDelta": -1,
+      "originEventsVerified": 10
+    },
+    {
+      "label": "DevToolsAbility",
+      "sourceUnitKey": "source-unit:v1:sha256:fb1cf68906deb7f33367493bf09b6f1b514705f943292dc78d8b6a617c3dccf7",
+      "sourceHash": "2eb3fe1587aa43827e1ace7276cae00b4085b04f43a93b37775184e0f17a3e8d",
+      "lowHash": "104229ee2e91e57a2f98e55856c47bd238376860c9a473eb6b39050b14d623a1",
+      "lowUnchanged": true,
+      "identitiesAndControlFlowUnchanged": true,
+      "emittedFunctions": 14,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [
+          "CLASS_CREATION_RUNTIME_RETAINED"
+        ],
+        "directCreations": 5,
+        "scopeHelperInference": false
+      },
+      "captures": {
+        "before": {
+          "nativeCellReads": 0,
+          "literalReads": 8,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 34
+        },
+        "after": {
+          "nativeCellReads": 10,
+          "literalReads": 8,
+          "namespaceAliasReads": 0,
+          "runtimeReads": 24
+        }
+      },
+      "imports": {
+        "nativeReads": 27,
+        "removedChecks": 27,
+        "lazyReads": 6,
+        "compactReads": 6,
+        "retainedChecks": 6,
+        "unobservedBindings": 0
+      },
+      "before": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaryDeclarations": 32,
+        "helpers": 30,
+        "dispatchers": 0,
+        "functions": 14
+      },
+      "after": {
+        "characters": 12085,
+        "statements": 150,
+        "temporaryDeclarations": 31,
+        "helpers": 58,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "temporaryDelta": -1,
+      "originEventsVerified": 33
+    }
+  ],
+  "obligations": [
+    {
+      "id": "capture.async-parent",
+      "cellId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f:environment:sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:1:op:slot:0",
+      "bindingId": "binding:sha256:62499761d2da0d3d2a4e641b020c7fe3445a104d7aaa3752d80ed02f7a40498a",
+      "emittedName": "capture0",
+      "passed": true
+    },
+    {
+      "id": "capture.async-child",
+      "cellId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f:environment:sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:1:op:slot:0",
+      "bindingId": "binding:sha256:62499761d2da0d3d2a4e641b020c7fe3445a104d7aaa3752d80ed02f7a40498a",
+      "emittedName": "capture0",
+      "passed": true
+    },
+    {
+      "id": "capture.exception-child",
+      "cellId": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6:environment:sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:8:op:slot:0",
+      "bindingId": "binding:sha256:63cde34e55fa190c3101b06e0ddec815a67cfc6127f328f49f1ecf58769d9e4c",
+      "emittedName": "o317",
+      "passed": true
+    }
+  ],
+  "walletReadLedger": [
+    {
+      "label": "wallet-ability",
+      "functionName": "onCreate",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "includesNestedFunctions": true,
+      "reads": [
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:0:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 6,
+          "bindingId": "import:sha256:756f732d20cc77569535d2f82b14a7ddd81fc5b509e35b3531227311d30b6a02",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:5:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:26:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 10,
+          "bindingId": "import:sha256:531c75e02adfe6201995f56c1a68fa4ccf5de8d3e2565168ada753d83ab5f41c",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:31:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:86:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 16,
+          "bindingId": "import:sha256:f6ba8c18995b099f30af889ec8ecd36a32dfd68e9120b971fcf813643a1fd83a",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:91:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:119:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 16,
+          "bindingId": "import:sha256:f6ba8c18995b099f30af889ec8ecd36a32dfd68e9120b971fcf813643a1fd83a",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:124:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:219:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 16,
+          "bindingId": "import:sha256:f6ba8c18995b099f30af889ec8ecd36a32dfd68e9120b971fcf813643a1fd83a",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:224:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:246:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 21,
+          "bindingId": "import:sha256:8b3651eb975aa9975750f8b54bb3b89c0c2effce30b93076275fda909e733ee6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:251:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:310:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 14,
+          "bindingId": "import:sha256:841d09020b594a78e968360aff3264549f8365eaecf28ed08f6b7c06fe943726",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:315:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:336:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 30,
+          "bindingId": "import:sha256:988bc3f037a710a7592ef83bdba309ac89547d0f15e919332bcd1f1922931f3d",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:341:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:359:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 27,
+          "bindingId": "import:sha256:c12955bb360034a454eed05beae54b1c2c73f7ed5d34490e1ae02977fad0e993",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:364:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:386:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 18,
+          "bindingId": "import:sha256:18aa3da205b96a3d2cc341410888e8aada33a4c46b71e179775ac94d13ebf969",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:391:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:446:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 0,
+          "bindingId": "import:sha256:e97f00c3f041a6649f21bbe9f4631469fb8c3914fa0371b6ce5c5799d613e979",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:451:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "operationId": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:481:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 28,
+          "bindingId": "import:sha256:5b90542509a133a163a91c33e22d0be9985c85c38c0fb8e95f0073433e0abdd7",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:486:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92",
+          "operationId": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92@pc:0:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 23,
+          "bindingId": "import:sha256:adc74441e523d4646b70a1a40b2799b07a05c66fc9e2f8b2ae828a4faebd0597",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92@pc:5:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        }
+      ]
+    },
+    {
+      "label": "wallet-stage",
+      "functionName": "onCreate",
+      "functionEntityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+      "includesNestedFunctions": true,
+      "reads": [
+        {
+          "functionEntityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "operationId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:10:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:15:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "operationId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:47:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 24,
+          "bindingId": "import:sha256:def232f91776b9a2c6f37938550314193ca7fba1e59e211b048f061a10951977",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:52:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "operationId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:234:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:239:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "operationId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:142:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:147:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9",
+          "operationId": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9@pc:0:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9@pc:5:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        }
+      ]
+    },
+    {
+      "label": "wallet-stage",
+      "functionName": "afterPreLoad",
+      "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+      "includesNestedFunctions": true,
+      "reads": [
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:6:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:11:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:62:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:67:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:102:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 33,
+          "bindingId": "import:sha256:f69c60712e75218c0e7eeadc89cdb4ed3dadceb7dafba3de1d158cdc343f0cdb",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:107:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:119:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 13,
+          "bindingId": "import:sha256:3c7bf4f1695c9429b1b199c1c8be29c86690966da8a216df523e19f34d9378e3",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:124:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:144:op",
+          "kind": "Binding.ExternalModuleLoad",
+          "slot": 34,
+          "bindingId": "import:sha256:5d821f1c042d0ad190530a07808aec816d3a3a64c51f1650ba8becde2c598f7f",
+          "representation": "native",
+          "lazy": false,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:148:op"
+          ],
+          "fusedCheck": false,
+          "reason": "native-binding",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:174:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 33,
+          "bindingId": "import:sha256:f69c60712e75218c0e7eeadc89cdb4ed3dadceb7dafba3de1d158cdc343f0cdb",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:179:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:191:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 7,
+          "bindingId": "import:sha256:b8c24d8cdc2b21915a4b861bd5780be6670d6a7079131f9beee7456d13948e51",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:196:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:223:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 17,
+          "bindingId": "import:sha256:fda57ada4097a367b43f3691d33b4c0cd6a8a485d1a824c752f53b71b8df44ef",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:228:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:262:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 25,
+          "bindingId": "import:sha256:c2504fd45e678502e3d687cacacee714d7c29794b114e8ca155e30902b809bd7",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:267:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:334:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:339:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:373:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:378:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:405:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:410:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:504:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:509:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:536:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:541:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:701:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:706:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:771:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:776:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:879:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 33,
+          "bindingId": "import:sha256:f69c60712e75218c0e7eeadc89cdb4ed3dadceb7dafba3de1d158cdc343f0cdb",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:884:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:896:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 21,
+          "bindingId": "import:sha256:c4c9670a264a15e913d550f3f15edac2011e43bf8e97fe91c5e002475027067f",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:901:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:928:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 10,
+          "bindingId": "import:sha256:7ac58d4fb6fca7fd3953495e0d50aef7cb8067adb2a103dbeef9978f2c383681",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:933:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:955:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 11,
+          "bindingId": "import:sha256:3d734044f29b3c6ed23e6b691a54bfe7cdc9eca79b80159718b0b140bd7fdf96",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:960:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:975:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 11,
+          "bindingId": "import:sha256:3d734044f29b3c6ed23e6b691a54bfe7cdc9eca79b80159718b0b140bd7fdf96",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:980:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:803:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:808:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:830:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:835:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:733:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:738:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:569:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 16,
+          "bindingId": "import:sha256:f4cee6b199de566aecb60a68a25141d3d5a403b58ce93c097c32a9880c8171f2",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:574:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:595:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 20,
+          "bindingId": "import:sha256:0ed37cfd6d95fcb1ab308fee9b98c45e621f839f3f706fb3d1d7433d165d5951",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:600:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:604:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 14,
+          "bindingId": "import:sha256:3a023af2c0dc7a9706ba6700024bd60b0fef439e49eee145d66c8d8d2337f741",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:609:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:613:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 23,
+          "bindingId": "import:sha256:bc3ca5980ee0834bb1e4c17b874c4dc32224a2743f4c4ea70a7027a5c4a1f1f7",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:618:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:673:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:678:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:437:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:442:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:464:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 9,
+          "bindingId": "import:sha256:66f6f8e39eea18e6f39b9659af9cacb8d5c7a478ad9b790b6daee3189079b7f1",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:469:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "operationId": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:296:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 29,
+          "bindingId": "import:sha256:b8c05c0367332b77d31688113b18748d71785da30165ebfe217ccbcf6fd1f3a6",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4@pc:301:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441",
+          "operationId": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441@pc:16:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 28,
+          "bindingId": "import:sha256:185caf4035b401a60009483737258a88259b1bfce0864ea425b4c26732ab2ec5",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441@pc:21:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        },
+        {
+          "functionEntityKey": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441",
+          "operationId": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441@pc:53:op",
+          "kind": "Binding.LazyModuleLoad",
+          "slot": 22,
+          "bindingId": "import:sha256:8f7f3f616046eb049890af34f29db30dcbf4170bdce831e96b367753cc1a81db",
+          "representation": "deferred",
+          "lazy": true,
+          "checkOperationIds": [
+            "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441@pc:58:op"
+          ],
+          "fusedCheck": true,
+          "reason": "lazy-read",
+          "regionOriginVerified": true
+        }
+      ]
+    }
+  ],
+  "observations": [
+    "Consumed binding facts are observed from the production generator after naming and per-access placement; replay matches actual source",
+    "Real async parent/child and protected callbacks use the same recovered cells; both frozen visible-check obligations are gated separately",
+    "One physical slot storage bridges native variables and retained runtime access; ambiguous writers do not disable a safe sibling slot",
+    "Controlled release/debug behavior covers early reads, throwing writes, block scopes, loop snapshots, suspension-time mutation and per-call independence",
+    "Ordinary native imports preserve live snapshots and cyclic module errors; existing M3 alias/rename/namespace behavior remains executable",
+    "Lazy reads retain branch/load/getter/error/callback traces and exact helper errors; a separated check observes the original snapshot after its callback",
+    "Unobserved imports lacking declaration-phase evidence remain descriptors with an explicit diagnostic, never a guessed eager load"
+  ]
+}

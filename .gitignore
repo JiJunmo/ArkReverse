@@ -9,17 +9,7 @@ artifacts/
 .pnpm-debug.log*
 .workbuddy/
 
-# 版本记录随代码管理；未纳入版本管理的内部设计仍仅保留本地
-/docs/*
-!/docs/README.md
-!/docs/history/
-!/docs/releases/
-!/docs/design/
-/docs/design/*
-!/docs/design/SOURCE-CONTRACTS.zh-CN.md
-!/docs/design/MCP-SERVICE-PLAN.zh-CN.md
-!/docs/design/XPANDA-COMPARISON-AND-PLAN.zh-CN.md
-!/docs/design/DECOMPILER-AUDIT-AND-NEXT-PLAN.zh-CN.md
+# 当前主干文档与历史归档均随代码管理；本机分析报告不入仓。
 /reports/
 /arkts-decompiler-design.zh-CN.md
 /ArkReverse品牌视觉设计展板.png

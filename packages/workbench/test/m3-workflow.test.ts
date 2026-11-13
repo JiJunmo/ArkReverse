@@ -10,7 +10,7 @@ import {
 } from "@arkreverse/application";
 import { startWorkbenchServer } from "../src/server.js";
 
-test("M3 HTTP navigation, durable rename, shared source identity, origins and explicit source-search task form one workflow", async (context) => {
+test("HTTP navigation, durable rename, shared source identity, origins and explicit source-search task form one workflow", async (context) => {
   const workspace = new URL("../../../../", import.meta.url).pathname;
   const fixture = join(
       workspace,

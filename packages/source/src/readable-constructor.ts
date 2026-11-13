@@ -1,3 +1,4 @@
+import { retainRewriteOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { LexicalBindings, isReferenceIdentifier } from './readable-ast.js';
 import { simplifyReadableControl } from './readable-control.js';
@@ -105,7 +106,8 @@ export function recoverReadableConstructor(body: ts.Block, parameters: readonly 
         if (!ts.isVariableStatement(statement) && !ts.isExpressionStatement(statement) && !ts.isEmptyStatement(statement)) return body;
     }
     const transformed = ts.transform(body, [context => {
-        const visit: ts.Visitor = node => {
+        const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
             if (node === snapshotStatement) return f.createEmptyStatement();
             if (node === statements[at]) return f.createExpressionStatement(f.createCallExpression(f.createSuper(), undefined,
                 [f.createSpreadElement(argumentList)]));

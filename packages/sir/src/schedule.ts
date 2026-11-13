@@ -1,4 +1,5 @@
 import type { FunctionAnalysisFacts, SirAnalysisV1 } from "./analysis-model.js";
+import { isCrossBlockImmutableLeaf } from "./expression-policy.js";
 import { canonicalHash, compareText } from "./canonical.js";
 import type { SirFunction, SirOperation, SirProgramV1, SirValue } from "./model.js";
 import type { AliasRewrite, FunctionSchedule, ScheduleCoverage, SirScheduleV1,
@@ -23,8 +24,11 @@ export function scheduleSir(program: SirProgramV1, analysis: SirAnalysisV1): Sir
   return result;
 }
 
-export function scheduleFunction(fn: SirFunction, _facts: FunctionAnalysisFacts): FunctionSchedule {
+export function scheduleFunction(fn: SirFunction, facts: FunctionAnalysisFacts): FunctionSchedule {
+  if (facts.functionId !== fn.functionId || facts.graphRevision !== fn.graphRevision)
+    throw new Error("Schedule facts belong to another function revision");
   const operations = new Map(fn.operations.map((item) => [item.operationId, item]));
+  const blockFacts = new Map(facts.blocks.map(block => [block.blockId, block]));
   const operationBlock = new Map(fn.operations.map((item) => [item.operationId, item.blockId]));
   const aliases: AliasRewrite[] = [];
   const values: ValueScheduleDecision[] = fn.values.map((value) => {
@@ -48,6 +52,9 @@ export function scheduleFunction(fn: SirFunction, _facts: FunctionAnalysisFacts)
     const sameBlock = value.userOperationIds.every((id) => operationBlock.get(id) === definition.blockId);
     const afterDefinition = value.userOperationIds.every((id) => (operations.get(id)?.order ?? -1) > definition.order);
     const duplicable = isFreelyDuplicable(definition);
+    if (!sameBlock && isCrossBlockImmutableLeaf(definition) &&
+        value.userOperationIds.every(id => blockFacts.get(operationBlock.get(id) ?? "")?.dominatorBlockIds.includes(definition.blockId)))
+      return decision(value, "inline", "The immutable leaf dominates every use and may be reproduced across blocks without observing state.");
     if (sameBlock && afterDefinition && (value.userOperationIds.length === 1 || duplicable)) {
       return decision(value, "inline", duplicable
         ? "The immutable leaf can be duplicated without changing evaluation."

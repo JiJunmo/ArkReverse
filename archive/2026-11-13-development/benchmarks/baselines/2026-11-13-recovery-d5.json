@@ -1,0 +1,3148 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-d5-verification",
+  "date": "2026-11-13",
+  "sourceFingerprint": "sha256:4bb87642644e37dce8537a2861807749d2e14819c34f3f0a9c2ac4af32e56e3b",
+  "implementation": {
+    "benchmarks/panels/recovery-d5-necessity.json": "b49e9388d1e9063b36877e5ae435ae57037fd947f6cc856ed16c6ba3c0adc2fd",
+    "fixtures/recovery-d23/compiled.json": "49c5bdf4a8d70d6b455b4d730077662d0ab93cc08fc34beb3c58947b00ed23e2",
+    "fixtures/recovery-d4/compiled.json": "89ad6bf70b63d46fb59bcb2522cfaa34d230700d5c8be0078f9f91d6409df3b1",
+    "fixtures/recovery-d4/completions.compiled.json": "b6fb92bd88b2c3402d5a742c949359698cc34411c5a99ad284036a7a374bb6e9",
+    "fixtures/recovery-d4/completions.js": "4a77fbc3d5978fc2f0b7cf7bdd1e6ca9aa284136d9ad05acf05c19e5052a2cc5",
+    "packages/application/src/decompiler-code-cache-service.ts": "e74aaa919c06aa1b17fa712d6d764475a83f9be5422bd0b9c7673fc3f32cb790",
+    "packages/application/src/decompiler-session-service.ts": "3d2ea6cac0ba6a3a856c687f705d4e90382728b3a286bce879efb2f1d8e1fbe4",
+    "packages/application/src/readable-unit-generation.ts": "5b9b4dd96a08fb4c7183abca8a203010bc3aa24d24b2e296e7f7e7b8403bc832",
+    "packages/application/src/source-view-service.ts": "a5ba48d65c1e96e4700e2263a2f67f9ad03368a291635cb2abc4085e3c681333",
+    "packages/application/test/creation-plan.test.ts": "2e8b60d802bf4f67c7bb8996390c8a8dfc58ed5a5a15d524aa2decd5decc82d5",
+    "packages/application/test/raw-execution-helper.ts": "203b6a2c4f3b93197c67510115e98acb850b05dce5dd50b60f493ed1a466b3f0",
+    "packages/application/test/recovery-d23.test.ts": "a53f204f9cc13eb8252b799a621faa1f89443b63d3aa91d3966855febfc25630",
+    "packages/application/test/recovery-d4.test.ts": "abe4c5b579da08e21a69a8f5c05a89d244e68e77898908b503adc7e3d37bdbda",
+    "packages/application/test/recovery-d5.test.ts": "c1084b15584f308f170f9db7913ecfa93e9c22d3daa20b6148a26fb30e336238",
+    "packages/printer/src/index.ts": "c28ba81abca0ff4b73c3df3be4fdfd8b471816d0cd005d47d277162e556d1dc6",
+    "packages/printer/src/javascript-adapter.ts": "cc27d562cc95df49771320c2d895c66cbc604b4369e68d5f117714d47b4c097d",
+    "packages/printer/src/javascript-expression.ts": "1bc57cf15cdffcb859fce895587cb7a3040a9160248441d77d4433e913b7bcb0",
+    "packages/printer/src/model.ts": "2e8b7a5867747559aca086b9400edd6023ea6433932720c0069242c88ecd6257",
+    "packages/printer/src/normal-control-flow.ts": "94337a473896493f161849593ce32b96cc97550deb5965e0d67b03e32af86f83",
+    "packages/printer/test/javascript-adapter.test.ts": "1adb83d9f57375f7b00557db9f5fb051db5648db17c1f20f4f272bed12c871b6",
+    "packages/protocol/src/source-result.ts": "16548e23f2edcda8632704417451d41732faf28c9a462d89af0a8e3e3b026f4a",
+    "packages/recover/src/context.ts": "57e6b451f89639f4fe33eeaf2c35f01ddc15c9f00c5ecd73cae417a1984f0149",
+    "packages/recover/src/control-flow-plan.ts": "dead303719184a5d9a8b94d9201eaee5c653c44ed29c38a0793450b9e1e4fc40",
+    "packages/recover/src/expression.ts": "f984f6f0f952eadc4a47d352070683ff65349ce978edfd7b13d63ff0288be07a",
+    "packages/recover/src/import-bindings.ts": "c6843f291d3cfcb9c983573b9c23e5b20ab28a6fc75a6c290567f824e42c82c9",
+    "packages/recover/src/index.ts": "64b683f746c2560793259dea21b965df4305e8a025b5d9ddceaa7ee41c4324c3",
+    "packages/recover/src/iterator-protocol.ts": "0e6f66fcdd842700cf7dd0cacb12732899648a214a0cf590f85b1341b5c6c94e",
+    "packages/recover/src/iterator-regions.ts": "771247bfe7bb97834bb0c1dbe22676a4ff6bb868a226a8cc6907f72358fe7266",
+    "packages/recover/src/member-evidence.ts": "5c46b3af10d3d9095eece0c3378c5e3689cf59b856c368e8dbc920ad20cd2ed8",
+    "packages/recover/src/source-plan.ts": "d01713baa13fbc04e96be3662053b020344ccfc928a6bee984bd2ccff0e4d961",
+    "packages/recover/src/unit-creation-plan.ts": "44314ee7036db4fce5f7d8257b4a79aff22a97ba13507dc51624b5e571e4b98e",
+    "packages/recover/test/member-evidence.test.ts": "8a35cbeee95b631e8db5bce3a24c1ef4c826579762cc5dfc726d91b82e753a78",
+    "packages/sir/src/analyze-initialization.ts": "8a81a41b7a60a56a66e05301fa73744e3f7e95cb56c6a55c6aeeec371bd5e6fc",
+    "packages/sir/src/finally-regions.ts": "4a5f1b5eb77cedfc60b6e63bcff3f77cd065b2ef2e26bb7a818e69516a747f17",
+    "packages/sir/src/index.ts": "882f24a87a347831d2c8f7765f87956b35edaee3cdc42ef2110b07ecc7d35e0d",
+    "packages/sir/src/lower.ts": "7bce7df458446ae49a9f14fb671d918465053aa701bb4c714fe76706a28a95bc",
+    "packages/sir/src/normal-regions.ts": "f2b6da11de681bb2fc910236afb4d3ec064a982cda15b4a1225a46e8cc63e080",
+    "packages/sir/src/protected-regions.ts": "0b7659834f9a023f7fe5db85300dc67f07dd1e2c3becf0c455ccc69feb2d457d",
+    "packages/sir/src/region-workgraph.ts": "c85312e98f63442f5eac6805e1d8fc23c08ffcbeeeb31eb4ab7dbb336ca3f6e3",
+    "packages/source/src/readable-analysis.ts": "7703f9d6195f82762e7589df0348cf78b648d2d59a3c5811c2a0bb52f537ae8b",
+    "packages/source/src/readable-conditions.ts": "409ccf3c2baaa34eb488c42c38653e26ae0c1d5b7a6123352914019342298298",
+    "packages/source/src/readable-control.ts": "48b48ec3801b9041264ceab0ed44720bfaa306f0178526d92ff49a96af28d9d0",
+    "packages/source/src/readable-copies.ts": "a2e3e24e872c2fdfb9833ded428726451e05ea35b38b23ba62d5457f50efd14f",
+    "packages/source/src/readable-effects.ts": "26e9646a8b0a07bebded6fea39fb463a63b91cd5d435481706757b3c61bff3cc",
+    "packages/source/src/readable-flow.ts": "039032fb94dc8a35c593f77e6fd49cae226fc7f85c2ca57f1245090040e0f6ea",
+    "packages/source/src/readable-module.ts": "4d77c2d4d7bf3e6dafb2bc1c0257bce97882f6e77528686d85fc8cfa790a7fac",
+    "packages/source/src/readable-scopes.ts": "9ea9ef8e703d540b5469901616d65be86322c42b252f902bdb3d8c0852e3ecda",
+    "packages/source/src/readable-source.ts": "332a02a732048920a31fdadde4833bc7da2622c1f7403d7f6d8e8aa51a1f0cc5",
+    "packages/source/src/readable-tails.ts": "cb5944e50acb4c5b12ba56a56db7d12fa719c2c5d16e9fc178e14522f653919a",
+    "packages/source/src/readable-transforms.ts": "0c60b3ef4113417e3eba59cb28af91c7240813532e3111108882fdb591216f68",
+    "packages/source/src/readable-values.ts": "9d7994cc64cccbb08a6a08f0c2ceba52900c07564421f04cb39895f864af698c",
+    "packages/source/src/source-project.ts": "a9ec072bc5b53659faaf68ef269f1c739a3687cb2fc76eb10d5b5717b05978fb",
+    "packages/source/src/source-unit-catalog.ts": "c1a74d946f0a26d54bab080df4a5240940794999c960eed7b64fb3cc0472e28c",
+    "packages/source/src/source-unit-file.ts": "5d2aded80f729a5b1afca1eb4baca360590056899bf2aed0dd02fd4e65c540ec",
+    "packages/source/test/readable-transforms.test.ts": "1adf41c1a14e18eb16e4e93f81b0dc53ea0a4901fbab41f3918e1875f868af52",
+    "packages/source/test/structured-expression.test.ts": "c104ae00cc4bbdcac56ea23cb2a615c7d4c93556240882eac48206a699290f06",
+    "packages/workbench/test/source-project.test.ts": "4c9e815d16141181457352fe61113201994e3c53aafc04b3b4b0e655160ad585",
+    "profiles/openharmony-7.0-release-p0-abc12/profile.json": "969b0bcc30c1c4c5252f9bcbf15d5d267e75babd5047430be057a3fbbd0f018a",
+    "profiles/openharmony-7.0-release-p0-abc13/profile.json": "ffbc7ae575cb1852be97f901235f7d48bc02d2efffcd9adf936b7583af7c94a0",
+    "profiles/openharmony-7.0-release-p0/profile.json": "5d181aa80f6cbe26cb89487cebfb11293dcec1056b6476010330c20dfb2665b0",
+    "scripts/build-recovery-d4-fixtures.mjs": "74d58549858e65e02722e29529bdfa43c113bc906744930c579b5d7bd5542f8a",
+    "scripts/capture-recovery-d0.mjs": "48881c5227bd9f4fec16f41cd390f923f7094cb8d5d26a5cc3da4c097c251939",
+    "scripts/diagnose-recovery-d4-inputs.mjs": "ba2dc137dc4f682cf864c213675e249a2c6fbd66e2cd6fafcec72724feaecb35",
+    "scripts/verify-recovery-d23.mjs": "4cab61586c92f95238ed86d11b50c06fa7d603a7acb73412a2168c2ab8d7bfae",
+    "scripts/verify-recovery-d4.mjs": "14fb7073bc8dc55fc0e914de40b99ff0870e996d3b8b255485a246a128d5b84e",
+    "scripts/verify-recovery-d5.mjs": "e1bc0b98d8c8b75e8c1c1f0998cf8574a00a83a80597acf1ab53e87258c4fa8e"
+  },
+  "counts": {
+    "frozen": 146,
+    "frozenRecoverable": 32,
+    "eliminated": 144,
+    "necessary": 2,
+    "remainingDeclarations": 4,
+    "unresolved": 0
+  },
+  "records": [
+    {
+      "label": "AccountPluginManager",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "before": {
+        "declarations": 10,
+        "characters": 1988
+      },
+      "after": {
+        "declarations": 1,
+        "characters": 521
+      },
+      "secondRun": {
+        "stable": true,
+        "phases": [
+          "copies",
+          "control",
+          "tails",
+          "values",
+          "conditions-calls"
+        ]
+      },
+      "remaining": [
+        {
+          "id": "731350cd8fd5faeb144d79763e2a0267c0b23654a9e0854cfd257e939f35f873",
+          "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+          "scopeBindingId": 1,
+          "name": "tmp2",
+          "classification": "necessary",
+          "reason": "snapshot-across-observable-callbacks",
+          "proof": "property-snapshot-across-callback",
+          "valueIds": [
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:119:value"
+          ],
+          "operationIds": [
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@block:11@phi:r:7:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@block:31@phi:r:7:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:117:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:119:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:123:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:125:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:127:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:129:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:133:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:135:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:139:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:141:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:143:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:145:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:149:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:152:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:154:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:156:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:160:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:163:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:165:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:167:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:172:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:174:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:178:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:180:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:185:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:188:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:191:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:193:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:195:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:199:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:201:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:205:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:209:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:211:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:212:op",
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:215:op"
+          ],
+          "reads": 3,
+          "writes": 1,
+          "nativeCatch": false,
+          "referenceSpans": [
+            {
+              "start": 2372,
+              "end": 2376,
+              "write": false
+            },
+            {
+              "start": 2402,
+              "end": 2406,
+              "write": false
+            },
+            {
+              "start": 2514,
+              "end": 2518,
+              "write": false
+            }
+          ],
+          "rootValueIds": [
+            "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:119:value"
+          ],
+          "explanation": "The selected plugin list supplies logging, the later length test and registration. Logging can replace the property; preserve the selected list."
+        }
+      ]
+    },
+    {
+      "label": "wallet-ability",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "before": {
+        "declarations": 1,
+        "characters": 1991
+      },
+      "after": {
+        "declarations": 0,
+        "characters": 1914
+      },
+      "secondRun": {
+        "stable": true,
+        "phases": [
+          "copies",
+          "control",
+          "tails",
+          "values",
+          "conditions-calls"
+        ]
+      },
+      "remaining": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "before": {
+        "declarations": 118,
+        "characters": 25483
+      },
+      "after": {
+        "declarations": 3,
+        "characters": 8847
+      },
+      "secondRun": {
+        "stable": true,
+        "phases": [
+          "copies",
+          "control",
+          "tails",
+          "values",
+          "conditions-calls"
+        ]
+      },
+      "remaining": [
+        {
+          "id": "720026749092f708c3c742cb67fe57667a478c075d4e4e387eec340444ed8e7b",
+          "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "scopeBindingId": 2,
+          "name": "tmp121",
+          "classification": "necessary",
+          "reason": "single-produced-window-identity",
+          "proof": "factory-result-identity",
+          "valueIds": [
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:value"
+          ],
+          "operationIds": [
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:379@phi:r:7:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:560@phi:r:7:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:687@phi:r:7:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:268:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:270:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:272:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:279:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:281:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:285:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:288:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:292:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:379:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:383:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:387:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:389:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:393:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:395:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:405:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:407:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:409:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:418:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:425:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:432:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:436:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:447:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:449:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:458:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:460:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:469:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:471:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:582:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:584:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:590:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:593:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:600:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:602:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:604:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:691:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:693:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:696:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:699:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:701:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:703:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:707:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:709:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:715:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:717:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:721:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:723:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:725:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:729:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:731:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:733:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:769:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:772:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:774:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:778:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:780:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:786:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:788:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:792:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:794:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:796:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:824:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:828:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:832:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:834:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:840:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:846:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:848:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:854:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:856:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:862:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:866:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:870:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:872:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:878:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:880:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:882:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:884:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:887:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:893:op",
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:895:op"
+          ],
+          "reads": 7,
+          "writes": 1,
+          "nativeCatch": false,
+          "referenceSpans": [
+            {
+              "start": 29288,
+              "end": 29294,
+              "write": true
+            },
+            {
+              "start": 29350,
+              "end": 29356,
+              "write": false
+            },
+            {
+              "start": 31630,
+              "end": 31636,
+              "write": false
+            },
+            {
+              "start": 32372,
+              "end": 32378,
+              "write": false
+            },
+            {
+              "start": 33039,
+              "end": 33045,
+              "write": false
+            },
+            {
+              "start": 33144,
+              "end": 33150,
+              "write": false
+            },
+            {
+              "start": 33536,
+              "end": 33542,
+              "write": false
+            },
+            {
+              "start": 34495,
+              "end": 34501,
+              "write": false
+            }
+          ],
+          "rootValueIds": [
+            "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:value"
+          ],
+          "explanation": "One getMainWindowSync result is used for properties, a callback payload, event registration and multiple module calls. Calling the producer again or rereading an escaped payload can select a different window."
+        },
+        {
+          "id": "39d3081f1b98152b43092a46a90b5de3c04d9227deb7f06159751ff58f37b31e",
+          "functionEntityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+          "scopeBindingId": 18,
+          "name": "tmp14",
+          "classification": "necessary",
+          "reason": "snapshot-across-observable-callbacks",
+          "proof": "property-snapshot-across-callback",
+          "valueIds": [
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:18:value"
+          ],
+          "operationIds": [
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@block:138@phi:r:0:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:0:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:10:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:138:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:140:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:142:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:146:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:148:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:14:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:152:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:154:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:156:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:158:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:162:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:165:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:167:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:169:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:172:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:174:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:177:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:180:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:182:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:184:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:18:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:22:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:24:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:26:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:28:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:2:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:32:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:34:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:38:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:41:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:44:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:46:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:48:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:4:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:50:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:54:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:56:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:60:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:63:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:66:op",
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:8:op"
+          ],
+          "reads": 3,
+          "writes": 1,
+          "nativeCatch": false,
+          "referenceSpans": [
+            {
+              "start": 30465,
+              "end": 30470,
+              "write": false
+            },
+            {
+              "start": 30796,
+              "end": 30801,
+              "write": false
+            },
+            {
+              "start": 31197,
+              "end": 31202,
+              "write": false
+            }
+          ],
+          "rootValueIds": [
+            "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:18:value"
+          ],
+          "explanation": "The start-channel value supplies two comparisons and a later log. The preceding log/enable callbacks may mutate the live property; preserve the first read."
+        },
+        {
+          "id": "77682741452845bb9b16e60769d9a643e5e0b9e6a4f75f71874ab50a3e38922f",
+          "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+          "scopeBindingId": 33,
+          "name": "tmp7",
+          "classification": "necessary",
+          "reason": "argument-snapshot-before-post-argument-guard",
+          "proof": "post-argument-guard-keeps-value-and-order",
+          "valueIds": [
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:value"
+          ],
+          "operationIds": [
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:0:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:10:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:14:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:16:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:18:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:20:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:22:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:26:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:28:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:2:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:34:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:36:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:40:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:44:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:46:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:48:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:4:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:50:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:54:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:56:op",
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:8:op"
+          ],
+          "reads": 1,
+          "writes": 1,
+          "nativeCatch": false,
+          "referenceSpans": [
+            {
+              "start": 35514,
+              "end": 35518,
+              "write": true
+            },
+            {
+              "start": 35631,
+              "end": 35635,
+              "write": false
+            }
+          ],
+          "rootValueIds": [
+            "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:value"
+          ],
+          "explanation": "The last context argument is read before a separate m317 guard, then used by the call. Keep the saved value while the guard is evaluated; evaluating context after the guard changes getter/error order."
+        }
+      ]
+    }
+  ],
+  "obligations": [
+    {
+      "label": "AccountPluginManager",
+      "id": "3b55976cc79360b26c60918baca43bebe790e157557483a6d5f7b42bb27f9f9c",
+      "originalName": "phi3",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "guarded_property_value_can_use_optional_chain",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@block:86@phi:acc:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:77:value",
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:82:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "cdc2acb22c66307c9b10225c72eefbb0aaf86cbac85684937404f41b1b1e03e6",
+      "originalName": "phi5",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@block:86@phi:r:1:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:46:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "b499db25cde8d2137f4c2cf8e7a190e364c869c6dabc6383d2132c765786e6f4",
+      "originalName": "tmp3",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "necessary",
+      "originalReason": "snapshot_observed_after_user_callback",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:123:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:119:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "03b7748dfaa160e09e41770ff6fe36e45733fea1a4be7f60feb19fc992b6da2e",
+      "originalName": "tmp16",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "guarded_property_value_can_use_optional_chain",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:209:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:205:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "72f57cd9f62b6b23172f5c8259a11c90702e796890847ba137f75aea0faeca84",
+      "originalName": "tmp23",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:50:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:46:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "2a4bd6cef592c8a2e00e58f7ed80c8d8b3d4668862a9c9285b91bd0c3b7d9be3",
+      "originalName": "tmp29",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "guarded_property_value_can_use_optional_chain",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:82:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:82:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "4543b81f3afb8e193523be0945eff80c9387761591bec9dd60b52a0554eec96e",
+      "originalName": "tmp20",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:36:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:36:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "90c060809022d1a1ee710b6a9172d103c0c12630240ad1a4580a96b8816e2054",
+      "originalName": "tmp31",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:94:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:94:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "7fe6daf3d5cf2426f9d1e3e268b84040744e68b5489268e55ecaa56bbb331e6c",
+      "originalName": "tmp20",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:36:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:36:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "AccountPluginManager",
+      "id": "a878e06fbe0157dbac578421f2407a73081982cd2cfb9eb5d18d03ebf57cd56a",
+      "originalName": "tmp31",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "originalClassification": "recoverable",
+      "originalReason": "native_call_can_carry_receiver_method_and_argument_evaluation",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:94:value"
+      ],
+      "rootValueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:94:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "1f24532f19d4f37d3dcdfb55efbb1f643dded5badf5284627b2cf0a7f0645cb8",
+      "originalName": "phi0",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "boolean_short_circuit_phi_materialization",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:139@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:101:value",
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:134:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "d0634189fb190806c08c15ed18afe514f70cac42e335fb283e0f4bc18471ca8b",
+      "originalName": "phi4",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "boolean_short_circuit_phi_materialization",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:204@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:101:value",
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:134:value",
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:199:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "77a34f7b97fc5107321c4df0abd4fbd4af2ff616fa9840633b0e879aa72d22ed",
+      "originalName": "phi7",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "boolean_short_circuit_phi_materialization",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@block:239@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:101:value",
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:134:value",
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:199:value",
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:234:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "e8cbf882f5b96da661d4d9cecc209270e26014df0d20ce12e1def6457f15f408",
+      "originalName": "tmp0",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:0:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "c4c1a4948282dc1a712666096796e9c43c1f4ccb927290ed8e2e013fb4546a1b",
+      "originalName": "tmp62",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "orient_strict_equality_to_keep_property_read_before_module_load",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:80:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:80:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "4f98ae8c55b7020bc5890c6e3adc849af7feb9b5da514a344ddd6c12378bf12d",
+      "originalName": "tmp63",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:86:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:86:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "987cf36f4ff0fcc126a761fa79bc0508912b2b11575117023699271ef0653c73",
+      "originalName": "tmp1",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "boolean_short_circuit_phi_materialization",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:101:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:101:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "2f665323e30c3ac7691cc549d2cb1beabab3a96dce8b8759a3182142e5ee1a79",
+      "originalName": "tmp3",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "orient_strict_equality_to_keep_property_read_before_module_load",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:113:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:113:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "1aea83a68085840e3e7f8a683f755c25093d2c1bd0b982d907a23235d8fec083",
+      "originalName": "tmp4",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:119:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:119:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "b9994df7ae6bf6b14575d704a1dcf5b422c5e31cc1f6481c845a23ba92ed2b1a",
+      "originalName": "tmp17",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "orient_strict_equality_to_keep_property_read_before_module_load",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:213:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:213:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "6372d042866f6326f3ee4c2f69cd1c09cdd841039e460f5383e97b456bd82d4b",
+      "originalName": "tmp18",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:219:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:219:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "8cc03395eb7fb55cbd89b25780d3cb246d27d556acd7c57c58ed9034f0e69649",
+      "originalName": "tmp21",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:246:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:246:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "44177dc6e458be0f72bab05987aaabf960628a02fe3aa06dee81a8319aa47f19",
+      "originalName": "tmp30",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:310:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:310:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "1660c09d5ea83da143f253afda505824e9ccca8cc566bb0766bf84c30336d6a6",
+      "originalName": "tmp37",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:359:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:359:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "0324a19c0b21be5e8ae1941090f8528603274dd75f8d90c1da6b4605e6a10b13",
+      "originalName": "tmp40",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "recoverable",
+      "originalReason": "single_use_receiver_at_immediately_following_assignment",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:374:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:374:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "a20e5fba4c94fa54d0839f970c5adc5fd8905ba50b7f1d317d28fa715559993d",
+      "originalName": "tmp42",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:386:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:386:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "9480a8684165cdda89544aeb8c4dca78af5ad5b564f0607707e066223405c57b",
+      "originalName": "tmp50",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:446:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:446:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "fd6be6e74d377c153f5c34a3277a39eac994c309b1d00c2346ed537fae25ac65",
+      "originalName": "tmp55",
+      "functionEntityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:481:value"
+      ],
+      "rootValueIds": [
+        "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca@pc:481:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "wallet-ability",
+      "id": "5c6573dccbe420bb090e6718b009a7597db58a65111e96b2e9b72feec9ddee41",
+      "originalName": "tmp0",
+      "functionEntityKey": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92@pc:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92@pc:0:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "48cf9ce75f3e1e23722cdfb180bc2cc818a208472ab3de0ea30ea43fc08218d1",
+      "originalName": "phi0",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1037@catchphi:acc:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1037@catchphi:acc:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "34a842e7524600b5f9c05c51f72269bc73bb39292930e2913bf846a10e878c4d",
+      "originalName": "phi1",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1037@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c534d03e81fde2693fd96f4ca63af9ebb816841ab2c896550b51cb7b4978fdc2",
+      "originalName": "phi2",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1037@phi:r:4:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "176fefd76f31241682e46ae6b1b3f138d8a02d8f442ba41c3d564e9376c5efec",
+      "originalName": "phi3",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1091@phi:acc:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1082:value",
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1087:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "53caecc1803a7e43670903de357c968309e02fa27edc3dc98c91f648b0af87e9",
+      "originalName": "phi4",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1091@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "daef62fbca941f5a51b158169d2e380bb061dfe0ec38ede2c5e1530d3cafd6ce",
+      "originalName": "phi6",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1091@phi:r:2:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "d4a7aad835938fa714a5972251c631c4e2f7cab4d5acd40b0623924f1c47f4e5",
+      "originalName": "phi7",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1091@phi:r:4:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "8c98d24f88ebd631aba73a0c6cf44b62f95253b65f71e505ab1751fa8657ff99",
+      "originalName": "phi12",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1125@phi:acc:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1116:value",
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1121:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c93e73d847f4cf9bdc1ea824c81b75e42759a1ee7f88d152a269796959bfb75a",
+      "originalName": "phi13",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1125@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c4187d48d4f76d339357bd5b94188811152571a67e314d59728ffc3f91cb834f",
+      "originalName": "phi15",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1125@phi:r:2:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "d85cb6871c201c0460e17d286ea0f5c346a4e32e95a4f65ed747c9fc4288ba35",
+      "originalName": "phi16",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1125@phi:r:4:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1820dffb18bf2ca467082d3b3c5791e56631b30e1c21f9a67d1070b7d0a082de",
+      "originalName": "phi20",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1147@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1dc349436c0b0ebc61d6935bd89455b1703c62e3d6b55638cc7847c91167831b",
+      "originalName": "phi21",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1147@phi:r:1:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "ff2e6a109854fe0d2bc8c285c86578f483833cc6e75b6c02fcd7e079f03356ef",
+      "originalName": "phi22",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1154@catchphi:acc:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1154@catchphi:acc:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f06d1190d7baddc4a44b9194726151e37d6123a76c176850df8c724f0d28bac2",
+      "originalName": "phi23",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1154@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "248ac11b506fdd84e3e053d12c485437737c82ff678bbed3de56a0c5dee8d9d3",
+      "originalName": "phi24",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1154@phi:r:2:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f392382aa065112ecd03614ede70177ed59395beabd1f4e9cb0e12fd97b8a3ee",
+      "originalName": "phi25",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1158@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "61c83d28debfbe57282001e576d20c3dcd322f11daf4d426539188e9f95db537",
+      "originalName": "phi26",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1158@phi:r:1:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "8b256fd4bae0e04a1fe0c6457143310465217269367c52fa1749703c6ad359d1",
+      "originalName": "phi27",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1158@phi:r:3:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1147:value",
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:1154@catchphi:acc:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "ae4785fd136af1e781e6e4d3c14ac02e623b5250a829a8ec1f141222fd4171de",
+      "originalName": "phi29",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "recoverable",
+      "originalReason": "same_immutable_ssa_leaf_forwarded_without_repeating_computation",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:687@phi:r:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "d9f625d362304080e13eccb6c1fad1e8c8cfe6322a9147cf8d5735bc479555c1",
+      "originalName": "tmp1",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1005:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1001:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "664f7214731c807dc88a262d072aa5d9a391bc403c6ed468f5492a0a76dd9088",
+      "originalName": "tmp3",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1009:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1009:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "41aa375c385a62ec81b33b7446e152e10aed35c25cfa146d01d665816f72aaf4",
+      "originalName": "tmp5",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1015:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1015:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "3ebc69328a6548a65283ff0750941c358980ce84c48f3a5951797015622ddd3d",
+      "originalName": "tmp7",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1026:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1021:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "3d448b4e16795a2d34188e6e04956ff295f55f39034c47f8808c3aed32083a4d",
+      "originalName": "tmp11",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1039:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "a114c2e5962c92f26c1daeda8f02ee2799063f91b1f8ca9ee39d6929545ed55c",
+      "originalName": "tmp13",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1043:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1041:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c5f7fdf26086c179b93f51204bf07965ea282960f4ba25e3f7460d5d4da54f3a",
+      "originalName": "tmp18",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1055:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1051:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "494dc40881a2dec7455acfd6840d0168072ca10f1f6cbddc34fca34b1bc48daf",
+      "originalName": "tmp19",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1057:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1057:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "35534db5f0bed863d157879f74748e0c83abbc65ed4613ced897b117bd7adb17",
+      "originalName": "tmp31",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1099:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:1099:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "18e87099fd9f1747ec3d6c9d0545b8329e4eba377f3bb3f0c0cf94eb8271fad9",
+      "originalName": "tmp66",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:130:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:130:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "e6172187a9c35ef2b5aa0b4f494d31e7e2a00e3941cba8ef6bcedc161416ca76",
+      "originalName": "tmp71",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:144:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:140:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "5e59862b7174aa8ca17421272df4ba9c5f34f0125c454da1d09c511b0f89ffb6",
+      "originalName": "tmp83",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:177:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:177:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "aa1264b5e7d501a9efae52bb7054a834dbd5673a34d6fe9437ae1d4c921e71a7",
+      "originalName": "tmp86",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:185:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:185:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1bdff174b572f6ad1737eabaf99e470a3f41f1a065b5c01c79c1ad444dad1773",
+      "originalName": "tmp88",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:191:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:187:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "4d47ee1f9708e9a9fef4030137e96266528e697d2898043d0dc243a0c6727950",
+      "originalName": "tmp90",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:195:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:195:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "457c1e9f0c77a729ec74187286bddd410059cc540be6fcec1cde63902992f41e",
+      "originalName": "tmp92",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:200:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:200:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "9757993e56a0a1a1726e6d9dca126fc2ca6815b76366121f67ad15c62494645c",
+      "originalName": "tmp97",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:214:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:210:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "09542211fc54eaa8dea5352fd44ca6d47b4a4df480f66823366f174df880689e",
+      "originalName": "tmp101",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:223:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:221:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "6601d02b1f35609b423c9709add0d907f18c195a4759d9b536448cba340d9e48",
+      "originalName": "tmp104",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:232:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:232:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "84862301e349de9da994c1b31a7dc9b75f93fd42a02bb5d38e56b0d074779248",
+      "originalName": "tmp109",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:247:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:243:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f1ba11cd9873928c7294bc82053dec81d54224ee1e01d4eeb1caa8e51fb52e26",
+      "originalName": "tmp110",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:249:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:249:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "cd63ed867f5dc8ca3aea6eecef546317898497a9a334bb30922cfed7fa7fbd46",
+      "originalName": "tmp112",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:255:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:251:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "020f7e82d58fc991a4998d679ace2221d33f5530404e39f232ff7a139d768a72",
+      "originalName": "tmp114",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:259:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:257:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "a219330ec601d7a576c9662b633b44bbc4e7063fe77f80e85fff47a0eb683993",
+      "originalName": "tmp117",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:268:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:268:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1d192469ce6086d22040ba544755c2c67f797449f781ec81b429cde0d54211d8",
+      "originalName": "tmp120",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:272:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:272:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "4f2abbe54004964ad29a1d3212b111136a1f5b82d2a57eadd726ba4ddc0c281d",
+      "originalName": "tmp121",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:value"
+      ],
+      "status": "necessary",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": [
+        {
+          "id": "720026749092f708c3c742cb67fe57667a478c075d4e4e387eec340444ed8e7b",
+          "reason": "single-produced-window-identity",
+          "proof": "factory-result-identity"
+        }
+      ]
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "cefd9eb4815783c9abb7b46b961bd1ba36f92a596a2fbb7c541e2db655f2b40d",
+      "originalName": "tmp123",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:281:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:281:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "de1b924a52edeea8feac08cc4c67277b07a0ec6790658ded205587e070f30389",
+      "originalName": "tmp124",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:285:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:285:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c6aae35b4b0b541d476791e627cbabbe7f252ab7f9658880062d4d0ea6542fdd",
+      "originalName": "tmp125",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:288:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:288:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "71174ceba285474b7e56208631873d718ce9140c12871b2091f2443317193b46",
+      "originalName": "tmp126",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:28:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "0ceee2ab7cf87d0786221822dc564d10950dc1a123603c02fba72f15c62c6c8f",
+      "originalName": "tmp127",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:294:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:294:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1502e6b7020a14b7bbffb71a9e83fb735c21483e640d4e8e6a2634ba82084662",
+      "originalName": "tmp158",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:379:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:379:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f35b33708829c5cf7722458b5142988bd17c9efd648ab4e785f377e093decce5",
+      "originalName": "tmp162",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:389:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:389:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "701abafff91b50466032309ed8f6b29e4f4b0044faa2c8c55bf9e1a3cac19b18",
+      "originalName": "tmp165",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:399:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:395:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "43fdc8e0cb0fa830e59d437d745b9c3447a5f29c42c19f6e81008934faa6a27b",
+      "originalName": "tmp167",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:405:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:401:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "263e1a3d65f29ba89da8ef2e88fa93c6e86204b696410c60e433c6075d00df59",
+      "originalName": "tmp168",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:407:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:407:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1a193c980737f625299ac5faa587e988848d8095e9174b1e35b8122e9b30eaa8",
+      "originalName": "tmp169",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:409:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:409:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "90746c1832f7024be130cc7d9e971162cf7e906d81cc0e4ba8dabb4e251a9040",
+      "originalName": "tmp174",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:425:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:425:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "6367d9215597b25948598420d2f440e1c3ed6a5f261da14fa7f21e752a134e49",
+      "originalName": "tmp177",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:432:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:432:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "39514d5c84ddc6a88b877e8cc11c7f921fe67a6c523f220f538c6bb1461645da",
+      "originalName": "tmp182",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:447:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:447:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "9bb451fc3f55c12994e119fb8a30290d3b2b97f78348c3a3f2840da48cbb680a",
+      "originalName": "tmp183",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:449:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:449:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "bc9d9def780d7252c90080afd5d0b41f2bd9f022e316d31eb55ae58cb7c220a3",
+      "originalName": "tmp185",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:458:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:458:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "259321b71f0c61ee642af5d92ee7cef1549bf4c8cee3b4bb360030a6d78ac61a",
+      "originalName": "tmp186",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:460:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:460:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c11272283c99fec9cca5b55e43e8cd7218afac698431a04668e606b7d9d2c207",
+      "originalName": "tmp191",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:475:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:475:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c68a3493744c1daaafee176c5eb1961731fc6f7445c10bc588e7030ef021eb8a",
+      "originalName": "tmp195",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:486:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:486:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "924c1c7a7e5f98ec1330700de9fd6b511f164800c9404237fb40b18e649d1049",
+      "originalName": "tmp218",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:560:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:560:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "9574e861e88942ab1c487b36b298a2b412b74a06c7220adaab7a8e882cd4b851",
+      "originalName": "tmp223",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:570:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:570:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "94d8bb900940f7895f2aeb7204ca0ff154c2926597f1f57d5f63722648c7a999",
+      "originalName": "tmp235",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:611:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@block:611@catchphi:acc:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "e14c654eee858a5ee0c4965badd1165f29b45650a59ce6672171b56b73c33528",
+      "originalName": "tmp237",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:615:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:613:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f4f7652e464706dea0a6a12a4c9b797ca4ba7ae32222dd06428ce6b41d325e92",
+      "originalName": "tmp242",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:627:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:623:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "5e61cbd6152cb86730d5e171a50693ed7df27cdd0cbaed5c2b3730d325db6cf3",
+      "originalName": "tmp243",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:629:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:629:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "560c02439447f1ee343eb64d9d669a56905d3b348d9703cf19c78d6644a70464",
+      "originalName": "tmp266",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:687:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "575c950747efeeda2535f133aef07eb1324d6c7ad1c0c81114bbcf424e5581db",
+      "originalName": "tmp268",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:69:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:69:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c4cf32e58775964405684f82f42f336fcc4cacf71a7650d1e1822d719524810c",
+      "originalName": "tmp284",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:739:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:739:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "a7cdc8463138244651c0c588b39d977b0446d0dbf25f684ff8bf4ab44bc90cfc",
+      "originalName": "tmp296",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:769:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:769:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "2a30361a1a998a03be3a0b0992081f13ee978882fff66953ab3eeec18b9e0118",
+      "originalName": "tmp302",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:784:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:780:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f5ad31b339f879bc20bdd3362bf50f4747330ad3ba2a0497a2729c5ec9e58d89",
+      "originalName": "tmp303",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:786:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:786:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "9aad5bd498ca0238c208593126dd544cb60b30f956d4975e79ed155cdd2f2252",
+      "originalName": "tmp305",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:792:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:788:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "50dabe4d0995e1c6c59b74a35a7c3b57636f93b2d8013e71f160146290f74c13",
+      "originalName": "tmp309",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:801:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:801:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "45ee194f36d8d38620daaed661591ed6a0b7023247fa9c29b5223070dc633eeb",
+      "originalName": "tmp315",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:824:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:824:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "013ff050676b8eaf9b5241949af9029a4ae060aaeeb524d56b9ebbf7b2f268b0",
+      "originalName": "tmp319",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:834:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:834:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "10a9c76a11f303ca56a266dc926859219b1524a4f567528c7102714d2b458d0a",
+      "originalName": "tmp321",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:83:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:79:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "2139c9c3beb24f9ccaaa750572b76efc454c9b8716ee4d62e9859cea4385ec27",
+      "originalName": "tmp323",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:844:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:840:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "995d8339abb9fd3ad940f62aaaf667a89d06a8adb8b377e6191006f2dc85cbd1",
+      "originalName": "tmp324",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:846:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:846:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "ea57cc945890a3663ec3e73ce0540527d48c3008ec4a0187bc5b3f86fee86163",
+      "originalName": "tmp326",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:852:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:848:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f6c8605bca0a533cc42c47bf331dd377eefc017826dda5541b1bd1c2cfb92087",
+      "originalName": "tmp327",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:854:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:854:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "e5c02b3c1ecda0b0c8eb1f0f24fde5d71da0ead8d3360b29731812b9ddf93987",
+      "originalName": "tmp330",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:860:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:856:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "9a99bad1301519bdaed3d989633258db01f7e2fab82eb6008476ccc76a1bdbf1",
+      "originalName": "tmp331",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:862:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:862:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "e28aff9894ee875f94f29133e41b9e462204f1c90881d62dd7b2b0123a50b533",
+      "originalName": "tmp335",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:872:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:872:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "38ce83730f64951a51a835131de89b0fd864ffa2f1512baafa7c43512faf4fdb",
+      "originalName": "tmp337",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:87:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:85:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "a2ffa47b69cb477c94d9cea377206203b1e3d2704b6ab0fb02d3b390f81c6489",
+      "originalName": "tmp344",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:899:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:899:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "b7c92e560388475b52a5a0ea736f0894e09f99b5a15d34679952a7788ff9d185",
+      "originalName": "tmp350",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:913:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:909:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "46b2c94685d5dcaabe7fc13b4f2dcd0eda2cf4de118ba235e12df8e58441bc36",
+      "originalName": "tmp352",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:917:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:915:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "61b27a19f8108803c4605ee0a896dc538a30145b56fdb3215f92d68f13b86e7b",
+      "originalName": "tmp353",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:919:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:919:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "aa8213e580f0dfded826ba2129419a3cf3a5cba2858f7ef9e8827a42a66bf939",
+      "originalName": "tmp356",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:925:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:921:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "1f7d41bb20bad27c72d7fcab1525bb82432bed5aaaf18a93c010e54832ccbdc2",
+      "originalName": "tmp357",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:927:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:927:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "c625eee1297d8fdc2704b01073cbf6831851e8b9240d5f86c81a6349595d85bc",
+      "originalName": "tmp359",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:933:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:929:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "e9d59ad6f9b6ba986e3f5bc9a00162c6cc8dcdf493f931f9d0bddb1e669caee1",
+      "originalName": "tmp363",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:943:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:943:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "d255f90247345a6193158a259db85a0d5873be551adc446d265489345f5e202c",
+      "originalName": "tmp368",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:957:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:953:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "9912837537ac773d781f8afd473fce06553ec18c6f286e2099ed962276cf462f",
+      "originalName": "tmp369",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:959:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:959:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "7879757b7167bd05961003f8c24d1f7126ccbaaa14dbd742caf161e45bd24241",
+      "originalName": "tmp371",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:965:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:961:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "dc9a9bba47072e46ead7c9e7e739934b55226c8aba3ff922e262c877cd339bc6",
+      "originalName": "tmp372",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:967:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:967:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "a6257c3f27295392a767d89378d1b87539fdd2dc146e0ae5ef3bc7fc8796f18f",
+      "originalName": "tmp374",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:973:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:969:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "95597aa43d4c4120e256ca30125a33fc948856648e22d0243e31361f43123249",
+      "originalName": "tmp378",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:982:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:982:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "33689add866f7423ec954300eec8f7daa6a0b4e7d2a1a06409ea6159897603f5",
+      "originalName": "tmp383",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:997:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:993:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "d8664f3608f8ae33f2729a2f85bf4b53e4c41d73d5b43985ee030255b3e32c5b",
+      "originalName": "tmp384",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:999:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:999:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "cbb0bd379fc5f2c2c652fe8d5fa418abb6d60194ba7b52b6b63ca4b60dc7df00",
+      "originalName": "tmp4",
+      "functionEntityKey": "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0@pc:49:value"
+      ],
+      "rootValueIds": [
+        "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0@pc:49:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "91eac1f6d8d451ddd30e1ed5da035da38a7c4a62b6b21cac0650bf5d531e68a4",
+      "originalName": "tmp19",
+      "functionEntityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:22:value"
+      ],
+      "rootValueIds": [
+        "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:18:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "f628d96a28f38f47e110dabf497872cf7ab160edebd7ebce807157cea54f64d1",
+      "originalName": "tmp6",
+      "functionEntityKey": "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9@pc:51:value"
+      ],
+      "rootValueIds": [
+        "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9@pc:51:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "26310caa3ea10d2a90b34a2df7220404019b2f7a455a12eb9ef7f7c193428bad",
+      "originalName": "tmp310",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:807:value"
+      ],
+      "rootValueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:807:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "0c9ae51df76cec99616eee4d66dc81bbb47b57f0e5a410a84b08668006658519",
+      "originalName": "tmp8",
+      "functionEntityKey": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760@pc:6:value"
+      ],
+      "rootValueIds": [
+        "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760@pc:6:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "eb13ef0ce9fb1f2f950f4d00b8169c1a17e05b13d3a87690507f9eddbb8edaae",
+      "originalName": "tmp4",
+      "functionEntityKey": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760@pc:37:value"
+      ],
+      "rootValueIds": [
+        "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760@pc:33:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "708bc2131363273c4260f08b0b677966f41d1f0f6d20ebd262303678e3b93d3d",
+      "originalName": "tmp0",
+      "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:0:value"
+      ],
+      "rootValueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:0:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": true,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "e0d18ef0531efaa1374b690637487d389014f9ef424a9d212204a9a9e7517515",
+      "originalName": "tmp1",
+      "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:10:value"
+      ],
+      "rootValueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:10:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "ef2d7534dc22f94a2e4283b3f8927daca742a3f17ce310dc7f412e16506c9e07",
+      "originalName": "tmp2",
+      "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:16:value"
+      ],
+      "rootValueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:16:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "65c0a80be9409a31e2e07fbe17f791106a169056f2d4ae2af87d1b5f6940447c",
+      "originalName": "tmp4",
+      "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:22:value"
+      ],
+      "rootValueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:22:value"
+      ],
+      "status": "eliminated",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": []
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "007d2cc6bdb8d2fb286bd916814bfd19e7cff756a14b00d388eb417bf67a98df",
+      "originalName": "tmp7",
+      "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+      "originalClassification": "unresolved",
+      "originalReason": "evaluation_order_or_region_proof_pending",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:value"
+      ],
+      "rootValueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:value"
+      ],
+      "status": "necessary",
+      "eliminatedBeforeD5": false,
+      "remainingBindings": [
+        {
+          "id": "77682741452845bb9b16e60769d9a643e5e0b9e6a4f75f71874ab50a3e38922f",
+          "reason": "argument-snapshot-before-post-argument-guard",
+          "proof": "post-argument-guard-keeps-value-and-order"
+        }
+      ]
+    }
+  ],
+  "extraGains": [
+    {
+      "label": "wallet-stage",
+      "functionEntityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+      "beforeCharacters": 5991,
+      "afterCharacters": 4951
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "beforeCharacters": 25483,
+      "afterCharacters": 8847
+    }
+  ],
+  "semanticSignoff": "complete",
+  "baselinePath": "benchmarks/baselines/2026-11-12-recovery-d4-final.json",
+  "currentBindingReconciliation": [
+    {
+      "label": "AccountPluginManager",
+      "id": "731350cd8fd5faeb144d79763e2a0267c0b23654a9e0854cfd257e939f35f873",
+      "originalRows": [],
+      "originalValueGroups": [
+        "b499db25cde8d2137f4c2cf8e7a190e364c869c6dabc6383d2132c765786e6f4"
+      ],
+      "status": "current-producer-binding",
+      "reason": "snapshot-across-observable-callbacks",
+      "proof": "property-snapshot-across-callback",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:119:value"
+      ]
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "720026749092f708c3c742cb67fe57667a478c075d4e4e387eec340444ed8e7b",
+      "originalRows": [
+        "4f2abbe54004964ad29a1d3212b111136a1f5b82d2a57eadd726ba4ddc0c281d"
+      ],
+      "originalValueGroups": [
+        "4f2abbe54004964ad29a1d3212b111136a1f5b82d2a57eadd726ba4ddc0c281d"
+      ],
+      "status": "original-binding-retained",
+      "reason": "single-produced-window-identity",
+      "proof": "factory-result-identity",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:value"
+      ]
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "39d3081f1b98152b43092a46a90b5de3c04d9227deb7f06159751ff58f37b31e",
+      "originalRows": [],
+      "originalValueGroups": [
+        "91eac1f6d8d451ddd30e1ed5da035da38a7c4a62b6b21cac0650bf5d531e68a4"
+      ],
+      "status": "current-producer-binding",
+      "reason": "snapshot-across-observable-callbacks",
+      "proof": "property-snapshot-across-callback",
+      "valueIds": [
+        "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:18:value"
+      ]
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "id": "77682741452845bb9b16e60769d9a643e5e0b9e6a4f75f71874ab50a3e38922f",
+      "originalRows": [
+        "007d2cc6bdb8d2fb286bd916814bfd19e7cff756a14b00d388eb417bf67a98df"
+      ],
+      "originalValueGroups": [
+        "007d2cc6bdb8d2fb286bd916814bfd19e7cff756a14b00d388eb417bf67a98df"
+      ],
+      "status": "original-binding-retained",
+      "reason": "argument-snapshot-before-post-argument-guard",
+      "proof": "post-argument-guard-keeps-value-and-order",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:value"
+      ]
+    }
+  ],
+  "inheritedVerification": {
+    "path": "reports/recovery-d5-final/inherited-d4.json",
+    "sha256": "0ce52391155956a9eae20e60f9345f62088e35412aa327f01218d9b1efd0fd63"
+  },
+  "tests": {
+    "corePassed": 212,
+    "applicationPassed": 9,
+    "skipped": 0,
+    "coreHash": "d4ee05732ac6ebce273874e7c9dc74ffac9d38b31d8afaea805e6a912f3834ac",
+    "helperTestHash": "a3a881457690ff635c735be38a6530b5e6b71579288ef9240e6dc2d48532e356",
+    "proofs": [
+      {
+        "id": "guarded-property-to-optional",
+        "passed": true
+      },
+      {
+        "id": "method-call-preserves-receiver-and-argument-order",
+        "passed": true
+      },
+      {
+        "id": "property-snapshot-across-callback",
+        "passed": true,
+        "saved": 1,
+        "repeated": 0
+      },
+      {
+        "id": "strict-comparison-orientation-keeps-read-before-load",
+        "passed": true
+      },
+      {
+        "id": "adjacent-single-use-assignment-receiver",
+        "passed": true
+      },
+      {
+        "id": "boolean-short-circuit-forwarding",
+        "passed": true
+      }
+    ]
+  },
+  "observations": [
+    "The revised AST phases run in a bounded revision queue without Print/Parse loops; no target reached its budget.",
+    "Each frozen compiler binding is tracked by function and SSA value identity, not by spelling or a new count ceiling.",
+    "Eliminated binding identities are not eliminated runtime values. Current producer bindings are reconciled with original SSA root groups and all four remaining data snapshots have individual reviews.",
+    "Primitive Phi/Move forwarding uses one identical, fully-bound immutable SSA root; heap reads, hole, unknown and cyclic inputs are excluded.",
+    "Native calls, optional/nullish expressions, literals and common tails activate one another; semantic traces and second-run fixed points are tested.",
+    "The production import helper is executed in tests: the lazy argument is preserved; checkName is the independent third argument.",
+    "Unknown eval/with scopes remain retained. The low-level view is byte-identical and all 148 original functions remain.",
+    "The first exploratory D5 capture used an incorrect lazy/check signature and was discarded; final capture and helper tests use the corrected production contract."
+  ]
+}

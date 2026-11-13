@@ -100,8 +100,9 @@ export interface JavaScriptApplicationFunctionResult {
   readonly status: "emitted" | "unsupported";
   readonly reasons: readonly string[];
   readonly controlFlow?: {
-    readonly strategy: "sir-regions" | "normal-regions" | "protected-regions" | "acyclic" | "natural-loop" | "dispatcher";
+    readonly strategy: "region-reduction" | "sir-regions" | "normal-regions" | "protected-regions" | "acyclic" | "natural-loop" | "dispatcher";
     readonly localDispatchers: number;
+    readonly reductionCounts?: Readonly<Record<string, number>>;
     readonly rejected: readonly string[];
     readonly unstructuredTransferCount?: number;
     readonly unstructuredTransfers?: readonly string[];

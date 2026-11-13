@@ -22,6 +22,7 @@ export class ReadableEffectAnalysis {
   private readonly cache = new Map<ts.Node, ReadableEffects>();
   constructor(private readonly bindings: Bindings) {}
 
+  key(node: ts.Identifier): string { return this.bindings.key(node.text, node); }
   of(node: ts.Node): ReadableEffects {
     const cached = this.cache.get(node);
     if (cached) return cached;
@@ -42,20 +43,20 @@ export class ReadableEffectAnalysis {
       result.allocates = result.invokes = result.mayThrow = true;
     } else if (ts.isVariableDeclaration(node)) {
       add(node.initializer);
-      if (ts.isIdentifier(node.name)) result.writes.add(node.name.text);
+      if (ts.isIdentifier(node.name)) result.writes.add(this.key(node.name));
       else result.invokes = result.mayThrow = true;
     } else if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
         node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
       const left = unwrap(node.left);
       if (ts.isIdentifier(left)) {
-        result.writes.add(left.text);
-        const binding = this.bindings.get(left.text), declaration = binding?.declarations[0];
+        result.writes.add(this.key(left));
+        const binding = this.bindings.at(left.text, left), declaration = binding?.declarations[0];
         const variable = declaration && this.bindings.index.parent(declaration);
         const list = variable && this.bindings.index.parent(variable);
         if (!binding?.bound || !binding.parameter && (!declaration || !this.bindings.index.before(declaration, node)) ||
             list && ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Const)) result.mayThrow = true;
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
-          result.reads.add(left.text);
+          result.reads.add(this.key(left));
           result.invokes = result.mayThrow = true;
         }
       } else {
@@ -66,8 +67,8 @@ export class ReadableEffectAnalysis {
     } else {
       ts.forEachChild(node, add);
       if (ts.isIdentifier(node) && isReferenceIdentifier(node, this.bindings.index.parent(node))) {
-        result.reads.add(node.text);
-        const binding = this.bindings.get(node.text);
+        result.reads.add(this.key(node));
+        const binding = this.bindings.at(node.text, node);
         const declaration = binding?.declarations[0];
         if (!binding?.bound || !binding.parameter && (!declaration || !this.bindings.index.before(declaration, node)))
           result.mayThrow = true;
@@ -85,7 +86,7 @@ export class ReadableEffectAnalysis {
       if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
         if (node.operator !== ts.SyntaxKind.ExclamationToken) result.invokes = result.mayThrow = true;
         if (ts.isIdentifier(node.operand) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator))
-          result.writes.add(node.operand.text);
+          result.writes.add(this.key(node.operand));
       }
       if (ts.isDeleteExpression(node) || ts.isTemplateExpression(node)) result.invokes = result.mayThrow = true;
       if (node.kind === ts.SyntaxKind.ThisKeyword) result.mayThrow = true; // May be pre-super.
@@ -101,7 +102,7 @@ export class ReadableEffectAnalysis {
   transparent(statement: ts.Statement, dependencies: ReadonlySet<string>): boolean {
     const effect = this.of(statement);
     return !observableEffects(effect) && [...effect.writes].every(name => !dependencies.has(name) &&
-      !this.bindings.get(name)?.nested);
+      !this.bindings.byId.get(name)?.nested);
   }
 }
 
@@ -116,9 +117,9 @@ export function readableLiveness(body: ts.Block, effects: ReadableEffectAnalysis
     // Kill only the target whose assignment is guaranteed on normal completion.
     const expression = ts.isExpressionStatement(node) ? unwrap(node.expression) : node;
     if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(expression.left))
-      result.delete(expression.left.text);
+      result.delete(effects.key(expression.left));
     if (ts.isVariableStatement(node)) for (const declaration of node.declarationList.declarations)
-      if (ts.isIdentifier(declaration.name)) result.delete(declaration.name.text);
+      if (ts.isIdentifier(declaration.name)) result.delete(effects.key(declaration.name));
     effect.reads.forEach(name => result.add(name));
     if (effect.mayThrow) context.exceptional.forEach(name => result.add(name));
     return result;
@@ -137,7 +138,11 @@ export function readableLiveness(body: ts.Block, effects: ReadableEffectAnalysis
     if (ts.isTryStatement(statement)) {
       const finallyReads = statement.finallyBlock ? effects.of(statement.finallyBlock).reads : new Set<string>();
       const completion = unionNames(context.completion, finallyReads);
-      const finalInput = statement.finallyBlock ? visit(statement.finallyBlock, output, context) : new Set(output);
+      // A finally also exits by propagating a pending throw/return. Stores in it
+      // may be read by an enclosing catch even when the cleanup itself cannot
+      // throw. Normal continuation liveness alone incorrectly deletes them.
+      const finalInput = statement.finallyBlock ? visit(statement.finallyBlock,
+        unionNames(output, context.exceptional, context.completion), context) : new Set(output);
       const catchInput = statement.catchClause ? visit(statement.catchClause.block, finalInput,
         { exceptional: unionNames(context.exceptional, finallyReads), completion }) : unionNames(context.exceptional, finallyReads);
       return visit(statement.tryBlock, finalInput, { exceptional: catchInput, completion });

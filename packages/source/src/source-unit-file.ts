@@ -9,7 +9,7 @@ export function sourceUnitFile(unit: SourceUnit): SourceFileSummary {
     emittedName: `__ark_impl_${value.originalEntityId}`, status: value.hasBody ? "catalogued" : "no-body",
     reasons: [], blocks: null, operations: null, instructions: value.instructionCount, opaqueOperations: null,
     sourceFileId: unit.sourceUnitKey, sourcePath: unit.logicalPath, symbolName: value.displayName,
-    qualifiedName: value.qualifiedName, memberKind: value.memberKind, sourceLine: value.sourceLine, className,
+    qualifiedName: value.qualifiedName, memberKind: value.memberKind, ...(value.staticMember ? { staticMember: true } : {}), sourceLine: value.sourceLine, className,
   });
   return { id: unit.sourceUnitKey, path: unit.logicalPath, name: basename(unit.logicalPath), moduleName: unit.moduleName,
     ...(unit.moduleRequests === undefined ? {} : { moduleRequests: unit.moduleRequests }),
