@@ -673,7 +673,7 @@ function renderHistory() {
       `${pipeline.completedStages}/${pipeline.totalStages} 阶段 · ${pipeline.abcFiles} 个 ABC · ${formatTime(pipeline.updatedAt)}`;
     row.append(heading, progress);
     if (pipeline.failure) { const failure = document.createElement("p"); failure.className = "history-failure";
-      failure.textContent = `${pipeline.failure.stage}：${pipeline.failure.message}`; row.append(failure); }
+      failure.textContent = `${stageName(pipeline.failure.stage)}：${pipeline.failure.message}`; row.append(failure); }
     list.append(row);
   }
   if (value.analysisRuns.length > 0) {
@@ -1070,7 +1070,7 @@ function stageName(value) { return ({ import: "导入", decode: "解码", semant
   print: "源码输出", validation: "验证", export: "导出", inspect: "检查", profile: "版本识别",
   raw: "原始字节码", "raw-graph": "原始字节码", cfg: "控制流", "application-cfg": "全应用控制流", sir: "中间表示",
   "module-bindings": "模块绑定", "recovery-context": "恢复上下文", source: "源码生成", catalog: "源码目录",
-  ready: "目录可用", complete: "完成", index: "索引", process: "分析进程" })[value] ?? value; }
+  ready: "目录可用", complete: "完成", index: "索引", process: "分析进程", preparation: "准备" })[value] ?? value; }
 function pipelineStateName(value) { return ({ pending: "等待中", running: "分析中", cancelling: "取消中",
   completed: "已完成", failed: "失败", cancelled: "已取消" })[value] ?? value; }
 function taskStateName(task) { return task.active && task.state === "pending" ? "启动中" : pipelineStateName(task.state); }

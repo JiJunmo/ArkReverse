@@ -1,0 +1,1503 @@
+{
+  "schemaVersion": 1,
+  "kind": "semantic-bindings-panel",
+  "capturedAt": "2026-11-11T06:56:52.795Z",
+  "baselineCommit": "321961f",
+  "implementation": "R3-R4 working tree",
+  "inputs": [
+    {
+      "manifest": "benchmarks/baselines/2026-11-06-readable-m0.json",
+      "sha256": "094835ec4e60c0cf8aaeef2f1665ee327dea024158e54865711fd1fc41a4cab9"
+    },
+    {
+      "manifest": "benchmarks/baselines/2026-11-11-bindings-r0.json",
+      "sha256": "0b4d75da00a8c1552938ea8d3c2b9cd7d6b491dfd7be4d8bd585748ae4adb073"
+    }
+  ],
+  "totals": {
+    "entries": 8,
+    "checkedFunctions": 164,
+    "uniqueUnits": 7,
+    "uniqueFunctions": 148
+  },
+  "records": [
+    {
+      "label": "filemanager",
+      "artifactId": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+      "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+      "logicalPath": "phone/src/main/ets/abilities/filemanager/MainAbility.ts",
+      "functions": 23,
+      "operationsWithPcRanges": 1566,
+      "legacy": {
+        "characters": 12282,
+        "statements": 195,
+        "temporaryDeclarations": 25,
+        "helpers": 9,
+        "dispatchers": 0,
+        "functions": 23,
+        "definedLexical": 2,
+        "lexicalLoads": 0,
+        "sha256": "6f0ee5a39fa8d69fe807197bbfee4b71c65641c13032f25e7d61217689bfcf42",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 111
+        },
+        "coverage": {
+          "functions": 23,
+          "emittedFunctions": 23,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 1698,
+          "representedOperations": 1585
+        },
+        "durationMs": 437,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 12336,
+        "statements": 197,
+        "temporaryDeclarations": 25,
+        "helpers": 9,
+        "dispatchers": 0,
+        "functions": 23,
+        "definedLexical": 2,
+        "lexicalLoads": 0,
+        "sha256": "3afe53889aa3c0a624ed0e7e73cc4d75dc5fcb787ace4d7d09e40246c03b87b5",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 23,
+          "resolvedGuards": 23
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 111
+        },
+        "coverage": {
+          "functions": 23,
+          "emittedFunctions": 23,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 1698,
+          "representedOperations": 1585
+        },
+        "durationMs": 442,
+        "regionalOperations": 1241,
+        "operationRanges": 164
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:609b50047e512403839dbcf83a38a24afa26966ba57d4fbbfe6f65741afa788d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7a8f3b4c00b386880af7138a845ceffc960bef58151cb6632395202276e0d1a5",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1927db13fd1dda89325889f02319d1f65ce83f7910fff6c99461bda20dec2ddf",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:77c4e7dba0d33e839fb14b03130559e826d7b374c86acbe9b358921424546d23",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:c249cbf8bd8cdf168d869aa210639a2a9aae782391f0d8b8a729b49649f8261e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:160af6a1039b3f7d0b5088048c1588a83af8ba44149d907b6be73d936eba74fc",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0ce4ad088a8cd67e1478d171ebfe482f751de4f2713ff4977e87225b9eae0d57",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7b51070f43ba8455e707ad43430a214d2a658875f0999c45673b0d279bfb217e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:675d61d8a7672478b823b39ca07c7dde96402f8fbb345142d1abfc4c73b7d683",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d0ef7d7048a87749939f016fcc5e91e7ca16c2d1e368d9cb304b0ac37a293318",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:738d8b27facd281963a0db1fc6829c41bf1bc78830776c8119081f2b23298e6b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d14d25b6daaa9be7a867aae5b0c9c3cdf080dc9847cd3e0853c823d886c3a517",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0dda0bd4898c46852252f90096f979b712eee9c28f0ae78319ef262eb6388d46",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:570cd90f027a10d29dfe9e2852b021afdf9e7e40180be5ce34a575d408aad57c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:797df3abaa411ce8b3544a2078e27f1f50167785b9243ee2f1f819fd1036a538",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:52eed3184124e6f2f601cfcb6c457115d244b54bba3b5b19c7945e243d7708eb",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:dd747911b1b4b7b1a2b3b54571737e61c32285be6bd880b94084b7f941dcf1f7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:94b37b6946c11f9f075f7111319c7513a243713660dd34053a1fa5dad7addad2",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d2069c5ae2ad26c616288592ba418a43d87d8306deedbd9168f1dddd0a1a1932",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:627c9a3dd1d96e7020733930f574ad8a26af058ee9318d6bdac0d14961c39496",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:bf5d975dcb4e14e4de7fb757b77216cdc1d2640062f45c081226eacd226bc7d2",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d48377ceae866ba0ea560b94a90f6ada8b9db324a7290bc7d88156d2395c1a14",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:281a9292c0e1276e628e9a5bbd867dc295487e6ef384a88c4099333f7c2b6f00",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "LAZY_MODULE_READ_RETAINED",
+        "INITIALIZATION_PROOF_MISSING",
+        "ENVIRONMENT_JOIN_AMBIGUOUS"
+      ]
+    },
+    {
+      "label": "wallet-ability",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+      "logicalPath": "phone/src/main/ets/Ability/MainAbility.ts",
+      "functions": 23,
+      "operationsWithPcRanges": 1531,
+      "legacy": {
+        "characters": 25223,
+        "statements": 384,
+        "temporaryDeclarations": 129,
+        "helpers": 206,
+        "dispatchers": 0,
+        "functions": 24,
+        "definedLexical": 98,
+        "lexicalLoads": 0,
+        "sha256": "454bf676cb382e1ae0d98a76bf7bd5182edda3105793a1beea24bd6bb0744930",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 73
+        },
+        "coverage": {
+          "functions": 23,
+          "emittedFunctions": 23,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 1643,
+          "representedOperations": 1542
+        },
+        "durationMs": 389,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 25221,
+        "statements": 384,
+        "temporaryDeclarations": 129,
+        "helpers": 206,
+        "dispatchers": 0,
+        "functions": 24,
+        "definedLexical": 98,
+        "lexicalLoads": 0,
+        "sha256": "b29af46d31915cc08cd1b8df1a7d900d098d344ee5f0ddb5e97d77a61364701b",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 73
+        },
+        "coverage": {
+          "functions": 23,
+          "emittedFunctions": 23,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 1643,
+          "representedOperations": 1542
+        },
+        "durationMs": 458,
+        "regionalOperations": 1221,
+        "operationRanges": 357
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:1d6df0a3889b70303c9e08cad0077b1fc6fb5d7d055aaa0dfcbe1f8c62e9d1ab",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3250b083e11e3e73881d171dbd4ceb2e2064928b731a2660f957fbff7fd56cd8",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:e343df0e97b8b90863e9d9eb435212af43672afc8a411a0ce7cddc8bfcf5ba8a",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:bd98ef993682708dc7e88811dce593ba52b024cf61fc7903b14425d9e00dbfcd",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:6f741adb266d9914b54448d79bdd1ef3baca75814c0f1b3e2349ad7384803e17",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5c1d6cdc90447e061484d9578bbee2bee7aa543c96cac8c3022e8d3ea8421cc1",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:58286f441e213df64ca9422fe1e41b39250cbe4cc6b8ab2dd876404b7ef504b3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:e1eb8eb3ed39b53e2d22aeb76194f8e89a329e87b1f3260bdeb256cfab1d3d92",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:e21b1059e1336168d2deb8201afe469c90b408c725eef379de0ae9daff28f853",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:064aded738dc9a4733343906e32ff7754d00f17f513f429ea5deb13efc2c2eb3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:04e9d8c4a1cc1c41813301cb0c7c3ccc81d1ebc3d1dba0c408db7659602927a3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b82c37e299893c090c1cd3340ec91d4b49f7cba6e535cc80aa3ca9503ae9dede",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:ed284c1c9f3cd3b8388461752412553c32a7b3fa784974443358c0fff3731ac1",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:872a22a3af17270fa61f15a813aabf0c8f14c81d9b932dce257a9634f902128c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:fc3974273391046747b1c0311a3555ab9daaee3f262a532bcec447955a05f183",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:24c23de6e63f32886a1c435fa649cadd0aca455c3b1a683995cb734ac6237532",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:32062abf90bf4a545dba7f5dbb41520eb2818d3925b1ad551a998ba74cf4bb4d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:cb3103a6b89cc18f00fee606da856db29ba9789c162ca350320fb5c48d359ded",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:a95562824c369530c33beb5e07c87bea1eb97da12524af0ec8e5234a6d83b576",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:067addad82d4ed94ddf0953353c89866e788ca1d74a476a169cb27dfd82631d3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:71ac7d85fac7bb0ecc8bb9f819350d9c696b1e8de004b16c7f457bde4f436d2b",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "CAPTURE_FRAME_RETAINED",
+        "LAZY_MODULE_READ_RETAINED",
+        "INITIALIZATION_PROOF_MISSING"
+      ]
+    },
+    {
+      "label": "wallet-stage",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "logicalPath": "phone/src/main/ets/Application/MyAbilityStage.ts",
+      "functions": 27,
+      "operationsWithPcRanges": 2230,
+      "legacy": {
+        "characters": 42825,
+        "statements": 460,
+        "temporaryDeclarations": 129,
+        "helpers": 406,
+        "dispatchers": 0,
+        "functions": 27,
+        "definedLexical": 155,
+        "lexicalLoads": 43,
+        "sha256": "e990f80708e90858edfe0cdc8fa54b7b4bb3b6b45c7783d45eca34fab847f4c5",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 74
+        },
+        "coverage": {
+          "functions": 27,
+          "emittedFunctions": 27,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 2423,
+          "representedOperations": 2241
+        },
+        "durationMs": 551,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 42825,
+        "statements": 460,
+        "temporaryDeclarations": 129,
+        "helpers": 406,
+        "dispatchers": 0,
+        "functions": 27,
+        "definedLexical": 155,
+        "lexicalLoads": 43,
+        "sha256": "e990f80708e90858edfe0cdc8fa54b7b4bb3b6b45c7783d45eca34fab847f4c5",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 74
+        },
+        "coverage": {
+          "functions": 27,
+          "emittedFunctions": 27,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 2423,
+          "representedOperations": 2241
+        },
+        "durationMs": 634,
+        "regionalOperations": 1631,
+        "operationRanges": 436
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:4fcf738aff71d96c48db44f4098a2d2b80747e465a5cd436de523e557aaf4423",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:aec6925be3242cbe8fe1473a7949ff2a11f95a2985a72a9bc95b34fd81123edb",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:74c8626112d4bc835b1b6c295e6e1ef2d98a7a53d669d8044d2dc259635debe4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:573364829e314a015cf0d286b681ddbbc098aef94d03c3fcad743d83a3a99cb2",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f7e54b36052200180b931156e6d425767863cd0750d1f3c65d6246976d0109c4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:e6bba9d5c1fb620fdf2cee225c503d1de1ce7ae89dfd772381e797b45da8c94c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:afae639cbf9cf33141e638931ef6b4dcd9f0dc6c3d4b4fefa7090427a6134cc5",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:e55bf87f8cfdd7902101aca470d713eb5fd7c09244b250e9055a14e0f899ff86",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:70b70998124858175cf36a69ed02835b7626e9e206e880d03522d92ea3f3c3ef",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b841c86c920429f4683a4f4321bdbb2e91ca7609a34a90ae7d792598fe0a9c1f",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7493e88495893dadd18baba01051c24e4ed04bd17b0c616ca06e4b271d361486",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:8b26d8a2288fa89d5906f87f3e999558bc95d9178dedef0df212070c0b193464",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1b5b7dd580e6fbf0648e642af361dab2944ad03c6bfddd18657bd47363fa9106",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7a39ac78f530f223cbd99b660b2eda890436cca329317674e47ff025b8061827",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:6fcf2891b92cee2e3fa30608682ae53bd126090d6a4c7455767620609c491fbf",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:325487fb42d7e65a2139387188207e06b01e2591bbe6b23012e36528dadae9e6",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d464f27b2c7779ea8e0be8712ba18c124ac3dbcc175cd0afd9f15a8362c669ba",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b047d8f2ec36a47bd5e3616a76793e4e6139e650323601e29b1927b49b185441",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:54dee4f04c708ae4ffd03cf7cbb59abf6b2ec6f79b52a9144dcf0f167cf8d806",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3d2c17c293f564aee951e15d01b9c235eb3f1e909f3f1a2fece38cfdc81abe42",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f9e66a3107f9316cb6636a3805ec599247795d0c990fa24fc077c14e56306d24",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:8e45e7d3844e6acbae7a9de3f9c21ae874b85b307832d8413cca9342cf668b15",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:73a78d82cc9a1e7b4974813f03ee5afb23e585600d03589f28b079ff8e444e75",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:91a80a7d6280f614a5585ff78fc1c44c1b343f055bd5faa762b40ef1e545e5cb",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7dd6f05d365edc59595cfb3903839850af6946c07991a63966399e79ad504db5",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "CAPTURE_FRAME_RETAINED",
+        "LAZY_MODULE_READ_RETAINED",
+        "INITIALIZATION_PROOF_MISSING"
+      ]
+    },
+    {
+      "label": "browser-ability",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "functions": 16,
+      "operationsWithPcRanges": 143,
+      "legacy": {
+        "characters": 2500,
+        "statements": 36,
+        "temporaryDeclarations": 6,
+        "helpers": 11,
+        "dispatchers": 0,
+        "functions": 16,
+        "definedLexical": 2,
+        "lexicalLoads": 0,
+        "sha256": "b7f323861b9efafbb45e06cd7da135ebca06d6817bc67090730c17d7276082c3",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 36
+        },
+        "coverage": {
+          "functions": 16,
+          "emittedFunctions": 16,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 214,
+          "representedOperations": 157
+        },
+        "durationMs": 87,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 2500,
+        "statements": 36,
+        "temporaryDeclarations": 6,
+        "helpers": 11,
+        "dispatchers": 0,
+        "functions": 16,
+        "definedLexical": 2,
+        "lexicalLoads": 0,
+        "sha256": "b7f323861b9efafbb45e06cd7da135ebca06d6817bc67090730c17d7276082c3",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 36
+        },
+        "coverage": {
+          "functions": 16,
+          "emittedFunctions": 16,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 214,
+          "representedOperations": 157
+        },
+        "durationMs": 80,
+        "regionalOperations": 113,
+        "operationRanges": 41
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "LAZY_MODULE_READ_RETAINED"
+      ]
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+      "logicalPath": "entry/src/main/ets/abilities/LazyMainAbilityWrapper.ts",
+      "functions": 35,
+      "operationsWithPcRanges": 3189,
+      "legacy": {
+        "characters": 78308,
+        "statements": 1411,
+        "temporaryDeclarations": 416,
+        "helpers": 632,
+        "dispatchers": 0,
+        "functions": 35,
+        "definedLexical": 231,
+        "lexicalLoads": 131,
+        "sha256": "b80f7f851d937406a8b279b4e8b0e5e04d622d1ba7d00466af423230b6423fc8",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 118
+        },
+        "coverage": {
+          "functions": 35,
+          "emittedFunctions": 35,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 3436,
+          "representedOperations": 3213
+        },
+        "durationMs": 1194,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 78308,
+        "statements": 1411,
+        "temporaryDeclarations": 416,
+        "helpers": 632,
+        "dispatchers": 0,
+        "functions": 35,
+        "definedLexical": 231,
+        "lexicalLoads": 131,
+        "sha256": "b80f7f851d937406a8b279b4e8b0e5e04d622d1ba7d00466af423230b6423fc8",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 118
+        },
+        "coverage": {
+          "functions": 35,
+          "emittedFunctions": 35,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 3436,
+          "representedOperations": 3213
+        },
+        "durationMs": 1173,
+        "regionalOperations": 2915,
+        "operationRanges": 962
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:5cc27ddbd96fab3255b234391fa0f14a68ca2cb1493444d5ad02cf3667460e66",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:103bdb406897281eab90fe5831d69b60afae62fb088d3b446d2f205d524c7a7c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d5ebf30c7ece74eccbcff405804705e55644fe940441182848bf2d4c6c266ba9",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:462181c88a9e2c8dc0121195e548dd396e93ad438904f89e915dcbf19bc38809",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5fa32c878b62cb82112759b667485c9ae40eca5671122bbe44ffad6078530a81",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f03d8e8e0b8c2df934e243162352a9284df9fcbe4e5b16137462ee4c3d8a9dae",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:91720f319ea63a479f746a20a8323eb085c9a182b68d80a15a61d6711f5ae92f",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0e448b9a3266aa9ea1e84a95512821ff6c5173697621db00c35b02202e9084cb",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:269efaf2886395782319c355e5ce909800deb7666241530d8b58582314c95405",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b3a11bc2ff1c0a44b2cef989ab3a56ebbe857ed5682983630b4beef86cebfe70",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:10c2a4683ea23a89cd3e233d0d51d908ea83d8bef85b7d69ad30498ded8464f4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:2eaa4a7dbbbce3c43994d0803b91182dbdd3e224788387d6c0d922b6444a011b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:e5ebbc86e364b67863fb421abb81746d797fd89a39d424310e26562820c4712f",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:2a56df0e472786ebf70e4fc6444a1f727d43ae93fcdc83408b32c3049869e59e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b6f252156bfcb89a6a7b13ee90ef811bac1d33e83cb4ea252548462d96ce3fa7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b37963637cb68f79a0155405c1f6770e9e8dd1fc6e87489e484f66796519d16f",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0f94d43d07fbe32826833346bb9d3a9b537bf2c8fd2b5116d79213123ff710c0",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7f67f646fff01d0d4cb65cb9c18f4b5527d902e20730e30d76d257c6af17a300",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:755db84d498e63e6ca1f901e3cf1eb8166539c90b680866277823b76ec9903ad",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:8c3d24adbc1f3faca2f6b0bea42e04963e2cc56f1cd3435decce2fbe2fb7b8d3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:4bc294a42c875c66d94dbaeb3b14009f63281fe3ca11829736460929254c7ade",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0f8e5c663cedc4237c387236bcd9f4f56a9912dd154017a8ca7b1ea121f2f1d4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:9e7b5179a35db385bbad14ae4af5b5be66406ac3be7d2ad85f0d6ec4bac34c9d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f4817aafd4874b2f5903e740f1f3dd96140584a0f47a6745f1d0755d0c2407f9",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f92c2f00acd7085e1173c922959fd6496f587224d2abd5175db06b42207b8c63",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:656688e873d26f6096a11fb0e955d6be0c997274bc1dbedbeeb1cd6e946b5596",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:d7d01f2d05c0957af55e0385190d3f9434d10c0cf19313e8cdc277ca11d1f6cf",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:677b2708def13e8ae9565ec2b3b8db7dad5be31bca2effcbe27ea5788934895d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:09ef27f6188e7348f8a38ccf55e261ec4f272a7cfbd27c70e1a36b30665e23a0",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:6ac8b50cf03fe88b5270990f2155c87b945b07502793e11ebb9e29f93dbab318",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1793d6461b6d9efcc16a53d7714abe2c5e56bf146fc25c4628bcf69a6d67f760",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:314505572235e3a2bf55d3b9281e53497c712669bb62f21e4bfdf89cd79eb4e4",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "INITIALIZATION_PROOF_MISSING",
+        "LAZY_MODULE_READ_RETAINED",
+        "ENVIRONMENT_JOIN_AMBIGUOUS"
+      ]
+    },
+    {
+      "label": "AccountPluginManager",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:42651e7ec571f5b67769f86822e99c540e87e13f61c4f0d0aa856c354702d4c2",
+      "logicalPath": "@hwbr/account/src/main/ets/jsbr/AccountPluginManager.ts",
+      "functions": 10,
+      "operationsWithPcRanges": 462,
+      "legacy": {
+        "characters": 38443,
+        "statements": 658,
+        "temporaryDeclarations": 107,
+        "helpers": 45,
+        "dispatchers": 1,
+        "functions": 10,
+        "definedLexical": 10,
+        "lexicalLoads": 6,
+        "sha256": "69c5c780d0f27d2fc8c8241cece998dfae5d926c309a9cc4be972b7858912894",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 31
+        },
+        "coverage": {
+          "functions": 10,
+          "emittedFunctions": 10,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 531,
+          "representedOperations": 470
+        },
+        "durationMs": 210,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 38054,
+        "statements": 651,
+        "temporaryDeclarations": 102,
+        "helpers": 33,
+        "dispatchers": 1,
+        "functions": 10,
+        "definedLexical": 4,
+        "lexicalLoads": 0,
+        "sha256": "5a84a5b07b7afc5d123d8642c0939eb94b50e079f3218c25f2c82a551ae2c238",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 4,
+          "resolvedGuards": 4
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 31
+        },
+        "coverage": {
+          "functions": 10,
+          "emittedFunctions": 10,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 531,
+          "representedOperations": 470
+        },
+        "durationMs": 192,
+        "regionalOperations": 423,
+        "operationRanges": 214
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:e4ef0d0dfbc3958b5092c51155e0a2b67898533f08b2ddcd387f230c7f3afe9a",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:de3549bd02fb05596d4fa7dc04f8ef03e5bc145e3f8b7b6ecb58c9db1df42ebb",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:6427c82ec366fc6c0a431faa3a298a4c3a7c52b9c4a93fd117392690f15ced59",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:c0a55db6691dbcdb438bd87655fb7bed427437deb97e81ac6fecb6c2a27260e3",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:b712a593d16fa40514869f9c9560f8c5fe151b4167eb9de5594e3413317662bd",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1ceef26f2a360550d9d0b1ffaad1abb9a744a9c6119ced123b71a3eba8799589",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:88751ffbefdb31dd6e84abdd342ecf1a66156671c7885c9e1eb716f2f76d8a19",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:413a53e0ff20fab967102fd172d0b8cc167ea09362375b08fbba07c68112d216",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "LAZY_MODULE_READ_RETAINED"
+      ]
+    },
+    {
+      "label": "DevToolsAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:fb1cf68906deb7f33367493bf09b6f1b514705f943292dc78d8b6a617c3dccf7",
+      "logicalPath": "entry/src/main/ets/abilities/DevToolsAbility.ts",
+      "functions": 14,
+      "operationsWithPcRanges": 821,
+      "legacy": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaryDeclarations": 32,
+        "helpers": 30,
+        "dispatchers": 0,
+        "functions": 14,
+        "definedLexical": 14,
+        "lexicalLoads": 0,
+        "sha256": "c8308ae29398e0174fd2a6229654a12f60d7e96c67d8f94f7c9c78e28d27ce43",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 54
+        },
+        "coverage": {
+          "functions": 14,
+          "emittedFunctions": 14,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 915,
+          "representedOperations": 828
+        },
+        "durationMs": 233,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaryDeclarations": 32,
+        "helpers": 30,
+        "dispatchers": 0,
+        "functions": 14,
+        "definedLexical": 14,
+        "lexicalLoads": 0,
+        "sha256": "c8308ae29398e0174fd2a6229654a12f60d7e96c67d8f94f7c9c78e28d27ce43",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 8,
+          "resolvedGuards": 8
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 54
+        },
+        "coverage": {
+          "functions": 14,
+          "emittedFunctions": 14,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 915,
+          "representedOperations": 828
+        },
+        "durationMs": 229,
+        "regionalOperations": 633,
+        "operationRanges": 113
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:e319af264474cb0402b0ea75335a3f617b5057ff21ca4d03a477db5aeed32a27",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7801445d2999771b87724137e33e952a86966f8f8ec107189848e7494e317313",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:1d0f94d613a323ceec1020b4882d03067916eb49cef1706fe8f2102bff23bb7b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:0c83c1fba6cb704765c96fa0cfb0c156bae3dc960b0b5405ee51270c964a3c66",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:30b2b199adb9dac1da190616357b259b56f72222a65af31afc4e313c62d5b47e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:7e999f11c3224e7dfc9b57035975c37375a457a4594663f3be3d752a1678706b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f08c247a28b64774ca46794b6fe6dfe5949c5579f69444f3ad2d65a79f6c909b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3ee91e9b4952e5bf8397dba73a92b1bbaec885f53805b3fb54b491917879a297",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:ee0316161a7e30f19c26e055c883362ceeb66d3cc6b3369bd30d63eaf827b0a7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:69c167d30f29bd7497213f1bf0f807dbbfc78f7cafa138ef9b36d340aa81d05b",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:ebec846af33d2a480665930b82546277051186dfcdf6c18587b7579f4a7c27af",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:15d829914c6cd8a6287f53a3d119972e2989967820fc7526b63c53cac42e2f6a",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:555764c603e2e9194a674087759df676965c00459858c62cc2031b5116b16644",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:13587e08c3c21221ca277aa1d5ed3e6957366038b3f378754206f19951261e0e",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "LAZY_MODULE_READ_RETAINED",
+        "INITIALIZATION_PROOF_MISSING",
+        "ENVIRONMENT_JOIN_AMBIGUOUS"
+      ]
+    },
+    {
+      "label": "MainAbility",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "logicalPath": "entry/src/main/ets/abilities/MainAbility.ts",
+      "functions": 16,
+      "operationsWithPcRanges": 143,
+      "legacy": {
+        "characters": 2447,
+        "statements": 32,
+        "temporaryDeclarations": 5,
+        "helpers": 5,
+        "dispatchers": 0,
+        "functions": 16,
+        "definedLexical": 1,
+        "lexicalLoads": 0,
+        "sha256": "ab11b0ba9f866edaf01a94115bb77c125de4bb3736a298eafa92adf20af39194",
+        "generation": {
+          "engine": "legacy-readable-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 1,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 36
+        },
+        "coverage": {
+          "functions": 16,
+          "emittedFunctions": 16,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 214,
+          "representedOperations": 157
+        },
+        "durationMs": 80,
+        "regionalOperations": 0,
+        "operationRanges": 0
+      },
+      "semantic": {
+        "characters": 2447,
+        "statements": 32,
+        "temporaryDeclarations": 5,
+        "helpers": 5,
+        "dispatchers": 0,
+        "functions": 16,
+        "definedLexical": 1,
+        "lexicalLoads": 0,
+        "sha256": "ab11b0ba9f866edaf01a94115bb77c125de4bb3736a298eafa92adf20af39194",
+        "generation": {
+          "engine": "semantic-bindings-v1",
+          "fallbackReason": null,
+          "resolvedReads": 0,
+          "resolvedGuards": 0
+        },
+        "ast": {
+          "inputParses": 0,
+          "finalParses": 1,
+          "filePrints": 1,
+          "optimizationRounds": 36
+        },
+        "coverage": {
+          "functions": 16,
+          "emittedFunctions": 16,
+          "unsupportedFunctions": 0,
+          "failedFunctions": 0,
+          "operations": 214,
+          "representedOperations": 157
+        },
+        "durationMs": 77,
+        "regionalOperations": 105,
+        "operationRanges": 37
+      },
+      "functionEntities": [
+        {
+          "entityKey": "sha256:3b88041595621739d3a6847d7368675fe8ab4bc9f2e85d26bf73849ab7b96551",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:35096801ac9c231cf25a2275becb8161d6f1cf5c26b7749732fbdae0d37531c4",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:f319b5d41abd278a8fa7cd7d40649b470b36261da947a1f6b0d64be2b017c5c7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3a518dc835adf6bfdf01f1d0a41ed691ff203362c994494705167c1cab58187d",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:3703edf1cf12f0bebc1bb7fe5b5eac7b0558117c223e56b2e2e3b4222b2207e8",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5d65f1fb25dad19d4f6967f5bb7d7ce4e911fb480e213eafa2153088f8190c10",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:fb39fe5f30387032bfc26ef97241c9a88f67bcbe2738f3bc7455e8722d316c33",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:45137a0fd9be10d796c7879325859dbedc4e09011fbb347ff27ae4cab0e1006e",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:947411728b65d6d1ca25eb7af1d51696f93acc57bdfaa6d220d591070aa075da",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:444440687f1d760e26a26feda0b987b9ddc74e1a24e48b9ff6940bb9f79dad69",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:4513b1d0e4799d6681e899434c5f1648708ec463c3d35570ba5c282e0cdfc1e9",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:02015e89e745f692f0e388f63f12d7a7bc01121ebddf3c029471c4b036bbdf72",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:5f2f2ef10dce6dae5e34d1567a520e49413b9248c4fd14c28b5399c634b40ec7",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:be1a5d4c58112c22dbf1d8cda8586de665df877f35affcad98fa75d31e278b9c",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:118722dd40bdff27d88a7046a50ca53728c83f68b184fda7d65aea38801b9846",
+          "status": "emitted",
+          "hasBody": true
+        },
+        {
+          "entityKey": "sha256:984c01348f30ca540663d87e3bab0762ddabed56b3bb1b88ae0d9609bd168a61",
+          "status": "emitted",
+          "hasBody": true
+        }
+      ],
+      "diagnosticCodes": [
+        "LAZY_MODULE_READ_RETAINED"
+      ]
+    }
+  ]
+}

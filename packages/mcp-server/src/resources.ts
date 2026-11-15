@@ -42,10 +42,10 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       if (cached !== null) return cached.text;
       const id = String(projectId), key = String(sourceUnitKey), session = projects.require(id);
       const source = await runtime.query(id, `source:${key}:readable-js:${session.annotations.snapshot().revision}`,
-        signal => session.getSource({ sourceUnitKey: key, signal }), context.mcpReq.signal);
+        signal => session.getFinalSource({ sourceUnitKey: key, signal }), context.mcpReq.signal);
       const normalizedUri = sourceUri(String(projectId), String(sourceUnitKey));
-      resources.put({ uri: normalizedUri, mimeType: "text/javascript", text: source.result.text });
-      return source.result.text;
+      resources.put({ uri: normalizedUri, mimeType: "text/javascript", text: source.view.text });
+      return source.view.text;
     }, "text/javascript"));
 
   server.registerResource("arkreverse-source-view",
@@ -56,10 +56,10 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       if (values.mode !== "readable-js" && values.mode !== "low-level-js") throw new Error("Unknown source mode");
       const id = String(values.projectId), key = String(values.sourceUnitKey), mode = values.mode, session = projects.require(id);
       const generated = await runtime.query(id, `source:${key}:${mode}:${session.annotations.snapshot().revision}`,
-        signal => session.getSource({ sourceUnitKey: key, mode, signal }), context.mcpReq.signal);
-      if (generated.result.sourceId !== values.sourceId) throw new Error("STALE_SOURCE: source view identity changed");
-      resources.put({ uri: uri.href, mimeType: "text/javascript", text: generated.result.text });
-      return generated.result.text;
+        signal => session.getFinalSource({ sourceUnitKey: key, mode, signal }), context.mcpReq.signal);
+      if (generated.view.sourceId !== values.sourceId) throw new Error("STALE_SOURCE: source view identity changed");
+      resources.put({ uri: uri.href, mimeType: "text/javascript", text: generated.view.text });
+      return generated.view.text;
     }, "text/javascript"));
 
   server.registerResource("arkreverse-disassembly",

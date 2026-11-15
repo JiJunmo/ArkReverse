@@ -400,7 +400,7 @@ function rolesFor(name: string, count: number, sourceKind: SirProgramV1["sourceK
   if (name === "DEFINECLASSWITHBUFFER") return count === 1 ? ["baseClass"] : indexed("input", count);
   if (name === "DEFINEPROPERTYBYNAME") return count === 2 ? ["receiver", "value"] : indexed("input", count);
   if (name === "DEFINEGETTERSETTERBYVALUE") return count === 5
-    ? ["receiver", "key", "getter", "setter", "enumerable"] : indexed("input", count);
+    ? ["receiver", "key", "getter", "setter", "setName"] : indexed("input", count);
   if (name === "THROWIFSUPERNOTCORRECTCALL" || name === "THROWUNDEFINEDIFHOLEWITHNAME" ||
       name === "THROWIFNOTOBJECT") return count === 1 ? ["value"] : indexed("input", count);
   if (name === "GETITERATOR") return count === 1 ? ["iterable"] : indexed("input", count);

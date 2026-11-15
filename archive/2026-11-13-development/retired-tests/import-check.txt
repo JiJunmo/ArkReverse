@@ -1,0 +1,19 @@
+
+
+test('D5 module checks keep their load/check point and remain observable to catches',()=>{
+ const bodies=[
+  `{let tmp0;tmp0=__ark_readImport(arg0,false);__ark_definedLexical(tmp0,"x");return tmp0.value;}`,
+  `{let tmp0;try{tmp0=__ark_readImport(arg0,false);__ark_definedLexical(tmp0,"x");return tmp0.value;}catch(error){return tmp0;}}`,
+  `{let tmp0;let __ark_catchRoute;try{tmp0=__ark_readImport(arg0,false);__ark_catchRoute=1;__ark_definedLexical(tmp0,"x");return tmp0.value;}catch(error){return __ark_catchRoute;}}`,
+ ];
+ const hole=Symbol('hole');
+ for(const [index,template]of bodies.entries())for(const lazy of[false,true]){
+  const body=template.replace(',false)',','+lazy+')');
+  const output=simplifyReadableAst(body,['arg0']);
+  const execute=(text:string,value:unknown)=>{const log:string[]=[];const guard=(v:unknown)=>{log.push('check');if(v===hole)throw hole;return v;};
+   const context={__ark_readImport:(...args:unknown[])=>{log.push(args[1]?'lazy-load':'eager-load');return args.length>2?guard(args[0]):args[0];},__ark_definedLexical:guard};
+   try{return{log,result:evaluate(text,context)(value)};}catch(error){assert.equal(error,hole);return{log,result:'throw'};}};
+  for(const value of[hole,{value:3}])assert.deepEqual(execute(output,value),execute(body,value),output);
+  if(index===0)assert.doesNotMatch(output,/let tmp0|__ark_definedLexical/);
+ }
+});

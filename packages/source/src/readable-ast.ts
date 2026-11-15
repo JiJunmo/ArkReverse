@@ -4,6 +4,12 @@ export interface ReadableEntityTag {
     readonly kind: 'function' | 'class';
 }
 const entityTag = Symbol('readable-entity');
+const factoryOrders = new WeakMap<ts.SourceFile, ReadonlyMap<ts.Node, number>>();
+/** Factory node order is separate from TypeScript's character offsets and literal text ranges. */
+export function runtimeNodeOffset(node: ts.Node, source: ts.SourceFile): number {
+    const order = factoryOrders.get(source);
+    return order ? order.get(node) ?? order.get(ts.getOriginalNode(node)) ?? -1 : node.getStart(source);
+}
 export function markReadableEntity<T extends ts.Node>(node: T, tag: ReadableEntityTag): T {
     Object.assign(node, { [entityTag]: tag });
     return node;
@@ -101,6 +107,7 @@ export class LexicalBindings {
     readonly index: AstIndex;
     private readonly bound = new Map<ts.Identifier, LexicalBinding>();
     private readonly declarations = new Map<ts.Identifier, LexicalBinding>();
+    private readonly scopes = new Map<ts.Node, LexicalScope>();
     constructor(root: ts.FunctionDeclaration | ts.FunctionExpression) {
         this.index = new AstIndex(root);
         let serial = 0;
@@ -135,6 +142,7 @@ export class LexicalBindings {
             ts.forEachChild(node, child => vars(child, target));
         };
         const visit = (node: ts.Node, current: LexicalScope): void => {
+            this.scopes.set(node, current);
             if (ts.isFunctionLike(node)) {
                 const inner = scope(current, true);
                 if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) && node.name)
@@ -189,6 +197,15 @@ export class LexicalBindings {
         };
         visit(root, scope(undefined, true));
     }
+    resolve(name: string, at: ts.Node): LexicalBinding | undefined {
+        let scope = this.scopes.get(at) ?? this.scopes.get(ts.getOriginalNode(at));
+        while (scope) {
+            const binding = scope.bindings.get(name);
+            if (binding) return binding;
+            scope = scope.parent;
+        }
+        return undefined;
+    }
     reference(node: ts.Identifier): LexicalBinding | undefined { return this.bound.get(node); }
     declaration(node: ts.Identifier): LexicalBinding | undefined { return this.declarations.get(node); }
 }
@@ -214,6 +231,7 @@ export function sameStableExpression(a: ts.Expression, b: ts.Expression): boolea
 export function copyExpression(expression: ts.Expression, context: ts.TransformationContext): ts.Expression {
     const clone: ts.Visitor = node => {
         const copied = Object.assign(Object.create(Object.getPrototypeOf(node)), node, { parent: undefined, pos: -1, end: -1, flags: node.flags | ts.NodeFlags.Synthesized, emitNode: undefined }) as ts.Node;
+        ts.setOriginalNode(copied, node);
         return ts.visitEachChild(copied, clone, context);
     };
     return ts.visitNode(expression, clone) as ts.Expression;
@@ -223,10 +241,30 @@ export class ReadableRuntimeAst {
     readonly source: ts.SourceFile;
     readonly implementations: ReadonlyMap<string, ts.FunctionDeclaration>;
     readonly reservedNames: ReadonlySet<string>;
-    constructor(text: string) {
-        this.source = ts.createSourceFile('runtime.js', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+    constructor(text: string | ts.SourceFile) {
+        this.source = typeof text === 'string' ? ts.createSourceFile('runtime.js', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS) : text;
+        if (typeof text !== 'string') {
+            // Never put traversal order in pos/end: the TS printer uses those fields
+            // to read original literal text. This source has no intermediate text.
+            let position = 0;
+            const order = new Map<ts.Node, number>();
+            const attach = (node: ts.Node, parent: ts.Node | undefined): void => {
+                const mutable = node as unknown as { parent: ts.Node | undefined; pos: number; end: number; flags: ts.NodeFlags };
+                order.set(node, position++);
+                mutable.parent = parent; mutable.pos = -1; mutable.end = -1;
+                mutable.flags |= ts.NodeFlags.Synthesized;
+                ts.forEachChild(node, child => attach(child, node));
+            };
+            attach(this.source, undefined);
+            factoryOrders.set(this.source, order);
+        }
         this.implementations = new Map(this.source.statements.filter(ts.isFunctionDeclaration).flatMap(fn => fn.name && fn.body ? [[fn.name.text, fn] as const] : []));
-        this.reservedNames = new Set(this.source.statements.flatMap(statement => ts.isVariableStatement(statement) ? statement.declarationList.declarations.flatMap(declaration => bindingIdentifiers(declaration.name).map(id => id.text)) :
-            ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text] : []).filter(name => name.startsWith('__ark_')));
+        const reserved = new Set<string>();
+        const collect = (node: ts.Node): void => {
+            if (ts.isIdentifier(node) && node.text.startsWith('__ark_')) reserved.add(node.text);
+            ts.forEachChild(node, collect);
+        };
+        collect(this.source);
+        this.reservedNames = reserved;
     }
 }

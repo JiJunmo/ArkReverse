@@ -146,6 +146,7 @@ export function importRawCfgFunction(
   // dynamic runtime's Method::FindCatchBlock: first containing table entry,
   // then its first catch. Only complete, catch-all, non-crossing ranges qualify.
   const effectiveEdges = effectiveExceptionDispatch(method, cfg);
+  const throwSites = new Set(effectiveEdges.filter(edge => edge.kind === "exception").map(edge => edge.sourceInstructionKey));
   const rawEdges: RawEdge[] = effectiveEdges.map((edge) => {
     const successorIndex = edgeOrderByBlock.get(edge.fromBlockKey) ?? 0;
     edgeOrderByBlock.set(edge.fromBlockKey, successorIndex + 1);
@@ -370,6 +371,9 @@ export function importRawCfgFunction(
     const predecessors = incoming.get(blockId) ?? [];
     if (predecessors.every((edge) => processed.has(edge.fromBlockId))) seal(blockId);
     const block = blockByKey.get(blockId)!;
+    // The handler receives the thrown value even if it never reads the accumulator.
+    // Recovery needs this binding to route the edge without reusing the throw site's result.
+    if (predecessors.some(edge => edge.rawKind === "exception")) read("acc", blockId);
     for (const instructionKey of block.instructionKeys) {
       const instruction = instructionByKey.get(instructionKey)!;
       const semantics = semanticsByOpcode.get(instruction.opcode.value)!;
@@ -391,10 +395,11 @@ export function importRawCfgFunction(
       const writes = writeLocations(instruction, semantics);
       if (writes.length > 1) throw new Error(`Instruction ${instructionKey} writes more than one SSA location`);
       if (writes.length === 1) {
-        let before = preWrite.get(instructionKey);
-        if (before === undefined) { before = new Map(); preWrite.set(instructionKey, before); }
-        before.set(writes[0]!, read(writes[0]!, blockId));
-        write(writes[0]!, blockId, node.nodeId);
+        const location = writes[0]!;
+        // On exception the accumulator is the throwable, never its pre-write value.
+        if (location !== "acc" && throwSites.has(instructionKey))
+          preWrite.set(instructionKey, new Map([[location, read(location, blockId)]]));
+        write(location, blockId, node.nodeId);
       }
     }
     processed.add(blockId);

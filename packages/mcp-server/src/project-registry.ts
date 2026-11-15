@@ -81,7 +81,8 @@ export class McpProjectRegistry {
       const session = this.#byId.get(id)!; rows.set(id, { projectId: id, name: session.summary.name, path, open: true });
     }
     return { items: [...rows.values()].sort((a, b) => a.name.localeCompare(b.name)),
-      limit: 500, scope: "configured-roots-depth-2", scopeComplete: false };
+      limit: 500, scope: this.authorizer.explicitLocalPaths ? "open-projects" : "configured-roots-depth-2",
+      scopeComplete: this.authorizer.explicitLocalPaths };
   }
 
   async closeProject(projectId: string): Promise<void> {

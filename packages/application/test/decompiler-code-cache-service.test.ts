@@ -56,6 +56,16 @@ test("final source cache serves memory and disk hits and invalidates every build
     const memory = await service.getSource(input);
     assert.equal(memory.cacheStatus, "memory-hit");
     assert.deepEqual(memory.result, generated.result);
+    const direct = await service.getSource({ ...input, outputMode: "readable-js" });
+    assert.notEqual(direct.cacheKey, generated.cacheKey);
+    assert.equal(direct.result.readableSource?.metrics.inputParses, 0);
+    assert.equal(direct.result.generation?.engine, "semantic-bindings-v1");
+    const restored = await new DecompilerCodeCacheService(new CodeCacheStore(root)).getSource({
+      ...input, outputMode: "readable-js", workerPath: join(root, "absent-native-worker"),
+    });
+    assert.equal(restored.cacheStatus, "disk-hit");
+    assert.deepEqual(restored.result, direct.result);
+    assert.notEqual(createDecompilerCodeCacheKey(unit.sourceUnitKey, identity, "readable-js", "legacy"), direct.cacheKey);
     cache.clearMemory();
     const disk = await service.getSource(input);
     assert.equal(disk.cacheStatus, "disk-hit");

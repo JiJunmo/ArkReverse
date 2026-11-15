@@ -1,4 +1,5 @@
 import type { GraphSnapshotV1 } from "@arkreverse/abckit";
+import { isCrossBlockImmutableLeaf } from "./expression-policy.js";
 import type { SirAnalysisV1 } from "./analysis-model.js";
 import type { SirScheduleV1 } from "./schedule-model.js";
 import { canonicalHash, canonicalJson, compareText } from "./canonical.js";
@@ -398,7 +399,20 @@ export function validateSirSchedule(schedule: SirScheduleV1, program?: SirProgra
           const sameBlockAfterDefinition = users.every((user) => user !== undefined && user.blockId === definition.blockId &&
             user.order > definition.order);
           const freelyDuplicable = definition.kind === "Core.ConstantBits" || definition.kind.startsWith("Literal.");
-          if (!sameBlockAfterDefinition || (users.length !== 1 && !freelyDuplicable)) {
+          const crossBlockLeaf = isCrossBlockImmutableLeaf(definition) && users.every(user => {
+            if (!user) return false;
+            const facts = analysis?.functions.find(fn => fn.functionId === source.functionId)?.blocks.find(block => block.blockId === user.blockId);
+            if (facts) return facts.dominatorBlockIds.includes(definition.blockId);
+            const seen = new Set<string>(), pending = source.entryBlockId ? [source.entryBlockId] : [];
+            while (pending.length) {
+              const block = pending.pop()!;
+              if (block === definition.blockId || seen.has(block)) continue;
+              if (block === user.blockId) return false;
+              seen.add(block); pending.push(...source.edges.filter(edge => edge.fromBlockId === block).map(edge => edge.toBlockId));
+            }
+            return true;
+          });
+          if ((!sameBlockAfterDefinition && !crossBlockLeaf) || (users.length !== 1 && !freelyDuplicable)) {
             errors.push(`schedule value ${value.valueId} violates the conservative inline policy`);
           }
         }

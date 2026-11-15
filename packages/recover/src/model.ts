@@ -2,7 +2,7 @@
 export type RecoveredBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" |
   "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof" |
   "&" | "|" | "^" | "<<" | ">>" | ">>>";
-export type RecoveredUnaryOperator = "-" | "~" | "!" | "typeof";
+export type RecoveredUnaryOperator = "numeric" | "++" | "--" | "+" | "-" | "~" | "!" | "typeof";
 export type RecoveredIntrinsic = "call" | "apply" | "load-global" | "construct" | "define-own" |
   "get-iterator" | "assert-object" | "lexical-runtime" | "create-closure" | "hole" | "module-runtime" |
   "class-runtime" | "rest-arguments";
@@ -15,6 +15,8 @@ export type RecoveredObjectBufferProperty =
       readonly name: string; readonly rawFunctionEntityKey: string; readonly length: number };
 
 export type RecoveredExpressionV1 =
+  | { readonly kind: "intrinsic-import-read"; readonly intrinsic: "module-runtime";
+      readonly bindingName: string; readonly lazy: boolean; readonly checkName?: string | null }
   | { readonly kind: "intrinsic-object-buffer"; readonly intrinsic: "class-runtime";
       readonly properties: readonly RecoveredObjectBufferProperty[] }
   | { readonly kind: "intrinsic-rest-arguments"; readonly intrinsic: "rest-arguments"; readonly start: number;
@@ -31,7 +33,7 @@ export type RecoveredExpressionV1 =
   | { readonly kind: "intrinsic-define-field"; readonly intrinsic: "define-own";
       readonly receiver: RecoveredExpressionV1; readonly property: RecoveredExpressionV1;
       readonly value: RecoveredExpressionV1 }
-  | { readonly kind: "identifier"; readonly name: string }
+  | { readonly kind: "identifier"; readonly name: string; readonly bindingId?: string; readonly cellId?: string }
   | { readonly kind: "this" }
   | { readonly kind: "numeric-literal"; readonly text: string }
   | { readonly kind: "number-property"; readonly name: "NaN" | "POSITIVE_INFINITY" | "NEGATIVE_INFINITY" }

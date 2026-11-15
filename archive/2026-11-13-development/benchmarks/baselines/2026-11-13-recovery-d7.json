@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-d7-verification",
+  "semanticSignoff": "complete",
+  "version": "0.3.1",
+  "buildLabel": "recovery-d67",
+  "sourceFingerprint": "sha256:4d370316694591307283d4b14bea8a3bbdc35eefaac3c4adadb20dc8ff4356c2",
+  "implementation": {
+    "benchmarks/panels/recovery-d6-heldout.json": "337bcb8ec601a862f67b500b7e713383aeca89a0be51527ec3b4d1a4033d1a4a",
+    "benchmarks/panels/recovery-d6-necessity.json": "bf5a6cfaffac03988662b2684d2ed322ad86fe1eba8f81588c05d77bcc4cd58b",
+    "fixtures/recovery-d23/compiled.json": "49c5bdf4a8d70d6b455b4d730077662d0ab93cc08fc34beb3c58947b00ed23e2",
+    "fixtures/recovery-d4/compiled.json": "89ad6bf70b63d46fb59bcb2522cfaa34d230700d5c8be0078f9f91d6409df3b1",
+    "fixtures/recovery-d4/completions.compiled.json": "b6fb92bd88b2c3402d5a742c949359698cc34411c5a99ad284036a7a374bb6e9",
+    "fixtures/recovery-d4/completions.js": "4a77fbc3d5978fc2f0b7cf7bdd1e6ca9aa284136d9ad05acf05c19e5052a2cc5",
+    "packages/abckit/test/profiles.test.ts": "70bbe0232df3734d5bfe3921cd8af8e2b819b1e79fee77c2b7f0e56aec087387",
+    "packages/application/src/decompiler-code-cache-service.ts": "6322504eecf319f587e995013c8773c37637550de997e7d432eca3574b978467",
+    "packages/application/src/decompiler-session-service.ts": "3d2ea6cac0ba6a3a856c687f705d4e90382728b3a286bce879efb2f1d8e1fbe4",
+    "packages/application/src/headless-application-service.ts": "4030ad3470f1dff1b831c71194f67933ef12987aaf46e8c5c2625d8cd7c2d998",
+    "packages/application/src/readable-unit-generation.ts": "ecd107cafa995cd46e1035db763d52c5654c434ede93fcff122fe9bd0cd2b39a",
+    "packages/application/src/source-view-service.ts": "6132de0e5592338ebb597374ae54b703a673b05130c1885d6ead28ec55b1d8c7",
+    "packages/application/test/creation-plan.test.ts": "2e8b60d802bf4f67c7bb8996390c8a8dfc58ed5a5a15d524aa2decd5decc82d5",
+    "packages/application/test/raw-execution-helper.ts": "203b6a2c4f3b93197c67510115e98acb850b05dce5dd50b60f493ed1a466b3f0",
+    "packages/application/test/recovery-d23.test.ts": "a53f204f9cc13eb8252b799a621faa1f89443b63d3aa91d3966855febfc25630",
+    "packages/application/test/recovery-d4.test.ts": "abe4c5b579da08e21a69a8f5c05a89d244e68e77898908b503adc7e3d37bdbda",
+    "packages/application/test/recovery-d5.test.ts": "c1084b15584f308f170f9db7913ecfa93e9c22d3daa20b6148a26fb30e336238",
+    "packages/application/test/recovery-d6.test.ts": "d7c2f70b3995ba19963af5d8663faf8762a64219dc700e9160fc78328fd908fe",
+    "packages/application/test/recovery-d7.test.ts": "b00b5bc0597a0bfd4a8e2d4df66cc0626a5ae4bd0d906e59982b758155281119",
+    "packages/printer/src/index.ts": "c28ba81abca0ff4b73c3df3be4fdfd8b471816d0cd005d47d277162e556d1dc6",
+    "packages/printer/src/javascript-adapter.ts": "cc27d562cc95df49771320c2d895c66cbc604b4369e68d5f117714d47b4c097d",
+    "packages/printer/src/javascript-expression.ts": "1bc57cf15cdffcb859fce895587cb7a3040a9160248441d77d4433e913b7bcb0",
+    "packages/printer/src/model.ts": "2e8b7a5867747559aca086b9400edd6023ea6433932720c0069242c88ecd6257",
+    "packages/printer/src/normal-control-flow.ts": "94337a473896493f161849593ce32b96cc97550deb5965e0d67b03e32af86f83",
+    "packages/printer/test/javascript-adapter.test.ts": "1adb83d9f57375f7b00557db9f5fb051db5648db17c1f20f4f272bed12c871b6",
+    "packages/protocol/src/source-result.ts": "16548e23f2edcda8632704417451d41732faf28c9a462d89af0a8e3e3b026f4a",
+    "packages/recover/src/context.ts": "57e6b451f89639f4fe33eeaf2c35f01ddc15c9f00c5ecd73cae417a1984f0149",
+    "packages/recover/src/control-flow-plan.ts": "dead303719184a5d9a8b94d9201eaee5c653c44ed29c38a0793450b9e1e4fc40",
+    "packages/recover/src/expression.ts": "f984f6f0f952eadc4a47d352070683ff65349ce978edfd7b13d63ff0288be07a",
+    "packages/recover/src/import-bindings.ts": "c6843f291d3cfcb9c983573b9c23e5b20ab28a6fc75a6c290567f824e42c82c9",
+    "packages/recover/src/index.ts": "64b683f746c2560793259dea21b965df4305e8a025b5d9ddceaa7ee41c4324c3",
+    "packages/recover/src/iterator-protocol.ts": "0e6f66fcdd842700cf7dd0cacb12732899648a214a0cf590f85b1341b5c6c94e",
+    "packages/recover/src/iterator-regions.ts": "771247bfe7bb97834bb0c1dbe22676a4ff6bb868a226a8cc6907f72358fe7266",
+    "packages/recover/src/member-evidence.ts": "5c46b3af10d3d9095eece0c3378c5e3689cf59b856c368e8dbc920ad20cd2ed8",
+    "packages/recover/src/source-plan.ts": "d01713baa13fbc04e96be3662053b020344ccfc928a6bee984bd2ccff0e4d961",
+    "packages/recover/src/unit-creation-plan.ts": "bfb531816bbf6edbcb73101c725930be5e260f7ab3c51b194e2d60cbcbc0dc0e",
+    "packages/recover/test/member-evidence.test.ts": "8a35cbeee95b631e8db5bce3a24c1ef4c826579762cc5dfc726d91b82e753a78",
+    "packages/sir/src/analyze-initialization.ts": "8a81a41b7a60a56a66e05301fa73744e3f7e95cb56c6a55c6aeeec371bd5e6fc",
+    "packages/sir/src/finally-regions.ts": "4a5f1b5eb77cedfc60b6e63bcff3f77cd065b2ef2e26bb7a818e69516a747f17",
+    "packages/sir/src/index.ts": "882f24a87a347831d2c8f7765f87956b35edaee3cdc42ef2110b07ecc7d35e0d",
+    "packages/sir/src/lower.ts": "7bce7df458446ae49a9f14fb671d918465053aa701bb4c714fe76706a28a95bc",
+    "packages/sir/src/normal-regions.ts": "f2b6da11de681bb2fc910236afb4d3ec064a982cda15b4a1225a46e8cc63e080",
+    "packages/sir/src/protected-regions.ts": "0b7659834f9a023f7fe5db85300dc67f07dd1e2c3becf0c455ccc69feb2d457d",
+    "packages/sir/src/region-workgraph.ts": "c85312e98f63442f5eac6805e1d8fc23c08ffcbeeeb31eb4ab7dbb336ca3f6e3",
+    "packages/source/src/readable-analysis.ts": "1859cc24a6061c512afe0bf19434cb84c02fd09d200a3ad79a1e94c7dff734b0",
+    "packages/source/src/readable-conditions.ts": "d71d8083282d349347850abb1d05494833efc6b7812aee607ab8e904abcfe627",
+    "packages/source/src/readable-control.ts": "48b48ec3801b9041264ceab0ed44720bfaa306f0178526d92ff49a96af28d9d0",
+    "packages/source/src/readable-copies.ts": "a2e3e24e872c2fdfb9833ded428726451e05ea35b38b23ba62d5457f50efd14f",
+    "packages/source/src/readable-effects.ts": "26e9646a8b0a07bebded6fea39fb463a63b91cd5d435481706757b3c61bff3cc",
+    "packages/source/src/readable-flow.ts": "55e5c14e3ae670a181369af1bd45ab73bf56ec565088bdbd0c0af8a3c03b41c4",
+    "packages/source/src/readable-module.ts": "b578308573bb478b42f42a8007245667f13dc71a8e498aef116fb22cf5a3ee9e",
+    "packages/source/src/readable-scopes.ts": "9ea9ef8e703d540b5469901616d65be86322c42b252f902bdb3d8c0852e3ecda",
+    "packages/source/src/readable-source.ts": "d411d88beaf94263b8cdb7b254458a51a57c6ed93dd7bb7ba911142ab8a72422",
+    "packages/source/src/readable-tails.ts": "cb5944e50acb4c5b12ba56a56db7d12fa719c2c5d16e9fc178e14522f653919a",
+    "packages/source/src/readable-transforms.ts": "d573fd1b50f3afeb81fecb6909c5f477860534bba276533d5fa2d33e2eadc7d4",
+    "packages/source/src/readable-values.ts": "9037ac8995a62c770516fe2f7ee4ea79e9e2819d76bf3c2538fc94435f4ea926",
+    "packages/source/src/source-project.ts": "a9ec072bc5b53659faaf68ef269f1c739a3687cb2fc76eb10d5b5717b05978fb",
+    "packages/source/src/source-unit-catalog.ts": "27ebfb420ad531a39bb4b3ec5c9c7616d14315776811f13ebf3d92d7ac9b1180",
+    "packages/source/src/source-unit-file.ts": "5d2aded80f729a5b1afca1eb4baca360590056899bf2aed0dd02fd4e65c540ec",
+    "packages/source/test/readable-transforms.test.ts": "1adf41c1a14e18eb16e4e93f81b0dc53ea0a4901fbab41f3918e1875f868af52",
+    "packages/source/test/structured-expression.test.ts": "5fa2c7df409483d10c57d3126caa43f24d0d00e4c271aa93cc0b49622e086082",
+    "packages/workbench/test/readable-source.test.ts": "c6445467077e70a66639b446c2be44df64d6fb29145594dbcfbfcc03b06efb79",
+    "packages/workbench/test/source-project.test.ts": "4c9e815d16141181457352fe61113201994e3c53aafc04b3b4b0e655160ad585",
+    "profiles/openharmony-7.0-release-p0-abc12/profile.json": "969102e59a15b4dcf3674a29c0f67e3de4f71f31840b94c83f5ddf61630db0fa",
+    "profiles/openharmony-7.0-release-p0-abc13/profile.json": "dd33c48469edbec7a17fa45fe32b91deca00cb1db715e6dffc08a4064db7f9a1",
+    "profiles/openharmony-7.0-release-p0/profile.json": "7b1f15a007bdc0a95a1b5883022746d23fe808375573197ad3ac9652a2220c99",
+    "scripts/build-recovery-d4-fixtures.mjs": "a4426e2d0efa03fccb0c071ee933a433d63c3039eb8befaff336a8691fc7f2f7",
+    "scripts/capture-recovery-d0.mjs": "9582ce0b460b42ee818d6fca233ef51516edf5c121fe6f0bab1b13da3d41c7dd",
+    "scripts/diagnose-recovery-d4-inputs.mjs": "ba2dc137dc4f682cf864c213675e249a2c6fbd66e2cd6fafcec72724feaecb35",
+    "scripts/package-release-macos.mjs": "ae87d88553da0a2a1da880142a00de8cf42bd656f748567df26cb795cf02e3ad",
+    "scripts/validate-packaged-desktop.mjs": "97df131b40e512a01fa068c3e0f29f98bc9d97f3279cd109e6098eaf1d6d7e1d",
+    "scripts/validate-packaged-mcp.mjs": "88b47cf5e969d0ba942abec430b98f660e5074cd5aa39604f143ace77ecc01b5",
+    "scripts/verify-recovery-d23.mjs": "4cab61586c92f95238ed86d11b50c06fa7d603a7acb73412a2168c2ab8d7bfae",
+    "scripts/verify-recovery-d4.mjs": "14fb7073bc8dc55fc0e914de40b99ff0870e996d3b8b255485a246a128d5b84e",
+    "scripts/verify-recovery-d5.mjs": "61c6511b3e274062cb7f10d6ef465bb66f42e7f5811e0ab007555dc8e9c5251a",
+    "scripts/verify-recovery-d6.mjs": "33dbfc8fdbf226a39b5196f897f58cb90e775f5ef0754a7303b86b2f4576f8c7",
+    "scripts/verify-recovery-d7-packaged-units.mjs": "99620a8b68f3bcb03acc659c7333db24275bc9c862014f70f8ee209e2508ffb4",
+    "scripts/verify-recovery-d7.mjs": "9491df946cf3e8ac8b6447479a46f8be54d87906c8e96050bc75b8c33e607a11"
+  },
+  "d6": {
+    "path": "benchmarks/baselines/2026-11-13-recovery-d6.json",
+    "sha256": "6843a44d645b9dec2fd4872ea6c5fc5cfbae36095080b3f636ff0a71785a6a1c"
+  },
+  "tests": {
+    "total": 451,
+    "passed": 448,
+    "failed": 0,
+    "skipped": 3,
+    "record": {
+      "path": "reports/recovery-d7-workspace-tests.log",
+      "sha256": "08bc2c4feb1a9f2a11997157eef03babccf0ffd488a46552e32b7e0d7a01daa0"
+    },
+    "skips": "Two corpus compiler/recompile cases and one CLI compiler case require the full OpenHarmony toolchain; separate official SDK es2abc release/debug witnesses passed."
+  },
+  "desktop": {
+    "record": {
+      "path": "reports/recovery-d7-desktop.json",
+      "sha256": "e0211e92dec2bf9e6cef4b29a017e0aff212d9d3d6a55fd9d041f75e102409b7"
+    },
+    "checks": [
+      "production main/preload/utility startup",
+      "UI import and source tree",
+      "saved input after original removal",
+      "desktop/API text equality",
+      "F12 definition",
+      "Shift+F12 references",
+      "back history",
+      "F2 Unicode rename",
+      "native-menu annotation undo",
+      "app-info-button",
+      "resources-button",
+      "package-mode-button",
+      "native MCP menu and self-check",
+      "cleanup preview",
+      "UI export and integrity verification",
+      "sibling project save",
+      "retention cancel/keep/discard",
+      "window close and application quit cancellation",
+      "reopen without reanalysis",
+      "original input preserved",
+      "project manager",
+      "manager size and confirmed deletion",
+      "window close and immediate Dock activation"
+    ],
+    "coldCacheRemoved": true,
+    "textEqual": [
+      "desktop",
+      "workbench-http",
+      "cli",
+      "packaged-stdio-mcp",
+      "source-export"
+    ],
+    "sourceSha256": "df29755227029cfc2010c831e1fff781909afb5776946f7e82d1f46fed6a0850"
+  },
+  "mcp": {
+    "record": {
+      "path": "reports/recovery-d7-mcp.json",
+      "sha256": "9033129ab75cea560c864d5d4381a177bfcde87352f21a87493433989940c91a"
+    },
+    "transports": [
+      "stdio",
+      "streamable-http"
+    ],
+    "stdioWithoutRoot": true,
+    "stdioHttpTextEqual": true
+  },
+  "packagedUnits": {
+    "record": {
+      "path": "reports/recovery-d7-packaged-units.json",
+      "sha256": "f8eb88421e65a3e2267631512a1a6fdf4dbb64cec5ee7aa8b4792e75a29c54fc"
+    },
+    "units": 7,
+    "functions": 148,
+    "verifiedRuntimeFiles": 191,
+    "coldWarmDiskIdentical": true,
+    "lowOperationCoverageIdentical": true
+  },
+  "oldProject": {
+    "record": {
+      "path": "reports/recovery-d7-followup.tap",
+      "sha256": "55f206139fa4dfacac15c051e737c5347c1c8328401b134a31afa94a7ab69b18"
+    },
+    "checks": [
+      "typed member fact refresh",
+      "stale readable key rejection",
+      "getter entity definition and PC location",
+      "durable Unicode comment and rename",
+      "disk reopen with unavailable native backend",
+      "no new analysis run"
+    ],
+    "scope": "Available persisted member facts refresh catalog presentation in memory; immutable artifacts/annotations are not rewritten. Missing legacy facts remain unproven; target body reconstruction retains its existing local fallback."
+  },
+  "release": {
+    "record": {
+      "path": "packages/desktop/out/recovery-d67/releases/ArkReverse-0.3.1-recovery-d67-macos-arm64.json",
+      "sha256": "f24965a0624c791ac3a519329d2e51c2bb73a2b9af7c10d7ceb4a283b5c1276d"
+    },
+    "schemaVersion": 1,
+    "version": "0.3.1",
+    "buildLabel": "recovery-d67",
+    "platform": "darwin",
+    "arch": "arm64",
+    "createdAt": "2026-11-13T02:58:54.451Z",
+    "sourceCommit": "321961f6063b1160ef1db0c43e227c4f641abc38",
+    "sourceDirty": true,
+    "archive": "ArkReverse-0.3.1-recovery-d67-macos-arm64.zip",
+    "bytes": 147065013,
+    "sha256": "6c599b1d65811c573f161e3a2243ac54fefa24cf8d3f9a493b2aadca265cdcfe",
+    "signature": "ad-hoc",
+    "notarized": false,
+    "zipIntegrity": "verified",
+    "extractedSignature": "verified",
+    "extractedMcpSelfCheck": {
+      "ok": true,
+      "node": "24.22.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "version": "0.3.1",
+      "profiles": [
+        "openharmony-7.0-release-p0-abc12",
+        "openharmony-7.0-release-p0-abc13",
+        "openharmony-7.0-release-p0"
+      ],
+      "transports": [
+        "stdio",
+        "streamable-http"
+      ]
+    }
+  },
+  "limits": [
+    "Same development Mac; independent-device install and native file picker require manual verification.",
+    "No full wallet/browser reanalysis; selected real units and one small HAP.",
+    "No new version/tag/commit/push; dirty snapshot is explicitly recorded.",
+    "Not a claim of universal source recovery, complete dynamic environments or new platform support."
+  ]
+}

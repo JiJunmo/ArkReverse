@@ -1,9 +1,9 @@
 import type { SirAnalysisV1 } from "./analysis-model.js";
 import type { AstFunctionPlan, EdgeCopyPlan, ParallelCopy, SirAstV1, UnresolvedPhiOperand } from "./ast-model.js";
 import { canonicalHash, canonicalJson, compareText } from "./canonical.js";
-import type { SirProgramV1 } from "./model.js";
-import type { SirScheduleV1 } from "./schedule-model.js";
-import type { SirStructureV1 } from "./structure-model.js";
+import type { SirFunction, SirProgramV1 } from "./model.js";
+import type { FunctionSchedule, SirScheduleV1 } from "./schedule-model.js";
+import type { FunctionStructure, SirStructureV1 } from "./structure-model.js";
 
 export function validateSirAst(ast: SirAstV1, program?: SirProgramV1, analysis?: SirAnalysisV1,
                                schedule?: SirScheduleV1, structure?: SirStructureV1): readonly string[] {
@@ -20,7 +20,15 @@ export function validateSirAst(ast: SirAstV1, program?: SirProgramV1, analysis?:
   if (analysis !== undefined && ast.analysisId !== analysis.analysisId) errors.push("AST references another analysis");
   if (schedule !== undefined && ast.scheduleId !== schedule.scheduleId) errors.push("AST references another schedule");
   if (structure !== undefined && ast.structureId !== structure.structureId) errors.push("AST references another structure");
-  for (const fn of ast.functions) validateFunction(fn, program, schedule, structure, errors);
+  for (const fn of ast.functions) {
+    const source = program?.functions.find(item => item.functionId === fn.functionId);
+    if (source === undefined && program !== undefined) {
+      errors.push(`AST function ${fn.functionId} is absent from SIR`);
+      continue;
+    }
+    errors.push(...validateFunctionAst(fn, source, schedule?.functions.find(item => item.functionId === fn.functionId),
+      structure?.functions.find(item => item.functionId === fn.functionId)));
+  }
   const bindings = ast.functions.flatMap((item) => item.bindings);
   const edgeCopies = ast.functions.flatMap((item) => item.edgeCopies);
   const expectedCoverage = { functions: ast.functions.length,
@@ -41,12 +49,9 @@ export function validateSirAst(ast: SirAstV1, program?: SirProgramV1, analysis?:
   return [...new Set(errors)];
 }
 
-function validateFunction(fn: AstFunctionPlan, program: SirProgramV1 | undefined, schedule: SirScheduleV1 | undefined,
-                          structure: SirStructureV1 | undefined, errors: string[]): void {
-  const source = program?.functions.find((item) => item.functionId === fn.functionId);
-  const scheduled = schedule?.functions.find((item) => item.functionId === fn.functionId);
-  const structured = structure?.functions.find((item) => item.functionId === fn.functionId);
-  if (source === undefined && program !== undefined) { errors.push(`AST function ${fn.functionId} is absent from SIR`); return; }
+export function validateFunctionAst(fn: AstFunctionPlan, source?: SirFunction, scheduled?: FunctionSchedule,
+                                    structured?: FunctionStructure): readonly string[] {
+  const errors: string[] = [];
   if (source !== undefined && (fn.graphRevision !== source.graphRevision || fn.sourceOperationCount !== source.operations.length)) {
     errors.push(`AST function ${fn.functionId} revision or operation count differs from SIR`);
   }
@@ -157,6 +162,7 @@ function validateFunction(fn: AstFunctionPlan, program: SirProgramV1 | undefined
     validateBindings(fn, source, scheduled, errors);
     validateEdgeCopies(fn, source, scheduled, errors);
   }
+  return errors;
 }
 
 function validateBindings(fn: AstFunctionPlan, source: SirProgramV1["functions"][number],

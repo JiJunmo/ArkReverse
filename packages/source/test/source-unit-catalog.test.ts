@@ -113,3 +113,35 @@ function raw(
     totalCodeBytes: String(Number(entityId) * 4),
   };
 }
+
+test('catalog member refresh scans the global function facts once across many modules',async()=>{
+ const {refreshCatalogMemberEvidence}=await import('../src/index.js');
+ const modules=128;let visited=0;
+ const functions:RecoveryContextInput['functions'][number][]=[];
+ const units:import('../src/index.js').SourceUnit[]=[];
+ const fn=(id:string,name:string,kind:import('../src/index.js').SourceUnitFunction['memberKind']):import('../src/index.js').SourceUnitFunction=>({
+  entityKey:id,originalEntityId:id.replace(/\D/g,''),originalRecordEntityId:'1',originalName:name,displayName:name,qualifiedName:name,
+  memberKind:kind,sourceLine:null,hasBody:true,instructionCount:1,totalCodeBytes:'1',
+ });
+ for(let i=0;i<modules;i++){
+  const constructor=fn('ctor'+i,'constructor','constructor'),member=fn('member'+i,'legacy','method');
+  functions.push({get rawEntityKey(){visited++;return member.entityKey;},entityId:String(i),functionId:member.entityKey,
+   moduleName:'Lmodule'+i+';',name:'value',role:'method',definitionSites:[{ownerRawEntityKey:'init'+i,operationId:'op'+i,kind:'class-method',
+    member:{constructorKey:constructor.entityKey,name:'value',kind:'getter',static:i%2===0,definitionOperationId:'op'+i}}]});
+  units.push({sourceUnitKey:`source-unit:v1:sha256:${i.toString(16).padStart(64,'0')}`,unitKind:'module',originalRecordEntityIds:['1'],logicalPath:'module'+i+'.ts',
+   moduleName:'Lmodule'+i+';',pathEvidence:'module',imports:[],exports:[],classes:[{classUnitKey:`source-unit:v1:sha256:${(i+modules).toString(16).padStart(64,'0')}`,
+    displayName:'Class'+i,constructor,methods:[member],confidence:'exact',baseClass:null}],functions:[],internalFunctions:[],functionCount:2});
+ }
+ const context:RecoveryContextInput={functions,classBuffers:[],modules:[]};
+ const catalog:import('../src/index.js').SourceUnitCatalogV1={schemaVersion:1,kind:'source-unit-catalog',catalogId:'old',artifactId,rawSnapshotId:'snapshot',recoveryContextId:'context',
+  status:'complete',enumerationComplete:true,counts:{rawRecords:modules,sourceUnits:modules,classes:modules,functions:modules*2,assignedFunctions:modules*2},units};
+ const result=refreshCatalogMemberEvidence(catalog,context);
+ assert.equal(visited,modules,'global identities are indexed once, not once per source unit');
+ assert.notEqual(result.catalogId,catalog.catalogId);
+ for(const [i,unit]of result.units.entries()){
+  assert.equal(unit.sourceUnitKey,units[i]!.sourceUnitKey);assert.equal(unit.classes[0]!.methods[0]!.memberKind,'getter');
+  assert.equal(unit.classes[0]!.methods[0]!.displayName,'value');assert.equal(unit.classes[0]!.methods[0]!.staticMember,i%2===0);
+ }
+ assert.ok(catalog.units.every(unit=>unit.classes[0]!.methods[0]!.memberKind==='method'),'immutable old catalog remains untouched');
+ visited=0;assert.equal(refreshCatalogMemberEvidence(result,context),result,'already-current catalog preserves identity');assert.equal(visited,modules);
+});

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
-import { copyFile, mkdir, stat } from "node:fs/promises";
+import { copyFile, lstat, mkdir, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { INDEX_SCHEMA_VERSION, type AnalysisIndexCounts, type AnalysisRunIndexRecord, type AnnotationIdentity,
@@ -25,6 +25,7 @@ export interface OpenIndexOptions {
   readonly projectId: string;
   readonly migrationBackupDirectory?: string;
   readonly readOnly?: boolean;
+  readonly allowMissing?: boolean;
 }
 
 export interface SearchOptions {
@@ -77,20 +78,29 @@ export class IndexService {
   static async open(path: string, options: OpenIndexOptions): Promise<IndexService> {
     const target = resolve(path);
     if (options.readOnly === true) {
+      try { if (options.allowMissing === true) await lstat(target); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        // A published source directory can precede index creation.
+        const empty = new DatabaseSync(":memory:");
+        try {
+          migrate(empty, 0);
+          empty.exec("PRAGMA query_only=ON");
+          return new IndexService(target, empty, true);
+        } catch (error) { empty.close(); throw error; }
+      }
       const database = new DatabaseSync(target, { readOnly: true });
-      configureReadOnly(database);
-      const version = pragmaVersion(database);
-      if (version !== INDEX_SCHEMA_VERSION) {
-        database.close();
-        throw new Error(`Index schema ${version} requires a writable migration to ${INDEX_SCHEMA_VERSION}`);
-      }
-      const identity = database.prepare("SELECT value FROM project_meta WHERE key='project_id'")
-        .get() as { value: string } | undefined;
-      if (identity !== undefined && identity.value !== options.projectId) {
-        database.close();
-        throw new Error("Index belongs to another project identity");
-      }
-      return new IndexService(target, database, true);
+      try {
+        configureReadOnly(database);
+        const version = pragmaVersion(database);
+        if (version !== INDEX_SCHEMA_VERSION)
+          throw new Error(`Index schema ${version} requires a writable migration to ${INDEX_SCHEMA_VERSION}`);
+        const identity = database.prepare("SELECT value FROM project_meta WHERE key='project_id'")
+          .get() as { value: string } | undefined;
+        if (identity !== undefined && identity.value !== options.projectId)
+          throw new Error("Index belongs to another project identity");
+        return new IndexService(target, database, true);
+      } catch (error) { database.close(); throw error; }
     }
     await mkdir(dirname(target), { recursive: true, mode: 0o700 });
     const existed = await nonEmptyFile(target);

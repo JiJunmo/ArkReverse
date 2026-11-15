@@ -29,7 +29,7 @@ export class HeadlessWorkbenchCatalog {
   private getSource(session: HeadlessProjectSession, input: Parameters<HeadlessProjectSession["getSource"]>[0]) {
     const key = `source:${input.sourceUnitKey}:${input.mode ?? "readable-js"}:${createNameOverlayId(input.nameOverlays)}:${session.annotations.snapshot().revision}`;
     return this.scheduler.run(key, session.summary.projectId, 0,
-      signal => session.getSource({ ...input, signal }), input.signal);
+      signal => session.getFinalSource({ ...input, signal }), input.signal);
   }
   private pandaPage(session: HeadlessProjectSession, input: Parameters<HeadlessProjectSession["pandaPage"]>[0]) {
     return this.scheduler.run(`panda:${input.functionEntityKey}:${input.instructionOffset ?? 0}:${input.instructionLimit ?? 200}`,
@@ -152,7 +152,7 @@ export class HeadlessWorkbenchCatalog {
       ...(signal === undefined ? {} : { signal }) });
     this.coverage = await session.sourceCoverage();
     if(view==="source")this.rememberSourceFacts(unit.sourceUnitKey,generated.view);
-    const content = generated.result.text;
+    const content = generated.view.text;
     return { view, language: "javascript", content, sourceId: generated.view.sourceId, navigation: navigationMetadata(generated.view, 0),
       sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: generated.view.diagnostics,
       filename: view === "runtime" ? `${basename(unit.logicalPath)}.runtime.js` : basename(unit.logicalPath),
@@ -171,7 +171,7 @@ export class HeadlessWorkbenchCatalog {
       const fn = generated.view.functions.find(item => item.entityKey === functionId);
       const range = fn?.bodyRange;
       const content = range == null ? `// ${fn?.displayName ?? target.fn.displayName}: ${fn?.diagnostics.map(value => value.message).join("; ") || fn?.state}` :
-        generated.result.text.slice(range.start, range.end);
+        generated.view.text.slice(range.start, range.end);
       return { view, language: "javascript", content: `${content.trimEnd()}\n`, sourceId: generated.view.sourceId,
         navigation: navigationMetadata(generated.view, range?.start ?? 0),
         sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: fn?.diagnostics ?? [],
@@ -181,11 +181,11 @@ export class HeadlessWorkbenchCatalog {
     if (view === "runtime") {
       const generated = await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey,
         mode: "low-level-js", nameOverlays: unitOverlays(target.unit, overlayNames), ...(signal === undefined ? {} : { signal }) });
-      const result = generated.result.functions.find(item => item.rawFunctionEntityKey === functionId);
-      if (result?.functionSpan === null || result === undefined)
+      const range = generated.view.functions.find(item => item.entityKey === functionId)?.bodyRange;
+      if (range == null)
         throw new CatalogError(404, "SOURCE_NOT_FOUND", "该函数没有可定位的底层实现");
-      const start = result.functionSpan.start.offset; const end = result.functionSpan.end.offset;
-      return { view, language: "javascript", content: `${generated.result.text.slice(start, end).trimEnd()}\n`,
+      const { start, end } = range;
+      return { view, language: "javascript", content: `${generated.view.text.slice(start, end).trimEnd()}\n`,
         sourceId: generated.view.sourceId, navigation: navigationMetadata(generated.view, start),
         filename: `${target.fn.displayName}.runtime.js`,
         mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: start, exact: true } } };

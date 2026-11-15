@@ -1,0 +1,1115 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-d4-input-diagnosis",
+  "date": "2026-11-12",
+  "classification": "source-disagreement-reproduced-before-cfg",
+  "officialVmExecuted": false,
+  "method": "Bounded direct register execution; original PC, register operands and ordered catch table; no CFG, SSA, recovery or generated JS.",
+  "references": [
+    "https://github.com/openharmony/arkcompiler_ets_runtime/blob/master/ecmascript/interpreter/interpreter-inl.cpp",
+    "https://github.com/openharmony/arkcompiler_ets_runtime/blob/master/ecmascript/method.cpp"
+  ],
+  "limits": "The stepper covers only instructions in these controlled functions. Official runtime execution remains an independent follow-up; these artifacts cannot establish source-equivalent native syntax recovery.",
+  "records": [
+    {
+      "fixture": "control-release",
+      "artifactHash": "9ffa570515957cd37714bd7a6145a5b853f03d604b63f00e838b875051332c77",
+      "name": "nested",
+      "instructionBytesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "registers": 37,
+      "exceptionTable": [
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "555"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "553",
+            "startPc": "331"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "1146"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "1144",
+            "startPc": "897"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "1464"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "1462",
+            "startPc": "1388"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "107"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "105",
+            "startPc": "105"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "1371"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "1368",
+            "startPc": "196"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "1530"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "1528",
+            "startPc": "1499"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "7"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "5",
+            "startPc": "5"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "1490"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "1487",
+            "startPc": "105"
+          }
+        }
+      ],
+      "source": {
+        "events": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "result": [
+          2,
+          3
+        ]
+      },
+      "direct": {
+        "events": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "result": "TypeError"
+      },
+      "cause": {
+        "overwrittenNextPc": 948,
+        "savedRegister": 21,
+        "failingCallPc": 37
+      }
+    },
+    {
+      "fixture": "control-release",
+      "artifactHash": "9ffa570515957cd37714bd7a6145a5b853f03d604b63f00e838b875051332c77",
+      "name": "finalizers",
+      "instructionBytesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "registers": 12,
+      "exceptionTable": [
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "79"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "77",
+            "startPc": "15"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "92"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "85",
+            "startPc": "15"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "132"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "132",
+            "startPc": "4"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": null,
+                "startPc": "149"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "142",
+            "startPc": "4"
+          }
+        }
+      ],
+      "source": {
+        "events": [
+          "body",
+          "return",
+          "inner",
+          "outer"
+        ],
+        "result": "marker"
+      },
+      "direct": {
+        "events": [
+          "body",
+          "return",
+          "inner",
+          "inner",
+          "outer"
+        ],
+        "result": "marker"
+      },
+      "cause": {
+        "throwingCleanupCalls": [
+          {
+            "pc": 51,
+            "handlerPc": 79,
+            "argument": "inner"
+          },
+          {
+            "pc": 115,
+            "handlerPc": 132,
+            "argument": "inner"
+          }
+        ]
+      },
+      "paths": [
+        {
+          "mode": false,
+          "fail": "none",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          }
+        },
+        {
+          "mode": false,
+          "fail": "body",
+          "source": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": false,
+          "fail": "return",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          }
+        },
+        {
+          "mode": false,
+          "fail": "tail",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": false,
+          "fail": "inner",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": false,
+          "fail": "outer",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "none",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          }
+        },
+        {
+          "mode": true,
+          "fail": "body",
+          "source": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "return",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "tail",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          }
+        },
+        {
+          "mode": true,
+          "fail": "inner",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "outer",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "control-debug",
+      "artifactHash": "ed157db9a219096dd854e8e12cbd07bf69d266957da3c349b96f30882ad14062",
+      "name": "nested",
+      "instructionBytesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "registers": 29,
+      "exceptionTable": [
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "220",
+                "startPc": "218"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "216",
+            "startPc": "193"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "290",
+                "startPc": "288"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "286",
+            "startPc": "263"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "394",
+                "startPc": "392"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "390",
+            "startPc": "367"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "93",
+                "startPc": "87"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "85",
+            "startPc": "83"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "407",
+                "startPc": "349"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "347",
+            "startPc": "138"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "457",
+                "startPc": "455"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "453",
+            "startPc": "430"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "34",
+                "startPc": "28"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "26",
+            "startPc": "24"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "470",
+                "startPc": "412"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "410",
+            "startPc": "79"
+          }
+        }
+      ],
+      "source": {
+        "events": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "result": [
+          2,
+          3
+        ]
+      },
+      "direct": {
+        "events": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "result": "TypeError"
+      },
+      "cause": {
+        "overwrittenNextPc": 199,
+        "savedRegister": 19,
+        "failingCallPc": 51
+      }
+    },
+    {
+      "fixture": "control-debug",
+      "artifactHash": "ed157db9a219096dd854e8e12cbd07bf69d266957da3c349b96f30882ad14062",
+      "name": "finalizers",
+      "instructionBytesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "registers": 11,
+      "exceptionTable": [
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "102",
+                "startPc": "100"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "98",
+            "startPc": "16"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "109",
+                "startPc": "107"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "102",
+            "startPc": "16"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "157",
+                "startPc": "155"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "153",
+            "startPc": "13"
+          }
+        },
+        {
+          "catches": [
+            {
+              "catchTypeEntityId": null,
+              "handler": {
+                "endPc": "164",
+                "startPc": "162"
+              },
+              "typeIndex": "4294967295"
+            }
+          ],
+          "protected": {
+            "endPc": "157",
+            "startPc": "13"
+          }
+        }
+      ],
+      "source": {
+        "events": [
+          "body",
+          "return",
+          "inner",
+          "outer"
+        ],
+        "result": "marker"
+      },
+      "direct": {
+        "events": [
+          "body",
+          "return",
+          "inner",
+          "inner",
+          "outer"
+        ],
+        "result": "marker"
+      },
+      "cause": {
+        "throwingCleanupCalls": [
+          {
+            "pc": 64,
+            "handlerPc": 100,
+            "argument": "inner"
+          },
+          {
+            "pc": 132,
+            "handlerPc": 155,
+            "argument": "inner"
+          }
+        ]
+      },
+      "paths": [
+        {
+          "mode": false,
+          "fail": "none",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          }
+        },
+        {
+          "mode": false,
+          "fail": "body",
+          "source": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": false,
+          "fail": "return",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": 9
+          }
+        },
+        {
+          "mode": false,
+          "fail": "tail",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": false,
+          "fail": "inner",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": false,
+          "fail": "outer",
+          "source": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "tail",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "none",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          }
+        },
+        {
+          "mode": true,
+          "fail": "body",
+          "source": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "return",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "tail",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": 3
+          }
+        },
+        {
+          "mode": true,
+          "fail": "inner",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        },
+        {
+          "mode": true,
+          "fail": "outer",
+          "source": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          },
+          "direct": {
+            "events": [
+              "body",
+              "return",
+              "inner",
+              "outer",
+              "inner",
+              "outer"
+            ],
+            "result": "marker"
+          }
+        }
+      ]
+    }
+  ]
+}

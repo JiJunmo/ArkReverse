@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "kind": "bindings-production-view-check",
+  "baselineCommit": "321961f",
+  "implementation": "R0-R2 working tree",
+  "records": [
+    {
+      "name": "AccountPluginManager",
+      "chars": 39839,
+      "guards": 8,
+      "syntax": "valid",
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 4,
+        "resolvedGuards": 4
+      },
+      "metrics": {
+        "inputParses": 0,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 31
+      },
+      "coverage": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 10,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "warnings": [
+        "控制流以整函数调度表示（normal-exception-or-resume-edge, protected-unmerged-handler, acyclic-cycle, natural-loop-handler-budget）",
+        "存在尚未确认环境身份的词法读写"
+      ],
+      "lowLevelUnchanged": true,
+      "sha256": "99ddc41dfa15134fcc8b45e26bfca8a800dfe604cd6a3902b2e86ec29d399071"
+    },
+    {
+      "name": "DevToolsAbility",
+      "chars": 8518,
+      "guards": 14,
+      "syntax": "valid",
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 8,
+        "resolvedGuards": 8
+      },
+      "metrics": {
+        "inputParses": 0,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 53
+      },
+      "coverage": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 14,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "warnings": [
+        "保留模块的延迟读取时机",
+        "尚未确认此次读取已初始化，保留检查"
+      ],
+      "lowLevelUnchanged": true,
+      "sha256": "034d9555216d0c20a8f110fc82482b5b3e2ce36ee119bb1d63947df7b72e9a48"
+    },
+    {
+      "name": "MainAbility",
+      "chars": 2447,
+      "guards": 1,
+      "syntax": "valid",
+      "generation": {
+        "engine": "semantic-bindings-v1",
+        "fallbackReason": null,
+        "resolvedReads": 0,
+        "resolvedGuards": 0
+      },
+      "metrics": {
+        "inputParses": 0,
+        "finalParses": 1,
+        "filePrints": 1,
+        "optimizationRounds": 36
+      },
+      "coverage": {
+        "not-generated": 0,
+        "generating": 0,
+        "generated": 16,
+        "unsupported": 0,
+        "failed": 0,
+        "no-body": 0
+      },
+      "warnings": [
+        "存在不一致的环境汇合、循环/异常区域环境变更、环境逃逸或动态求值",
+        "创建位置不是唯一已确认的位置"
+      ],
+      "lowLevelUnchanged": true,
+      "sha256": "ab11b0ba9f866edaf01a94115bb77c125de4bb3736a298eafa92adf20af39194"
+    }
+  ]
+}

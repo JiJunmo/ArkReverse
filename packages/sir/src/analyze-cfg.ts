@@ -108,6 +108,21 @@ function immediateRelations(order: readonly string[], sets: ReadonlyMap<string, 
   return result;
 }
 
+/** Postdominators of a finite region quotient. All absent successors denote the synthetic exit.
+ * The caller must first prove the quotient acyclic; cycles with no terminating path must not be
+ * mistaken for a common tail. The synthetic node never escapes this analysis API. */
+export function analyzeRegionPostDominators(order: readonly string[], successors: ReadonlyMap<string, readonly string[]>): ReadonlyMap<string, string | null> {
+  let exit = "__region_exit__";
+  while (order.includes(exit)) exit += "_";
+  const domain = new Set([...order, exit]);
+  const outgoing = new Map([...domain].map(id => [id, (successors.get(id)?.length ? successors.get(id)! : [exit])
+    .map(target => ({ fromBlockId: id, toBlockId: domain.has(target) ? target : exit }))]));
+  outgoing.set(exit, []);
+  const sets = fixedDominators([...order, exit], domain, null, outgoing, true, new Set([exit]));
+  const immediate = immediateRelations(order, sets);
+  return new Map(order.map(id => [id, immediate.get(id) === exit ? null : immediate.get(id) ?? null]));
+}
+
 function tarjan(order: readonly string[], successors: ReadonlyMap<string, readonly { readonly toBlockId: string }[]>): string[][] {
   let nextIndex = 0;
   const indices = new Map<string, number>(); const low = new Map<string, number>();

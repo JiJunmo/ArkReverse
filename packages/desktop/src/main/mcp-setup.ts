@@ -8,7 +8,7 @@ export function buildMcpSetup(input: { packaged: boolean; executable: string; re
   if (!["read-only", "analysis-write", "manage"].includes(permission)) throw new Error("MCP 访问级别无效");
   const isPosixLayout = input.resourcesPath.startsWith("/") || input.executable.startsWith("/");
   const pathOps = isPosixLayout ? posix : { dirname, join, resolve };
-  const root = pathOps.resolve(input.root ?? input.defaultRoot);
+  const root = input.root?.trim() ? pathOps.resolve(input.root) : "";
   if (root.length > 4096 || root.includes("\0")) throw new Error("MCP 项目根目录无效");
   const command = input.packaged
     ? (isPosixLayout
@@ -17,14 +17,16 @@ export function buildMcpSetup(input: { packaged: boolean; executable: string; re
     : input.executable;
   const prefix = input.packaged ? [] : [pathOps.join(input.desktopRoot, "dist", "src", "headless", "main.js")];
   const env = input.packaged ? {} : { ELECTRON_RUN_AS_NODE: "1" };
-  const args = [...prefix, "--stdio", "--project-root", root, "--access", permission];
-  const dataDirectory = pathOps.join(root, "ArkReverse MCP");
+  const args = [...prefix, "--stdio", ...(root ? ["--project-root", root] : []),
+    ...(permission === "read-only" ? [] : ["--access", permission])];
+  const sharedRoot = root || pathOps.resolve(input.defaultRoot);
+  const dataDirectory = pathOps.join(sharedRoot, "ArkReverse MCP");
   return { root, permission, command, prefix, env,
     config: { mcpServers: { arkreverse: { command, args, ...(input.packaged ? {} : { env }) } } },
-    sharedCommand: [command, ...prefix, "--http", "--listen", "127.0.0.1:7789", "--project-root", root,
+    sharedCommand: [command, ...prefix, "--http", "--listen", "127.0.0.1:7789", "--project-root", sharedRoot,
       "--data-dir", dataDirectory, "--access", permission],
     selfCheckArgs: [...prefix, "--self-check"], sharedScope: "共用项目与后台任务，不区分用户归属",
-    note: "桌面持有项目写锁时，独立 MCP 可只读浏览；分析写入需要关闭桌面中的该项目。共享服务由用户手动启动。" };
+    note: "本地可按项目绝对路径打开。管理级访问需要填写目录限制。桌面持有项目写锁时，独立 MCP 可只读浏览。共享服务由用户手动启动。" };
 }
 export async function checkMcpSetup(setup: ReturnType<typeof buildMcpSetup>) {
   const useCmdShell = process.platform === "win32" && setup.command.toLowerCase().endsWith(".cmd");

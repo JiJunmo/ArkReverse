@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-acceptance-targets",
+  "note": "Structural predicates are necessary, not sufficient: source identity, raw obligations and controlled behavior also required. Missing evidence never passes.",
+  "targets": [
+    {
+      "id": "member.getter",
+      "phase": "D1",
+      "label": "AccountPluginManager",
+      "kind": "member-kind",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:de3549bd02fb05596d4fa7dc04f8ef03e5bc145e3f8b7b6ecb58c9db1df42ebb",
+      "expected": "getter"
+    },
+    {
+      "id": "capture.async-parent",
+      "phase": "D2",
+      "label": "wallet-stage",
+      "kind": "binding-read",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f",
+      "operationId": "sha256:d5d9b2ddd9a4fb569913fa3cb80f67cf39c0eeba9bdc6467a0565857b124583f@pc:64:op",
+      "expected": true
+    },
+    {
+      "id": "capture.async-child",
+      "phase": "D2",
+      "label": "wallet-stage",
+      "kind": "binding-read",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9",
+      "operationId": "sha256:fa2f0a5eedfe11cef956f839ea4fdc064571cda998fe246cb0de385a1128b1a9@pc:37:op",
+      "expected": true
+    },
+    {
+      "id": "capture.exception-child",
+      "phase": "D2",
+      "label": "browser-lazy-wrapper",
+      "kind": "binding-read",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+      "operationId": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:123:op",
+      "expected": true
+    },
+    {
+      "id": "module.named-readable",
+      "phase": "D3",
+      "label": "wallet-ability",
+      "kind": "ast-count",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:c28c8944da310463440833ee0bac9806396d50eec5e3aa5fa33158429cb602ca",
+      "metric": "legacyModuleReads",
+      "expected": 0,
+      "includeNested": true
+    },
+    {
+      "id": "structure.iterator",
+      "phase": "D4",
+      "label": "AccountPluginManager",
+      "kind": "ast-count",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+      "metric": "forOf",
+      "expected": 1
+    },
+    {
+      "id": "structure.no-dispatch",
+      "phase": "D4",
+      "label": "AccountPluginManager",
+      "kind": "ast-count",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:f08030931f2d02e0d503640a4590ba30ed44aca56e345f00d46fda84fadc9e8e",
+      "metric": "dispatchers",
+      "expected": 0
+    },
+    {
+      "id": "expression.no-literal-noise",
+      "phase": "D5",
+      "label": "AccountPluginManager",
+      "kind": "ast-count",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "metric": "standaloneLiteral",
+      "expected": 0
+    },
+    {
+      "id": "expression.optional",
+      "phase": "D5",
+      "label": "AccountPluginManager",
+      "kind": "ast-count",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "metric": "nullishIf",
+      "expected": 0
+    },
+    {
+      "id": "expression.native-method-call",
+      "phase": "D5",
+      "label": "AccountPluginManager",
+      "kind": "ast-count",
+      "baselineStatus": "fail",
+      "entityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "metric": "rawCalls",
+      "expected": 0
+    },
+    {
+      "id": "architecture.direct-module-consumer",
+      "phase": "D1",
+      "kind": "stage-evidence",
+      "baselineStatus": "not-measured",
+      "requiredObservation": "Creation facts directly construct declaration/class/closure nodes; trace old inference exit."
+    },
+    {
+      "id": "semantics.lazy-read-timing",
+      "phase": "D3",
+      "kind": "stage-evidence",
+      "baselineStatus": "not-measured",
+      "requiredObservation": "Controlled lazy loads preserve branch, getter, error and callback event traces; naming change alone is insufficient."
+    },
+    {
+      "id": "expression.reviewed-obligations",
+      "phase": "D5",
+      "kind": "stage-evidence",
+      "baselineStatus": "not-measured",
+      "requiredObservation": "Every frozen recoverable declaration and combined expression obligation is discharged; unresolved hypotheses stay visible."
+    },
+    {
+      "id": "generality.held-out",
+      "phase": "D6",
+      "kind": "stage-evidence",
+      "baselineStatus": "not-measured",
+      "requiredObservation": "Preselected held-out compiler shapes pass with actual production source identity and no application-specific rule conditions."
+    },
+    {
+      "id": "delivery.packaged-cold",
+      "phase": "D7",
+      "kind": "stage-evidence",
+      "baselineStatus": "not-measured",
+      "requiredObservation": "GUI/CLI/MCP/export cold source and packaged source agree, preserving old-project navigation and PC coverage."
+    },
+    {
+      "id": "capture.visible-async",
+      "phase": "D2",
+      "kind": "ast-count",
+      "label": "wallet-ability",
+      "entityKey": "sha256:6fdc1988804de765ee3d99dc0947afd97e5aeeee1e7bd487fe429e5be93e5a87",
+      "metric": "namedCaptureGuards",
+      "guardName": "y124",
+      "expected": 0,
+      "baselineStatus": "fail",
+      "obligation": "Native declaration/initialization and callback timing must carry original early-read behavior; renaming/wrapping the runtime guard alone is not a semantic fix."
+    },
+    {
+      "id": "capture.visible-exception",
+      "phase": "D2",
+      "kind": "ast-count",
+      "label": "browser-lazy-wrapper",
+      "entityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+      "metric": "namedCaptureGuards",
+      "guardName": "o317",
+      "expected": 0,
+      "baselineStatus": "fail",
+      "obligation": "Native declaration/initialization and callback timing must carry original early-read behavior; renaming/wrapping the runtime guard alone is not a semantic fix."
+    }
+  ]
+}

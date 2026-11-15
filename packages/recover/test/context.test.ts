@@ -162,7 +162,7 @@ function inheritanceOperation(kind: string, operationId: string, operandValueIds
     payload, immediates } as unknown as SirOperation;
 }
 
-test('M2 object buffers require resolved methods, preserve accessor slots and cannot become arrays',()=>{
+test('object buffers require resolved methods, preserve accessor slots and cannot become arrays',()=>{
  const method=`sha256:${'d'.repeat(64)}`;
  const functions=[{rawEntityKey:method,entityId:'20',functionId:'method',moduleName:'entry',name:'callback',
   role:'nested' as const,target:'dynamic' as const,parameterCount:4,definitionSites:[],lexicalAccesses:[],environmentEvents:[]}];

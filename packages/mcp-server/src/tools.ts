@@ -33,7 +33,7 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
 
   server.registerTool("arkreverse_project_open", {
     title: "Open ArkReverse project",
-    description: "Open an authorized local ArkReverse project and load its lightweight baseline context.",
+    description: "Open an ArkReverse project by absolute .arkr path or by a project ID available to this service.",
     inputSchema: z.object({ projectPath: z.string().min(1).max(4096).optional(), projectId: projectId.optional() }).strict(),
   }, async ({ projectPath, projectId: id }) => toolResult(async () => {
     if ((projectPath === undefined) === (id === undefined)) throw new Error("Provide exactly one projectPath or projectId");
@@ -58,15 +58,16 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
       mode: z.enum(["readable-js", "low-level-js"]).default("readable-js") }).strict(),
   }, async ({ projectId: id, sourceUnitKey, mode }, context) => toolResult(async () => {
     const generated = await runtime.query(id, `source:${sourceUnitKey}:${mode}:${projects.require(id).annotations.snapshot().revision}`,
-      signal => projects.require(id).getSource({ sourceUnitKey, mode, signal }), context.mcpReq.signal);
-    const uri = sourceUri(id, sourceUnitKey, mode, generated.result.sourceId);
-    resources.put({ uri, mimeType: "text/javascript", text: generated.result.text });
+      signal => projects.require(id).getFinalSource({ sourceUnitKey, mode, signal }), context.mcpReq.signal);
+    const uri = sourceUri(id, sourceUnitKey, mode, generated.view.sourceId);
+    resources.put({ uri, mimeType: "text/javascript", text: generated.view.text });
     return jsonResult({ schemaVersion: 1, kind: "arkreverse-source-result", projectId: id, sourceUnitKey,
-      logicalPath: generated.result.logicalPath, sourceId: generated.result.sourceId,
+      logicalPath: generated.view.logicalPath, sourceId: generated.view.sourceId,
       cacheStatus: generated.cacheStatus, overlayId: generated.overlayId,
-      mode: generated.view.identity.sourceMode, syntax: generated.result.syntax,
+      mode: generated.view.identity.sourceMode, syntax: { status: generated.view.syntax, diagnostics: generated.view.diagnostics
+        .filter(value => value.category === "syntax").map(value => value.message) },
       coverage: generated.view.coverage, diagnostics: generated.view.diagnostics, resourceUri: uri },
-    [{ uri, name: generated.result.logicalPath, mimeType: "text/javascript" }]);
+    [{ uri, name: generated.view.logicalPath, mimeType: "text/javascript" }]);
   }));
 
   server.registerTool("arkreverse_get_disassembly", {

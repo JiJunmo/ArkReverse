@@ -7,7 +7,24 @@ import type { FunctionSchedule, SirScheduleV1, ValueScheduleDecision } from "./s
 import type { FunctionStructure, RecoveredRegion, SirStructureV1, StructureItem } from "./structure-model.js";
 import { validateSirStructure } from "./validate-structure.js";
 import { validateSirAnalysis, validateSirProgram, validateSirSchedule } from "./validate.js";
-import { validateSirAst } from "./validate-ast.js";
+import { validateFunctionAst, validateSirAst } from "./validate-ast.js";
+import { analyzeFunction } from "./analyze-cfg.js";
+import { scheduleFunction } from "./schedule.js";
+import { structureFunction } from "./structure.js";
+
+/** In-process plan for a program freshly constructed and validated by lowerSir. */
+export function planLoweredSir(program: SirProgramV1): Pick<SirAstV1, "sirId" | "functions"> {
+  const functions = program.functions.map(fn => {
+    const analysis = analyzeFunction(fn);
+    const schedule = scheduleFunction(fn, analysis);
+    const structure = structureFunction(fn, analysis, schedule);
+    const ast = buildFunctionAst(fn, schedule, structure);
+    const errors = validateFunctionAst(ast, fn, schedule, structure);
+    if (errors.length > 0) throw new Error(`SIR AST invariant failure: ${errors.join("; ")}`);
+    return ast;
+  });
+  return { sirId: program.sirId, functions };
+}
 
 export function buildSirAst(program: SirProgramV1, analysis: SirAnalysisV1, schedule: SirScheduleV1,
                             structure: SirStructureV1): SirAstV1 {

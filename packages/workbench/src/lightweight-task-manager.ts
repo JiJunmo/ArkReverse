@@ -51,8 +51,8 @@ export class LightweightWorkbenchTaskManager {
       createdAt: run.createdAt, updatedAt: run.updatedAt,
       failure: failure === undefined ? null : { stage: "preparation", ...failure },
       canResume: !completed && !this.project.readOnly, canCancel: false,
-      stages: STAGES.map(name => ({ name, state: completed ? "completed" : "pending", progress: completed ? 1 : 0,
-        startedAt: run.createdAt, completedAt: run.completedAt ?? null, error: null })) };
+      stages: STAGES.map(name => ({ name, state: completed ? "completed" : failure !== undefined && name === "inspect" ? "failed" : "pending", progress: completed ? 1 : 0,
+        startedAt: run.createdAt, completedAt: run.completedAt ?? null, error: failure !== undefined && name === "inspect" ? failure : null })) };
   }
 
   async import(input: ImportWorkbenchTaskInput): Promise<WorkbenchTaskSummary> {

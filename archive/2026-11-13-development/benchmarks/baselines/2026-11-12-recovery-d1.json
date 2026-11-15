@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-d1-verification",
+  "capturedDate": "2026-11-12",
+  "baselinePath": "benchmarks/baselines/2026-11-11-recovery-d0.json",
+  "sourceFingerprint": "sha256:d9512f5784473010ad137ec7ff5161fa637398d7911e130baf8491c3d4bc426d",
+  "implementation": {
+    "packages/recover/src/member-evidence.ts": "5c46b3af10d3d9095eece0c3378c5e3689cf59b856c368e8dbc920ad20cd2ed8",
+    "packages/recover/src/unit-creation-plan.ts": "dd2309bebbc4bda4ef348a40263f8b6932431d47bab0d09ead5bb727e35c5dd9",
+    "packages/recover/src/context.ts": "57e6b451f89639f4fe33eeaf2c35f01ddc15c9f00c5ecd73cae417a1984f0149",
+    "packages/application/src/decompiler-session-service.ts": "3d2ea6cac0ba6a3a856c687f705d4e90382728b3a286bce879efb2f1d8e1fbe4",
+    "packages/application/src/readable-unit-generation.ts": "bb0bb43b0c0b916c0929176b6e5be17a73a27b9d271c8fb48a8244d3236273ff",
+    "packages/printer/src/javascript-adapter.ts": "1034438b8b24742397730bcc9d569be5f19139111a1266cf5b993ce79ffb6612",
+    "packages/printer/src/javascript-expression.ts": "274cc5e3361606961a77a1b146bbbc3f42fd3d3be43d47a1a7acce031127fb5e",
+    "packages/source/src/readable-source.ts": "8bd4ef200a22a8bda61e40014feb58731f5bcbd0da08f7c1a8a323258843e599",
+    "packages/source/src/source-project.ts": "a9ec072bc5b53659faaf68ef269f1c739a3687cb2fc76eb10d5b5717b05978fb",
+    "packages/source/src/source-unit-catalog.ts": "c1a74d946f0a26d54bab080df4a5240940794999c960eed7b64fb3cc0472e28c",
+    "packages/source/src/source-unit-file.ts": "5d2aded80f729a5b1afca1eb4baca360590056899bf2aed0dd02fd4e65c540ec",
+    "packages/source/src/readable-module.ts": "fdc073e3e3e1479264b5dad3603608b3bc25c59f77f8cac49d5f9889db5008e2",
+    "packages/source/src/readable-scopes.ts": "9ea9ef8e703d540b5469901616d65be86322c42b252f902bdb3d8c0852e3ecda",
+    "packages/protocol/src/source-result.ts": "16548e23f2edcda8632704417451d41732faf28c9a462d89af0a8e3e3b026f4a",
+    "packages/sir/src/lower.ts": "7bce7df458446ae49a9f14fb671d918465053aa701bb4c714fe76706a28a95bc",
+    "packages/recover/src/expression.ts": "f984f6f0f952eadc4a47d352070683ff65349ce978edfd7b13d63ff0288be07a",
+    "packages/application/src/source-view-service.ts": "c901b5ae5cafeac7f27a5d6c26177e65f3de5eab758aba446f0ef73a787a7112",
+    "packages/application/src/decompiler-code-cache-service.ts": "67a81fb565eb257b4f6b847e36c9e3db8492868cdf604dc14e87b18a1976613f",
+    "packages/application/test/creation-plan.test.ts": "ed369ceb964bd7fb555508d6d860c049c033ff76683a6073b9b9a27b3f9c7e21",
+    "packages/recover/test/member-evidence.test.ts": "8a35cbeee95b631e8db5bce3a24c1ef4c826579762cc5dfc726d91b82e753a78",
+    "packages/workbench/test/source-project.test.ts": "4c9e815d16141181457352fe61113201994e3c53aafc04b3b4b0e655160ad585"
+  },
+  "controlledTests": {
+    "passed": true,
+    "outputHash": "8ee39c651af968475dc7698ea308a8997439d736776d8b8afa1e877fbb55ce6c",
+    "fixtureManifestHash": "353fde74839f1ea148dba1e60fdae4dac28abe231458f987345bf8fb52ad4877",
+    "variants": [
+      "module-release",
+      "module-debug",
+      "dynamic-release",
+      "dynamic-debug"
+    ]
+  },
+  "records": [
+    {
+      "label": "filemanager",
+      "sourceUnitKey": "source-unit:v1:sha256:cf3bb282b89908ea322205a572d2e512e408451a5e71830d3cad1094bc347510",
+      "sourceHash": "3afe53889aa3c0a624ed0e7e73cc4d75dc5fcb787ace4d7d09e40246c03b87b5",
+      "lowHash": "d5c981e9360867c371e9bb0a2217603458dcdb6730425f35c38af55541f7095b",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 23,
+      "readableUnchanged": true,
+      "organization": {
+        "strategy": "legacy",
+        "reasons": [
+          "CAPTURE_REQUIRES_LEGACY_SCOPE_RECOVERY",
+          "CLASS_BASE_EVALUATION_RETAINED",
+          "MODULE_HAS_OBSERVABLE_INITIALIZATION_SEQUENCE",
+          "OBJECT_METHOD_CREATION_RETAINED"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": true
+      },
+      "before": {
+        "characters": 12336,
+        "statements": 197,
+        "temporaryDeclarations": 25,
+        "helpers": 9,
+        "dispatchers": 0,
+        "functions": 23
+      },
+      "after": {
+        "characters": 12336,
+        "statements": 197,
+        "temporaryDeclarations": 25,
+        "helpers": 9,
+        "dispatchers": 0,
+        "functions": 23
+      }
+    },
+    {
+      "label": "wallet-ability",
+      "sourceUnitKey": "source-unit:v1:sha256:e1c1581e679dfa0ac3fc2d14265f9375829a3897720c8c778bfb9948a1f2ab96",
+      "sourceHash": "04e1aad0dbeeab2e4a683600d9aac182b1df56cfc078e332a6ad04cfb8189953",
+      "lowHash": "a1dc1909ef26857c104d8f029df4c526093578beccffbda7db6ed4eadabd9f2c",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 23,
+      "readableUnchanged": true,
+      "organization": {
+        "strategy": "legacy",
+        "reasons": [
+          "CAPTURE_REQUIRES_LEGACY_SCOPE_RECOVERY",
+          "CLASS_BASE_EVALUATION_RETAINED",
+          "MODULE_HAS_OBSERVABLE_INITIALIZATION_SEQUENCE"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": true
+      },
+      "before": {
+        "characters": 29428,
+        "statements": 377,
+        "temporaryDeclarations": 124,
+        "helpers": 198,
+        "dispatchers": 0,
+        "functions": 24
+      },
+      "after": {
+        "characters": 29428,
+        "statements": 377,
+        "temporaryDeclarations": 124,
+        "helpers": 198,
+        "dispatchers": 0,
+        "functions": 24
+      }
+    },
+    {
+      "label": "wallet-stage",
+      "sourceUnitKey": "source-unit:v1:sha256:97683173245506a6e56f345424523d90d87c201981c55f9b362c98ef9e65a8fb",
+      "sourceHash": "ea62e49d74880a4fd05baf4c5e927853b6c0b37c5472a34d4a2ff7ba9d11b851",
+      "lowHash": "27664a2c13b61c60ea6b2363b107498c6ca4629b4b43070e46e1717314ae31dc",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 27,
+      "readableUnchanged": true,
+      "organization": {
+        "strategy": "legacy",
+        "reasons": [
+          "CAPTURE_REQUIRES_LEGACY_SCOPE_RECOVERY",
+          "CLASS_BASE_EVALUATION_RETAINED",
+          "MODULE_HAS_OBSERVABLE_INITIALIZATION_SEQUENCE",
+          "OBJECT_METHOD_CREATION_RETAINED"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": true
+      },
+      "before": {
+        "characters": 44191,
+        "statements": 436,
+        "temporaryDeclarations": 113,
+        "helpers": 336,
+        "dispatchers": 0,
+        "functions": 27
+      },
+      "after": {
+        "characters": 44191,
+        "statements": 436,
+        "temporaryDeclarations": 113,
+        "helpers": 336,
+        "dispatchers": 0,
+        "functions": 27
+      }
+    },
+    {
+      "label": "MainAbility",
+      "sourceUnitKey": "source-unit:v1:sha256:7beb073834a95723de818e99ac839b01fa92aa3d9ca8dc203a5a7ba6ccd640dd",
+      "sourceHash": "976b516396ead9a3ad444ae63b0dfdd9f13f4ef9d40d55a20437be499eb581e5",
+      "lowHash": "d32392ba88bcf6f14362fd6c329492fc6735a6ab00319d8a5ce24375368b1d1c",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 16,
+      "readableUnchanged": false,
+      "organization": {
+        "strategy": "legacy",
+        "reasons": [
+          "CLASS_BASE_EVALUATION_RETAINED",
+          "MODULE_HAS_OBSERVABLE_INITIALIZATION_SEQUENCE"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": true
+      },
+      "before": {
+        "characters": 2447,
+        "statements": 32,
+        "temporaryDeclarations": 5,
+        "helpers": 5,
+        "dispatchers": 0,
+        "functions": 16
+      },
+      "after": {
+        "characters": 2451,
+        "statements": 32,
+        "temporaryDeclarations": 5,
+        "helpers": 5,
+        "dispatchers": 0,
+        "functions": 16
+      }
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "sourceUnitKey": "source-unit:v1:sha256:e33a2bcb806a5efb5b5d413c961188e4ac62cd86f31bab8875d02a067897526b",
+      "sourceHash": "6e693c6c29cf7d511f51f252f909869143019616db3c2e741965ff624b8a6a77",
+      "lowHash": "ad95acd0d003371d01c2d4e4636656dc55c6ae1dcb90bf390fa713a9a7234e6b",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 35,
+      "readableUnchanged": true,
+      "organization": {
+        "strategy": "legacy",
+        "reasons": [
+          "CAPTURE_REQUIRES_LEGACY_SCOPE_RECOVERY",
+          "OBJECT_METHOD_CREATION_RETAINED"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": true
+      },
+      "before": {
+        "characters": 50086,
+        "statements": 1030,
+        "temporaryDeclarations": 236,
+        "helpers": 143,
+        "dispatchers": 0,
+        "functions": 35
+      },
+      "after": {
+        "characters": 50086,
+        "statements": 1030,
+        "temporaryDeclarations": 236,
+        "helpers": 143,
+        "dispatchers": 0,
+        "functions": 35
+      }
+    },
+    {
+      "label": "AccountPluginManager",
+      "sourceUnitKey": "source-unit:v1:sha256:42651e7ec571f5b67769f86822e99c540e87e13f61c4f0d0aa856c354702d4c2",
+      "sourceHash": "7ab899a1a9fe809bfe1c2d77f5cc3fd1b60854f592e7c0ed121c49c67b797127",
+      "lowHash": "1abc37838bd07d2528d3fcfc2e235e7cf3b675413bdf0f94da5935985e871c7e",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 10,
+      "readableUnchanged": false,
+      "organization": {
+        "strategy": "creation-plan",
+        "reasons": [],
+        "directCreations": 9,
+        "scopeHelperInference": false
+      },
+      "before": {
+        "characters": 38054,
+        "statements": 651,
+        "temporaryDeclarations": 102,
+        "helpers": 33,
+        "dispatchers": 1,
+        "functions": 10
+      },
+      "after": {
+        "characters": 37287,
+        "statements": 650,
+        "temporaryDeclarations": 100,
+        "helpers": 21,
+        "dispatchers": 1,
+        "functions": 10
+      }
+    },
+    {
+      "label": "DevToolsAbility",
+      "sourceUnitKey": "source-unit:v1:sha256:fb1cf68906deb7f33367493bf09b6f1b514705f943292dc78d8b6a617c3dccf7",
+      "sourceHash": "c8308ae29398e0174fd2a6229654a12f60d7e96c67d8f94f7c9c78e28d27ce43",
+      "lowHash": "104229ee2e91e57a2f98e55856c47bd238376860c9a473eb6b39050b14d623a1",
+      "lowUnchanged": true,
+      "functionEntitiesUnchanged": true,
+      "inheritanceUnchanged": true,
+      "nestedOwnershipUnchanged": true,
+      "traceReplayMatchesProduction": true,
+      "emittedFunctions": 14,
+      "readableUnchanged": true,
+      "organization": {
+        "strategy": "legacy",
+        "reasons": [
+          "CAPTURE_REQUIRES_LEGACY_SCOPE_RECOVERY",
+          "CLASS_BASE_EVALUATION_RETAINED",
+          "MODULE_HAS_OBSERVABLE_INITIALIZATION_SEQUENCE"
+        ],
+        "directCreations": 0,
+        "scopeHelperInference": true
+      },
+      "before": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaryDeclarations": 32,
+        "helpers": 30,
+        "dispatchers": 0,
+        "functions": 14
+      },
+      "after": {
+        "characters": 8408,
+        "statements": 132,
+        "temporaryDeclarations": 32,
+        "helpers": 30,
+        "dispatchers": 0,
+        "functions": 14
+      }
+    }
+  ],
+  "observations": [
+    "AccountPluginManager: module declarations, class members and two nested callbacks consume typed creation events and body maps",
+    "No createClass/createClosure/createMethod helper call or transient creation marker remains in that unit",
+    "Official release/debug fixtures succeed while legacy ReadableScopePlan.build is replaced with a throwing trap",
+    "Controlled behavior preserves getter/setter/static descriptors, ordinary same-name methods, recursion and per-invocation shared function identity",
+    "Dynamic property and class-member replacement stay in the legacy path and preserve observation/redefinition order",
+    "Seven units retain all 148 function entities, inheritance, nested ownership and byte-identical low-level source"
+  ]
+}

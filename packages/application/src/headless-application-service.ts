@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
   BaselineSearchResult, EntityQueryResult } from "@arkreverse/index";
 import type { RecoveryContextV1 } from "@arkreverse/recover";
-import type { SourceUnit, SourceUnitCatalogV1 } from "@arkreverse/source";
+import { refreshCatalogMemberEvidence, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
 import { DecompilerCodeCacheService,
   type DecompilerCacheIdentity } from "./decompiler-code-cache-service.js";
@@ -19,7 +19,7 @@ import { NavigationService } from "./navigation-service.js";
 import { ProjectCleanupService } from "./project-cleanup-service.js";
 import { SourceSearchService, type SourceSearchResultV1,
   type SourceTextSearchOptions, type SourceSearchProgress } from "./source-search-service.js";
-import { SourceViewService, SOURCE_VIEW_BUILD, type ViewedSource } from "./source-view-service.js";
+import { SourceViewService, SOURCE_VIEW_BUILD, type FinalSource, type SourceViewInput, type ViewedSource } from "./source-view-service.js";
 import { DiagnosticService, type DiagnosticQuery } from "./diagnostic-service.js";
 import { canonicalHash } from "@arkreverse/sir";
 import type { SourceOutputMode } from "@arkreverse/protocol";
@@ -49,6 +49,14 @@ export interface HeadlessProjectContextV1 {
 export interface HeadlessProjectOpenOptions {
   readonly readOnly?: boolean;
   readonly workerPath?: string;
+}
+
+interface HeadlessSourceInput {
+  readonly sourceUnitKey: string;
+  readonly mode?: SourceOutputMode;
+  readonly overlayRevision?: number;
+  readonly signal?: AbortSignal;
+  readonly nameOverlays?: Readonly<Record<string, string>>;
 }
 
 interface LoadedArtifact extends StreamingExportArtifactInput {
@@ -182,7 +190,7 @@ export class HeadlessProjectSession {
     this.appInfo = new AppInfoService(this.files, () => this.sourceDirectory());
     this.packageResources = new PackageResourceService(this.files, this.appInfo);
     this.navigation = new NavigationService({ units: () => this.sourceUnits(),
-      source: async (key, mode) => (await this.getSource({ sourceUnitKey: key, mode })).view });
+      source: async (key, mode) => (await this.getFinalSource({ sourceUnitKey: key, mode })).view });
     this.annotations = new AnnotationService(index, key => this.queryEntity(key));
     this.cleanup = new ProjectCleanupService(project, index);
     this.#sourceSearch = new SourceSearchService(project.codeCache, this.#decompiler, view => this.recordView(view));
@@ -271,9 +279,15 @@ export class HeadlessProjectSession {
     if (this.annotations.snapshot().revision !== expected) throw new Error("CONFLICT: annotation revision changed");
   }
 
-  async getSource(input: { readonly sourceUnitKey: string; readonly mode?: SourceOutputMode;
-    readonly overlayRevision?: number; readonly signal?: AbortSignal;
-    readonly nameOverlays?: Readonly<Record<string, string>> }): Promise<ViewedSource> {
+  getSource(input: HeadlessSourceInput): Promise<ViewedSource> {
+    return this.readSource(input, request => this.#views.getSource(request));
+  }
+
+  getFinalSource(input: HeadlessSourceInput): Promise<FinalSource> {
+    return this.readSource(input, request => this.#views.getFinalSource(request));
+  }
+
+  private async readSource<T extends FinalSource>(input: HeadlessSourceInput, generate: (request: SourceViewInput) => Promise<T>): Promise<T> {
     const target = this.sourceUnit(input.sourceUnitKey);
     const snapshot = this.sourceAnnotationState();
     input = { ...input, nameOverlays: input.nameOverlays ?? this.unitAnnotationNames(target.unit, snapshot.names),
@@ -282,7 +296,7 @@ export class HeadlessProjectSession {
       (input.nameOverlays === undefined || Object.keys(input.nameOverlays).length === 0);
     const end = tracksBase ? this.#quality.begin(target.unit, this.qualityScope(target.artifact)) : () => {};
     try {
-    const generated = await this.#views.getSource({ abcPath: target.artifact.abcPath, catalog: target.artifact.catalog,
+    const generated = await generate({ abcPath: target.artifact.abcPath, catalog: target.artifact.catalog,
       sourceUnitKey: target.unit.sourceUnitKey, cacheIdentity: target.artifact.cacheIdentity,
       writeCache: !this.project.readOnly,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
@@ -311,9 +325,12 @@ export class HeadlessProjectSession {
   async sourceCoverage() { return this.#quality.coverage(this.qualityUnits()); }
   async availability() {
     const baselines = this.summary.baselines.map(key => this.index.baseline(key));
-    return { directory: "ready" as const, index: baselines.every(value => value?.state === "complete") ? "ready" as const :
-      baselines.every(value => value === null) ? "not-built" as const : "partial" as const,
-      source: await this.sourceCoverage() };
+    const states = baselines.map(value => value?.state);
+    const index = states.every(state => state === "complete") ? "ready" :
+      states.every(state => state === undefined) ? "not-built" :
+      states.some(state => state === "complete") ? "partial" :
+      states.some(state => state === "indexing") ? "building" : "failed";
+    return { directory: "ready" as const, index, source: await this.sourceCoverage() };
   }
   recoveryEvidence() {
     return this.artifacts.map(artifact => ({ artifactId: artifact.catalog.artifactId,
@@ -581,11 +598,14 @@ async function loadArtifacts(project: ProjectService, workerPath?: string): Prom
     const catalogPath = project.artifacts.objectPath(descriptor.catalogArtifactId);
     const recoveryContextPath = descriptor.recoveryContextArtifactId === undefined ? undefined :
       project.artifacts.objectPath(descriptor.recoveryContextArtifactId);
-    const catalog = validateCatalog(JSON.parse(await readFile(catalogPath, "utf8")), descriptor.abcArtifactId);
+    const persistedCatalog = validateCatalog(JSON.parse(await readFile(catalogPath, "utf8")), descriptor.abcArtifactId);
     const recoveryContext = descriptor.recoveryContextArtifactId === undefined ? undefined
       : JSON.parse(await readFile(recoveryContextPath!, "utf8")) as RecoveryContextV1;
+    const catalog = recoveryContext ? refreshCatalogMemberEvidence(persistedCatalog, recoveryContext) : persistedCatalog;
     return { descriptor, abcPath: project.artifacts.objectPath(descriptor.abcArtifactId), catalog,
-      catalogPath, cacheIdentity: descriptor.cacheIdentity,
+      catalogPath, cacheIdentity: catalog === persistedCatalog ? descriptor.cacheIdentity : { ...descriptor.cacheIdentity,
+        packageContextHash: canonicalHash({ previous: descriptor.cacheIdentity.packageContextHash,
+          catalogId: catalog.catalogId, build: 'catalog-member-evidence@1' }) },
       ...(recoveryContext === undefined ? {} : { recoveryContext }),
       ...(recoveryContextPath === undefined ? {} : { recoveryContextPath }),
       ...(workerPath === undefined ? {} : { workerPath }) };

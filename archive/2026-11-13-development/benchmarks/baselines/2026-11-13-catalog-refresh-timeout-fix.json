@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "kind": "catalog-refresh-timeout-fix",
+  "version": "0.3.1",
+  "buildLabel": "recovery-d67-fix1",
+  "sourceFingerprint": "sha256:db133075602d4ee86081003c4b480d236d8ffa89a882394aab6d6c40aa4b5adb",
+  "sources": {
+    "packages/source/src/source-project.ts": "322d4407a95f409eead6cfc088bb57bbbb60c1e4e2d6f53057af85d9db70722b",
+    "packages/source/src/source-unit-catalog.ts": "edb2eb8e59cf8fb64425aed55e1832ab00b29881ac8097bd4268438499fd40d7",
+    "packages/source/test/source-unit-catalog.test.ts": "9a0a545e9ae9066529015e3283b4bb26ec521f6815ee2c2046b7f66f43b555c7",
+    "profiles/openharmony-7.0-release-p0/profile.json": "8f3b0d1a78b82bf7e3da66f0e76abe82a24774d64fd727cd65ac6abc21a9a1d4",
+    "profiles/openharmony-7.0-release-p0-abc12/profile.json": "002d5505d54ac8b0dd2e46dcdadadf2a1b9667917277dd3fff0d73e61d5f1d03",
+    "profiles/openharmony-7.0-release-p0-abc13/profile.json": "6960a9c9120b0241f27af236751e5ea98507f98350f5df81ea8c2f45a682d2e7"
+  },
+  "rootCause": "Each catalog unit rebuilt a Map of all application functions; ready-time directory refresh blocked the index response event loop.",
+  "fix": "One shared function-identity index per catalog refresh; standalone unit behavior preserved.",
+  "targetedTests": {
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "outputHash": "3a41605468af5c2ca0028eabafbd9716f39a0d57181f1fa1fa68504c7e53d87d"
+  },
+  "realDesktop": {
+    "kind": "browser-real-desktop-fix-verification",
+    "ok": true,
+    "userData": "/Users/jixiaokui/Library/Application Support/ArkReverse",
+    "projectRoot": "/Users/jixiaokui/Documents/projects/hap/Browser/com.huawei.hmos.browser/entry.arkr",
+    "run": {
+      "schemaVersion": 1,
+      "runId": "74abca3d-a4af-45e3-bd72-c5646edcd62e",
+      "kind": "lightweight-baseline-v1",
+      "status": "completed",
+      "ownerSessionId": "f58bd615-fb4f-49da-adc2-db8f983a28c9",
+      "artifactIds": [],
+      "config": {
+        "inputPath": "/Users/jixiaokui/Documents/projects/hap/Browser/com.huawei.hmos.browser/entry.hap",
+        "inputSourcePath": "/Users/jixiaokui/Documents/projects/hap/Browser/com.huawei.hmos.browser/entry.hap",
+        "inputIdentity": "sha256:e912df28008d5c934b36bfee187c80640eac0c44ca2d48188b4e6eaba1d066f8",
+        "buildIndex": true,
+        "retryKind": "restart-preparation-with-index-checkpoints",
+        "taskId": "8602391d-5571-41a3-9445-62bc6ae1ba68",
+        "retryOf": null
+      },
+      "createdAt": "2026-11-13T04:19:15.856Z",
+      "updatedAt": "2026-11-13T04:23:03.851Z",
+      "completedAt": "2026-11-13T04:23:03.851Z",
+      "resultArtifactIds": [
+        "sha256:e73b8efd4f76c413b7f8743ce0cc9f5579503df2b60d21781e5ca7e801dfe151",
+        "sha256:31944df5b363ccfd8a9cbce6f09e34dbf32208dd0678638d3acd99ad5c058202",
+        "sha256:8c2126a9c9c515a397ecc247a42a4aa788ceda7377e425ac9f5dfba474c4c87e",
+        "sha256:afd606d874de06926bd4421425d1969ef72bfcebc722e3cac06f1aaa1161e3d9"
+      ]
+    },
+    "baselines": [
+      {
+        "artifact_id": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+        "state": "complete",
+        "indexed_functions": 203985,
+        "expected_functions": 203985,
+        "checkpoint_ordinal": 203985,
+        "updated_at": "2026-11-13T04:22:58.423Z",
+        "error_json": null
+      },
+      {
+        "artifact_id": "sha256:d1f910346588959113ebbf5d54d8d75210e61b28d5fd8b44b5f88bd8e0593104",
+        "state": "complete",
+        "indexed_functions": 10234,
+        "expected_functions": 10234,
+        "checkpoint_ordinal": 10234,
+        "updated_at": "2026-11-13T04:23:03.838Z",
+        "error_json": null
+      }
+    ],
+    "appPath": "/Users/jixiaokui/Documents/projects/MyProjectInGithub/ArkReverse/packages/desktop/out/recovery-d67-fix1/ArkReverse-darwin-arm64/ArkReverse.app",
+    "method": "Actual desktop application launched normally with normal userData; native import chooser selected the original HAP; no acceptance bootstrap or temporary application copy.",
+    "elapsedMs": 227995,
+    "indexedFunctions": 214219,
+    "record": {
+      "path": "reports/catalog-timeout-fix/real-desktop-verification.json",
+      "sha256": "eb5171aafc6f44ec3837c1685045dce39631a33f78ad7acb1b216fd3038184c2"
+    }
+  },
+  "bundleIntegrity": [
+    {
+      "file": "source-project.js",
+      "sha256": "7e359f86f4247475cea715197bada20045e6050e317749876451a9a2ec04c41c",
+      "runtimeCopies": 3
+    },
+    {
+      "file": "source-unit-catalog.js",
+      "sha256": "cc1b353ac74dfbe2986255ced8fbd852fbc9a969baf942bf8d306933cb1c52e2",
+      "runtimeCopies": 3
+    }
+  ],
+  "release": {
+    "schemaVersion": 1,
+    "version": "0.3.1",
+    "buildLabel": "recovery-d67-fix1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "createdAt": "2026-11-13T04:21:31.130Z",
+    "sourceCommit": "321961f6063b1160ef1db0c43e227c4f641abc38",
+    "sourceDirty": true,
+    "archive": "ArkReverse-0.3.1-recovery-d67-fix1-macos-arm64.zip",
+    "bytes": 147133402,
+    "sha256": "ff11951e466bebf9c44215b6771491768ec3d608fb2a0f661d29b8e485f7c7dc",
+    "signature": "ad-hoc",
+    "notarized": false,
+    "zipIntegrity": "verified",
+    "extractedSignature": "verified",
+    "extractedMcpSelfCheck": {
+      "ok": true,
+      "node": "24.22.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "version": "0.3.1",
+      "profiles": [
+        "openharmony-7.0-release-p0-abc12",
+        "openharmony-7.0-release-p0-abc13",
+        "openharmony-7.0-release-p0"
+      ],
+      "transports": [
+        "stdio",
+        "streamable-http"
+      ]
+    },
+    "manifestPath": "packages/desktop/out/recovery-d67-fix1/releases/ArkReverse-0.3.1-recovery-d67-fix1-macos-arm64.json"
+  },
+  "limits": [
+    "No opcode/control-flow/pseudocode recovery changes; source remains generated on demand.",
+    "Real Mac desktop verified; no new platform or official release tag."
+  ]
+}

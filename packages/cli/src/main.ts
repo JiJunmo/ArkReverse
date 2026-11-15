@@ -52,7 +52,7 @@ export interface VersionInfo {
 export function getVersionInfo(): VersionInfo {
   return {
     name: "ArkReverse",
-    version: "0.2.3",
+    version: "0.3.2",
     protocol: PROTOCOL_VERSION,
     status: "engineering-baseline",
   };
@@ -165,8 +165,9 @@ export async function runCli(args: readonly string[]): Promise<number> {
         { workerPath: options.workerPath });
       try {
         const sourceUnitKey = resolveSourceUnitIdentifier(session, options.value!);
-        const result = await session.getSource({ sourceUnitKey, mode: options.mode });
-        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : result.result.text);
+        const request = { sourceUnitKey, mode: options.mode };
+        if (options.json) process.stdout.write(`${JSON.stringify(await session.getSource(request), null, 2)}\n`);
+        else process.stdout.write((await session.getFinalSource(request)).view.text);
       } finally { await session.close(); }
       return 0;
     } catch (error) {

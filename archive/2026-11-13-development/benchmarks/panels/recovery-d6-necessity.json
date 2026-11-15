@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "kind": "d6-necessity-reviews",
+  "note": "Audit-only, individually reviewed SSA values. Never imported by production. Native catch binders are verified structurally in the audit; no blanket necessity rule for effectful values.",
+  "records": [
+    {
+      "label": "AccountPluginManager",
+      "functionEntityKey": "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046",
+      "valueIds": [
+        "sha256:bb2d6d083deeb26a26e9b69ab4521f718f123ebf74f84fcdecf3c5388390c046@pc:119:value"
+      ],
+      "reason": "snapshot-across-observable-callbacks",
+      "proofId": "property-snapshot-across-callback",
+      "explanation": "The selected plugin list supplies logging, the later length test and registration. Logging can replace the property; preserve the selected list."
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:276:value"
+      ],
+      "reason": "single-produced-window-identity",
+      "proofId": "factory-result-identity",
+      "explanation": "One getMainWindowSync result is used for properties, a callback payload, event registration and multiple module calls. Calling the producer again or rereading an escaped payload can select a different window."
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "functionEntityKey": "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697",
+      "valueIds": [
+        "sha256:52459688003cd6d4d63e15bcef059f963b950326f9af122780e6eef851422697@pc:18:value"
+      ],
+      "reason": "snapshot-across-observable-callbacks",
+      "proofId": "property-snapshot-across-callback",
+      "explanation": "The start-channel value supplies two comparisons and a later log. The preceding log/enable callbacks may mutate the live property; preserve the first read."
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "functionEntityKey": "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6",
+      "valueIds": [
+        "sha256:2e508037dae0792f713a3bb79f65392937ac48d03c9a8cf11631f256c20c69b6@pc:30:value"
+      ],
+      "reason": "argument-snapshot-before-post-argument-guard",
+      "proofId": "post-argument-guard-keeps-value-and-order",
+      "explanation": "The last context argument is read before a separate m317 guard, then used by the call. Keep the saved value while the guard is evaluated; evaluating context after the guard changes getter/error order."
+    },
+    {
+      "label": "browser-lazy-wrapper",
+      "functionEntityKey": "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6",
+      "valueIds": [
+        "sha256:b836d35507f37e437c9c0802d00360219627566d5b0779cddb2c01cbadf008d6@pc:257:value"
+      ],
+      "reason": "captured-argument-before-observable-prefix",
+      "proofId": "captured-argument-snapshot",
+      "explanation": "The captured argument is loaded before the callee/module read and the earlier context argument. Unknown callbacks/getters can write captured bindings. D6 removes the old inliner and retains this extra snapshot; an independent owned counterexample checks the ordering."
+    }
+  ]
+}

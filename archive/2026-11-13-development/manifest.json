@@ -1,0 +1,1048 @@
+{
+  "schemaVersion": 1,
+  "kind": "historical-development-archive",
+  "date": "2026-11-13",
+  "files": [
+    {
+      "originalPath": "CHANGELOG.md",
+      "archivePath": "archive/2026-11-13-development/CHANGELOG.md",
+      "bytes": 20232,
+      "sha256": "5281da475aa6a1fa3781c17315ba9e87b8226b7258c8ee9b3a07443d7d24529a"
+    },
+    {
+      "originalPath": "DEVELOPMENT.md",
+      "archivePath": "archive/2026-11-13-development/DEVELOPMENT.md",
+      "bytes": 24260,
+      "sha256": "1dcde67c9bbd31c830547c33e752cc5966ad89acefbfb06aa6fddd7c8095e1fb"
+    },
+    {
+      "originalPath": "PROJECT-MANAGEMENT.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/PROJECT-MANAGEMENT.zh-CN.md",
+      "bytes": 4605,
+      "sha256": "8e3d4ebdb36d81be1cf99fb14cc11c29566859454bfe2ba3e0061cfd101ab6d9"
+    },
+    {
+      "originalPath": "README.md",
+      "archivePath": "archive/2026-11-13-development/README.md",
+      "bytes": 17902,
+      "sha256": "378b57a9cd6c4516f26cbf07ef2e5324046c937abafb24f6a36ee855e0a43934"
+    },
+    {
+      "originalPath": "ROADMAP-0.2.2.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/ROADMAP-0.2.2.zh-CN.md",
+      "bytes": 23379,
+      "sha256": "33d1f8cd8f68a8ab9ccdb05eb4a7b2825e8f1db4042bcd080ad2e671dca2ae91"
+    },
+    {
+      "originalPath": "ROADMAP-0.2.3.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/ROADMAP-0.2.3.zh-CN.md",
+      "bytes": 2380,
+      "sha256": "24f5aaf4abd6fe714f06c841e07ce7a591066e68c871cb76469da9f361a1a888"
+    },
+    {
+      "originalPath": "ROADMAP-0.4.0.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/ROADMAP-0.4.0.zh-CN.md",
+      "bytes": 15134,
+      "sha256": "f641e2cf5a8eb7776b5483706fb1c272cd43d63e5a0d515d394ea899534bc721"
+    },
+    {
+      "originalPath": "SUPPORT-MATRIX.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/SUPPORT-MATRIX.zh-CN.md",
+      "bytes": 5979,
+      "sha256": "92a70dbd1b092894f5ccc8a5aed790679435dfc4f7caa747055fd2b73fd3f3d1"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-29-legacy-full-pipeline.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-29-legacy-full-pipeline.json",
+      "bytes": 6857,
+      "sha256": "73ef7d610eae0565c51fcaf653f20f2c2a70f9ea559eb9bbfc8aa9d61768fe3e"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-29-lightweight-catalog-and-random-access.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-29-lightweight-catalog-and-random-access.json",
+      "bytes": 1433,
+      "sha256": "a0a8d2c744409a2bc824da6873d4c56e79287ab4b0b8728e9a7ebbd5023745a2"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-baseline-indexer-v2-browser.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-baseline-indexer-v2-browser.json",
+      "bytes": 2715,
+      "sha256": "eab435e92cd5188a1bdf2d04377f76c5db8d64e8bfa6c9db5664de8dc3465bd2"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-decompiler-session-t61.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-decompiler-session-t61.json",
+      "bytes": 4075,
+      "sha256": "4ccdf5ce4dae72e976aaaadef894d9c9cfef32f6fc15d08e69d356e766739225"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-final-source-cache-t62.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-final-source-cache-t62.json",
+      "bytes": 2654,
+      "sha256": "1b779ed34666ade4219c8cffd6416157629da74da7d119a0cbb71f67fd97e28c"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-headless-mcp-t67.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-headless-mcp-t67.json",
+      "bytes": 1676,
+      "sha256": "0acffe3148acf08358da32f3d4fe449e1df3c491fa99dd36458b971aa9116786"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-layered-source-search-t65.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-layered-source-search-t65.json",
+      "bytes": 1775,
+      "sha256": "ee8bda68ca8f993cdeca9f4eaed7b1ec543ecd7b93b72cc3644f667706da382b"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-low-level-views-t63.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-low-level-views-t63.json",
+      "bytes": 1995,
+      "sha256": "f4ce9e85c28db45d7713cabe2db773e878ae0ce4f209199eeab3600659c5b8e8"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-30-streaming-export-t64.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-30-streaming-export-t64.json",
+      "bytes": 2128,
+      "sha256": "8e6de879ea141ae70b5bf770d69765e31e2c2e60a686d43184829a3455e1c926"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-31-legacy-migration-t69.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-31-legacy-migration-t69.json",
+      "bytes": 2341,
+      "sha256": "92413767e2ad568cea5731a7d54690bff639a22b4f58a5141b8212ef400a8753"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-31-t70-browser-new.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-31-t70-browser-new.json",
+      "bytes": 7622,
+      "sha256": "12e99a3701f53e0df0a6c813aaf3b30f9eaa2f3838d8609715c87df3ae2c3b11"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-31-t70-wallet-new.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-31-t70-wallet-new.json",
+      "bytes": 7625,
+      "sha256": "5faae12a721c447892b9b36eec0861ffb848db8693bb0de4b0d01ea1c46769f3"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-10-31-t70-wallet-optimized.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-10-31-t70-wallet-optimized.json",
+      "bytes": 7606,
+      "sha256": "70cc3ee5dbf81b0947dbcf3fdeb22946c899a9d92ffa83e60343c0b538eb73be"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-02-browser-catalog-memory-fix.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-02-browser-catalog-memory-fix.json",
+      "bytes": 1896,
+      "sha256": "1731136098e4a4839e4f463664a05eb22fee075545e01dccab5990c66a4ba931"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-02-browser-desktop-result.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-02-browser-desktop-result.json",
+      "bytes": 1028,
+      "sha256": "d6823d86e7560fd08c7645d0ac8f7413766bd6790cabbb175fe5296b278ae673"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-02-browser-desktop-retry.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-02-browser-desktop-retry.json",
+      "bytes": 365,
+      "sha256": "8c53b38e14db052d97a3ce5cd7c55f6be532b05b24eb2aa01cbf8739a36f6d40"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-02-m1-recovery-gaps.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-02-m1-recovery-gaps.json",
+      "bytes": 48429,
+      "sha256": "de11e00af8cf2ebfa58bddfca688be0922c105f85cb07e13d46b9819ecdb5dc1"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-02-t70-worker-recycle-probe.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-02-t70-worker-recycle-probe.json",
+      "bytes": 1389,
+      "sha256": "853a776d4738531b5e1198172bd78a836500ebe76a0cc2789624d58d68f256f2"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m2-package-resources.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m2-package-resources.json",
+      "bytes": 1281,
+      "sha256": "2c5633c1d6d5ccac9c2127e8c6432021751b5fbc9f1a4c4127933128aef51189"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m2-packaged-runtime.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m2-packaged-runtime.json",
+      "bytes": 536,
+      "sha256": "0d50b72f19c6c868bcbf7c7efd5e849d734e6d7d72ebb9078d7ba65f0a45ab67"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m2-regression-cleanup.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m2-regression-cleanup.json",
+      "bytes": 1736,
+      "sha256": "7cafe0fa5ad433c161c373108fbd2ef4ccb1ad61761e082a1b602de6ed83e2cf"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m3-packaged-runtime.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m3-packaged-runtime.json",
+      "bytes": 712,
+      "sha256": "21504eda4377bbd51ab15a5405b7296b6371b7c108836c9e5cae7fc84f2d866c"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m3-regression.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m3-regression.json",
+      "bytes": 1299,
+      "sha256": "ec4af89e145e364db24867430e125e287a6db283965b70111f4e33c7b14c757e"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m4-packaged-runtime.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m4-packaged-runtime.json",
+      "bytes": 987,
+      "sha256": "9a9079bc5b8ced0f11cbc8de17448aafb71857d0d64b84e51f516411749d7097"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m5-browser.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m5-browser.json",
+      "bytes": 9361,
+      "sha256": "d6a00b1556a582b123a93bc2843a0d5bdbc695ff34afa3410b3ae64bc772410f"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m5-packaged-mcp.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m5-packaged-mcp.json",
+      "bytes": 987,
+      "sha256": "5324b160868ef01d779337fadb18ad1dfd142b1a974fc6c84c37faa1dc622a8f"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-m5-wallet.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-m5-wallet.json",
+      "bytes": 9300,
+      "sha256": "604d424a06851dfa8d82271d4b86bea0416a29eb1af4b8020466ce5f1d31d88a"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-v02-19-gains.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-v02-19-gains.json",
+      "bytes": 16822,
+      "sha256": "edf7b70977abfd480910c10d68a91dd940359498e4bb825fd1022a2d978035fc"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-03-v02-19-packaged-runtime.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-03-v02-19-packaged-runtime.json",
+      "bytes": 645,
+      "sha256": "2b9f71c5bc6aa1019be2b51122fc3cfe2ca9b278c71833d75707531ca4c2b3fe"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-0.2.1-desktop-menus.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-0.2.1-desktop-menus.json",
+      "bytes": 469,
+      "sha256": "55dd984cd317ef0219372e006a5b6e278c0f289932b8e6cb172b08338b5a66ad"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-0.2.1-project-management.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-0.2.1-project-management.json",
+      "bytes": 2019,
+      "sha256": "668927a94ddf49999b9fe3848049461cce96766ac161b469a6a1681175ffec8d"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-m5-desktop.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-m5-desktop.json",
+      "bytes": 1523,
+      "sha256": "8a2e4edee46dad242be0ddf326d51f9d973816754e742e31a6c640e144e50721"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-v022-m0-panel.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-v022-m0-panel.json",
+      "bytes": 12264,
+      "sha256": "c3d0e9485b7c6ff959fe0dcf77a9fc65c2b0f5901e9ad36262334660fd3cd5dd"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-v022-m0.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-v022-m0.json",
+      "bytes": 617163,
+      "sha256": "e6d6f4eba663d433c7f63af81f29a45a06610b1b2dde664ced5d5430e070697d"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-v022-m1.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-v022-m1.json",
+      "bytes": 137494,
+      "sha256": "4988fab7c046263b45b4532a6a35e3c807a5892a1ac57f090ac8a4750561ee23"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-04-v022-m2.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-04-v022-m2.json",
+      "bytes": 62584,
+      "sha256": "605f9a053d8860b30fde60204238aa04977d8eb9f4370dfcc040d8b0fa66afa8"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-readable-ast.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-readable-ast.json",
+      "bytes": 1818,
+      "sha256": "98f6c69226a9d4c2a8eaafbfde0d8ab5d3d51c0666b73fd0c28e11391f9f6237"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-v022-m3.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-v022-m3.json",
+      "bytes": 28144,
+      "sha256": "7073f00dc7f97f61e5fb4a6716cdc6cc0545b2e486e97f283fe975ca358a40a8"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-v022-m4-desktop.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-v022-m4-desktop.json",
+      "bytes": 2247,
+      "sha256": "b2199742ad0468e1972190dfa38a7f0517bce7031fbbbcd9f3e86f8e91520a40"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-v022-m4.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-v022-m4.json",
+      "bytes": 38338,
+      "sha256": "09f7c6fe0e565cb0ca081cd5940f4162b09b9bc91fed05589085f0de0bddb321"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-v023-desktop.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-v023-desktop.json",
+      "bytes": 1941,
+      "sha256": "8b4aa8fedd0ff4290c6bf406a4a3c56f1bb7501e1d325492eb5d486f6d3817ef"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-v023-filemanager.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-v023-filemanager.json",
+      "bytes": 15230,
+      "sha256": "b0a6dd80f76b13b79056e5577e9090b0d48b7dee04c563edb943ff38d8f1e11d"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-05-xpanda-comparison.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-05-xpanda-comparison.json",
+      "bytes": 10139,
+      "sha256": "ec8f6b7cd7125b26908056a23bf0087b111edf75fc2474a25f97626e63c49502"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-06-readable-m0.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-06-readable-m0.json",
+      "bytes": 115096,
+      "sha256": "094835ec4e60c0cf8aaeef2f1665ee327dea024158e54865711fd1fc41a4cab9"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-06-readable-m1.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-06-readable-m1.json",
+      "bytes": 88983,
+      "sha256": "81bb26877ed957b1380c35b999f5d085856da088d6720e2f02bee11f994e61ee"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-10-core-m03.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-10-core-m03.json",
+      "bytes": 149323,
+      "sha256": "958ba4d3dd7fe3eb62cf31ec4aa0b37fdda8be492ba36e46325942589b7ce44c"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-10-readable-m23.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-10-readable-m23.json",
+      "bytes": 88210,
+      "sha256": "8c7c9e1654423d03f7ad6cad65562b739c78b6f585b81f4db152f535e78ae494"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-10-readable-m45-controlled.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-10-readable-m45-controlled.json",
+      "bytes": 15211,
+      "sha256": "a5609e75418db8bfa09f64bb8efc0996745d782b13bf6fbb3fd5923933f23197"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-10-readable-m45.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-10-readable-m45.json",
+      "bytes": 88185,
+      "sha256": "1d1d036d3c95424f7615cc3157efc3213a3a84d58e38dc62d3282381e08f0890"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-bindings-browser-r2.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-bindings-browser-r2.json",
+      "bytes": 2830,
+      "sha256": "1f40b24a2704a630e97285d15070519457e6dd238377a6fd8fff0e95a87e3e5e"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-bindings-browser-r34.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-bindings-browser-r34.json",
+      "bytes": 3378,
+      "sha256": "d4e1306f084015d8b9a48c72aaa90e4b10e2466a9363e0a98772f88e04e43df0"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-bindings-r0.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-bindings-r0.json",
+      "bytes": 9528,
+      "sha256": "0b4d75da00a8c1552938ea8d3c2b9cd7d6b491dfd7be4d8bd585748ae4adb073"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-bindings-r2.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-bindings-r2.json",
+      "bytes": 48512,
+      "sha256": "fd7dc08e331f53c6e580391741f3acb22d402666d73d0c246c347cfd6a764162"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-bindings-r34.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-bindings-r34.json",
+      "bytes": 49544,
+      "sha256": "7abb76e36d36f47cd5be6cc31b9d82c3bf8ae68ac3286b45c6d2563cefc1b57e"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-recovery-d0-ledger.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-recovery-d0-ledger.json",
+      "bytes": 643856,
+      "sha256": "4d8f4893ee58ed6bb256f972bb76dbc65790c11a823de304729546888bb36eb1"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-recovery-d0.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-recovery-d0.json",
+      "bytes": 148647,
+      "sha256": "b3a167096edf6528f5412c26c349531a8ae5c5e583ba435b2d3b7f6c94d2f9cd"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-11-xpanda-r4-comparison.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-11-xpanda-r4-comparison.json",
+      "bytes": 14919,
+      "sha256": "ef9a7ce275a5d9cfa78a98310bb664130519339ef5714087a275034505a0f806"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-12-recovery-d1.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-12-recovery-d1.json",
+      "bytes": 12728,
+      "sha256": "ea38ac9fd4bc186b072db4cdcc8759be9fd9b9dd61983816478dff07a4b7607d"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-12-recovery-d23.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-12-recovery-d23.json",
+      "bytes": 56117,
+      "sha256": "80b319f42ec4a3b0dfbc4f421f0142e024d7cfb14dcc248e3d96d34f321e2db1"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-12-recovery-d4-final.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-12-recovery-d4-final.json",
+      "bytes": 62199,
+      "sha256": "89af503da48c219daff0fbe8d5e09f32e240303dd352f22e85766863b544a022"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-12-recovery-d4-followup.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-12-recovery-d4-followup.json",
+      "bytes": 59672,
+      "sha256": "39d0b419333c3d43ad6e918392395c0bf89fb4b66d9f57e8070121e65633c338"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-12-recovery-d4-input-diagnosis.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-12-recovery-d4-input-diagnosis.json",
+      "bytes": 24395,
+      "sha256": "97f2e3de73aae45d3a248bb3685611b00fee41e66fe3102f11e7d58428bf68fb"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-12-recovery-d4.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-12-recovery-d4.json",
+      "bytes": 58750,
+      "sha256": "3b26138524e602497da5130f757fb724a54badab23ec517eae8842a698680624"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-13-catalog-refresh-timeout-fix.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-13-catalog-refresh-timeout-fix.json",
+      "bytes": 5864,
+      "sha256": "736902777d8595919a49b990a5d2e526c678434f5a20dd27d24a1a3088269ac6"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-13-recovery-d5.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-13-recovery-d5.json",
+      "bytes": 147468,
+      "sha256": "2d02362b3d524a99c803aa30d153b744d8d85f3990c56abd9313ec8c6726e529"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-13-recovery-d6.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-13-recovery-d6.json",
+      "bytes": 605642,
+      "sha256": "6843a44d645b9dec2fd4872ea6c5fc5cfbae36095080b3f636ff0a71785a6a1c"
+    },
+    {
+      "originalPath": "benchmarks/baselines/2026-11-13-recovery-d7.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/baselines/2026-11-13-recovery-d7.json",
+      "bytes": 14053,
+      "sha256": "00cf1ad4f41976929b21e29ecaccd8a3e122b13d97cac250b795d8fb61a645e8"
+    },
+    {
+      "originalPath": "benchmarks/panels/recovery-d0-inputs.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/panels/recovery-d0-inputs.json",
+      "bytes": 18631,
+      "sha256": "87e4bfdc54d226f3fd296b34727e756452f2b3455e16990844f6e16cd6a5ff94"
+    },
+    {
+      "originalPath": "benchmarks/panels/recovery-d0-reviews.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/panels/recovery-d0-reviews.json",
+      "bytes": 4814,
+      "sha256": "356b5bf0eeebac39e59faf26433c74584ed38bcb6372358e41f26865ca3a0d67"
+    },
+    {
+      "originalPath": "benchmarks/panels/recovery-d0-targets.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/panels/recovery-d0-targets.json",
+      "bytes": 6147,
+      "sha256": "5d95926ef40bd60f1093bba54209ebd6248880b8dcaf9105de31ea040f1309d3"
+    },
+    {
+      "originalPath": "benchmarks/panels/recovery-d5-necessity.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/panels/recovery-d5-necessity.json",
+      "bytes": 2630,
+      "sha256": "b49e9388d1e9063b36877e5ae435ae57037fd947f6cc856ed16c6ba3c0adc2fd"
+    },
+    {
+      "originalPath": "benchmarks/panels/recovery-d6-heldout.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/panels/recovery-d6-heldout.json",
+      "bytes": 3239,
+      "sha256": "337bcb8ec601a862f67b500b7e713383aeca89a0be51527ec3b4d1a4033d1a4a"
+    },
+    {
+      "originalPath": "benchmarks/panels/recovery-d6-necessity.json",
+      "archivePath": "archive/2026-11-13-development/benchmarks/panels/recovery-d6-necessity.json",
+      "bytes": 3308,
+      "sha256": "bf5a6cfaffac03988662b2684d2ed322ad86fe1eba8f81588c05d77bcc4cd58b"
+    },
+    {
+      "originalPath": "docs/README.md",
+      "archivePath": "archive/2026-11-13-development/docs/README.md",
+      "bytes": 5447,
+      "sha256": "2c9c775581110034cd4707b1e5bd333bc5520afde0b9a0c1134cab66f6a240c7"
+    },
+    {
+      "originalPath": "docs/adr/0004-headless-mcp-and-analysis-modes.md",
+      "archivePath": "archive/2026-11-13-development/docs/adr/0004-headless-mcp-and-analysis-modes.md",
+      "bytes": 8837,
+      "sha256": "7f6c3efc783c3eee9120693a3f896236e55cba0ce698882557767307e7c1ab36"
+    },
+    {
+      "originalPath": "docs/arkreverse-implementation-plan.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/arkreverse-implementation-plan.zh-CN.md",
+      "bytes": 42260,
+      "sha256": "98eb13e2ac96838e5792aa93166fa997dd5063680739803271b0012c05ae5edc"
+    },
+    {
+      "originalPath": "docs/arkreverse-system-design.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/arkreverse-system-design.zh-CN.md",
+      "bytes": 122230,
+      "sha256": "da9f409221a9530561e52c7fa8d750c5cd41f030e8771e127643daa652eb582d"
+    },
+    {
+      "originalPath": "docs/design/DECOMPILER-AUDIT-AND-NEXT-PLAN.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/DECOMPILER-AUDIT-AND-NEXT-PLAN.zh-CN.md",
+      "bytes": 18544,
+      "sha256": "322cd62ca374bfcd3a518b6adedbfca90e93ba44bc55a82d6f37e819ebd9769a"
+    },
+    {
+      "originalPath": "docs/design/DECOMPILER-CORE-REDESIGN.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/DECOMPILER-CORE-REDESIGN.zh-CN.md",
+      "bytes": 25613,
+      "sha256": "93dd0214900ef18022a27c46a34759130db3351ff1b81a6038555c6a67ccfd57"
+    },
+    {
+      "originalPath": "docs/design/DECOMPILER-RECOVERY-EXECUTION-PLAN.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/DECOMPILER-RECOVERY-EXECUTION-PLAN.zh-CN.md",
+      "bytes": 43301,
+      "sha256": "49c29c78a1e5ca7d214bed54bb4ee64b3bdd466ea5ea4603adc5880afcf72db1"
+    },
+    {
+      "originalPath": "docs/design/MCP-SERVICE-PLAN.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/MCP-SERVICE-PLAN.zh-CN.md",
+      "bytes": 11076,
+      "sha256": "a78c20fb55d06a907471f3ffcd51898b57497837ede30c56f172bb18c9ff5154"
+    },
+    {
+      "originalPath": "docs/design/SOURCE-CONTRACTS.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/SOURCE-CONTRACTS.zh-CN.md",
+      "bytes": 11820,
+      "sha256": "fc85575008cb911659a788294c4530dbbded81e41967580072dc3e7173ee58cd"
+    },
+    {
+      "originalPath": "docs/design/XPANDA-COMPARISON-AND-PLAN.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/XPANDA-COMPARISON-AND-PLAN.zh-CN.md",
+      "bytes": 17762,
+      "sha256": "c823490aced7460d1f264b5f1f93c27c75863a0cd1eae1e977c2904ce42c64fb"
+    },
+    {
+      "originalPath": "docs/design/arkts-decompiler-design.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/design/arkts-decompiler-design.zh-CN.md",
+      "bytes": 22787,
+      "sha256": "2791d562bcdab7222b11996911895715d1c600cdc27728898df186260e6eea73"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M1-CRASH-FIX.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M1-CRASH-FIX.zh-CN.md",
+      "bytes": 4056,
+      "sha256": "26aca3bbf9d681e206985aff94448e2ff6883e938056f83c07964ff225bf1c96"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M1-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M1-DELIVERY.zh-CN.md",
+      "bytes": 7994,
+      "sha256": "63b4806c3f064ee5bd457ba6f432180d6826874010563cfea9904d1ab070473f"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M2-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M2-DELIVERY.zh-CN.md",
+      "bytes": 7054,
+      "sha256": "27c569cd6815c4c501a76812eaa783f6c6f8c4740855914cbb4e4937d869a56b"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M2-RESOURCES.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M2-RESOURCES.zh-CN.md",
+      "bytes": 6353,
+      "sha256": "4bb6ccb3c33570a334bdae8ad87489c24e12ce692089364e243ffbb3738770c6"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M3-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M3-DELIVERY.zh-CN.md",
+      "bytes": 9272,
+      "sha256": "a0d86403a64321a0bb581a42e08ef4d39157e292d392c80c4c43de0fc6cd8b47"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M4-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M4-DELIVERY.zh-CN.md",
+      "bytes": 12679,
+      "sha256": "fb6bcdb3086dc4882fd63119729d7d3deaf042e3640d45adb864eb0ebb90175c"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/M5-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/M5-DELIVERY.zh-CN.md",
+      "bytes": 9212,
+      "sha256": "f3e52f36e48d92bc3e192f05350c1a7a0c57aa007833de33a0f7d1ff9b411261"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/ROADMAP-0.2.0.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/ROADMAP-0.2.0.zh-CN.md",
+      "bytes": 39839,
+      "sha256": "2cd96f1eec4749a90c4c54c4627b389710b65ec6b693985359745ff1b6201ccf"
+    },
+    {
+      "originalPath": "docs/history/0.2.0/V02-19-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.0/V02-19-DELIVERY.zh-CN.md",
+      "bytes": 6074,
+      "sha256": "87d461d4880f9e2ff1183f5936b64aed90bac7b9dee19d767b15aa4280a5b3fb"
+    },
+    {
+      "originalPath": "docs/history/0.2.2/M0-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.2/M0-DELIVERY.zh-CN.md",
+      "bytes": 7710,
+      "sha256": "aa4edd3f150e246be12fbab6808f46a8d03e4f0a5b967f023456b6d96ecd737a"
+    },
+    {
+      "originalPath": "docs/history/0.2.2/M1-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.2/M1-DELIVERY.zh-CN.md",
+      "bytes": 6373,
+      "sha256": "904c81f39e740402c8e995594d7d178addf69a6c670ad81feaf210f2356722b6"
+    },
+    {
+      "originalPath": "docs/history/0.2.2/M2-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.2/M2-DELIVERY.zh-CN.md",
+      "bytes": 6530,
+      "sha256": "fcbc27fbda89f206f6941becd76555c0f8c43e00a6754042eab9cbedec4f0a06"
+    },
+    {
+      "originalPath": "docs/history/0.2.2/M3-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.2/M3-DELIVERY.zh-CN.md",
+      "bytes": 11382,
+      "sha256": "adc7ac57eafed94c263fbd480c9d0a121454e6d3cad8f4ee85ed837aca00f1b5"
+    },
+    {
+      "originalPath": "docs/history/0.2.2/M4-DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.2/M4-DELIVERY.zh-CN.md",
+      "bytes": 12104,
+      "sha256": "e115cfc119ffb2feb381b83a9b6225704774eacc90c5a4d36e7b29b6f1dc1f3a"
+    },
+    {
+      "originalPath": "docs/history/0.2.3/DELIVERY.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.3/DELIVERY.zh-CN.md",
+      "bytes": 7340,
+      "sha256": "ffa6627c0d81cd52c41b11cdc95e59f8aa3a53912629ab36303c49d18d88a46b"
+    },
+    {
+      "originalPath": "docs/history/0.2.3/READABLE-AST-REFACTOR.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/0.2.3/READABLE-AST-REFACTOR.zh-CN.md",
+      "bytes": 9009,
+      "sha256": "bb4f2b578659dc695a9d0b48b9107a22ab4063ae93744e316fffa97595f54952"
+    },
+    {
+      "originalPath": "docs/history/readable/ASYNC-PROTECTED-FIX.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/ASYNC-PROTECTED-FIX.zh-CN.md",
+      "bytes": 4103,
+      "sha256": "414041c6d273798414ec36a46257bbdf8e0a4ce11c7e70a4554285a2cc160075"
+    },
+    {
+      "originalPath": "docs/history/readable/BINDINGS-R0-R2.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/BINDINGS-R0-R2.zh-CN.md",
+      "bytes": 10076,
+      "sha256": "060e5610e7997f344b2708f0cc3f9fd4bf3c082caae4ca23e88e196dc96465bf"
+    },
+    {
+      "originalPath": "docs/history/readable/BINDINGS-R3-R4.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/BINDINGS-R3-R4.zh-CN.md",
+      "bytes": 8608,
+      "sha256": "4a0afef1f1c62526fc6aaf27bc90f636628210f05e406259c2a425ff94d21c6b"
+    },
+    {
+      "originalPath": "docs/history/readable/CATALOG-REFRESH-TIMEOUT-FIX.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/CATALOG-REFRESH-TIMEOUT-FIX.zh-CN.md",
+      "bytes": 3901,
+      "sha256": "1c17c126bc62286aa6cbec754fa5b07049341819c357c3ca7d8aa299ad0f36a6"
+    },
+    {
+      "originalPath": "docs/history/readable/CORE-M0-M3.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/CORE-M0-M3.zh-CN.md",
+      "bytes": 5444,
+      "sha256": "d2abc757eab993dc61635ebe5b15c5c7a53f6179faa35700c5062026db9e1eae"
+    },
+    {
+      "originalPath": "docs/history/readable/M0-M1.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/M0-M1.zh-CN.md",
+      "bytes": 8695,
+      "sha256": "277b65762095eb7631dbf8fce6b281fe5aac7c245b7c3394436928622be04b62"
+    },
+    {
+      "originalPath": "docs/history/readable/M2-M3.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/M2-M3.zh-CN.md",
+      "bytes": 4675,
+      "sha256": "6f5fb28267baf04d9614f2eb7cb18df72e8e0b1277072b5a1b7c174ee3ffe5e7"
+    },
+    {
+      "originalPath": "docs/history/readable/M4-M5.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/M4-M5.zh-CN.md",
+      "bytes": 4007,
+      "sha256": "7ffb24916039f43a85e076430b08c572f1d41078b327f6f22ab390dab5f09450"
+    },
+    {
+      "originalPath": "docs/history/readable/OPTIMIZATION-DIRECTION-RETROSPECTIVE.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/OPTIMIZATION-DIRECTION-RETROSPECTIVE.zh-CN.md",
+      "bytes": 8859,
+      "sha256": "c12d80752df09b85b5c2b5a33f7f343da7754c039cb98401396334e6bda7d19e"
+    },
+    {
+      "originalPath": "docs/history/readable/RECOVERY-D0.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/RECOVERY-D0.zh-CN.md",
+      "bytes": 13986,
+      "sha256": "a769f15b91ea804596ac55efc9c47422f962c7924da916fe5bc5c79b52a85b55"
+    },
+    {
+      "originalPath": "docs/history/readable/RECOVERY-D1.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/RECOVERY-D1.zh-CN.md",
+      "bytes": 7220,
+      "sha256": "a9b294f78b578700edd5046c93955f779d431d068170e3900925f0e538d5f94c"
+    },
+    {
+      "originalPath": "docs/history/readable/RECOVERY-D2-D3.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/RECOVERY-D2-D3.zh-CN.md",
+      "bytes": 11609,
+      "sha256": "fb581cc62324613a694f365c4665279e002265cda1a6b4d8fb5c60a7ea962583"
+    },
+    {
+      "originalPath": "docs/history/readable/RECOVERY-D4.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/RECOVERY-D4.zh-CN.md",
+      "bytes": 15121,
+      "sha256": "d711ce1966ed8ac5361731b21d3155f5da63f493f04a936414697cde3e6f3478"
+    },
+    {
+      "originalPath": "docs/history/readable/RECOVERY-D5.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/RECOVERY-D5.zh-CN.md",
+      "bytes": 10215,
+      "sha256": "2f08c2e978191067ca14ac470785880864f5a73e92eeae57cd5bbfe28292ad70"
+    },
+    {
+      "originalPath": "docs/history/readable/RECOVERY-D6-D7.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/RECOVERY-D6-D7.zh-CN.md",
+      "bytes": 9727,
+      "sha256": "f16438f975bf8b25d6c26af2a64d62d3fed4f889cca6e045e22d90c4b0f4eabc"
+    },
+    {
+      "originalPath": "docs/history/readable/XPANDA-R4-GAP-REVIEW.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/history/readable/XPANDA-R4-GAP-REVIEW.zh-CN.md",
+      "bytes": 10658,
+      "sha256": "4d51568f05d8dd4bec0367778bd493671fa199bc972f4c2b62432d70637072f5"
+    },
+    {
+      "originalPath": "docs/raw-graph-snapshot-spec.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/raw-graph-snapshot-spec.zh-CN.md",
+      "bytes": 24821,
+      "sha256": "484e3b95db5ee0f96133f4ab37ce25ce1b42fdb26da52d4499dfdfa0caea4307"
+    },
+    {
+      "originalPath": "docs/releases/RECOVERY-D6-D7-PREVIEW.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RECOVERY-D6-D7-PREVIEW.zh-CN.md",
+      "bytes": 2988,
+      "sha256": "350ec80df5c6e79d63c1364ae99745cf080f3dc8c140a251ac9bacd7a7c8646e"
+    },
+    {
+      "originalPath": "docs/releases/RECOVERY-D67-FIX1.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RECOVERY-D67-FIX1.zh-CN.md",
+      "bytes": 1188,
+      "sha256": "e0acf636685febc34bf6bf00ca3b5180d6e5a2e90042320e2a6cd29759f960d6"
+    },
+    {
+      "originalPath": "docs/releases/RELEASE-0.2.0.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RELEASE-0.2.0.zh-CN.md",
+      "bytes": 4634,
+      "sha256": "ad6c28b1e317138cbcfa9c47a93c920ca03902300ac16faa80e6568affed29d7"
+    },
+    {
+      "originalPath": "docs/releases/RELEASE-0.2.1.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RELEASE-0.2.1.zh-CN.md",
+      "bytes": 1132,
+      "sha256": "bf91359d28ebcfd152f39b77a97ef7205383a220dd63377f23a7e4382669f7e0"
+    },
+    {
+      "originalPath": "docs/releases/RELEASE-0.2.2.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RELEASE-0.2.2.zh-CN.md",
+      "bytes": 2711,
+      "sha256": "2b4758b2fcb157691ddf001eb928a6de247fb05b2e6da0ed173d8bee897e82b6"
+    },
+    {
+      "originalPath": "docs/releases/RELEASE-0.2.3.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RELEASE-0.2.3.zh-CN.md",
+      "bytes": 4388,
+      "sha256": "a62e1b500e8331414e558048fc6bb59e8b02abbb921061eb65453148f15120c4"
+    },
+    {
+      "originalPath": "docs/releases/RELEASE-0.3.0.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RELEASE-0.3.0.zh-CN.md",
+      "bytes": 1573,
+      "sha256": "4662f60ddaadae11e5f892c417a5a7197cab0a610c450baedcff0d09f938db9b"
+    },
+    {
+      "originalPath": "docs/releases/RELEASE-0.3.1.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/releases/RELEASE-0.3.1.zh-CN.md",
+      "bytes": 1081,
+      "sha256": "b3981cab6a0422466f7b3a421b49ff6d8d28ee1ca8695491c5eba4358c3d0af4"
+    },
+    {
+      "originalPath": "docs/workbench-mvp.zh-CN.md",
+      "archivePath": "archive/2026-11-13-development/docs/workbench-mvp.zh-CN.md",
+      "bytes": 10527,
+      "sha256": "ce68eeba06a0607e36aed5f0a6abf9fbc15731f6d263f5ad5a1854a02281ca0d"
+    },
+    {
+      "originalPath": "scripts/analyze-recovery-d0.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/analyze-recovery-d0.mjs",
+      "bytes": 2429,
+      "sha256": "6b3a60b917d812c0093640fcbe664d4f46219e04f116c0a2de61782c222b6e92"
+    },
+    {
+      "originalPath": "scripts/capture-architecture-baseline.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/capture-architecture-baseline.mjs",
+      "bytes": 9826,
+      "sha256": "f8b4ac88643358674fee0a5034743eada89a29874818801fb26de6bdf89d38fd"
+    },
+    {
+      "originalPath": "scripts/capture-bindings-panel.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/capture-bindings-panel.mjs",
+      "bytes": 7708,
+      "sha256": "b39abac915dababfe7a2f8402ef65349be356eeb5dad34a847e1aeab94f99ede"
+    },
+    {
+      "originalPath": "scripts/capture-bindings-production.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/capture-bindings-production.mjs",
+      "bytes": 3990,
+      "sha256": "7c296b82c9227a6102757a27af3d85abf8dfa1f416d27cd2afe99f6460920d4a"
+    },
+    {
+      "originalPath": "scripts/capture-readable-panel.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/capture-readable-panel.mjs",
+      "bytes": 2869,
+      "sha256": "56f6c6e4f2631830f4ce885b86d9897018b73b23c930cb0dd3e182f8ae98ef48"
+    },
+    {
+      "originalPath": "scripts/capture-recovery-baseline.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/capture-recovery-baseline.mjs",
+      "bytes": 7013,
+      "sha256": "f779aa6e10e268759f3745c3b63165b88a1435f7744cc99edcfffb722e11cee4"
+    },
+    {
+      "originalPath": "scripts/capture-recovery-d0.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/capture-recovery-d0.mjs",
+      "bytes": 11351,
+      "sha256": "9582ce0b460b42ee818d6fca233ef51516edf5c121fe6f0bab1b13da3d41c7dd"
+    },
+    {
+      "originalPath": "scripts/check-recovery-targets.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/check-recovery-targets.mjs",
+      "bytes": 4871,
+      "sha256": "a83391e8ec2b771bdba35c8f3c4f4b1e2402516c10fd034b82ba80d0227ba764"
+    },
+    {
+      "originalPath": "scripts/compare-readable-panel.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/compare-readable-panel.mjs",
+      "bytes": 8073,
+      "sha256": "3244db07466f7417bce51c26f514c4d8af88be859f8ad3a99aa34eaa35e0fcc0"
+    },
+    {
+      "originalPath": "scripts/diagnose-recovery-d4-inputs.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/diagnose-recovery-d4-inputs.mjs",
+      "bytes": 5611,
+      "sha256": "ba2dc137dc4f682cf864c213675e249a2c6fbd66e2cd6fafcec72724feaecb35"
+    },
+    {
+      "originalPath": "scripts/freeze-recovery-d0.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/freeze-recovery-d0.mjs",
+      "bytes": 10919,
+      "sha256": "7d776a3b2a84f28f42b7ba8ccd371b45cae80c7d6164e46457c07701ac0f2a0b"
+    },
+    {
+      "originalPath": "scripts/lib/readable-metrics.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/lib/readable-metrics.mjs",
+      "bytes": 1621,
+      "sha256": "4f269e02ee486752cc3cd1c7704c0a738f025cbccc80bd67d2c2bb9e6aaf8e19"
+    },
+    {
+      "originalPath": "scripts/lib/recovery-d0-ledger.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/lib/recovery-d0-ledger.mjs",
+      "bytes": 11433,
+      "sha256": "fc1f5c18f7b6a84f6e16638d7be33c36163aa7ef14565e5134ccd599bb0560e1"
+    },
+    {
+      "originalPath": "scripts/test-recovery-d0.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/test-recovery-d0.mjs",
+      "bytes": 2903,
+      "sha256": "bea515b0cbc03e5641817f03a9a34da172f81ab3195ba829683867518d116f0d"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d0-proofs.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d0-proofs.mjs",
+      "bytes": 3634,
+      "sha256": "2743e7d0e0c112ac900f8b05ffc7ef3d8d22b131432fe68d6ebd234f75c334f9"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d1.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d1.mjs",
+      "bytes": 8155,
+      "sha256": "243de4b2c9a0603ab3ff284bcb8506abe9f55e55a85bec0963ebd53383945d58"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d23.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d23.mjs",
+      "bytes": 10511,
+      "sha256": "4cab61586c92f95238ed86d11b50c06fa7d603a7acb73412a2168c2ab8d7bfae"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d4.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d4.mjs",
+      "bytes": 12555,
+      "sha256": "806ec7f95f281486978465ffde7ef7f64ca9516b84ba339562353ed805ad5975"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d5.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d5.mjs",
+      "bytes": 14191,
+      "sha256": "61c6511b3e274062cb7f10d6ef465bb66f42e7f5811e0ab007555dc8e9c5251a"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d6.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d6.mjs",
+      "bytes": 9923,
+      "sha256": "33dbfc8fdbf226a39b5196f897f58cb90e775f5ef0754a7303b86b2f4576f8c7"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d7-packaged-units.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d7-packaged-units.mjs",
+      "bytes": 6114,
+      "sha256": "99620a8b68f3bcb03acc659c7333db24275bc9c862014f70f8ee209e2508ffb4"
+    },
+    {
+      "originalPath": "scripts/verify-recovery-d7.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/verify-recovery-d7.mjs",
+      "bytes": 6854,
+      "sha256": "9491df946cf3e8ac8b6447479a46f8be54d87906c8e96050bc75b8c33e607a11"
+    },
+    {
+      "originalPath": "packages/application/test/semantic-bindings.test.ts",
+      "archivePath": "archive/2026-11-13-development/packages/application/test/semantic-bindings.test.ts",
+      "bytes": 4761,
+      "sha256": "827e9b04d97810393c67d13872492bba0be4ea12d14b7546dd90e0b1eb83a4d6",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "packages/application/test/readable-ast.test.ts",
+      "archivePath": "archive/2026-11-13-development/packages/application/test/readable-ast.test.ts",
+      "bytes": 4260,
+      "sha256": "8c98064b2e9edf980000df359d7553887bd66e4aa1eb42857ccd4c109b6d94e0",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "packages/application/test/v022-m4-property-order.test.ts",
+      "archivePath": "archive/2026-11-13-development/packages/application/test/v022-m4-property-order.test.ts",
+      "bytes": 3171,
+      "sha256": "78088c6a9e18644f3e3c7f2f4dd1102ce9555ffc0cc3207ea00d5daf52478a82",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "scripts/build-bindings-fixtures.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/build-bindings-fixtures.mjs",
+      "bytes": 2339,
+      "sha256": "da2e91491ed52ae13d5cf38bc5dea5bbb1d7159e787842a27016f65ba8b8aa8a",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "scripts/build-readable-ast-fixtures.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/build-readable-ast-fixtures.mjs",
+      "bytes": 2708,
+      "sha256": "e96ae7fa3cc837bc0d0f8ff7c1bdb7d4eff33a04a10593733ffbb7b7a6effcf4",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "scripts/build-v022-m4-fixtures.mjs",
+      "archivePath": "archive/2026-11-13-development/scripts/build-v022-m4-fixtures.mjs",
+      "bytes": 2683,
+      "sha256": "e5fc2acc3449ac70d56be4f903be0b1a6cc24ceaa589b6fe4e90fe1b291b4f58",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/bindings/compiled.json",
+      "archivePath": "archive/2026-11-13-development/fixtures/bindings/compiled.json",
+      "bytes": 5868,
+      "sha256": "43d67875591e4714e2c82c222ddf3fc5729a71d45b393a1a7e82d13dfbfe8ab0",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/bindings/source.js",
+      "archivePath": "archive/2026-11-13-development/fixtures/bindings/source.js",
+      "bytes": 329,
+      "sha256": "b30b2c975ff99e0b5ffc85bcb2cd0312847caccb0772a5e6345ec8285950fe4d",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/readable-ast/compiled.json",
+      "archivePath": "archive/2026-11-13-development/fixtures/readable-ast/compiled.json",
+      "bytes": 6692,
+      "sha256": "22fe72335b0cbc40a0433458f3c6fc8183149db8abf319e059563f309c33ee46",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/readable-ast/README.md",
+      "archivePath": "archive/2026-11-13-development/fixtures/readable-ast/README.md",
+      "bytes": 1329,
+      "sha256": "4bf25181182322c68a55be4e212e428d9586b346c67e14c52852bf786e837087",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/readable-ast/source.js",
+      "archivePath": "archive/2026-11-13-development/fixtures/readable-ast/source.js",
+      "bytes": 637,
+      "sha256": "0c0d20119475e9c31be3ef2e1c85566c9f22c6370873381df3513a794946c1fe",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/v022-m4/compiled.json",
+      "archivePath": "archive/2026-11-13-development/fixtures/v022-m4/compiled.json",
+      "bytes": 4072,
+      "sha256": "0059a19661ee551557c23f5350f678376559b46c051064e724ecc4c1550a614e",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/v022-m4/README.md",
+      "archivePath": "archive/2026-11-13-development/fixtures/v022-m4/README.md",
+      "bytes": 1588,
+      "sha256": "a51631a53d8569db59cd323cfb5be9b54b946db0b5f7cb0db077a43f7b35bb06",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "fixtures/v022-m4/source.js",
+      "archivePath": "archive/2026-11-13-development/fixtures/v022-m4/source.js",
+      "bytes": 207,
+      "sha256": "876a7cd6006ac176e6d960a9aff579c84c548cb4f5f0b2f688ec91a36bd1015b",
+      "reason": "Unique behavior merged into maintained feature tests; duplicate fixture setup retired."
+    },
+    {
+      "originalPath": "packages/source/test/structured-expression.test.ts#module-checks",
+      "archivePath": "archive/2026-11-13-development/retired-tests/import-check.txt",
+      "bytes": 1375,
+      "sha256": "42b6d65241ba909b5847fde83d2afe651610cf868aeea3c396842177bcf52aa9",
+      "reason": "Overlapping stub-based check retired; production-helper behavior is maintained in application/test/import-read.test.ts."
+    }
+  ]
+}

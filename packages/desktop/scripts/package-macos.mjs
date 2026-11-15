@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { access, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createRequire } from "node:module";
@@ -10,8 +10,9 @@ import { buildMacOSIcon } from "./build-macos-icon.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
-await mkdir(join(desktopRoot, "out"), { recursive: true });
-const temporaryRoot = await mkdtemp(join(desktopRoot, "out", ".package-"));
+const outputRoot = resolve(process.env.ARKREVERSE_MAC_OUT || join(desktopRoot, "out"));
+await mkdir(outputRoot, { recursive: true });
+const temporaryRoot = await mkdtemp(join(outputRoot, ".package-"));
 const applicationStage = join(temporaryRoot, "application");
 const runtimeStage = join(temporaryRoot, "analysis-runtime");
 const webStage = join(temporaryRoot, "web");
@@ -54,7 +55,7 @@ try {
     "arkr-raw-inspect"), constants.X_OK);
   await promisify(execFile)("codesign", ["--force", "--deep", "--sign", "-", appPath]);
   await promisify(execFile)("codesign", ["--verify", "--deep", "--strict", appPath]);
-  const destination = join(desktopRoot, "out", "ArkReverse-darwin-arm64");
+  const destination = join(outputRoot, "ArkReverse-darwin-arm64");
   const backup = join(temporaryRoot, "previous-package"); let hadPrevious = false;
   try { await rename(destination, backup); hadPrevious = true; }
   catch (error) { if (error?.code !== "ENOENT") throw error; }

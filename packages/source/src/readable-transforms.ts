@@ -1,7 +1,14 @@
+import { retainRewriteOrigins } from './readable-origins.js';
+import { createHash } from 'node:crypto';
 import * as ts from "typescript";
-import { recoverReadableConditional } from "./readable-conditions.js";
-import { copyExpression, singleAssignment } from "./readable-ast.js";
-import { temporary, unwrap, helper, declaredName, writeIdentifier, facts, stable, isReadonlyAt, statementIn, firstEvaluation, equalBranchCopies, type Bindings } from "./readable-analysis.js";
+import { recoverReadableConditional, recoverReadableNullish } from "./readable-conditions.js";
+import { transformReadableCopies } from './readable-copies.js';
+import { readableReachingWrites } from './readable-flow.js';
+import { transformReadableTails } from './readable-tails.js';
+import { transformReadableValues } from './readable-values.js';
+import { simplifyReadableControl } from './readable-control.js';
+import { recoverReadableFinally } from './readable-finally.js';
+import { temporary, unwrap, helper, facts, isReadonlyAt, stable, type Bindings } from "./readable-analysis.js";
 /** Source positions from replaced nodes must not dictate new line breaks. */
 export function normalizeExpressionLayout(node: ts.Node): void {
     if (ts.isExpression(node)) {
@@ -31,40 +38,62 @@ export function simplifyReadableAst(body: string, parameters: readonly string[] 
 }
 export interface ReadableOptimizationMetrics {
     rounds: number;
+    budgetHits?: number;
 }
-export function simplifyReadableBlock(body: ts.Block, parameters: readonly string[] = [], moduleBindings: readonly string[] = [], member = false, metrics?: ReadableOptimizationMetrics): ts.Block {
-    let dynamicScope = false;
-    const inspectScope = (node: ts.Node): void => {
-        if (ts.isWithStatement(node) || ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "eval")
-            dynamicScope = true;
-        // The binding facts below intentionally handle generated simple assignments.
-        // Destructuring writes and pre-super this initialization require richer facts.
-        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-            (ts.isObjectLiteralExpression(unwrap(node.left)) || ts.isArrayLiteralExpression(unwrap(node.left))) ||
-            (ts.isForInStatement(node) || ts.isForOfStatement(node)) && !ts.isVariableDeclarationList(node.initializer) ||
-            ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.SuperKeyword)
-            dynamicScope = true;
-        ts.forEachChild(node, inspectScope);
-    };
-    inspectScope(body);
-    if (dynamicScope)
-        return body;
+export interface ReadableOptimizationEvent { phase: string; revision: number; changed: boolean; reason?: 'budget' | 'cycle' }
+export interface ReadableOptimizationOptions { readonly recoverFinally?: boolean; readonly thisInitialized?:boolean; readonly observe?: (event: ReadableOptimizationEvent) => void }
+/** A revision work queue. Each phase rebuilds its own binding/effect facts. No
+ * printer or parser participates in this fixed point; only syntax structure. */
+export function simplifyReadableBlock(body: ts.Block, parameters: readonly string[] = [], moduleBindings: readonly string[] = [], member = false, metrics?: ReadableOptimizationMetrics, options: ReadableOptimizationOptions = {}): ts.Block {
+    let dynamicScope=false,nodes=0;
+    const scan=(node:ts.Node):void=>{nodes++;
+      if(ts.isWithStatement(node)||ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==='eval')dynamicScope=true;
+      ts.forEachChild(node,scan);};scan(body);if(dynamicScope)return body;
+    const signature=(node:ts.Node):string=>{const parts:string[]=[];const visit=(child:ts.Node):void=>{
+      parts.push(String(child.kind));if(ts.isIdentifier(child)||ts.isLiteralExpression(child))parts.push(JSON.stringify(child.text));
+      if(ts.isVariableDeclarationList(child))parts.push(String(child.flags&ts.NodeFlags.BlockScoped));
+      if(ts.isPrefixUnaryExpression(child)||ts.isPostfixUnaryExpression(child))parts.push(String(child.operator));
+      parts.push(String(child.flags&ts.NodeFlags.OptionalChain));
+      ts.forEachChild(child,visit);parts.push(')');};visit(node);return createHash('sha256').update(parts.join(':')).digest('hex');};
+    const phases=[
+      {name:'copies',run:(root:ts.Block)=>transformReadableCopies(root,parameters).body},
+      {name:'control',run:(root:ts.Block)=>simplifyReadableControl(root).body},
+      {name:'tails',run:(root:ts.Block)=>transformReadableTails(root,parameters).body},
+      {name:'values',run:(root:ts.Block)=>transformReadableValues(root,parameters,options).body},
+      {name:'conditions-calls',run:(root:ts.Block)=>normalizeReadableBlock(root,parameters,moduleBindings,member)},
+      ...(options.recoverFinally===false?[]:[{name:'finally-compat',run:(root:ts.Block)=>recoverReadableFinally(root,parameters)}]),
+    ];
+    const queue=[...phases],queued=new Set(phases),seen=new Set<string>();let root=body,revision=0,current=signature(root);
+    const budget=Math.min(8192,Math.max(128,nodes*2));let steps=0;
+    while(queue.length&&steps++<budget){
+      const phase=queue.shift()!;queued.delete(phase);if(metrics)metrics.rounds++;
+      const before=current,next=phase.run(root),after=signature(next),changed=before!==after;
+      if(changed){root=next;current=after;revision++;}
+      options.observe?.({phase:phase.name,revision,changed});
+      if(changed){for(const nextPhase of phases)if(!queued.has(nextPhase)){queue.push(nextPhase);queued.add(nextPhase);}
+        const key=current+'|'+queue.map(phase=>phase.name).join(',');
+        if(seen.has(key)){if(metrics)metrics.budgetHits=(metrics.budgetHits??0)+1;options.observe?.({phase:phase.name,revision,changed,reason:'cycle'});return root;}seen.add(key);
+      }
+    }
+    if(queue.length){if(metrics)metrics.budgetHits=(metrics.budgetHits??0)+1;options.observe?.({phase:'queue',revision,changed:false,reason:'budget'});}
+    return root;
+}
+function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],moduleBindings:readonly string[],member:boolean):ts.Block {
     let root = body;
-    // Copy chains have their own bounded budget; leave room for normalizations
-    // after they converge rather than spending every pass on branch forwarding.
-    for (let pass = 0; pass < 12; pass++) {
-        // Rebuild structural facts from this revision. Factory nodes have no reliable source positions.
-        if (metrics)
-            metrics.rounds++;
-        const bindings = facts(root, parameters), index = bindings.index;
-        const branchCopies = pass < 6 ? equalBranchCopies(root, bindings) : new Map<string, ts.Expression>();
-        const branchCopyReads = new Set([...branchCopies.keys()].flatMap(name => bindings.get(name)!.reads));
-        let changed = false;
+    {
+        const bindings=facts(root,parameters),index=bindings.index;
+        let changed=false;
+        let reaching:ReturnType<typeof readableReachingWrites>|undefined;
+        const sameSnapshot=(left:ts.Identifier,right:ts.Identifier):boolean=>{
+          if(bindings.key(left.text,left)!==bindings.key(right.text,right)||bindings.at(left.text,left)?.nested)return false;
+          const flow=reaching??=readableReachingWrites(root,bindings),a=flow.reads.get(left),b=flow.reads.get(right);
+          return !!a&&!!b&&!a.has(null)&&a.size===b.size&&[...a].every(value=>b.has(value));
+        };
         const knownModuleValue = (input: ts.Expression, at: ts.Node, seen = new Set<string>()): boolean => {
             const node = unwrap(input);
             if (!ts.isIdentifier(node) || seen.has(node.text))
                 return false;
-            const binding = bindings.get(node.text);
+            const binding = bindings.at(node.text, node);
             if (moduleBindings.includes(node.text) && (!binding || binding.declarations.length === 0 && !binding.parameter))
                 return true;
             if (!binding || !isReadonlyAt(node.text, at, bindings) || binding.writes.length !== 1)
@@ -74,69 +103,14 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
         };
         const transformed = ts.transform(root, [context => {
                 const f = context.factory;
-                const visit: ts.Visitor = node => {
+                const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
                     if (ts.isFunctionLike(node))
                         return node;
-                    // Keep copy substitution separate from forwarding. Otherwise an
-                    // inserted RHS can refer to an alias already removed in this pass.
-                    if (branchCopies.size) {
-                        if (ts.isExpressionStatement(node)) {
-                            const assignment = singleAssignment(node);
-                            if (assignment && branchCopies.has(assignment.name)) {
-                                changed = true;
-                                return f.createEmptyStatement();
-                            }
-                        }
-                        if (ts.isShorthandPropertyAssignment(node) && branchCopyReads.has(node.name)) {
-                            changed = true;
-                            return f.createPropertyAssignment(node.name, copyExpression(branchCopies.get(node.name.text)!, context));
-                        }
-                        if (ts.isIdentifier(node) && branchCopyReads.has(node)) {
-                            changed = true;
-                            return copyExpression(branchCopies.get(node.text)!, context);
-                        }
-                        const updated = ts.visitEachChild(node, visit, context);
-                        if (ts.isBlock(updated))
-                            return f.updateBlock(updated, updated.statements.filter(statement => !ts.isEmptyStatement(statement)));
-                        if (ts.isCaseClause(updated))
-                            return f.updateCaseClause(updated, updated.expression, updated.statements.filter(statement => !ts.isEmptyStatement(statement)));
-                        if (ts.isDefaultClause(updated))
-                            return f.updateDefaultClause(updated, updated.statements.filter(statement => !ts.isEmptyStatement(statement)));
-                        return updated;
-                    }
                     if (ts.isReturnStatement(node) && node.expression && ts.isVoidExpression(unwrap(node.expression)) &&
                         ts.isNumericLiteral((unwrap(node.expression) as ts.VoidExpression).expression)) {
                         changed = true;
                         return f.createReturnStatement();
-                    }
-                    if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1) {
-                        const declaration = node.declarationList.declarations[0]!;
-                        if (ts.isIdentifier(declaration.name) && temporary(declaration.name.text) && declaration.initializer) {
-                            const binding = bindings.get(declaration.name.text);
-                            if (binding && !binding.nested && binding.declarations.length === 1 && binding.reads.length === 0 && binding.writes.length === 1) {
-                                changed = true;
-                                return stable(declaration.initializer, node, bindings) && unwrap(declaration.initializer).kind !== ts.SyntaxKind.ThisKeyword
-                                    ? f.createEmptyStatement() : f.createExpressionStatement(declaration.initializer);
-                            }
-                        }
-                    }
-                    if (ts.isExpressionStatement(node)) {
-                        const assignment = singleAssignment(node);
-                        if (assignment && temporary(assignment.name)) {
-                            const binding = bindings.get(assignment.name), declaration = binding?.declarations[0];
-                            const declared = declaration && index.parent(declaration), list = declared && index.parent(declared);
-                            if (binding && !binding.nested && binding.reads.length === 0 && binding.declarations.length === 1 && declaration && declared && list &&
-                                ts.isVariableDeclaration(declared) && (list.flags & ts.NodeFlags.Let) && index.before(declaration, node) && binding.writes.every(write => {
-                                const parent = index.parent(write);
-                                return ts.isBinaryExpression(write) && parent !== undefined && ts.isExpressionStatement(parent);
-                            })) {
-                                const scope = index.blockOf(declaration);
-                                if (scope && statementIn(node, scope, bindings)) {
-                                    changed = true;
-                                    return stable(assignment.value, node, bindings) && unwrap(assignment.value).kind !== ts.SyntaxKind.ThisKeyword ? f.createEmptyStatement() : f.createExpressionStatement(assignment.value);
-                                }
-                            }
-                        }
                     }
                     if (ts.isIfStatement(node)) {
                         const next = recoverReadableConditional(node, bindings, context);
@@ -144,6 +118,9 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
                             changed = true;
                             return Array.isArray(next) ? next.map(statement => ts.visitNode(statement, visit) as ts.Statement) : ts.visitEachChild(next as ts.Statement, visit, context);
                         }
+                    }
+                    if(ts.isConditionalExpression(node)){
+                        const next=recoverReadableNullish(node,bindings);if(next){changed=true;return ts.visitEachChild(next,visit,context);}
                     }
                     if (ts.isExpressionStatement(node) && helper(unwrap(node.expression), '__ark_definedLexical', bindings)) {
                         const call = unwrap(node.expression) as ts.CallExpression, arg = call.arguments[0];
@@ -153,6 +130,15 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
                         }
                     }
                     if (ts.isCallExpression(node)) {
+                        if(helper(node,'__ark_definedLexical',bindings)&&node.arguments.length===2&&node.arguments[0]&&
+                            helper(unwrap(node.arguments[0]),'__ark_readImport',bindings)&&ts.isStringLiteral(node.arguments[1]!)){
+                            const read=unwrap(node.arguments[0])as ts.CallExpression;
+                            if(read.arguments.length===3){changed=true;return ts.visitNode(read,visit);}
+                            if(read.arguments.length===2){changed=true;
+                                return ts.visitEachChild(f.updateCallExpression(read,read.expression,read.typeArguments,
+                                  [read.arguments[0]!,read.arguments[1]!,node.arguments[1]!]),visit,context);
+                            }
+                        }
                         if (helper(node, '__ark_definedLexical', bindings) && node.arguments[0] && knownModuleValue(node.arguments[0], node)) {
                             changed = true;
                             return ts.visitNode(node.arguments[0], visit);
@@ -177,9 +163,9 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
                                 changed = true;
                                 return ts.visitEachChild(f.createCallExpression(target, undefined, args.elements), visit, context);
                             }
-                            const sameReceiver = ts.isPropertyAccessExpression(callee) &&
+                            const sameReceiver = (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee) && stable(receiver, node, bindings)) &&
                                 (receiver.kind === ts.SyntaxKind.ThisKeyword && unwrap(callee.expression).kind === ts.SyntaxKind.ThisKeyword ||
-                                    ts.isIdentifier(receiver) && ts.isIdentifier(unwrap(callee.expression)) && (unwrap(callee.expression) as ts.Identifier).text === receiver.text && isReadonlyAt(receiver.text, node, bindings));
+                                    ts.isIdentifier(receiver) && ts.isIdentifier(unwrap(callee.expression)) && (unwrap(callee.expression) as ts.Identifier).text === receiver.text && (isReadonlyAt(receiver.text, node, bindings)||sameSnapshot(unwrap(callee.expression) as ts.Identifier,receiver)));
                             const standalone = (ts.isVoidExpression(receiver) && ts.isNumericLiteral(receiver.expression)) &&
                                 ts.isIdentifier(callee) && callee.text !== 'eval' && isReadonlyAt(callee.text, node, bindings);
                             if ((sameReceiver || standalone) && ts.isArrayLiteralExpression(args) && !args.elements.some(element => ts.isSpreadElement(element) || ts.isOmittedExpression(element))) {
@@ -187,6 +173,9 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
                                 return ts.visitEachChild(f.createCallExpression(callee, undefined, args.elements), visit, context);
                             }
                         }
+                    }
+                    if(ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.PlusToken&&ts.isStringLiteral(unwrap(node.left))&&ts.isStringLiteral(unwrap(node.right))){
+                        changed=true;return f.createStringLiteral((unwrap(node.left)as ts.StringLiteral).text+(unwrap(node.right)as ts.StringLiteral).text);
                     }
                     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken && ts.isStringLiteral(unwrap(node.right)) && (unwrap(node.right) as ts.StringLiteral).text === '' && definitelyString(node.left)) {
                         changed = true;
@@ -199,98 +188,24 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
                             return ts.visitNode(inner, visit);
                         }
                     }
-                    if (ts.isBlock(node) || ts.isCaseClause(node) || ts.isDefaultClause(node)) {
-                        let statements = node.statements.filter(statement => !ts.isEmptyStatement(statement));
-                        if (statements.length !== node.statements.length)
-                            changed = true;
-                        const replacements = new Map<string, ts.Expression>(), removed = new Set<ts.Statement>();
-                        for (let i = 0; i < statements.length; i++) {
-                            const statement = statements[i]!;
-                            let name: string | undefined, value: ts.Expression | undefined;
-                            if (ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
-                                const decl = statement.declarationList.declarations[0]!;
-                                if (ts.isIdentifier(decl.name) && decl.initializer) {
-                                    name = decl.name.text;
-                                    value = decl.initializer;
-                                }
-                            }
-                            else {
-                                const assignment = singleAssignment(statement);
-                                if (assignment) {
-                                    name = assignment.name;
-                                    value = assignment.value;
-                                }
-                            }
-                            if (!name || !value || !temporary(name))
-                                continue;
-                            const binding = bindings.get(name);
-                            if (!binding || binding.nested || binding.writes.length !== 1 || binding.declarations.length !== 1 || binding.reads.length === 0)
-                                continue;
-                            if (binding.reads.some(read => { const use = statementIn(read, node, bindings); return !use || statements.indexOf(use) <= i; }))
-                                continue;
-                            // Do not combine a one-use effectful producer with a many-use alias
-                            // in this pass: resolving both would duplicate the producer at every use.
-                            let dependsOnSelected = false;
-                            const checkDependency = (node: ts.Node): void => {
-                                if (ts.isIdentifier(node) && replacements.has(node.text))
-                                    dependsOnSelected = true;
-                                ts.forEachChild(node, checkDependency);
-                            };
-                            checkDependency(value);
-                            if (dependsOnSelected)
-                                continue;
-                            let allowed = stable(value, statement, bindings);
-                            if (!allowed && binding.reads.length === 1) {
-                                const next = statements[i + 1], use = binding.reads[0]!;
-                                if (next && statementIn(use, node, bindings) === next) {
-                                    const returned = ts.isReturnStatement(next) || ts.isThrowStatement(next) ? next.expression : undefined;
-                                    const assignment = singleAssignment(next);
-                                    const decl = ts.isVariableStatement(next) && next.declarationList.declarations.length === 1 ? next.declarationList.declarations[0] : undefined;
-                                    allowed = returned === use || assignment?.value === use && temporary(assignment.name) || decl?.initializer === use;
-                                    const expression = returned ?? (ts.isIfStatement(next) || ts.isSwitchStatement(next) ? next.expression :
-                                        ts.isExpressionStatement(next) ? next.expression : assignment?.value ?? decl?.initializer);
-                                    if (expression && firstEvaluation(expression, use, value, statement, bindings))
-                                        allowed = true;
-                                }
-                            }
-                            if (allowed) {
-                                replacements.set(name, value);
-                                removed.add(statement);
-                                changed = true;
-                            }
-                        }
-                        const replace = (child: ts.Node, active = new Set<string>()): ts.VisitResult<ts.Node> => {
-                            if (ts.isFunctionLike(child))
-                                return child;
-                            if (ts.isShorthandPropertyAssignment(child) && replacements.has(child.name.text))
-                                return f.createPropertyAssignment(child.name, replace(copyExpression(replacements.get(child.name.text)!, context), active) as ts.Expression);
-                            if (ts.isIdentifier(child) && !declaredName(child, index) && !writeIdentifier(child, index) && replacements.has(child.text) && !active.has(child.text))
-                                return replace(copyExpression(replacements.get(child.text)!, context), new Set([...active, child.text]));
-                            return ts.visitEachChild(child, n => replace(n, active), context);
-                        };
-                        statements = statements.filter(statement => !removed.has(statement)).map(statement => ts.visitNode(statement, replace) as ts.Statement);
-                        const updated = ts.isBlock(node) ? f.updateBlock(node, statements) : ts.isCaseClause(node) ? f.updateCaseClause(node, node.expression, statements) : f.updateDefaultClause(node, statements);
-                        return ts.visitEachChild(updated, visit, context);
-                    }
                     return ts.visitEachChild(node, visit, context);
                 };
                 return node => ts.visitNode(node, visit) as ts.Block;
             }]);
         root = transformed.transformed[0]!;
         transformed.dispose();
-        if (!changed)
-            break;
     }
     // Remove declarations whose last owned use disappeared. Initializers and assignments stay observable.
     const finalFacts = facts(root, parameters);
     const cleanup = ts.transform(root, [context => {
             const f = context.factory;
-            const visit: ts.Visitor = node => {
+            const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
                 if (ts.isFunctionLike(node))
                     return node;
                 if (ts.isVariableStatement(node)) {
                     const kept = node.declarationList.declarations.filter(decl => !ts.isIdentifier(decl.name) || !temporary(decl.name.text) || decl.initializer ||
-                        (finalFacts.get(decl.name.text)?.reads.length ?? 0) > 0 || (finalFacts.get(decl.name.text)?.writes.length ?? 0) > 0);
+                        (finalFacts.at(decl.name.text, decl.name)?.reads.length ?? 0) > 0 || (finalFacts.at(decl.name.text, decl.name)?.writes.length ?? 0) > 0);
                     if (kept.length === 0)
                         return undefined;
                     return f.updateVariableStatement(node, node.modifiers, f.updateVariableDeclarationList(node.declarationList, kept));

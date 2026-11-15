@@ -42,7 +42,7 @@ test("directory/index readiness is independent from a complete partition of lazy
   assert.throws(() => assertSourceCoverage({ ...coverage, counts: { ...coverage.counts, placeholder: 1 } }), /declared states/);
 });
 
-test('0.2.3 function ownership requires current owners, acyclic ancestry and contained nested ranges',()=>{
+test('function ownership requires current owners, acyclic ancestry and contained nested ranges',()=>{
  const base=sourceResult(),parent=base.functions[0]!,child={...parent,entityKey:'entity:child',displayName:'child',bodyRange:{sourceId,start:parent.bodyRange!.start+1,end:parent.bodyRange!.end-1},
   scope:{parentEntityKey:parent.entityKey,placement:'nested' as const,creationSites:[{ownerEntityKey:parent.entityKey,environmentId:null,offset:99,kind:'function' as const}],captures:[],reasons:[]}};
  const result={...base,functions:[parent,child],coverage:{totalFunctions:2,counts:{...coverage.counts,generated:2}}};assertSourceResult(result);

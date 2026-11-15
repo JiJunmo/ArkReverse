@@ -1,0 +1,253 @@
+import { createImportReadRuntimeHelper, createJavaScriptApplicationAst, JavaScriptSourceOrigins, inspectJavaScriptSyntax, printJavaScriptApplication,
+  type JavaScriptApplicationUnit, type JavaScriptApplicationFunctionResult, type SourcePoint } from "@arkreverse/printer";
+import * as ts from "typescript";
+import { BINDING_ENGINE, recoverBindingFacts, planUnitCreations, planRuntimeEnvironments, type BindingFacts, type RecoveryContextV1 } from "@arkreverse/recover";
+import { canonicalHash } from "@arkreverse/sir";
+import { readableSourceMetadata, renderReadableSource, sourceUnitFile, applySourceMemberEvidence, type SourceUnit,
+  type ReadableAstResult, type ReadableSourceMetadata, type ReadableFunctionScope, type DirectReadableInput } from "@arkreverse/source";
+
+/** The readable result is emitted directly from the transient application AST. */
+export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[], context: RecoveryContextV1,
+                                     unit: SourceUnit, names: ReadonlyMap<string, string>,
+                                     engine: "semantic" | "legacy" = "semantic",
+                                     observeBindings?: (facts: BindingFacts | undefined) => void) {
+  const baseFile = sourceUnitFile(unit);
+  const module = context.modules.find(module => module.moduleName === unit.moduleName);
+  const file = applySourceMemberEvidence({ ...baseFile, ...(module ? { imports: module.imports, exports: module.exports,
+    ...(module.moduleRequests ? { moduleRequests: module.moduleRequests } : {}) } : {}) }, context);
+  const reserved = new Set([...names.values(),
+    ...unit.classes.map(item => item.displayName), ...unit.functions.map(item => item.displayName),
+    ...unit.internalFunctions.map(item => item.displayName)]);
+  let facts = engine === "semantic" ? recoverBindingFacts(units.map(unit => unit.program), context, reserved) : undefined;
+  const options = { moduleNames: [unit.moduleName], nameOverlays: names, ...(facts ? { bindingFacts: facts } : {}) };
+  let functions: readonly JavaScriptApplicationFunctionResult[];
+  let rendered: ReadableAstResult;
+  let fallbackReason: string | null = null;
+  let organization: { strategy: string; reasons: readonly string[]; directCreations: number; scopeHelperInference: boolean } | undefined;
+  if (facts) {
+    const build = (): { functions: readonly JavaScriptApplicationFunctionResult[]; rendered: ReadableAstResult } => {
+      const sourceOrigins = new JavaScriptSourceOrigins();
+      const plan = planUnitCreations(units.map(unit => unit.program), context, facts!);
+      const emissionFacts = planRuntimeEnvironments(units.map(unit => unit.program), context, facts!, plan);
+      const runtimeEnvironment = [...emissionFacts.functions.values()].some(fn => fn.runtimeEnvironmentRequired);
+      const moduleVariables = [
+        ...(runtimeEnvironment ? [ts.factory.createVariableDeclaration('__ark_moduleEnvironment', undefined, undefined, ts.factory.createNull())] : []),
+        ...facts!.cells.filter(cell => cell.module).map(cell => ts.factory.createVariableDeclaration(cell.name, undefined, undefined, ts.factory.createIdentifier('__ark_hole'))),
+      ];
+      const nodes = new WeakMap<ts.Node, { targetKey: string; kind: 'class' | 'function' | 'method' }>();
+      let serial = 0;
+      const creationExpression: import("@arkreverse/printer").JavaScriptApplicationOptions['creationExpression'] = (ownerKey, expression) => {
+        const targetKey = expression.kind === 'intrinsic-create-class' ? expression.rawConstructorEntityKey : expression.rawFunctionEntityKey;
+        const kind = expression.kind === 'intrinsic-create-class' ? 'class' : expression.kind === 'intrinsic-create-method' ? 'method' : 'function';
+        if (!plan.events.some(e => e.ownerKey === ownerKey && e.targetKey === targetKey && e.kind === kind))
+          return; // Missing target evidence keeps the original runtime creation locally.
+        if (plan.events.some(e => e.ownerKey === ownerKey && e.targetKey === targetKey && e.kind === kind && e.mode === 'retain')) return;
+        const node = ts.factory.createIdentifier('__ark_creation_' + serial++);
+        nodes.set(node, { targetKey, kind }); return node;
+      };
+      const direct = plan.strategy === 'creation-plan';
+      const built = createJavaScriptApplicationAst(units, context, { ...options, bindingFacts: emissionFacts, sourceOrigins,
+        ...(direct ? { functionBodiesOnly: true, creationExpression, structuredMemberOperationIds: plan.memberOperationIds } : {}) });
+      let input: DirectReadableInput | undefined;
+      if (direct) {
+        const nestedKeys = new Set(plan.nested.map(n => n.targetKey));
+        const scopes = new Map<string, ReadableFunctionScope>();
+        for (const fn of context.functions) {
+          const sites = plan.events.filter(e => e.targetKey === fn.rawEntityKey);
+          scopes.set(fn.rawEntityKey, { entityKey: fn.rawEntityKey,
+            parentEntityKey: sites.length === 1 ? sites[0]!.ownerKey : null,
+            placement: nestedKeys.has(fn.rawEntityKey) ? 'nested' : 'independent', captures: [], reasons: [],
+            creationSites: sites.map(e => ({ ownerEntityKey: e.ownerKey, offset: e.order, offsetKind: 'ast-order' as const,
+              environmentId: null, kind: e.kind })) });
+        }
+        input = { bodies: built.bodies, initializers: new Set(plan.initializers),
+          nativeCells: facts!.cells, moduleDeclarationSlots: plan.moduleDeclarationSlots, localClassBases: plan.localClassBases,
+          nativeEnvironments: true,
+          structuredFinallyKeys: new Set(built.functions.filter(fn=>(fn.controlFlow?.reductionCounts?.["try-finally"]??0)>0).map(fn=>fn.functionId)),
+          importBindings: facts!.imports.bindings.filter(binding => binding.owner === unit.moduleName),
+          declarationOrder: plan.declarations.map(d => d.targetKey), scopes, nestedKeys,
+          headerStatements: [...importHeaders(facts!), ...(moduleVariables.length ? [ts.factory.createVariableStatement(undefined,
+            ts.factory.createVariableDeclarationList(moduleVariables, ts.NodeFlags.Let))] : [])],
+          moduleClasses: new Set(plan.events.filter(e => e.kind === 'class' && e.mode === 'reference').map(e => e.targetKey)),
+          creation(node) {
+            let current = node; const seen = new Set<ts.Node>();
+            while (!seen.has(current)) { seen.add(current); const value = nodes.get(current); if (value) return value;
+              const original = ts.getOriginalNode(current); if (original === current) break; current = original; }
+            return;
+          } };
+      }
+      organization = { strategy: direct ? 'creation-plan' : 'legacy',
+        reasons: plan.reasons,
+        directCreations: serial, scopeHelperInference: !direct };
+      try {
+        return { functions: built.functions, rendered: renderReadableSource(file, built.sourceFile, names, [], sourceOrigins, input) };
+      } catch (error) {
+        if (!direct) throw error;
+        // Unsupported placement must retain the existing readable result, not
+        // fail an otherwise valid source unit or claim the direct consumer ran.
+        fallbackReason = 'CREATION_PLAN_CONSUMER_RETAINED';
+        const legacy = printJavaScriptApplication(units, context, { moduleNames: [unit.moduleName], nameOverlays: names });
+        return { functions: legacy.functions, rendered: renderReadableSource(file, legacy.text, names) };
+      }
+    };
+    ({ functions, rendered } = build());
+    while (!fallbackReason) {
+      const retained = unplacedCaptureSites(facts, rendered, units);
+      if (!retained.size) break;
+      // The bridge keeps one storage even when a runtime-only child cannot see
+      // its owner's native declaration. Each retry removes actual native uses,
+      // so placement reaches a finite fixed point without abandoning the unit.
+      const next = retainUnplacedReads(facts, retained);
+      const uses = (value: BindingFacts) => [...value.functions.values()].reduce((count, fn) => count + fn.reads.size + fn.writes.size, 0);
+      if (uses(next) >= uses(facts)) { fallbackReason = "CAPTURE_PLACEMENT_UNPROVEN"; break; }
+      facts = next;
+      ({ functions, rendered } = build());
+    }
+    if (inspectJavaScriptSyntax(rendered.text, { module: true, parsed: rendered.parsed }).length)
+      fallbackReason = "READABLE_AST_INVALID";
+    if (functions.some(fn => fn.status === "emitted" &&
+      (!fn.rawFunctionEntityKey || !rendered.functionRanges.has(fn.rawFunctionEntityKey))))
+      fallbackReason = "READABLE_BODY_MISSING";
+  } else {
+    const printed = printJavaScriptApplication(units, context, options);
+    functions = printed.functions;
+    rendered = renderReadableSource(file, printed.text, names);
+  }
+  if (fallbackReason) {
+    organization = { strategy: 'legacy', reasons: [fallbackReason], directCreations: 0, scopeHelperInference: true };
+    const printed = printJavaScriptApplication(units, context, { moduleNames: [unit.moduleName], nameOverlays: names });
+    functions = printed.functions;
+    rendered = renderReadableSource(file, printed.text, names);
+  }
+  if (facts && !fallbackReason) {
+    const captures = new Map<string, { environmentId: string; slot: number; binding: string; access: "read" | "write" }[]>();
+    for (const unit of units) for (const fn of unit.program.functions) {
+      if (!fn.rawFunctionEntityKey) continue;
+      const plan = facts.functions.get(fn.functionId)!;
+      const entries = plan.environment.accesses.flatMap(access => {
+        const cell = facts.cells.find(cell => cell.siteId === access.siteId && cell.slot === access.slot);
+        return cell ? [{ environmentId: cell.siteId, slot: cell.slot, binding: cell.name, access: access.kind === "load" ?
+          "read" as const : "write" as const }] : [];
+      });
+      captures.set(fn.rawFunctionEntityKey, entries);
+    }
+    rendered = { ...rendered, scopes: rendered.scopes.map(scope => ({ ...scope,
+      captures: [...scope.captures, ...captures.get(scope.entityKey) ?? []] })) };
+  }
+  const keys = new Map(units.flatMap(unit => unit.program.functions.map(fn => [fn.functionId, fn.rawFunctionEntityKey] as const)));
+  observeBindings?.(facts && !fallbackReason ? facts : undefined);
+  const diagnostics = facts?.diagnostics.map(item => ({ code: item.code,
+    functionEntityKey: keys.get(item.functionId) ?? null, operationId: item.operationId })) ?? [];
+  if (fallbackReason) diagnostics.push({ code: fallbackReason, functionEntityKey: null, operationId: null });
+  const unique = new Map(diagnostics.map(item => [`${item.code}:${item.functionEntityKey}`, item]));
+  const metadata: ReadableSourceMetadata = { ...readableSourceMetadata(rendered),
+    ...(facts && !fallbackReason ? { importBindings: facts.imports.bindings, importEvents: facts.imports.events,
+      importRecovery: importRecoveryStats(facts) } : {}),
+    ...(organization ? { organization } : {}),
+    bindingDiagnostics: [...unique.values()].slice(0, 100) };
+  const operationById = new Map(units.flatMap(unit => unit.program.functions.flatMap(fn => fn.operations.map(op => [op.operationId, op] as const))));
+  const rangesByFunction = new Map<string, NonNullable<ReadableAstResult['operationRanges']>[number][]>();
+  for (const range of rendered.operationRanges ?? []) rangesByFunction.set(range.functionEntityKey,
+    [...rangesByFunction.get(range.functionEntityKey) ?? [], range]);
+  const starts = [0];
+  for (let i = 0; i < rendered.text.length; i++) if (rendered.text.charCodeAt(i) === 10) starts.push(i + 1);
+  const at = (offset: number) => point(starts, offset);
+  const emitted = functions.map(fn => {
+    const range = fn.rawFunctionEntityKey && rendered.functionRanges.get(fn.rawFunctionEntityKey);
+    const spans = new Map<string, { start: number; end: number }[]>();
+    for (const item of rangesByFunction.get(fn.rawFunctionEntityKey ?? '') ?? []) {
+      if (!range || item.start < range.start || item.end > range.end) continue;
+      for (const id of item.operationIds) {
+        if (!fn.representedOperationIds.includes(id)) continue;
+        const before = spans.get(id) ?? [];
+        if (before.some(other => other.start >= item.start && other.end <= item.end)) continue;
+        spans.set(id, [...before.filter(other => !(other.start <= item.start && other.end >= item.end)), item]);
+      }
+    }
+    const operationSpans = [...spans].flatMap(([id, items]) => items.map(item => ({
+      spanId: `readable:${fn.functionId}:${id}:${item.start}:${item.end}`, kind: 'operation' as const,
+      sourceEntityId: id, parentSpanId: `readable:${fn.functionId}`,
+      originSetIds: operationById.get(id)?.originSetIds ?? [],
+      textHash: canonicalHash(rendered.text.slice(item.start, item.end)), start: at(item.start), end: at(item.end),
+    })));
+    return { ...fn, ...(fn.status === "emitted" && !range ? { status: "unsupported" as const,
+      reasons: [...fn.reasons, "Readable function body could not be located"] } : {}), functionSpan: range ? {
+      spanId: `readable:${fn.functionId}`, kind: "function" as const, sourceEntityId: fn.functionId, parentSpanId: null,
+      originSetIds: [], textHash: canonicalHash(rendered.text.slice(range.start, range.end)),
+      start: at(range.start), end: at(range.end),
+    } : null, operationSpans };
+  });
+  const syntaxErrors = inspectJavaScriptSyntax(rendered.text, { module: true, parsed: rendered.parsed });
+  return { text: rendered.text, functions: emitted, readableSource: metadata,
+    coverage: { operations: units.reduce((n, unit) => n + unit.program.coverage.operations, 0),
+      representedOperations: emitted.reduce((n, fn) => n + fn.representedOperationIds.length, 0) },
+    syntax: { status: syntaxErrors.length ? "invalid" as const : "valid" as const, diagnostics: syntaxErrors },
+    generation: { engine: facts && !fallbackReason ? BINDING_ENGINE : "legacy-readable-v1", fallbackReason,
+      resolvedReads: facts && !fallbackReason ? [...facts.functions.values()].reduce((n, fn) => n + fn.reads.size, 0) : 0,
+      resolvedGuards: facts && !fallbackReason ? [...facts.functions.values()].reduce((n, fn) => n + fn.initializedGuards.size, 0) -
+        facts.imports.events.filter(e => e.fusedCheck).length : 0 } };
+}
+
+function importRecoveryStats(facts: BindingFacts) {
+  const checks = new Set(facts.imports.events.flatMap(e => e.checkOperationIds));
+  const fused = new Set(facts.imports.events.filter(e => e.fusedCheck).flatMap(e => e.checkOperationId ?? []));
+  const removed = new Set([...facts.functions.values()].flatMap(fn => [...fn.initializedGuards]).filter(id => !fused.has(id)));
+  return { nativeReads: facts.imports.events.filter(e => e.representation === 'native').length,
+    removedChecks: [...checks].filter(id => removed.has(id)).length,
+    lazyReads: facts.imports.events.filter(e => e.lazy).length,
+    compactReads: facts.imports.events.filter(e => e.representation === 'deferred').length,
+    retainedChecks: [...checks].filter(id => !removed.has(id)).length,
+    unobservedBindings: facts.imports.bindings.filter(b => b.declaration === 'unobserved').length };
+}
+
+function importHeaders(facts: BindingFacts): ts.Statement[] {
+  const f = ts.factory, deferred = facts.imports.bindings.filter(binding => !binding.native || binding.descriptorName);
+  if (!deferred.length) return [];
+  return [...(facts.imports.events.some(e => e.representation === 'deferred') ? [createImportReadRuntimeHelper()] : []), ...deferred.map(binding => f.createVariableStatement(undefined, f.createVariableDeclarationList([
+    f.createVariableDeclaration(binding.descriptorName ?? binding.name, undefined, undefined, f.createObjectLiteralExpression([
+      f.createPropertyAssignment('owner', f.createStringLiteral(binding.owner)), f.createPropertyAssignment('slot', f.createNumericLiteral(binding.slot)),
+      f.createPropertyAssignment('request', f.createStringLiteral(binding.request)), f.createPropertyAssignment('export', f.createStringLiteral(binding.importedName)),
+    ], false)),
+  ], ts.NodeFlags.Const)))];
+}
+
+function point(starts: readonly number[], offset: number): SourcePoint {
+  let low = 0, high = starts.length;
+  while (low + 1 < high) { const middle = Math.floor((low + high) / 2);
+    if (starts[middle]! <= offset) low = middle; else high = middle; }
+  return { offset, line: low + 1, column: offset - starts[low]! };
+}
+
+function unplacedCaptureSites(facts: BindingFacts, rendered: ReadableAstResult, units: readonly JavaScriptApplicationUnit[]): Set<string> {
+  const keys = new Map(units.flatMap(unit => unit.program.functions.map(fn => [fn.functionId, fn.rawFunctionEntityKey] as const)));
+  const scopes = new Map(rendered.scopes.map(scope => [scope.entityKey, scope]));
+  const cells = new Map(facts.cells.map(cell => [cell.cellId, cell]));
+  const unplaced = new Set<string>();
+  for (const item of rendered.unboundNativeCells ?? []) {
+    const id = [...keys].find(([, key]) => key === item.entityKey)?.[0];
+    if (id) unplaced.add(`${id}\0${item.cellId}`);
+  }
+  for (const plan of facts.functions.values()) for (const cellId of new Set([
+    ...[...plan.reads.values()].flatMap(read => read.kind === "identifier" && read.cellId ? [read.cellId] : []),
+    ...[...plan.writes.values()].map(cell => cell.cellId),
+  ])) {
+    const cell = cells.get(cellId)!;
+    if (cell.module) continue;
+    let key = keys.get(plan.functionId);
+    const owner = keys.get(cell.ownerFunctionId), seen = new Set<string>();
+    while (key && key !== owner && !seen.has(key)) {
+      seen.add(key);
+      const scope = scopes.get(key);
+      key = scope?.placement === "nested" ? scope.parentEntityKey : null;
+    }
+    if (!key || key !== owner) unplaced.add(`${plan.functionId}\0${cell.cellId}`);
+  }
+  return unplaced;
+}
+
+function retainUnplacedReads(facts: BindingFacts, retained: ReadonlySet<string>): BindingFacts {
+  return { ...facts, functions: new Map([...facts.functions].map(([id, plan]) => [id, { ...plan,
+    reads: new Map([...plan.reads].filter(([, read]) => read.kind !== 'identifier' || !read.cellId || !retained.has(`${id}\0${read.cellId}`))),
+    writes: new Map([...plan.writes].filter(([, cell]) => !retained.has(`${id}\0${cell.cellId}`))),
+  }])) };
+}

@@ -18,7 +18,7 @@ export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
   "Literal.Boolean", "Literal.Undefined", "Literal.NaN", "Literal.Infinity", "Dyn.Add", "Dyn.Subtract",
   "Dyn.Multiply", "Dyn.Divide", "Dyn.Remainder", "Dyn.Exponentiate", "Dyn.LessThan", "Dyn.LessThanOrEqual",
   "Dyn.GreaterThan", "Dyn.GreaterThanOrEqual", "Dyn.Equal", "Dyn.NotEqual", "Dyn.StrictEqual",
-  "Dyn.StrictNotEqual", "Dyn.Negate", "Dyn.BitwiseNot", "Dyn.TypeOf", "Dyn.Ldobjbyname", "Dyn.Stobjbyname",
+  "Dyn.StrictNotEqual", "Dyn.ToNumber", "Dyn.ToNumeric", "Dyn.Increment", "Dyn.Decrement", "Dyn.Negate", "Dyn.BitwiseNot", "Dyn.TypeOf", "Dyn.Ldobjbyname", "Dyn.Stobjbyname",
   "Dyn.BitAnd", "Dyn.BitOr", "Dyn.BitXor", "Dyn.ShiftLeft", "Dyn.ShiftRight", "Dyn.ShiftRightSigned",
   "Dyn.IsTrue", "Dyn.IsFalse", "Dyn.Tryldglobalbyname", "Dyn.Ldglobalvar", "Dyn.Ldglobalbyname",
   "Dyn.Callarg0", "Dyn.Callarg1", "Dyn.Callargs2", "Dyn.Callargs3", "Dyn.Callrange", "Dyn.Apply",
@@ -113,6 +113,10 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
   const binary = BINARY_OPERATORS[operation.kind];
   if (binary !== undefined) return { kind: "binary", operator: binary,
     left: value(roleValue(operation, "left")), right: value(roleValue(operation, "right")) };
+  if (operation.kind === "Dyn.ToNumber" || operation.kind === "Dyn.ToNumeric" ||
+      operation.kind === "Dyn.Increment" || operation.kind === "Dyn.Decrement") return { kind: "unary",
+    operator: operation.kind === "Dyn.ToNumber" ? "+" : operation.kind === "Dyn.ToNumeric" ? "numeric" :
+      operation.kind === "Dyn.Increment" ? "++" : "--", operand: value(roleValue(operation, "input")) };
   if (operation.kind === "Dyn.Negate" || operation.kind === "Dyn.BitwiseNot") return { kind: "unary",
     operator: operation.kind === "Dyn.Negate" ? "-" : "~", operand: value(roleValue(operation, "input")) };
   if (operation.kind === "Dyn.TypeOf") return { kind: "unary", operator: "typeof",
@@ -206,7 +210,7 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
     kind: "intrinsic-define-accessor", intrinsic: "class-runtime",
     receiver: value(roleValue(operation, "receiver")), property: value(roleValue(operation, "key")),
     getter: value(roleValue(operation, "getter")), setter: value(roleValue(operation, "setter")),
-    setName: value(roleValue(operation, "enumerable")),
+    setName: value(roleValue(operation, operation.operandRoles.includes("setName") ? "setName" : "enumerable")),
   };
   if (operation.kind === "Dyn.Supercallthisrange") return {
     kind: "intrinsic-super-call", intrinsic: "class-runtime",

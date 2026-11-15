@@ -1,7 +1,7 @@
 import type { ResourceEntryV1, ResourceIndexV1, ResourceQualifierV1, ResourceValueV1 } from "@arkreverse/protocol";
 
 // Layout and enum values: OpenHarmony global_resource_management res_desc.h / res_common.h,
-// hap_parser_v1.cpp and hap_parser_v2.cpp. See docs/history/0.2.0/M2-RESOURCES.zh-CN.md for scope and validation.
+// hap_parser_v1.cpp and hap_parser_v2.cpp. See docs/ARCHITECTURE.zh-CN.md for the current package/resource boundary.
 const TYPES = ["values", "animation", "drawable", "layout", "menu", "mipmap", "raw", "xml", "integer", "string",
   "strarray", "intarray", "boolean", "dimen", "color", "id", "theme", "plural", "float", "media", "profile", "svg", "pattern", "symbol"];
 const SCALARS = new Set([8, 9, 12, 13, 14, 18, 19, 20, 21, 23]);

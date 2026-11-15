@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "kind": "recovery-heldout-locators",
+  "selectedAt": "2026-11-13T01:55:45.091Z",
+  "selectionRule": "Before viewing new output: for each original ABC, choose the ordinal-first nonexternal module containing Util (case-insensitive), with 5–30 body methods, excluding all seven D0 records; no method-name or bytecode-output selection.",
+  "records": [
+    {
+      "label": "heldout-filemanager",
+      "abc": "filemanager.abc",
+      "artifactId": "sha256:d35051cb52ddd6770c297fb8c3ee67666fe08a178a3c5a51576fc7cef41fa097",
+      "moduleName": "Lcom.huawei.hmos.filemanager/phone/ets/base/applyPermissionServiceUtils/ApplyPermissionServiceExtAbilityUtil;",
+      "recordEntityIds": [
+        "1310533"
+      ],
+      "expectedFunctions": [
+        "sha256:033b3ad18fbc837c6c0386ee74d3e77ff9e6f38e44d4c7152a7935e814854e21",
+        "sha256:3c41bba960eea084ffeba319c6d47ed0ad85359785574572b530a9ad03c9fcea",
+        "sha256:460f77e8636d6c2d06e4454dbd38dd81394bca84ed16925842161afd2399b9f3",
+        "sha256:4f54a40b1cf6b564fc208db612f98b7441e56796dee7809e83dbe23d38683aff",
+        "sha256:6e6d70a3e69793af470a48b067b36597e77d78fb9e15db3613df46f73e1ac984",
+        "sha256:99e1a39680b9fa0ee6d39e636e9423d1abc95bb8829151ac486fe7840bbc8926",
+        "sha256:f22e00bfe0e0c9fcdf634c060d1b0b932eda8afe126501de91493fdd73c08bca"
+      ]
+    },
+    {
+      "label": "heldout-wallet",
+      "abc": "wallet.abc",
+      "artifactId": "sha256:4f91d9cfc4e7c06a74d52eaff59662a2a7ea87ce07d6a0f777b455783d8d0d27",
+      "moduleName": "L&@cashier_alipay/cashiersdk/src/main/ets/utils/BASE64Helper&15.8.42;",
+      "recordEntityIds": [
+        "7640833"
+      ],
+      "expectedFunctions": [
+        "sha256:12c5e41b94f471f1a31fb7a3f61ef8b4d6b6a7890692afe03f3f17d8e7e6df8f",
+        "sha256:166d57e53b358e6532035cd2b2075b48e1dd471588766400dffd3e8398337a0a",
+        "sha256:241f5865d4b1da482c67be0c65a5bdc2598ee6fafd207c8e691aab79afb9bf2b",
+        "sha256:5c47918c6b01eecae60a0cc83c11b67ab7d1e0e01b7dc35f3b5623e5779e3662",
+        "sha256:61e1340c3ec9d75dd95cf3a34e643060109c046a7f804f2510bbe1b3bf2f6178",
+        "sha256:a627333094ba94188a2f56c165281eb7bd36553254a12a916797dfb238a15f3a",
+        "sha256:cb35e7acbfc66caf371544f2e225ac2be447f53ca7e52e33d2f19ca16b312c1e",
+        "sha256:fe828f81868b8dbf0d0ecb15112d2ef24cf00f65dfab8310a6828c75e515c411"
+      ]
+    },
+    {
+      "label": "heldout-browser",
+      "abc": "browser.abc",
+      "artifactId": "sha256:1895cde5aef599fde0b9fed1e0e36cf94ac958b5baca3741a1bb41dd6fe02a9a",
+      "moduleName": "L&@hms-aisearch/markdown-common/src/main/ets/util/HttpClientFactory&1.0.2-308;",
+      "recordEntityIds": [
+        "4909720"
+      ],
+      "expectedFunctions": [
+        "sha256:051e1ad1b71b01536d87e001856a27d973e5026ce2ccab992483fdadba7df78c",
+        "sha256:191494ce9f91d68b21b7b098307306815730c9bb3ee1adbf59e20893002da7ed",
+        "sha256:5047305cf53285056051e9f00fed3c71bdc3e2c4e44400d5e6de4476910fcc3c",
+        "sha256:7f2b95d9ae435950a30609e7ffa7940cd9129cd1c4fdef55bdca136938792703",
+        "sha256:cbde777c2953e13e357bf38d5e0358b9b2452cccf61b679ea240f4147cac4ed6",
+        "sha256:f462f5d3a2f77e6e23b868ecc36ca172ffa8dc8fdbf421c5b85305c82eafdfe9"
+      ]
+    }
+  ]
+}
