@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectService } from '../src/index.js';
 import { sourceScript } from './source-script-helper.js';
 
 // Selected independently of the seven real records. Only owned controlled code executes.
 test('held-out release/debug combinations preserve async captures, getters, iterator cleanup and evaluation order', async () => {
- const root=new URL('../../../../',import.meta.url).pathname,workerPath=join(root,'build/dev/native/arkr-raw-inspect');
+ const root=fileURLToPath(new URL('../../../../',import.meta.url)),workerPath=join(root,'build/dev/native/arkr-raw-inspect');
  const manifest=JSON.parse(await readFile(join(root,'fixtures/recovery-d6/compiled.json'),'utf8'));
  const hash=(v:string|Buffer)=>createHash('sha256').update(v).digest('hex');
  for(const source of manifest.sources)assert.equal(hash(await readFile(join(root,source.path))),source.sha256);

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import { ReadableScopePlan } from '@arkreverse/source';
@@ -10,7 +11,7 @@ import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectSe
 import { sourceScript } from './source-script-helper.js';
 
 test('creation plans preserve accessor dispatch, static ownership, recursion and shared function identity', async t => {
-  const root = new URL('../../../../', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
   const workerPath = join(root, 'build/dev/native/arkr-raw-inspect');
   try { await access(workerPath); } catch { t.skip('Native worker unavailable'); return; }
   const manifest = JSON.parse(await readFile(join(root, 'fixtures/creation-d1/compiled.json'), 'utf8'));

@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import {HeadlessProjectSession,LightweightProjectPreparationService,ProjectService} from '../src/index.js';
@@ -12,7 +13,7 @@ import * as sir from '@arkreverse/sir';
 import {analyzeAsyncProtocol,nativeAsyncFlowOperations} from '@arkreverse/recover';
 
 test('native async protected regions preserve rejection, early exits, sequential awaits and shared cleanup',async()=>{
- const root=new URL('../../../../',import.meta.url).pathname,workerPath=join(root,'build/dev/native/arkr-raw-inspect');
+ const root=fileURLToPath(new URL('../../../../',import.meta.url)),workerPath=join(root,'build/dev/native/arkr-raw-inspect');
  const manifest=JSON.parse(await readFile(join(root,'fixtures/async-protected/compiled.json'),'utf8'));
  const hash=(b:Buffer|string)=>createHash('sha256').update(b).digest('hex');
  for(const source of manifest.sources)assert.equal(hash(await readFile(join(root,source.path))),source.sha256);

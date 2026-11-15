@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectService } from '../src/index.js';
@@ -12,7 +13,7 @@ import { planFunctionControlFlow, analyzeAsyncProtocol } from '@arkreverse/recov
 import { sourceScript } from './source-script-helper.js';
 import { executeControlledRaw, type RawExecutionStep } from './raw-execution-helper.js';
 
-const root = new URL('../../../../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const workerPath = join(root, 'build/dev/native/arkr-raw-inspect');
 const hash = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 

@@ -75,8 +75,12 @@ test("explicit local paths allow only supported projects and analysis inputs", a
     await assert.rejects(authorizer.authorizeExistingProject(fixture), { code: "INVALID_ARGUMENT" });
     await assert.rejects(authorizer.authorizeExistingFile(unrelated, "analysis-write"), { code: "INVALID_ARGUMENT" });
     await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "new")), { code: "INVALID_ARGUMENT" });
-    await symlink(join(fixture, "missing"), join(fixture, "linked.arkr"));
-    await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "linked.arkr")), { code: "CONFLICT" });
+    try {
+      await symlink(join(fixture, "missing"), join(fixture, "linked.arkr"));
+      await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "linked.arkr")), { code: "CONFLICT" });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+    }
     await assert.rejects(ProjectRootAuthorizer.create({
       allowedRoots: [], permission: "manage", explicitLocalPaths: true,
     }), { code: "INVALID_ARGUMENT" });
