@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { packager } from "@electron/packager";
+import { buildWindowsIcon } from "./build-windows-icon.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -13,6 +14,7 @@ const applicationStage = join(temporaryRoot, "application");
 const runtimeStage = join(temporaryRoot, "analysis-runtime");
 const webStage = join(temporaryRoot, "web");
 try {
+  const icon = await buildWindowsIcon();
   await prepareProductionStage(applicationStage);
   await prepareAnalysisRuntime(runtimeStage);
   await cp(join(desktopRoot, "../workbench/web"), webStage,
@@ -26,6 +28,7 @@ try {
     electronVersion: "45.0.0",
     name: "ArkReverse",
     executableName: "ArkReverse",
+    icon,
     asar: true,
     prune: false,
     ...(process.env.ARKREVERSE_ELECTRON_ZIP_DIR === undefined ? {}
