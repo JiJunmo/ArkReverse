@@ -3,13 +3,14 @@ import {access,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import {HeadlessProjectSession,LightweightProjectPreparationService,ProjectService} from '../src/index.js';
 import {sourceScript} from './source-script-helper.js';
 
 test('M4 raw dynamic property loads preserve receiver/key order in both source modes',async t=>{
- const workspace=new URL('../../../../',import.meta.url).pathname,worker=join(workspace,'build/dev/native/arkr-raw-inspect');
+ const workspace=fileURLToPath(new URL('../../../../',import.meta.url)),worker=join(workspace,'build/dev/native/arkr-raw-inspect');
  try{await access(worker)}catch{t.skip('Native worker unavailable');return}
  const manifest=JSON.parse(await readFile(join(workspace,'fixtures/v022-m4/compiled.json'),'utf8'));
  const sha=(value:Buffer|string)=>createHash('sha256').update(value).digest('hex');

@@ -6,12 +6,13 @@ import test from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { serveHttp } from "../src/http-server.js";
 
-test("HTTP clients share service jobs; disconnect is not task cancellation; uploads are bounded", async () => {
+test("HTTP clients share service jobs; disconnect is not task cancellation; uploads are bounded", async (context) => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-http-shared-"));
   const service = await serveHttp({ dataDirectory: root, permission: "manage", port: 0, maximumUploadBytes: 32 });
   const clients = [new Client({ name: "a", version: "1" }), new Client({ name: "b", version: "1" })];
   const transports = clients.map(() => new StreamableHTTPClientTransport(new URL(service.url)));
   let finish!: () => void;
+  let skipped = false;
   try {
     await clients[0]!.connect(transports[0]!); await clients[1]!.connect(transports[1]!);
     const info = await clients[0]!.callTool({ name: "arkreverse_server_info", arguments: {} });
@@ -46,7 +47,18 @@ test("HTTP clients share service jobs; disconnect is not task cancellation; uplo
     assert.equal((await again.json() as { artifactId: string }).artifactId, artifact.artifactId);
     assert.equal((await fetch(uploadUrl, { method: "POST", body: Buffer.alloc(33) })).status, 413);
     assert.deepEqual(await readdir(join(root, "artifacts", "temporary")), []);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code ??
+      ((error as { cause?: NodeJS.ErrnoException } | undefined)?.cause?.code);
+    if (code === "EPERM" || code === "EACCES") {
+      context.skip("当前沙箱禁止本地回环连接");
+      skipped = true;
+    } else throw error;
   } finally { finish?.(); await Promise.allSettled(clients.map(client => client.close())); await service.close(); }
+  if (skipped) {
+    await rm(root, { recursive: true, force: true });
+    return;
+  }
   const restarted = await serveHttp({ dataDirectory: root, permission: "manage", port: 0 });
   try {
     assert.equal(restarted.runtime.jobs.list().length, 1);

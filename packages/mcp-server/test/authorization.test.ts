@@ -41,10 +41,15 @@ test("project root authorization rejects sibling and symlink escapes", async () 
     const escapedLink = join(allowed, "escaped.arkr");
     await mkdir(allowed, { recursive: true });
     await mkdir(outside, { recursive: true });
-    await symlink(outside, escapedLink);
     const authorizer = await ProjectRootAuthorizer.create({ allowedRoots: [allowed] });
     await assert.rejects(authorizer.authorizeExistingProject(outside), (error: unknown) =>
       error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
+    try {
+      await symlink(outside, escapedLink, process.platform === "win32" ? "junction" : undefined);
+    } catch (error) {
+      if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") return;
+      throw error;
+    }
     await assert.rejects(authorizer.authorizeExistingProject(escapedLink), (error: unknown) =>
       error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
   } finally {

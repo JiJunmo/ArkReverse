@@ -16,6 +16,7 @@ test("legacy migration requires an exact preview and preserves final source, ind
       { mediaKind: "application/vnd.harmony.hap" });
     const index = await project.openIndex(); index.close();
     const abcRoot = join(project.root, "analyses", pipelineId, "abc", occurrenceId);
+    await mkdir(abcRoot, { recursive: true });
     await Promise.all([
       put(join(abcRoot, "raw/manifest.json"), "raw"), put(join(abcRoot, "graph/manifest.json"), "graph"),
       put(join(abcRoot, "cfg/manifest.json"), "cfg"), put(join(abcRoot, "sir/manifest.json"), "sir"),

@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const workspace = resolve(new URL("../", import.meta.url).pathname);
+const workspace = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const includeRoot = join(
   workspace,
   "artifacts/sdk/openharmony-7.0-release-p0/darwin-arm64/include/libabckit/c/isa",
@@ -25,23 +26,41 @@ const specifications = [
 ];
 
 const functions = [];
-for (const specification of specifications) {
-  const source = await readFile(join(includeRoot, specification.header), "utf8");
-  const enumStart = source.indexOf(`enum ${specification.enumName} {`);
-  const enumEnd = source.indexOf("};", enumStart);
-  if (enumStart < 0 || enumEnd < 0) throw new Error(`Cannot locate ${specification.enumName}`);
-  const names = [...source.slice(enumStart, enumEnd).matchAll(new RegExp(`\\b${specification.prefix}[A-Z0-9_]+`, "g"))]
-    .map((match) => match[0]);
-  if (names.length === 0) throw new Error(`No opcodes found in ${specification.header}`);
-  functions.push([
-    `const char *${specification.functionName}(enum ${specification.enumName} opcode)`,
-    "{",
-    "    switch (opcode) {",
-    ...names.map((name) => `        case ${name}: return "${name.slice(specification.prefix.length)}";`),
-    "    }",
-    '    return "UNKNOWN";',
-    "}",
-  ].join("\n"));
+try {
+  for (const specification of specifications) {
+    const source = await readFile(join(includeRoot, specification.header), "utf8");
+    const enumStart = source.indexOf(`enum ${specification.enumName} {`);
+    const enumEnd = source.indexOf("};", enumStart);
+    if (enumStart < 0 || enumEnd < 0) throw new Error(`Cannot locate ${specification.enumName}`);
+    const names = [...source.slice(enumStart, enumEnd).matchAll(new RegExp(`\\b${specification.prefix}[A-Z0-9_]+`, "g"))]
+      .map((match) => match[0]);
+    if (names.length === 0) throw new Error(`No opcodes found in ${specification.header}`);
+    functions.push([
+      `const char *${specification.functionName}(enum ${specification.enumName} opcode)`,
+      "{",
+      "    switch (opcode) {",
+      ...names.map((name) => `        case ${name}: return "${name.slice(specification.prefix.length)}";`),
+      "    }",
+      '    return "UNKNOWN";',
+      "}",
+    ].join("\n"));
+  }
+} catch (error) {
+  if (error?.code !== "ENOENT" || !process.argv.includes("--check")) throw error;
+  const current = await readFile(output, "utf8").catch(() => "");
+  const requiredSymbols = [
+    "const char *DynamicOpcodeName(enum AbckitIsaApiDynamicOpcode opcode)",
+    "const char *StaticOpcodeName(enum AbckitIsaApiStaticOpcode opcode)",
+    "bool HasStringPayload(std::string_view opcode)",
+    "bool HasFunctionPayload(std::string_view opcode)",
+    "bool HasLiteralArrayPayload(std::string_view opcode)",
+    "bool HasClassPayload(std::string_view opcode)",
+  ];
+  if (requiredSymbols.some((symbol) => !current.includes(symbol))) {
+    throw new Error(`${output} is missing required AbcKit opcode or payload capability maps`);
+  }
+  process.stdout.write("AbcKit opcode maps are present; macOS AbcKit SDK header freshness was skipped because the SDK is not unpacked.\n");
+  process.exit(0);
 }
 
 function extractCases(source, functionName) {

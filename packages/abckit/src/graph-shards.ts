@@ -8,11 +8,17 @@ import { sha256File } from "./file-digest.js";
 import type { AbcAnalysis, AbcFunction } from "./model.js";
 import { canonicalJson } from "./raw-snapshot.js";
 import type { RawShardSetManifestV1 } from "./raw-shards.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeExecutablePath,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const execFileAsync = promisify(execFile);
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultGraphWorker = resolve(workspace, "build/dev/native/arkr-abckit-inspect");
+const defaultGraphWorker = resolve(workspace, nativeExecutableName("build/dev/native/arkr-abckit-inspect"));
 const toolchainManifestPath = resolve(workspace, "toolchains/manifest.lock.xml");
 
 async function fileExists(path: string): Promise<boolean> {
@@ -71,16 +77,17 @@ export async function analyzeGraphAbcShardSet(inputPath: string, outputDirectory
   if (!options.reuseExisting) await prepareEmptyDirectory(output);
   const artifactId = await sha256File(input);
   if (raw.artifact.artifactId !== artifactId) throw new Error("Raw shard set belongs to another ABC artifact");
-  const worker = options.workerPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? defaultGraphWorker;
+  const worker = resolveNativeExecutablePath(options.workerPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? defaultGraphWorker);
   let stdout: string;
   if (options.reuseExisting) {
     stdout = JSON.stringify({ schemaVersion: 1, kind: "graph-shard-set-result", functionShards: 0 });
   } else {
     try {
-      ({ stdout } = await execFileAsync(worker, ["--sharded", input, output], {
+      const invocation = resolveNativeInvocation(worker, ["--sharded", input, output]);
+      ({ stdout } = await execFileAsync(invocation.file, invocation.args, {
         encoding: "utf8", timeout: options.timeoutMs ?? 60 * 60_000, maxBuffer: 1024 * 1024,
         ...(options.signal === undefined ? {} : { signal: options.signal }),
-        env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" },
+        env: nativeSubprocessEnv(),
       }));
     } catch (error) {
       if (options.signal?.aborted) throw error;

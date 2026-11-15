@@ -9,11 +9,16 @@ import type { RawAbcAnalysis, RawAbcCode, RawAbcDebugInfo, RawAbcEntity, RawAbcI
 import { indexBytecodeSemantics, loadBytecodeSemanticsCatalog, loadBytecodeSemanticsCatalogForVersion,
   type BytecodeOperandSemantics,
   type BytecodeSemantics, type BytecodeSemanticsCatalog } from "./semantics.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const execFileAsync = promisify(execFile);
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultRawWorker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
+const defaultRawWorker = resolve(workspace, nativeExecutableName("build/dev/native/arkr-raw-inspect"));
 
 export interface RawWorkerOptions {
   readonly workerPath?: string;
@@ -29,11 +34,12 @@ export async function analyzeRawAbcFile(path: string, options: RawWorkerOptions 
     await rejectUnregisteredProfile(header);
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(worker, [absolutePath], {
+    const invocation = resolveNativeInvocation(worker, [absolutePath]);
+    ({ stdout } = await execFileAsync(invocation.file, invocation.args, {
       encoding: "utf8",
       timeout: options.timeoutMs ?? 30_000,
       maxBuffer: options.maxOutputBytes ?? 64 * 1024 * 1024,
-      env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" },
+      env: nativeSubprocessEnv(),
     }));
   } catch (error) {
     const output = getErrorOutput(error);

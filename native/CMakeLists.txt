@@ -18,6 +18,16 @@ endif()
 
 add_executable(arkr-native-hello src/hello/main.cpp)
 target_link_libraries(arkr-native-hello PRIVATE arkr-model)
+if(WIN32 AND NOT MSVC)
+  target_link_options(arkr-native-hello PRIVATE -static)
+endif()
+if(WIN32)
+  add_custom_command(TARGET arkr-native-hello POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "$<TARGET_FILE:arkr-native-hello>"
+      "$<TARGET_FILE_DIR:arkr-native-hello>/arkr-native-hello"
+  )
+endif()
 
 set(ARKR_ABCKIT_SDK
   "${CMAKE_SOURCE_DIR}/artifacts/sdk/openharmony-7.0-release-p0/darwin-arm64"
@@ -222,6 +232,59 @@ elseif(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$" AND
     -Wall -Wextra -Wpedantic -Werror
     -Wno-unused-parameter ${ARKR_MODERN_CLANG_SUPPRESSIONS}
   )
+elseif(WIN32)
+  set(ARKR_WIN32_RAW_SDK
+    "${CMAKE_SOURCE_DIR}/artifacts/sdk/openharmony-7.0-release-p0/win32-x64"
+    CACHE PATH
+    "Path to the exported Windows x64 Raw runtime SDK"
+  )
+  set(ARKR_WIN32_RAW_INCLUDE "${ARKR_WIN32_RAW_SDK}/raw/include")
+  set(ARKR_WIN32_RAW_RUNTIME_LIBRARY "${ARKR_WIN32_RAW_SDK}/lib/libarkr_raw_runtime.a")
+  set(ARKR_WIN32_RAW_SECUREC_LIBRARY "${ARKR_WIN32_RAW_SDK}/lib/libarkr_securec.a")
+  set(ARKR_WIN32_RAW_ZLIB_LIBRARY "${ARKR_WIN32_RAW_SDK}/lib/libz.a")
+
+  if(EXISTS "${ARKR_WIN32_RAW_RUNTIME_LIBRARY}" AND
+     EXISTS "${ARKR_WIN32_RAW_SECUREC_LIBRARY}" AND
+     EXISTS "${ARKR_WIN32_RAW_ZLIB_LIBRARY}")
+    add_executable(arkr-raw-inspect src/raw-inspect/main.cpp)
+    target_compile_features(arkr-raw-inspect PRIVATE cxx_std_17)
+    set_target_properties(arkr-raw-inspect PROPERTIES CXX_EXTENSIONS OFF)
+    target_compile_definitions(arkr-raw-inspect PRIVATE
+      PANDA_TARGET_WINDOWS PANDA_TARGET_64 PANDA_TARGET_AMD64 PANDA_USE_32_BIT_POINTER NDEBUG
+    )
+    target_include_directories(arkr-raw-inspect PRIVATE
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core"
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core/libpandafile"
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core/libpandabase"
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core/libpandabase/include"
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core/libpandabase/include/libpandabase"
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core/platforms"
+      "${ARKR_WIN32_RAW_INCLUDE}/runtime_core/libziparchive"
+      "${ARKR_WIN32_RAW_INCLUDE}/generated"
+      "${ARKR_WIN32_RAW_INCLUDE}/generated/include"
+      "${ARKR_WIN32_RAW_INCLUDE}/bounds/include"
+      "${ARKR_WIN32_RAW_INCLUDE}/json/single_include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/generated"
+    )
+    target_link_libraries(arkr-raw-inspect PRIVATE
+      "${ARKR_WIN32_RAW_RUNTIME_LIBRARY}"
+      "${ARKR_WIN32_RAW_SECUREC_LIBRARY}"
+      "${ARKR_WIN32_RAW_ZLIB_LIBRARY}"
+      pthread
+    )
+    if(NOT MSVC)
+      target_compile_options(arkr-raw-inspect PRIVATE
+        -Wall -Wextra -Wpedantic -Werror
+        -Wno-unused-parameter -Wno-invalid-offsetof -Wno-deprecated-literal-operator -Wno-inconsistent-dllimport
+      )
+      target_link_options(arkr-raw-inspect PRIVATE -static)
+    endif()
+    add_custom_command(TARGET arkr-raw-inspect POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:arkr-raw-inspect>"
+        "$<TARGET_FILE_DIR:arkr-raw-inspect>/arkr-raw-inspect"
+    )
+  endif()
 endif()
 
 if(BUILD_TESTING)

@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 
 export interface DesktopCliOptions {
   readonly projectRoot?: string;
@@ -6,14 +6,15 @@ export interface DesktopCliOptions {
 }
 
 export function parseDesktopArgs(args: readonly string[], cwd = process.cwd()): DesktopCliOptions {
+  const resolvePath = cwd.startsWith("/") ? posix.resolve : resolve;
   let projectRoot: string | undefined;
   let analysesRoot: string | undefined;
   for (let index = 0; index < args.length; index++) {
     const argument = args[index]!;
-    if (argument === "--project") projectRoot = resolve(cwd, requireValue(args, ++index, argument));
-    else if (argument === "--analyses-root") analysesRoot = resolve(cwd, requireValue(args, ++index, argument));
+    if (argument === "--project") projectRoot = resolvePath(cwd, requireValue(args, ++index, argument));
+    else if (argument === "--analyses-root") analysesRoot = resolvePath(cwd, requireValue(args, ++index, argument));
     else if (!argument.startsWith("-") && argument.toLocaleLowerCase().endsWith(".arkr") && projectRoot === undefined)
-      projectRoot = resolve(cwd, argument);
+      projectRoot = resolvePath(cwd, argument);
     else throw new Error(`Unknown desktop option: ${argument}`);
   }
   return {

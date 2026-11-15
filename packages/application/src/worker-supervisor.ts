@@ -3,6 +3,7 @@ import { execFile, spawn, type ChildProcessByStdio } from "node:child_process";
 import type { Readable } from "node:stream";
 import { promisify } from "node:util";
 import { EventEmitter } from "node:events";
+import { nativeSubprocessEnv, resolveNativeInvocation } from "@arkreverse/abckit";
 import { ArtifactStore } from "@arkreverse/storage";
 import { IndexService, type JobItemRecord, type JobRecord } from "@arkreverse/index";
 
@@ -227,9 +228,10 @@ export class WorkerSupervisor {
       attemptNumber: item.attemptCount + 1 };
     const args = [...definition.arguments(item.request, context)];
     if (args.some((value) => typeof value !== "string" || value.includes("\0"))) throw new Error("Worker arguments must be strings without NUL");
-    const child = spawn(definition.executable, args, {
+    const invocation = resolveNativeInvocation(definition.executable, args);
+    const child = spawn(invocation.file, invocation.args, {
       cwd: definition.cwd,
-      env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C", ...definition.environment },
+      env: nativeSubprocessEnv(definition.environment),
       shell: false,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -342,6 +344,19 @@ export class WorkerSupervisor {
 }
 
 async function sampleProcessRss(pid: number): Promise<number | null> {
+  if (process.platform === "win32") {
+    try {
+      const { stdout } = await execFileAsync("tasklist.exe", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], {
+        encoding: "utf8", timeout: 1_000, env: nativeSubprocessEnv(),
+      });
+      const match = /"([^"]+)"\s*$/.exec(stdout.trim());
+      if (match === null) return null;
+      const digits = match[1]!.replace(/[^0-9]/g, "");
+      if (digits.length === 0) return null;
+      const kib = Number(digits);
+      return Number.isFinite(kib) && kib >= 0 ? kib * 1024 : null;
+    } catch { return null; }
+  }
   try {
     const { stdout } = await execFileAsync("/bin/ps", ["-o", "rss=", "-p", String(pid)], {
       encoding: "utf8", timeout: 1_000, env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" },

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import type { ViewedSource } from '../src/source-view-service.js';
@@ -11,7 +12,7 @@ import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectSe
 
 for (const fixture of ['basic-control-flow.abc']) {
   test(`M0 real raw loop preserves entry, exit and coercion in both JS views: ${fixture}`, async context => {
-    const workspace = new URL('../../../../', import.meta.url).pathname;
+    const workspace = fileURLToPath(new URL('../../../../', import.meta.url));
     const worker = join(workspace, 'build/dev/native/arkr-raw-inspect');
     try { await access(worker); } catch { context.skip('Pinned ABC/native worker unavailable'); return; }
     const pinned = JSON.parse(await readFile(join(workspace, 'fixtures/v022-m0/compiled.json'), 'utf8'));

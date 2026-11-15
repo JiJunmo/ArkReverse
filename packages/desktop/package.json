@@ -13,7 +13,8 @@
     "test": "node --test dist/test/*.test.js",
     "dev": "pnpm build && electron .",
     "icon:mac": "node scripts/build-macos-icon.mjs",
-    "package:mac": "node scripts/package-macos.mjs"
+    "package:mac": "node scripts/package-macos.mjs",
+    "package:windows": "node scripts/package-windows.mjs"
   },
   "dependencies": {
     "@arkreverse/abckit": "workspace:*",

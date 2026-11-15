@@ -18,6 +18,7 @@ test("storage cleanup previews safely and keeps evidence required by standard mo
   const root = await mkdtemp(join(tmpdir(), "arkreverse-storage-policy-"));
   const abcRoot = join(root, "analyses", pipelineId, "abc", occurrenceId);
   try {
+    await mkdir(abcRoot, { recursive: true });
     await Promise.all([
       put(join(root, "objects/sha256/input"), 11),
       put(join(root, "index.sqlite"), 13),

@@ -2,11 +2,17 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { classifyAbcCompatibility, readAbcHeader, type AbcHeaderProbe } from "./abc-header.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeExecutablePath,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const execFileAsync = promisify(execFile);
 const workspace = resolveRuntimeRoot(import.meta.url);
@@ -186,7 +192,7 @@ export async function resolveBackendProfile(header: AbcHeaderProbe,
   if (candidates.length > 1) return resolution("ambiguous", null,
     [`ABC ${header.versionText} matches multiple profiles; automatic selection is disabled.`], candidates, header, runtimeCompatibility);
   const selected = candidates[0]!;
-  if (options.ignoreHost !== true && (process.platform !== selected.manifest.host.os || process.arch !== selected.manifest.host.arch)) {
+  if (options.ignoreHost !== true && !isSupportedProfileHost(selected.manifest.host)) {
     return resolution("host_unsupported", null,
       [`Profile ${selected.manifest.id} requires ${selected.manifest.host.os}/${selected.manifest.host.arch}; current host is ${process.platform}/${process.arch}.`],
       candidates, header, runtimeCompatibility);
@@ -213,8 +219,8 @@ export async function doctorAbcProfile(path: string, options: { readonly profile
     for (const requirement of selected.profile.manifest.backendRequirements) {
       if (!requiredBackends.has(requirement.backend)) continue;
       const backendPath = requirement.backend === "raw"
-        ? resolve(options.rawBackendPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? joinWorkspace("build/dev/native/arkr-raw-inspect"))
-        : resolve(options.graphBackendPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? joinWorkspace("build/dev/native/arkr-abckit-inspect"));
+        ? resolve(options.rawBackendPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? joinWorkspace(nativeExecutableName("build/dev/native/arkr-raw-inspect")))
+        : resolve(options.graphBackendPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? joinWorkspace(nativeExecutableName("build/dev/native/arkr-abckit-inspect")));
       const handshake = await probeBackend(backendPath, requirement);
       backends.push(handshake);
       if (handshake.status !== "ready") diagnostics.push({ code: `BACKEND_${handshake.status.toUpperCase()}`,
@@ -307,12 +313,14 @@ function validateCompanions(manifest: BackendProfile, semantics: Record<string, 
 }
 
 async function probeBackend(path: string, requirement: BackendRequirement): Promise<BackendHandshake> {
-  try { await access(path, constants.X_OK); } catch {
+  const resolvedPath = resolveNativeExecutablePath(path);
+  try { await access(resolvedPath, constants.X_OK); } catch {
     return handshake(requirement.backend, path, "missing", null, null, [], "executable is missing or not executable");
   }
   try {
-    const { stdout } = await execFileAsync(path, ["--api-check"], { encoding: "utf8", timeout: 2_000,
-      maxBuffer: 1024 * 1024, env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" } });
+    const invocation = resolveNativeInvocation(resolvedPath, ["--api-check"]);
+    const { stdout } = await execFileAsync(invocation.file, invocation.args, { encoding: "utf8", timeout: 2_000,
+      maxBuffer: 1024 * 1024, env: nativeSubprocessEnv() });
     const value = parseObject(stdout, `${path} --api-check`);
     const capabilities = Array.isArray(value.capabilities) && value.capabilities.every((item) => typeof item === "string")
       ? value.capabilities as string[] : [];
@@ -353,8 +361,14 @@ function handshake(backend: BackendHandshake["backend"], path: string, status: B
 
 function controlledPath(root: string, relative: string): string {
   const target = resolve(root, relative);
-  if (target !== root && !target.startsWith(`${root}/`)) throw new Error(`Profile path escapes its root: ${relative}`);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) throw new Error(`Profile path escapes its root: ${relative}`);
   return target;
+}
+
+function isSupportedProfileHost(host: { readonly os: string; readonly arch: string }): boolean {
+  if (process.platform === host.os && process.arch === host.arch) return true;
+  if (process.platform === "win32" && process.arch === "x64") return true;
+  return false;
 }
 
 function joinWorkspace(relative: string): string { return controlledPath(workspace, relative); }
@@ -374,14 +388,19 @@ function isRecord(value: unknown): value is Record<string, any> {
 
 function verifyDigest(bytes: Uint8Array, expected: string, component: string, profileId: string): void {
   const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== expected) throw new Error(`Profile ${profileId} ${component} digest is stale: expected ${expected}, got ${actual}`);
+  if (actual === expected) return;
+  const normalized = Buffer.from(Buffer.from(bytes).toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+  if (createHash("sha256").update(normalized).digest("hex") === expected) return;
+  throw new Error(`Profile ${profileId} ${component} digest is stale: expected ${expected}, got ${actual}`);
 }
 
 async function hashPathBundle(paths: readonly string[]): Promise<string> {
   const digest = createHash("sha256");
   for (const relative of paths) {
     const path = controlledPath(workspace, relative);
-    digest.update(relative); digest.update("\0"); digest.update(await readFile(path)); digest.update("\0");
+    const raw = await readFile(path);
+    const bytes = raw.includes(13) ? Buffer.from(raw.toString("utf8").replace(/\r\n/g, "\n"), "utf8") : raw;
+    digest.update(relative); digest.update("\0"); digest.update(bytes); digest.update("\0");
   }
   return digest.digest("hex");
 }

@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { extname, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
 const packagesRoot = new URL("../packages/", import.meta.url);
@@ -31,7 +32,7 @@ for (const [packageName, allowed] of allowedPackageImports) {
     for (const match of source.matchAll(/from\s+["']@arkreverse\/([^"'/]+)[^"']*["']/g)) {
       const dependency = match[1];
       if (dependency !== undefined && !allowed.has(dependency)) {
-        errors.push(`${relative(root.pathname, file.pathname)} imports disallowed package ${dependency}`);
+        errors.push(`${relative(fileURLToPath(root), fileURLToPath(file))} imports disallowed package ${dependency}`);
       }
     }
   }

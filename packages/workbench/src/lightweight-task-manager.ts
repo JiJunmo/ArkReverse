@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { basename, extname } from "node:path";
+import { basename, extname, isAbsolute } from "node:path";
 import { LightweightProjectPreparationService, ProjectImportService, type LightweightPreparationStage,
   type LightweightProjectPreparationProgress, type ProjectService } from "@arkreverse/application";
 import type { ImportWorkbenchTaskInput, WorkbenchTaskList, WorkbenchTaskStage,
@@ -146,7 +146,7 @@ export class LightweightWorkbenchTaskManager {
 
 function validateInputPath(value: string): string {
   const path = value.trim();
-  if (path.length === 0 || path.length > 4_096 || path.includes("\0") || !path.startsWith("/"))
+  if (path.length === 0 || path.length > 4_096 || path.includes("\0") || !isAbsolute(path))
     throw new WorkbenchTaskError(400, "INVALID_INPUT_PATH", "请输入有效的本地绝对路径");
   if (!/\.(?:abc|hap|app|hsp|zip)$/i.test(path))
     throw new WorkbenchTaskError(400, "UNSUPPORTED_INPUT", "仅支持 ABC、HAP、APP、HSP 或 ZIP 文件");

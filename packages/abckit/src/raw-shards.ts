@@ -12,12 +12,18 @@ import { canonicalJson } from "./raw-snapshot.js";
 import { sha256File } from "./file-digest.js";
 import { indexBytecodeSemantics, loadBytecodeSemanticsCatalog,
   loadBytecodeSemanticsCatalogForVersion } from "./semantics.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeExecutablePath,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const execFileAsync = promisify(execFile);
 const zstdDecompressAsync = promisify(zstdDecompress);
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultRawWorker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
+const defaultRawWorker = resolve(workspace, nativeExecutableName("build/dev/native/arkr-raw-inspect"));
 const toolchainManifestPath = resolve(workspace, "toolchains/manifest.lock.xml");
 
 export interface RawShardWorkerOptions {
@@ -103,13 +109,14 @@ export async function analyzeRawAbcShardSet(inputPath: string, outputDirectory: 
     const active = await loadBytecodeSemanticsCatalog(); requireAbcProfile(header, active.profileId, active.isaVersion);
     throw new Error(`No semantics catalog is registered for ABC ${header.versionText}`);
   }
-  const worker = options.workerPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? defaultRawWorker;
+  const worker = resolveNativeExecutablePath(options.workerPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? defaultRawWorker);
+  const invocation = resolveNativeInvocation(worker, ["--sharded", input, output]);
   const stdout = options.reuseExisting
     ? JSON.stringify({ schemaVersion: 1, kind: "raw-shard-set-result", functionShards: 0 })
-    : (await execFileAsync(worker, ["--sharded", input, output], {
+    : (await execFileAsync(invocation.file, invocation.args, {
       encoding: "utf8", timeout: options.timeoutMs ?? 30 * 60_000, maxBuffer: 1024 * 1024,
       ...(options.signal === undefined ? {} : { signal: options.signal }),
-      env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" },
+      env: nativeSubprocessEnv(),
     })).stdout;
   const result = parseRecord(stdout, "raw shard worker result");
   if (result.kind !== "raw-shard-set-result" || result.schemaVersion !== 1) {

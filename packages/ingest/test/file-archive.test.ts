@@ -16,8 +16,20 @@ test("seekable archive reads only requested entries with CRC, limits and local h
     const corrupt = Buffer.from(bytes); corrupt[30] = 120; await writeFile(file, corrupt);
     await assert.rejects(archive.read(archive.entries[0]!, 100), /filename differs/);
     assert.equal((await archive.read(archive.entries[1]!, 100)).toString(), "other");
-    await symlink(file, join(root, "link.hap")); await assert.rejects(FileArchive.open(join(root, "link.hap")));
+    if (await trySymlink(process.platform === "win32" ? root : file, join(root, "link.hap"))) {
+      await assert.rejects(FileArchive.open(join(root, "link.hap")));
+    }
     await writeFile(file, createZip([{ name: "../escape", content: "bad" }])); await assert.rejects(FileArchive.open(file), /[Uu]nsafe|[Tt]raversal/);
     await writeFile(file, bytes.subarray(0, bytes.length - 1)); await assert.rejects(FileArchive.open(file), /end record/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+async function trySymlink(target: string, path: string): Promise<boolean> {
+  try {
+    await symlink(target, path, process.platform === "win32" ? "junction" : undefined);
+    return true;
+  } catch (error) {
+    if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") return false;
+    throw error;
+  }
+}

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { constants as fsConstants, createReadStream, createWriteStream } from "node:fs";
 import { chmod, copyFile, link, mkdir, open, rm, stat, unlink } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { StorageError } from "./errors.js";
@@ -79,7 +79,7 @@ export class ArtifactStore {
   objectPath(hash: Sha256Hash): string {
     const hex = parseSha256Hash(hash);
     const candidate = resolve(this.objectsRoot, hex.slice(0, 2), hex);
-    const root = `${resolve(this.objectsRoot)}/`;
+    const root = `${resolve(this.objectsRoot)}${sep}`;
     if (!candidate.startsWith(root)) throw new StorageError("OBJECT_PATH_INVALID", `Invalid object hash: ${hash}`);
     return candidate;
   }
@@ -107,7 +107,7 @@ export class ArtifactStore {
       await copyFile(this.objectPath(ref.objectHash), temporary);
       await syncFile(temporary);
       if (!overwrite) {
-        await link(temporary, output).catch((error: NodeJS.ErrnoException) => {
+        await linkOrCopyExclusive(temporary, output).catch((error: NodeJS.ErrnoException) => {
           if (error.code === "EEXIST") {
             throw new StorageError("EXPORT_EXISTS", `Export destination already exists: ${output}`);
           }
@@ -128,8 +128,8 @@ export class ArtifactStore {
     const destination = this.objectPath(hash);
     await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
     try {
-      await link(temporary, destination);
-      await chmod(destination, 0o400);
+      await linkOrCopyExclusive(temporary, destination);
+      if (process.platform !== "win32") await chmod(destination, 0o400);
       await syncDirectory(dirname(destination));
     } catch (error) {
       if (!(error instanceof Error) || !("code" in error) || error.code !== "EEXIST") throw error;
@@ -163,10 +163,27 @@ async function hashFile(path: string): Promise<Sha256Hash> {
 }
 
 async function syncFile(path: string): Promise<void> {
-  const file = await open(path, "r");
+  const file = await open(path, "r+");
   try {
     await file.sync();
   } finally {
     await file.close();
+  }
+}
+
+async function linkOrCopyExclusive(source: string, destination: string): Promise<void> {
+  try {
+    await link(source, destination);
+  } catch (error) {
+    if (
+      process.platform === "win32" &&
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "EPERM" || error.code === "EXDEV" || error.code === "EACCES")
+    ) {
+      await copyFile(source, destination, fsConstants.COPYFILE_EXCL);
+      return;
+    }
+    throw error;
   }
 }

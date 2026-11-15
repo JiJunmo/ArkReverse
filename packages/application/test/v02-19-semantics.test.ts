@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import {
@@ -12,7 +13,7 @@ import {
 } from "../src/index.js";
 
 test("V02-19 release/debug compiler pairs preserve operators, shared conditions, lexical cells and all super arguments", async (context) => {
-  const workspace = new URL("../../../../", import.meta.url).pathname;
+  const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
   const worker = join(workspace, "build/dev/native/arkr-raw-inspect");
   try {
     await access(worker);

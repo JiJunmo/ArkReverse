@@ -7,10 +7,14 @@ import type { RawAbcAnalysis, RawAbcDiagnostic, RawAbcEntity } from "./raw-model
 import type { RawCoverage, RawSnapshotDiagnostic, RawSnapshotProducer, RawSnapshotStatus,
   RawSnapshotClass, RawSnapshotField, RawSnapshotFunction, RawSnapshotV1 } from "./raw-snapshot-model.js";
 import { loadBytecodeSemanticsCatalogForVersion } from "./semantics.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  resolveNativeExecutablePath,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultRawWorker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
+const defaultRawWorker = resolve(workspace, nativeExecutableName("build/dev/native/arkr-raw-inspect"));
 const manifestPath = resolve(workspace, "toolchains/manifest.lock.xml");
 
 export async function analyzeRawAbcSnapshot(path: string, options: RawWorkerOptions = {}): Promise<RawSnapshotV1> {
@@ -240,7 +244,7 @@ function validateProducer(producer: RawSnapshotProducer): void {
 async function computeParserBuildId(worker: string): Promise<string> {
   const ownPath = fileURLToPath(import.meta.url);
   const rawPath = fileURLToPath(new URL("./raw.js", import.meta.url));
-  const bytes = await Promise.all([readFile(worker), readFile(ownPath), readFile(rawPath)]);
+  const bytes = await Promise.all([readFile(resolveNativeExecutablePath(worker)), readFile(ownPath), readFile(rawPath)]);
   const hash = createHash("sha256");
   for (const value of bytes) {
     const length = Buffer.alloc(8);

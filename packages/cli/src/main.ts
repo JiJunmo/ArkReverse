@@ -8,6 +8,8 @@ import {
   AbcHeaderError,
   doctorAbcProfile,
   loadBackendProfiles,
+  nativeExecutableName,
+  resolveNativeExecutablePath,
   type AbcAnalysis,
   type AbcArtifactAnalysis,
   type AbcFunction,
@@ -36,7 +38,7 @@ import { analyzeSir, buildSirAst, graphSnapshotToSir, lowerSirWithDefaultCatalog
   type SirAnalysisV1, type SirAstV1, type SirProgramV1, type SirScheduleV1, type SirStructureV1 } from "@arkreverse/sir";
 import { access } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -453,8 +455,12 @@ export async function runCli(args: readonly string[]): Promise<number> {
   if (commandArgs[0] === "doctor") {
     try {
       const options = parseDoctorArgs(commandArgs.slice(1));
-      const report = await doctorAbcProfile(options.input,
-        options.profileId === undefined ? {} : { profileId: options.profileId });
+      const report = await doctorAbcProfile(options.input, {
+        ...(options.profileId === undefined ? {} : { profileId: options.profileId }),
+        ...(process.platform === "win32" && !process.env.ARKREVERSE_ABCKIT_INSPECTOR
+          ? { requiredBackends: ["raw"] as const }
+          : {}),
+      });
       process.stdout.write(options.format === "json" ? `${JSON.stringify(report, null, 2)}\n` : formatDoctor(report));
       return report.status === "ready" ? 0 : 4;
     } catch (error) {
@@ -1086,7 +1092,9 @@ function formatDisassembly(result: PandaInstructionPageV1): string {
 }
 
 function defaultRawWorkerPath(): string {
-  return resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? join(workspaceRoot, "build/dev/native/arkr-raw-inspect"));
+  return resolveNativeExecutablePath(
+    resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? join(workspaceRoot, nativeExecutableName("build/dev/native/arkr-raw-inspect"))),
+  );
 }
 
 function extnameForName(name: string): string {
@@ -1570,7 +1578,7 @@ function qualified(scope: string, name: string): string {
 }
 
 const isEntryPoint = process.argv[1] !== undefined &&
-  import.meta.url === new URL(process.argv[1], "file:").href;
+  import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntryPoint) {
   process.exitCode = await runCli(process.argv.slice(2));
 }
