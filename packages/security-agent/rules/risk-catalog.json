@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-11-16.1",
+  "categories": [
+    { "id": "file-read", "title": "文件读取", "operationKind": "file-read",
+      "hints": ["fs.readFile", "fs.openSync", "@ohos.file.fs", "fileIo.read"] },
+    { "id": "file-write", "title": "文件写入", "operationKind": "file-write",
+      "hints": ["fs.writeFile", "fs.appendFile", "@ohos.file.fs", "fileIo.write"] },
+    { "id": "db-read", "title": "数据库读取", "operationKind": "db-read",
+      "hints": ["relationalStore.query", "rdbStore.querySql", "getRdbStore"] },
+    { "id": "db-write", "title": "数据库写入", "operationKind": "db-write",
+      "hints": ["relationalStore.insert", "relationalStore.update", "rdbStore.executeSql"] },
+    { "id": "sensitive-data-read", "title": "敏感数据读取", "operationKind": "sensitive-data-read",
+      "hints": ["deviceInfo", "accountManager", "pasteboard", "location.getCurrentLocation"] },
+    { "id": "log-output", "title": "日志输出", "operationKind": "log-output",
+      "hints": ["hilog.info", "hilog.debug", "console.log"] },
+    { "id": "network-output", "title": "网络输出", "operationKind": "network-output",
+      "hints": ["http.request", "@ohos.net.http", "webSocket.send"] },
+    { "id": "web-load", "title": "Web 加载", "operationKind": "web-load",
+      "hints": ["WebView.loadUrl", "webview.WebviewController.loadUrl", "loadDataWithBaseURL"] },
+    { "id": "web-bridge", "title": "Web 桥接", "operationKind": "web-bridge",
+      "hints": ["javaScriptProxy", "registerJavaScriptProxy", "onJavaScriptProxy"] },
+    { "id": "dynamic-load", "title": "动态加载", "operationKind": "dynamic-load",
+      "hints": ["import(", "require(", "loadModule", "loadLibrary"] },
+    { "id": "cross-component-call", "title": "跨组件调用", "operationKind": "cross-component-call",
+      "hints": ["startAbility", "connectServiceExtensionAbility", "call(", "sendData"] },
+    { "id": "permission-sensitive", "title": "权限敏感操作", "operationKind": "permission-sensitive",
+      "hints": ["requestPermissionsFromUser", "verifyAccessToken", "checkAccessToken"] }
+  ]
+}

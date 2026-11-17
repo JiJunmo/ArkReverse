@@ -4,6 +4,7 @@ import { createPackageBrowser } from "./package-browser.js";
 import { installMcpPanel } from "./mcp-panel.js";
 import { installCleanupPanel } from "./cleanup-panel.js";
 import { installProjectLibrary } from "./project-library.js";
+import { installSecurityWorkspace } from "./security-host.js";
 import {scopedChildren,independentFunctions,classPublicNames,ownsFunction} from './source-tree-scopes.js';
 
 const elements = Object.fromEntries([
@@ -96,6 +97,7 @@ const packageBrowser = createPackageBrowser({ api, panel: elements["package-pane
 
 initializeTheme();
 bindEvents();
+installSecurityWorkspace({ desktop: window.arkreverseDesktop, openSource: target => workflow.navigateEntity(target.entityKey, target.pc) });
 installCleanupPanel({ api, mutationApi, refreshed: async () => { await loadProjects(true); await loadTasks(); } });
 const consumePendingDesktopImport = bindDesktop();
 await loadCapabilities();

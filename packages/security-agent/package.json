@@ -1,0 +1,25 @@
+{
+  "name": "@arkreverse/security-agent",
+  "version": "0.3.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
+  "types": "./dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@arkreverse/plugin-sdk": "workspace:*",
+    "@langchain/core": "1.4.1",
+    "@langchain/langgraph": "1.7.4",
+    "@langchain/langgraph-checkpoint": "1.2.2",
+    "@langchain/langgraph-checkpoint-sqlite": "1.1.0",
+    "@langchain/openai": "1.6.3",
+    "deepagents": "1.16.5",
+    "langchain": "1.6.4",
+    "@langchain/anthropic": "1.5.13"
+  }
+}

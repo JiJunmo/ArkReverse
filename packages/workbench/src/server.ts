@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -16,6 +16,7 @@ import { HeadlessWorkbenchCatalog } from "./headless-catalog.js";
 import { LightweightWorkbenchTaskManager } from "./lightweight-task-manager.js";
 import type { WorkbenchView } from "./model.js";
 import { WorkbenchTaskError } from "./task-manager.js";
+import { createWorkbenchPluginHost, type WorkbenchPluginHost, type WorkbenchPluginSnapshot } from "./plugin-router.js";
 
 export interface WorkbenchServerOptions {
   readonly analysesRoot: string;
@@ -23,11 +24,13 @@ export interface WorkbenchServerOptions {
   readonly host?: string;
   readonly port?: number;
   readonly webRoot?: string;
+  readonly pluginWebRoot?: string;
 }
 
 export interface RunningWorkbench {
   readonly server: Server;
   readonly url: string;
+  readonly pluginHost: WorkbenchPluginHost | null;
   close(): Promise<void>;
 }
 
@@ -63,6 +66,12 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   const mutationToken = taskManager === null ? null : randomBytes(32).toString("base64url");
   const cleanup = project === null || index === null ? null : new ProjectCleanupService(project, index);
   const webRoot = resolve(options.webRoot ?? fileURLToPath(new URL("../../web", import.meta.url)));
+  const pluginHost = project === null ? null : createWorkbenchPluginHost({
+    projectHandle: project.manifest.projectId,
+    attachmentEpoch: randomUUID(),
+    snapshotId: pluginSnapshotId(headless?.projectSnapshot() ?? null),
+    services: { appInfo, catalog: headless, resources: packageResources, packageFiles },
+  });
   const server = createServer(async (request, response) => {
     try {
       setSecurityHeaders(response);
@@ -497,6 +506,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             projectId, unitId, parts[6]!) });
       }
       if (url.pathname.startsWith("/api/")) throw new CatalogError(404, "API_NOT_FOUND", "接口不存在");
+      if (url.pathname.startsWith("/plugins/security-agent/")) return await serveStatic(response,
+        options.pluginWebRoot ?? fileURLToPath(new URL("../../../security-agent/web/", import.meta.url)), url.pathname.slice("/plugins/security-agent".length));
       return await serveStatic(response, webRoot, url.pathname);
     } catch (error) {
       if (error instanceof ProjectCleanupError || error instanceof ProjectImportError) return json(response,
@@ -535,7 +546,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   }
   const url = `http://${host}:${address.port}/`;
   let closePromise: Promise<void> | undefined;
-  return { server, url, close: () => closePromise ??= (async () => {
+  return { server, url, pluginHost, close: () => closePromise ??= (async () => {
     shutdown.abort(new Error("Workbench service is closing"));
     const stopped = new Promise<void>((accept, reject) =>
       server.close(error => error === undefined ? accept() : reject(error)));
@@ -646,6 +657,10 @@ function headlessScope(session: HeadlessProjectSession) {
   return { pipelineId: session.summary.projectId, artifactIds: null };
 }
 
+function pluginSnapshotId(snapshot: WorkbenchPluginSnapshot | null): string {
+  return createHash("sha256").update(JSON.stringify(snapshot ?? { unattached: true })).digest("hex");
+}
+
 function headlessRevision(session: HeadlessProjectSession): string {
   return session.summary.baselines.join("+") || "headless-baseline";
 }
@@ -672,9 +687,10 @@ function optionalStorageMode(value: unknown): "source" | "standard" | "debug" | 
 }
 
 async function serveStatic(response: ServerResponse, webRoot: string, requestPath: string): Promise<void> {
+  const root = resolve(webRoot);
   const relative = requestPath === "/" ? "index.html" : normalize(requestPath).replace(/^[/\\]+/, "");
-  const candidate = resolve(webRoot, relative);
-  if (candidate !== webRoot && !candidate.startsWith(`${webRoot}${sep}`)) throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在");
+  const candidate = resolve(root, relative);
+  if (candidate !== root && !candidate.startsWith(`${root}${sep}`)) throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在");
   let info;
   try { info = await stat(candidate); } catch { throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在"); }
   if (!info.isFile()) throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在");

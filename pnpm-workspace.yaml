@@ -10,3 +10,9 @@ nodeLinker: hoisted
 blockExoticSubdeps: false
 confirmModulesPurge: false
 
+# LangGraph's SQLite saver pins better-sqlite3 ^12, which has no Electron 45 ABI build.
+overrides:
+  better-sqlite3: 13.2.0
+
+allowBuilds:
+  better-sqlite3: true

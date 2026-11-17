@@ -8,4 +8,10 @@
 
 使用入口：[README](../README.md)、[支持范围](../SUPPORT-MATRIX.zh-CN.md)、[项目管理](../PROJECT-MANAGEMENT.zh-CN.md)。
 
+安全分析插件设计：[HAP 多 Agent 安全分析插件](SECURITY-AGENT-DESIGN.zh-CN.md)。该文保留设计背景；实际支持范围和操作入口以[使用说明](../packages/security-agent/README.zh-CN.md)为准。
+
 此前的设计、路标、阶段完成声明、验收账本和基线统一进入 [历史归档](../archive/README.md)，不作为当前状态依据，不需要默认读取。新的架构理解直接更新主干文档，避免再次形成多套互相覆盖的说明。
+
+## 安全分析插件使用
+
+用户操作与验证步骤见 [安全分析 Agent 使用说明](../packages/security-agent/README.zh-CN.md)。

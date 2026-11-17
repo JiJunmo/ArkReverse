@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArkReverse · 安全分析设计原型</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+  font-size: 13px;
+  --bg: #181818; --panel: #1f1f1f; --subtle: #252525; --sidebar: #181818;
+  --text: #cccccc; --strong: #f5f5f5; --muted: #9d9d9d; --faint: #707070;
+  --line: #2b2b2b; --border-strong: #454545; --selected: #303030;
+  --accent: #eeeeee; --accent-text: #181818; --code: #161616;
+  background: var(--bg); color: var(--text);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f5f5; --panel: #ffffff; --subtle: #f3f3f3; --sidebar: #f7f7f7;
+  --text: #242424; --strong: #111111; --muted: #616161; --faint: #8c8c8c;
+  --line: #dedede; --border-strong: #bfbfbf; --selected: #e9e9e9;
+  --accent: #242424; --accent-text: #ffffff; --code: #f7f7f7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button {
+  cursor: pointer; min-height: 28px; border: 1px solid var(--border-strong);
+  border-radius: 3px; background: transparent; padding: 4px 10px;
+}
+button:hover:not(:disabled) { background: var(--selected); border-color: var(--muted); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 1px solid var(--strong); outline-offset: 2px;
+}
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: var(--text); color: var(--accent-text); }
+button.danger { color: var(--text); }
+button:disabled { opacity: .42; cursor: default; }
+header {
+  height: 44px; background: var(--bg); display: flex; align-items: center;
+  padding: 0 18px; gap: 20px; border-bottom: 1px solid var(--line);
+}
+header strong { font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--strong); }
+header small { color: var(--muted); font-size: 12px; }
+.spacer { flex: 1; }
+.pill {
+  display: inline-block; border: 1px solid var(--border-strong); color: var(--text);
+  border-radius: 2px; padding: 3px 7px; font-size: 11px; white-space: nowrap;
+}
+.demo {
+  background: var(--panel); color: var(--muted); padding: 6px 18px;
+  border-bottom: 1px solid var(--line); font-size: 11px; line-height: 1.6;
+}
+.shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: calc(100vh - 74px); }
+aside { background: var(--sidebar); border-right: 1px solid var(--line); padding: 16px 8px; }
+aside h2 { font-size: 11px; font-weight: 500; letter-spacing: .5px; color: var(--muted); margin: 24px 10px 10px; }
+.side { display: block; width: 100%; text-align: left; background: none; border: 0; margin: 3px 0; padding: 8px 10px; }
+.side.active { background: var(--selected); color: var(--strong); box-shadow: inset 2px 0 var(--strong); }
+.side small { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
+main { padding: 22px 24px; max-width: 1600px; min-width: 0; }
+.heading { display: flex; align-items: center; gap: 8px; }
+.heading h1 { font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--strong); margin: 0 0 6px; }
+.run-id { font-size: 12px; color: var(--muted); font-weight: 400; }
+.sub { color: var(--muted); font-size: 12px; line-height: 1.7; }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin: 22px 0 20px; overflow: auto; }
+.tabs button { white-space: nowrap; border: 0; border-radius: 0; background: none; padding: 0 0 11px; color: var(--muted); }
+.tabs button.active { border-bottom: 1px solid var(--strong); color: var(--strong); font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); background: var(--panel); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 18px; box-shadow: none; }
+.stats .card { border: 0; border-radius: 0; background: transparent; }
+.stats .card + .card { border-left: 1px solid var(--line); }
+.stat small { color: var(--muted); font-size: 11px; }
+.stat strong { display: block; font-size: 27px; margin: 11px 0 7px; font-weight: 400; letter-spacing: -.5px; color: var(--strong); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 11px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; margin-top: 16px; }
+.card h2 { font-size: 13px; font-weight: 500; color: var(--strong); margin: 0 0 16px; }
+.card h3 { font-size: 12px; font-weight: 500; }
+.phase { display: flex; gap: 1px; margin: 18px 0; border: 1px solid var(--border-strong); }
+.phase span { flex: 1; font-size: 11px; padding: 9px 7px; background: var(--subtle); color: var(--muted); }
+.phase .done { background: var(--selected); color: var(--text); }
+.phase .now { background: var(--accent); color: var(--accent-text); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 400; padding: 10px 8px; border-bottom: 1px solid var(--border-strong); }
+td { padding: 12px 8px; border-bottom: 1px solid var(--line); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--subtle); }
+.table-wrap { overflow: auto; }
+.status { font-size: 11px; color: var(--strong); }
+.status.wait { color: var(--muted); }
+.rounds { display: flex; gap: 5px; margin: 12px 0; flex-wrap: wrap; }
+.rounds span { width: 37px; height: 32px; border: 1px solid var(--border-strong); border-radius: 2px; background: var(--selected); color: var(--strong); display: grid; place-items: center; font-size: 12px; }
+.rounds span.zero { background: transparent; color: var(--muted); border-style: dashed; }
+.kv { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 11px 0; font-size: 12px; }
+.kv span { color: var(--muted); }
+.kv b { font-weight: 500; }
+.note { border-left: 2px solid var(--border-strong); padding: 8px 12px; line-height: 1.8; font-size: 11px; color: var(--muted); margin-top: 15px; }
+.activity { padding: 16px 0; font-size: 11px; line-height: 2; color: var(--faint); }
+.activity b { color: var(--muted); font-weight: 400; margin-left: 12px; }
+.chain { display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; }
+.node { border: 1px solid var(--line); padding: 14px; border-radius: 3px; background: var(--panel); margin: 0 0 15px; position: relative; }
+.node b { font-weight: 500; color: var(--strong); }
+.node:not(:last-child):after { content: '↓'; position: absolute; bottom: -16px; left: 20px; color: var(--faint); }
+.node.selected { border-color: var(--muted); background: var(--subtle); }
+.node small { display: block; color: var(--muted); margin-top: 6px; line-height: 1.7; }
+.node.uncertain { border-style: dashed; }
+pre { background: var(--code); color: var(--text); border: 1px solid var(--line); border-radius: 2px; padding: 16px; font: 12px/1.9 ui-monospace, "SFMono-Regular", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bar { height: 4px; background: var(--border-strong); margin: 16px 0; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 76%; background: var(--strong); transition: width .4s; }
+.contextlist { font-size: 12px; line-height: 2.2; }
+.contextlist strong { font-weight: 500; color: var(--strong); }
+.controls { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.hidden, [hidden] { display: none !important; }
+label { display: block; font-size: 12px; margin: 15px 0 7px; color: var(--muted); }
+input, select { border: 1px solid var(--border-strong); padding: 7px 9px; border-radius: 3px; background: var(--bg); width: 100%; color: var(--text); }
+dialog { color: var(--text); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 4px; padding: 24px; width: min(730px, 92vw); max-height: 90vh; box-shadow: none; }
+dialog::backdrop { background: rgb(0 0 0 / 65%); }
+dialog h2 { margin-top: 0; font-size: 16px; font-weight: 500; color: var(--strong); }
+.formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-text); padding: 11px 18px; border-radius: 3px; border: 1px solid var(--border-strong); z-index: 4; font-size: 12px; }
+.tags { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 15px; }
+.tags span { border: 1px solid var(--line); color: var(--muted); font-size: 11px; padding: 4px 7px; border-radius: 2px; }
+.footer { font-size: 11px; color: var(--faint); margin-top: 20px; line-height: 1.8; }
+.modelgrid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; }
+.empty { padding: 32px; text-align: center; color: var(--muted); }
+@media (max-width: 1200px) {
+  .grid { grid-template-columns: 1fr; } .shell { grid-template-columns: 200px 1fr; }
+  main { padding: 20px; }
+}
+@media (max-width: 850px) {
+  .shell { grid-template-columns: 1fr; } aside { display: none; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stats .card:nth-child(3) { border-left: 0; } .stats .card:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .chain, .modelgrid { grid-template-columns: 1fr; }
+  header { gap: 10px; padding: 0 12px; } header small { display: none; }
+  .heading { flex-wrap: wrap; } .heading .spacer { flex-basis: 100%; } .tabs { gap: 18px; }
+}
+</style>
+</head>
+<body>
+<header><strong>ArkReverse</strong><small>demo.hap / 安全分析工作区</small><span class="spacer"></span><span class="pill">插件 · 设计预览</span><button id="theme-toggle" aria-label="切换黑白主题">浅色</button><button id="models-top">模型设置</button></header>
+<div class="demo">交互设计原型 · 所有组件、风险点、token 和结论均为示例数据。按钮不连接模型或执行真实分析。</div>
+<div class="shell">
+<aside><button class="primary" id="new-run" style="width:100%">＋ 新建分析</button><h2>当前运行</h2><button class="side active" id="current-run">demo-001<small>今天 13:42 · 静态分析</small></button><h2>组件任务</h2><button class="side component" data-component="EntryAbility">◉ EntryAbility<small>第 4 轮 · 链路分析</small></button><button class="side component" data-component="ShareExtension">◌ ShareExtension<small>第 3 轮 · 等待模型</small></button><button class="side component" data-component="DataExtension">✓ DataExtension<small>第 5 轮 · 已收敛</small></button><h2>历史运行</h2><button class="side" id="history-run">demo-000<small>昨天 · 部分完成</small></button><div class="footer">4 个模型请求槽<br>1 个同项目重操作槽</div></aside>
+<main>
+<div class="heading"><div><h1 id="run-title">安全分析 <span class="run-id">/ demo-001</span></h1><div class="sub">HAP 制品分析 · 入口驱动 · 发现与完整链路循环</div></div><span class="spacer"></span><span class="pill" id="run-status">执行中</span><button id="pause">暂停</button><button class="danger" id="stop">停止</button><button id="export">导出报告</button></div>
+<nav class="tabs" aria-label="分析视图"><button class="active" data-view="overview">总览</button><button data-view="components">组件</button><button data-view="risks">风险点</button><button data-view="findings">漏洞与链路</button><button data-view="context">上下文与会话</button><button data-view="models">模型方案</button></nav>
+<section data-page="overview">
+<div class="stats"><div class="card stat"><small>分析入口</small><strong>8</strong><span>公开 5 · 受限 2 · 待确认 1</span></div><div class="card stat"><small>全局风险点</small><strong>23</strong><span>组件关联 31 · 待追踪 5</span></div><div class="card stat"><small>候选漏洞</small><strong>3</strong><span>静态支持 1 · 待核验 2</span></div><div class="card stat"><small>累计 token</small><strong>84k</strong><span>预算 300k · 含压缩与验证</span></div></div>
+<div class="grid"><div class="card"><h2>运行进度</h2><div class="phase"><span class="done">01 准备 ✓</span><span class="now">02 发现 / 追踪</span><span>03 整理</span><span>04 验证</span><span>05 报告</span></div><div class="table-wrap"><table><thead><tr><th>组件</th><th>阶段</th><th>轮次</th><th>本轮新增</th><th>状态</th></tr></thead><tbody id="overview-rows"></tbody></table></div><div class="note">收敛依据：连续两轮有效搜索没有新风险点。漏洞数量不参与停止判定。</div></div><div class="card"><h2>当前关注</h2><div class="kv"><span>活动组件</span><b>4 / 8</b></div><div class="kv"><span>待查工作</span><b>5</b></div><div class="kv"><span>覆盖缺口</span><b>1</b></div><div class="kv"><span>待核验线索</span><b>2</b></div><div class="note">DataExtension 的动态分派边尚未解析。报告将保留缺口，不能据此声明应用安全。</div><button class="side" data-goto="context">查看上下文占用 →</button></div></div><div class="activity">13:42:10 <b>EntryAbility · 查询 CFG 完成</b><br>13:42:11 <b>第 4 轮登记 2 个新风险点，开始追踪</b></div>
+</section>
+<section data-page="components" hidden><div class="grid" style="margin-top:0"><div class="card"><h2 id="component-title">EntryAbility · 轮次历史</h2><div class="sub">每轮新增风险数 · 上限 12 · 失败尝试不计空轮</div><div class="rounds" id="round-strip"></div><table><thead><tr><th>轮次</th><th>搜索策略</th><th>新增</th><th>有效性</th></tr></thead><tbody id="round-table"></tbody></table><div class="note" id="component-note">第 4 轮发现新风险，连续空轮计数归零。当前仍有 2 条链路待完成。</div></div><div class="card"><h2>组件检查器</h2><div class="kv"><span>对外暴露</span><b>public</b></div><div class="kv"><span>最大轮数</span><b>12</b></div><div class="kv"><span>入口证据</span><b>module.json</b></div><div class="kv"><span>停止条件</span><b>连续空轮 2</b></div><div class="controls"><button id="open-entry">打开入口源码</button><button data-goto="context">查看会话</button></div></div></div></section>
+<section data-page="risks" hidden><div class="card"><h2>风险台账 <span class="sub">· 全局位置去重，按组件分别追踪</span></h2><div class="table-wrap"><table><thead><tr><th>风险 ID</th><th>操作</th><th>组件关联</th><th>位置</th><th>状态</th></tr></thead><tbody><tr data-goto="findings"><td>risk-001</td><td>文件读取</td><td>Entry / Share</td><td>readResource · PC 0x48</td><td>待核验</td></tr><tr data-goto="findings"><td>risk-002</td><td>敏感数据网络输出</td><td>Entry</td><td>sendRequest · PC 0x90</td><td>已追踪</td></tr><tr data-goto="findings"><td>risk-003</td><td>数据库写入</td><td>Data</td><td>updateRecord · PC 0x24</td><td>暂无漏洞证据</td></tr></tbody></table></div><div class="note">同一位置的新调用路径追加 Trace，不增加全局风险数。点击风险行查看示例链路。</div></div></section>
+<section data-page="findings" hidden><div class="heading" style="margin-bottom:18px"><div><h2 style="margin:0 0 7px">候选 #F-003 · 外部路径输入到文件读取</h2><span class="sub">示例命题 · 尚需核验路径约束与普通调用者可达性</span></div><span class="spacer"></span><span class="pill">needs-evidence</span></div><div class="chain"><div><div class="node"><b>① 外部 Want 参数</b><small>EntryAbility · onCreate · 调用者假设：普通第三方应用</small></div><div class="node"><b>② 路径参数传入服务</b><small>ResourceService.read · exact 调用边</small></div><div class="node uncertain"><b>③ 路径约束分支</b><small>candidate · 条件覆盖未完成，不能推断可绕过</small></div><div class="node selected"><b>④ fs.open / 文件读取</b><small>risk-001 · 原始位置 PC 0x48</small></div></div><div class="card"><h2>证据检查器</h2><span class="sub">以下为便于评审的示意代码，不来自真实制品</span><pre>// evidence: src-41 · 示例
+const path = want.parameters.path;
+return resourceService.read(path);
+
+// 需核查 read() 的边界：
+// 1. 规范化之后是否检查允许目录
+// 2. 所有分支是否受约束
+// 3. 读取结果是否返回外部调用者</pre><div class="tags"><span>sourceId: demo-v1</span><span>snapshot: demo-only</span><span>质量：示意数据</span></div><div class="controls"><button class="primary" id="open-source">在主程序打开</button><button id="review">重新核验</button></div></div></div></section>
+<section data-page="context" hidden><div class="grid" style="margin-top:0"><div class="card"><h2>EntryAbility / component-session-01</h2><div class="sub">会话 epoch <b id="epoch">3</b> · 模型 analysis-main · 上下文与原始证据独立保存</div><div class="kv"><span>可用输入容量</span><b>109,760 token</b></div><div class="kv"><span>当前上下文估计</span><b id="context-tokens">84,200 token</b></div><div class="bar"><i id="context-bar"></i></div><div class="contextlist">固定锚点 / 当前任务 <strong>保留轮次、计数与待查队列</strong><br>长期摘要 <strong id="summary-version">summary-v3</strong><br>证据窗口 <strong>18 个 EvidenceRef · 可回取正文</strong><br>最近完整工具组 <strong>6 组</strong></div><div class="controls"><button class="primary" id="compact">模拟压缩与重建</button><button id="manifest">查看上下文清单</button></div><div class="note" id="compact-note">接近预压缩阈值。只压缩已完成材料，代码重新注入固定事实；原文保留。</div></div><div class="card"><h2>压缩必须保留</h2><div class="kv"><span>累计轮次</span><b>4 / 12</b></div><div class="kv"><span>连续空轮</span><b>0 / 2</b></div><div class="kv"><span>待查工作</span><b>w-9, w-12</b></div><div class="kv"><span>风险 ID</span><b>risk-001…</b></div><div class="note">摘要遗漏 workId 或证据不匹配时拒绝切换。摘要是派生材料，核验仍需原始证据。</div></div></div></section>
+<section data-page="models" hidden><div class="modelgrid"><div class="card"><h2>模型连接</h2><label for="provider-name">协议方言</label><select id="provider-name"><option>OpenAI-compatible</option><option>Responses（独立适配器）</option><option>Anthropic Messages（独立适配器）</option></select><label for="endpoint">Endpoint（示例，不会请求）</label><input id="endpoint" value="https://api.example.invalid/v1"><label for="model-id">Model ID</label><input id="model-id" value="analysis-main"><label for="secret">凭据</label><input id="secret" type="password" placeholder="原型不保存密钥，请勿输入真实凭据" autocomplete="off"><div class="controls"><button id="test-model">测试连接</button><button class="primary" id="save-model">保存方案</button></div><div class="note">生产环境凭据由宿主 SecretBroker 保管。运行冻结 profile revision，修改配置不会静默更换正在运行的模型。</div></div><div class="card"><h2>角色路由</h2><div class="kv"><span>发现 / 链路追踪</span><b>analysis-main</b></div><div class="kv"><span>独立验证</span><b>analysis-main · 新会话</b></div><div class="kv"><span>压缩 / 报告</span><b>summary-small</b></div><div class="kv"><span>全局请求并发</span><b>4</b></div><div class="kv"><span>自动 fallback</span><b>关闭</b></div><div class="note">验证与发现会话隔离。切换供应商/小上下文模型必须显式记录并重建上下文。</div></div></div></section>
+<div class="footer">设计原型 · 宿主负责项目与导航，插件负责运行编排与独立证据台账</div>
+</main></div>
+<dialog id="wizard" aria-labelledby="wizard-title"><form id="wizard-form"><h2 id="wizard-title">新建安全分析</h2><div class="sub">配置预览 · 提交只创建本地示例状态</div><label for="run-name">运行名称</label><input id="run-name" value="demo-002" required maxlength="80"><label for="input-hap">输入制品</label><input id="input-hap" value="当前项目 · demo.hap" readonly><div class="formgrid"><div><label for="scope">入口范围</label><select id="scope"><option>public + restricted + unknown（8 个）</option><option>仅 public（5 个）</option></select></div><div><label for="profile">模型角色方案</label><select id="profile"><option>analysis-main / summary-small</option></select></div><div><label for="rounds">最大循环轮数</label><input id="rounds" type="number" min="2" max="100" value="12"></div><div><label for="parallel">组件并行</label><input id="parallel" type="number" min="1" max="16" value="4"></div><div><label for="batch">每批风险点</label><input id="batch" type="number" min="1" max="100" value="10"></div><div><label for="budget">总 token 预算</label><input id="budget" type="number" min="1000" step="1000" value="300000"></div></div><div class="note">固定停止规则：连续两轮有效搜索无新风险点。当前为静态分析，设备验证未启用。</div><div class="controls" style="justify-content:flex-end"><button type="button" id="close-wizard">取消</button><button class="primary" type="submit">开始分析（演示）</button></div></form></dialog>
+<dialog id="detail-dialog" aria-labelledby="detail-title"><h2 id="detail-title">检查信息</h2><pre id="detail-body"></pre><button id="close-detail">关闭</button></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+let toastTimer, paused = false, stopped = false;
+const components = [
+  { name:'EntryAbility', phase:'链路分析', round:'4 / 12', added:'+2', status:'运行中', values:[6,0,2,2] },
+  { name:'ShareExtension', phase:'复查', round:'3 / 12', added:'+0', status:'等待模型', values:[3,1,0] },
+  { name:'DataExtension', phase:'完成', round:'5 / 12', added:'+0', status:'已收敛', values:[6,0,2,0,0] }
+];
+function toast(message) { $('toast').textContent=message; $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,3500); }
+function view(name) { document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==name); document.querySelectorAll('.tabs [data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name)); }
+document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>view(el.dataset.view));
+document.querySelectorAll('[data-goto]').forEach(el=>el.onclick=()=>view(el.dataset.goto));
+function selectComponent(name) {
+  const item=components.find(c=>c.name===name); if(!item)return;
+  $('component-title').textContent=name+' · 轮次历史';
+  $('round-strip').replaceChildren(); $('round-table').replaceChildren();
+  item.values.forEach((value,index)=>{
+    const chip=document.createElement('span'); chip.textContent='+'+value; if(!value)chip.className='zero'; $('round-strip').append(chip);
+    const row=document.createElement('tr');
+    [String(index+1),['入口向下追踪','敏感操作反查','回调与跨组件','未覆盖类别复查'][index%4],String(value),'有效'].forEach(text=>{const td=document.createElement('td');td.textContent=text;row.append(td);});
+    $('round-table').append(row);
+  });
+  $('component-note').textContent=name==='DataExtension'?'第 4、5 轮连续有效无新增，在第 5 轮收敛。漏洞数量不参与判定。':'本组件仍在发现或追踪阶段。新增操作登记后会重置连续空轮计数。';
+  view('components');
+}
+components.forEach(item=>{
+  const row=document.createElement('tr'); row.tabIndex=0; row.setAttribute('aria-label','查看 '+item.name);
+  [item.name,item.phase,item.round,item.added,item.status].forEach((text,index)=>{const td=document.createElement('td');td.textContent=text;if(index===4)td.className='status';row.append(td);});
+  row.onclick=()=>selectComponent(item.name); row.onkeydown=e=>{if(e.key==='Enter')selectComponent(item.name);}; $('overview-rows').append(row);
+});
+document.querySelectorAll('[data-component]').forEach(el=>el.onclick=()=>selectComponent(el.dataset.component));
+$('current-run').onclick=()=>view('overview'); $('models-top').onclick=()=>view('models');
+$('theme-toggle').onclick=()=>{const light=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=light?'light':'dark';$('theme-toggle').textContent=light?'深色':'浅色';};
+$('history-run').onclick=()=>toast('原型仅展示本次示例运行；历史记录将由后端分页提供。');
+$('new-run').onclick=()=>$('wizard').showModal(); $('close-wizard').onclick=()=>$('wizard').close();
+$('wizard-form').onsubmit=e=>{e.preventDefault();$('wizard').close();$('run-title').textContent='安全分析 / '+$('run-name').value; paused=false;stopped=false;$('run-status').textContent='执行中（演示）';$('pause').disabled=false;$('stop').disabled=false;$('pause').textContent='暂停';view('overview');toast('已更新演示运行名称；本原型不会启动真实任务。');};
+$('pause').onclick=()=>{if(stopped)return;paused=!paused;$('pause').textContent=paused?'继续':'暂停';$('run-status').textContent=paused?'已暂停（演示）':'执行中';toast(paused?'演示：任务在安全检查点暂停，历史结果保留。':'演示：恢复前由后端校验项目与快照。');};
+$('stop').onclick=()=>{stopped=true;$('run-status').textContent='已停止（演示）';$('pause').disabled=true;$('stop').disabled=true;toast('演示：已停止，证据与报告仍可查看。');};
+$('export').onclick=()=>toast('生产版导出 JSON / Markdown / HTML；原型不生成分析报告。');
+function detail(title,text){$('detail-title').textContent=title;$('detail-body').textContent=text;$('detail-dialog').showModal();}
+$('close-detail').onclick=()=>$('detail-dialog').close();
+$('open-source').onclick=() => detail('源码导航协议（示例）',JSON.stringify({projectId:'demo',snapshotId:'demo-only',artifactId:'abc-demo',entityKey:'ResourceService.read',pc:72},null,2));
+$('open-entry').onclick=()=>toast('生产版由 UiHost.openSource() 调用主程序导航，不另开项目会话。');
+$('review').onclick=()=>toast('演示：独立验证会话重取原始证据，不继承发现会话结论。');
+$('compact').onclick=()=>{$('context-tokens').textContent='31,600 token';$('context-bar').style.width='29%';$('epoch').textContent='4';$('summary-version').textContent='summary-v4';$('compact-note').textContent='演示压缩完成：84,200 → 31,600。保留 risk/work ID、条件和反证；原材料仍在证据存储中。';$('compact').disabled=true;toast('新 epoch 已生成（演示），轮次与空轮计数保持不变。');};
+$('manifest').onclick=()=>detail('ContextManifest（示例）',JSON.stringify({contextId:'ctx-demo-04',sessionId:'component-session-01',snapshotId:'demo-only',anchors:['round:4','emptyStreak:0','pending:w-9,w-12'],items:['summary-v4','evidence:src-41','evidence:cfg-12'],outputReserve:8000,estimateMethod:'demo'},null,2));
+$('test-model').onclick=()=>toast('原型不会连接外部端点。生产版检查工具调用、结构化输出、stream 与 usage。');
+$('save-model').onclick=()=>{$('secret').value='';toast('演示：未保存任何凭据或配置；生产版保存 profile revision。');};
+selectComponent('EntryAbility');view('overview');
+</script>
+</body>
+</html>

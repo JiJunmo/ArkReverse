@@ -1,8 +1,11 @@
 import { access } from "node:fs/promises";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, shell } from "electron";
+import { PluginError, SECURITY_PLUGIN_METHODS, type PluginCapability, type RpcRequest, type SecurityModelSave } from "@arkreverse/plugin-sdk";
+import { ModelSettingsStore } from "./model-settings.js";
 import { chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
 import { registerDesktopIpc } from "./ipc-router.js";
 import { installApplicationMenu } from "./menu.js";
@@ -13,13 +16,13 @@ import { RecentProjectsStore } from "./recent-projects.js";
 import { ProjectLibrary, assertProjectCanBeTrashed, projectDiskUsage, projectNeedsRetentionChoice,
   readProjectIdentity, setProjectRetention } from "./project-library.js";
 import { WorkbenchServiceHost } from "./service-host.js";
+import { BuiltInSecurityPlugin } from "./plugin-runtime.js";
 import { createMainWindow, loadWorkbench } from "./window.js";
 import { DESKTOP_CHANNELS, type DesktopState, type WorkbenchServiceOptions } from "../shared/protocol.js";
 
 app.setName("ArkReverse");
 
-async function boot(): Promise<void> {
-  const options = parseArguments(process.argv, app.isPackaged);
+async function boot(options: DesktopCliOptions): Promise<void> {
   const desktop = new DesktopApplication(options);
   app.on("second-instance", (_event, argv) => {
     const incoming = tryParseArguments(argv, app.isPackaged);
@@ -42,6 +45,11 @@ async function boot(): Promise<void> {
 class DesktopApplication {
   readonly #service = new WorkbenchServiceHost(fileURLToPath(new URL("../service/utility-entry.js", import.meta.url)),
     error => dialog.showErrorBox("分析任务中断", error.message));
+  readonly #securityPlugin = new BuiltInSecurityPlugin({
+    storageRoot: join(app.getPath("userData"), "security-agent"),
+    onPluginRequest: (pluginId, request) => this.#handlePluginRequest(pluginId, request),
+  });
+  readonly #models = new ModelSettingsStore(join(app.getPath("userData"), "security-agent", "models.json"));
   readonly #recent = new RecentProjectsStore(join(app.getPath("userData"), "recent-projects.json"));
   readonly #library = new ProjectLibrary(join(app.getPath("userData"), "project-library.json"));
   readonly #options: DesktopCliOptions;
@@ -52,6 +60,7 @@ class DesktopApplication {
   #switchQueue: Promise<void> = Promise.resolve();
   #disposeIpc: (() => void) | null = null;
   #closingApp = false;
+  #pluginStart: Promise<void> = Promise.resolve();
   #allowWindowClose = false;
   #windowClosed: Promise<void> = Promise.resolve();
 
@@ -61,6 +70,7 @@ class DesktopApplication {
     this.#recentProjects = await this.#recent.list();
     await this.#discoverProjects();
     this.#createWindow();
+    this.#pluginStart = this.#startSecurityPlugin();
     this.#disposeIpc = registerDesktopIpc({
       window: () => this.#window,
       state: () => this.state(),
@@ -72,6 +82,7 @@ class DesktopApplication {
       listProjects: async () => { await this.#discoverProjects(); return this.#library.list(); },
       projectAction: (path, action) => this.#projectAction(path, action),
       closeProject: () => this.#enqueue(async () => { await this.#switch(null); }),
+      securityRequest: (method, payload) => this.#securityRequest(method, payload),
     });
     this.#installMenu();
     if (this.#options.projectRoot !== undefined) {
@@ -121,6 +132,8 @@ class DesktopApplication {
   async close(): Promise<boolean> {
     return this.#enqueue(async () => {
       if (!await this.#settleProject()) return false;
+      await this.#pluginStart.catch(() => undefined);
+      await this.#securityPlugin.stop().catch(() => undefined);
       await this.#service.stop(); this.#closingApp = true;
       this.#disposeIpc?.(); this.#disposeIpc = null;
       return true;
@@ -130,6 +143,88 @@ class DesktopApplication {
   #enqueue<T>(action: () => Promise<T>): Promise<T> {
     const result = this.#switchQueue.catch(() => undefined).then(action);
     this.#switchQueue = result.then(() => {}, () => {}); return result;
+  }
+
+  async #handlePluginRequest(pluginId: string, request: RpcRequest): Promise<unknown> {
+    if (pluginId !== "arkreverse.security-agent") {
+      throw new PluginError("PLUGIN_NOT_FOUND", `Unknown plugin ${pluginId}`);
+    }
+    if (request.method === "secrets.resolve") {
+      const ref = (request.payload as { credentialRef?: unknown } | null)?.credentialRef;
+      if (typeof ref !== "string") throw new PluginError("INVALID_ARGUMENT", "Credential reference is required");
+      return this.#models.secret(ref);
+    }
+    if (request.method === "project.check") {
+      const current = await this.#service.refreshPluginAttachment();
+      const expected = request.payload as { snapshotId?: unknown; attachmentEpoch?: unknown };
+      if (!current || current.attachmentEpoch !== expected?.attachmentEpoch) throw new PluginError("PROJECT_DETACHED", "项目已切换，安全分析已停止");
+      if (current.snapshotId !== expected.snapshotId) throw new PluginError("SNAPSHOT_CHANGED", "项目快照已变化，请新建安全分析");
+      return current;
+    }
+    if (request.method !== "tools.invoke") {
+      throw new PluginError("INVALID_ARGUMENT", `Unsupported plugin host method ${request.method}`);
+    }
+    const payload = request.payload;
+    if (typeof payload !== "object" || payload === null) {
+      throw new PluginError("INVALID_ARGUMENT", "tools.invoke requires an object payload");
+    }
+    const record = payload as Record<string, unknown>;
+    if (typeof record.tool !== "string") throw new PluginError("INVALID_ARGUMENT", "tools.invoke requires tool");
+    const identity = record.identity;
+    if (typeof identity !== "object" || identity === null) {
+      throw new PluginError("INVALID_ARGUMENT", "tools.invoke requires identity");
+    }
+    const identityRecord = identity as Record<string, unknown>;
+    if (typeof identityRecord.attachmentEpoch !== "string" || typeof identityRecord.snapshotId !== "string") {
+      throw new PluginError("INVALID_ARGUMENT", "tools.invoke requires attachmentEpoch and snapshotId");
+    }
+    const capabilities: PluginCapability[] = ["project.read", "source.generate"];
+    return this.#service.invokePluginTool({
+      tool: record.tool,
+      args: record.args,
+      identity: {
+        attachmentEpoch: identityRecord.attachmentEpoch,
+        snapshotId: identityRecord.snapshotId,
+      },
+      capabilities,
+    });
+  }
+
+  async #securityRequest(method: string, payload: unknown): Promise<unknown> {
+    const input = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    if (method === "models.list") return this.#models.list();
+    if (method === "models.save") return this.#models.save(input as unknown as SecurityModelSave);
+    if (method === "models.remove") return this.#models.remove(String(input.modelId ?? ""));
+    if (method === "models.default") return this.#models.setDefault(String(input.modelId ?? ""));
+    await this.#pluginStart;
+    if (method === "runtime.status") return { ...this.#securityPlugin.status(), attachment: await this.#service.refreshPluginAttachment() };
+    if (!(SECURITY_PLUGIN_METHODS as readonly string[]).includes(method)) throw new PluginError("INVALID_ARGUMENT", "不支持的安全分析操作");
+    const peer = this.#securityPlugin.peer();
+    if (!peer || peer.disposed || this.#securityPlugin.status().state !== "ready") throw new PluginError("NOT_READY", this.#securityPlugin.status().lastError ?? "安全分析插件正在启动或恢复，请稍后刷新");
+    const attachment = await this.#service.refreshPluginAttachment();
+    const context = attachment === null ? undefined : { ...attachment, storageRoot: join(app.getPath("userData"), "security-agent") };
+    const forwarded = { ...input, ...(method === "models.test" || method === "runs.start"
+      ? { profile: await this.#models.profile(String(input.modelId ?? "")) } : {}) };
+    return peer.request(method, { input: forwarded, ...(context === undefined ? {} : { context }) },
+      { attachmentEpoch: attachment?.attachmentEpoch ?? "settings", timeoutMs: method === "models.test" ? 75_000 : 120_000 });
+  }
+
+  async #detachSecurity(): Promise<void> {
+    const peer = this.#securityPlugin.peer(), attachment = this.#service.pluginAttachment;
+    if (!peer || peer.disposed || !attachment) return;
+    await peer.request("runs.detach", { input: {}, context: { ...attachment, storageRoot: join(app.getPath("userData"), "security-agent") } },
+      { attachmentEpoch: attachment.attachmentEpoch, timeoutMs: 5_000 }).catch(() => {});
+  }
+
+  async #startSecurityPlugin(): Promise<void> {
+    const root = process.env.ARKREVERSE_SECURITY_PLUGIN_ROOT ?? (app.isPackaged
+      ? join(process.resourcesPath, "analysis-runtime", "packages", "security-agent")
+      : fileURLToPath(new URL("../../../../security-agent/", import.meta.url)));
+    const started = await this.#securityPlugin.start(root);
+    if (!started) {
+      const status = this.#securityPlugin.status();
+      if (status.lastError !== undefined) console.error(`Security plugin unavailable: ${status.lastError}`);
+    }
   }
 
   async #discoverProjects(): Promise<void> {
@@ -167,6 +262,7 @@ class DesktopApplication {
     if (projectRoot !== null && createProjectName === undefined) await readProjectIdentity(projectRoot);
     if (projectRoot !== this.#projectRoot && !await this.#settleProject()) return false;
     this.#pendingImportPath = null;
+    await this.#detachSecurity();
     const serviceOptions = this.#serviceOptions(projectRoot, createProjectName, createProjectInputPath);
     let url: string;
     try { url = await this.#service.start(serviceOptions); }
@@ -396,10 +492,19 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const singleInstance = app.requestSingleInstanceLock();
-if (!singleInstance) app.quit();
-else void boot().catch((error: unknown) => {
+function startupError(error: unknown): void {
   console.error("ArkReverse failed to start", error);
   dialog.showErrorBox("ArkReverse 启动失败", messageOf(error));
   app.quit();
-});
+}
+
+try {
+  const options = parseArguments(process.argv, app.isPackaged);
+  if (options.userDataRoot !== undefined) {
+    mkdirSync(options.userDataRoot, { recursive: true, mode: 0o700 });
+    app.setPath("userData", options.userDataRoot);
+  }
+  if (options.remoteDebuggingPort !== undefined) app.commandLine.appendSwitch("remote-debugging-port", String(options.remoteDebuggingPort));
+  if (!app.requestSingleInstanceLock()) app.quit();
+  else void boot(options).catch(startupError);
+} catch (error) { startupError(error); }

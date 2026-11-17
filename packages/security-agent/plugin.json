@@ -1,0 +1,12 @@
+{
+  "id": "arkreverse.security-agent",
+  "version": "0.3.2",
+  "hostApi": { "major": 1, "minMinor": 0 },
+  "backend": "dist/src/entry/plugin-main.js",
+  "frontend": "web/entry.js",
+  "contributes": {
+    "workspaces": [{ "id": "security-analysis", "title": "安全分析" }],
+    "commands": ["security.start", "security.openRuns", "security.models"]
+  },
+  "capabilities": ["project.read", "source.generate", "navigation.open", "plugin.storage", "models.invoke"]
+}

@@ -20,6 +20,8 @@
     "@arkreverse/printer": "workspace:*",
     "@arkreverse/protocol": "workspace:*",
     "@arkreverse/sir": "workspace:*",
-    "@arkreverse/source": "workspace:*"
+    "@arkreverse/source": "workspace:*",
+    "@arkreverse/analysis-gateway": "workspace:*",
+    "@arkreverse/plugin-sdk": "workspace:*"
   }
 }

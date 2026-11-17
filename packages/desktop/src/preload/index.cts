@@ -17,10 +17,12 @@ const channels = {
   importReady: "desktop:import-ready",
   takePendingImport: "desktop:take-pending-import",
   sourceCommand: "desktop:source-command",
+  securityRequest: "desktop:security-request",
 } as const;
 
 const bridge: ArkReverseDesktopBridge = {
   isDesktop: true,
+  securityRequest: (method, payload = {}) => ipcRenderer.invoke(channels.securityRequest, { method, payload }),
   mcpSetup: options => ipcRenderer.invoke(channels.mcpSetup, options),
   mcpSelfCheck: () => ipcRenderer.invoke(channels.mcpSelfCheck),
   getState: () => ipcRenderer.invoke(channels.getState),

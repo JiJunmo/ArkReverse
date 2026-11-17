@@ -16,6 +16,7 @@ const UNIT_ID = "on-demand";
 export class HeadlessWorkbenchCatalog {
   private session: HeadlessProjectSession | null = null;
   private coverage: Awaited<ReturnType<HeadlessProjectSession["sourceCoverage"]>> | null = null;
+  private inputArtifacts: readonly string[] = [];
   private readonly scopeFacts=new Map<string,NonNullable<SourceFileSummary["functionScopes"]>>();
   private readonly classNameFacts=new Map<string,NonNullable<SourceFileSummary["classNames"]>>();
 
@@ -44,7 +45,11 @@ export class HeadlessWorkbenchCatalog {
     this.scopeFacts.clear();
     this.classNameFacts.clear();
     await this.session?.close();
-    try { this.session = await this.openSession(); this.coverage = await this.session.sourceCoverage(); }
+    try {
+      this.session = await this.openSession(); this.coverage = await this.session.sourceCoverage();
+      const state = await this.session.project.state();
+      this.inputArtifacts = [...new Set(state.occurrences.filter(item => item.parentOccurrenceId === undefined).map(item => item.artifactId))].sort();
+    }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT" ||
           (error instanceof Error && error.message.includes("headless context is missing"))) {
@@ -55,6 +60,17 @@ export class HeadlessWorkbenchCatalog {
   }
 
   hasProject(projectId: string): boolean { return this.session?.summary.projectId === projectId; }
+
+  projectSnapshot(): { projectId: string; baselines: readonly string[]; inputArtifacts: readonly string[]; annotationsRevision: number } | null {
+    const session = this.session;
+    if (session === null) return null;
+    return {
+      projectId: session.summary.projectId,
+      baselines: [...session.summary.baselines],
+      inputArtifacts: this.inputArtifacts,
+      annotationsRevision: session.annotations.snapshot().revision,
+    };
+  }
 
   queryEntity(entityKey: string): EntityQueryResult | null {
     const session = this.session; if (session === null) return null;
@@ -83,6 +99,50 @@ export class HeadlessWorkbenchCatalog {
   searchSource(query: string, full: boolean, signal: AbortSignal, progress: Parameters<HeadlessProjectSession["searchSource"]>[1]) {
     return this.requireSession().searchSource({ query, fullApplication: full, signal, maxMatches: 5000,
       schedule: this.bulkSchedule(signal) }, progress);
+  }
+
+  searchIndex(query: string, options: { readonly kind?: string; readonly cursor?: string; readonly limit?: number;
+    readonly mode?: "exact" | "prefix" | "substring" | "fulltext" } = {}) {
+    const session = this.requireSession(), result = session.searchPage(query, options);
+    const files = new Map<string, string[]>();
+    for (const unit of session.sourceUnits()) files.set(unit.logicalPath, [...(files.get(unit.logicalPath) ?? []), unit.sourceUnitKey]);
+    return { ...result, items: result.items.map(item => {
+      const candidates = item.sourcePath ? files.get(item.sourcePath) : undefined;
+      return candidates?.length === 1 ? { ...item, fileId: candidates[0], sourceUnitKey: candidates[0] } : item;
+    }) };
+  }
+
+  findReferences(entityKey: string, direction: "incoming" | "outgoing" | "both" = "both", limit = 200) {
+    return this.requireSession().findReferences(entityKey, direction, limit);
+  }
+
+  callGraph(entityKey: string, options: { readonly direction?: "incoming" | "outgoing" | "both";
+    readonly depth?: number; readonly maxNodes?: number } = {}) {
+    return this.requireSession().callGraph(entityKey, options);
+  }
+
+  async functionView(functionEntityKey: string) {
+    const location = await this.locateFunction(functionEntityKey);
+    return this.getFunctionView(location.projectId, location.unitId, functionEntityKey, "source");
+  }
+
+  instructions(input: { readonly functionEntityKey: string; readonly instructionOffset?: number;
+    readonly instructionLimit?: number }) {
+    return this.pandaPage(this.requireSession(), input);
+  }
+
+  async listSourceFiles(input: { readonly query?: string; readonly cursor?: string; readonly limit?: number } = {}) {
+    const session = this.requireSession();
+    const query = (input.query ?? "").toLocaleLowerCase();
+    const units = session.sourceUnits().filter(unit => unit.logicalPath.toLocaleLowerCase().includes(query) || unit.sourceUnitKey === input.query)
+      .sort((a, b) => a.logicalPath.localeCompare(b.logicalPath) || a.sourceUnitKey.localeCompare(b.sourceUnitKey));
+    const offset = Number(input.cursor ?? "0"), limit = Math.max(1, Math.min(input.limit ?? 30, 100));
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > units.length || !Number.isSafeInteger(limit)) throw new CatalogError(400, "INVALID_ARGUMENT", "无效的源码目录分页参数");
+    const files = units.slice(offset, offset + limit).map(unit => ({ id: unit.sourceUnitKey, sourceUnitKey: unit.sourceUnitKey,
+      path: unit.logicalPath, moduleName: unit.moduleName, functionCount: unit.functionCount }));
+    const hasMore = offset + files.length < units.length;
+    return { kind: "source-file-page", query: input.query ?? "", files, total: units.length, returned: files.length, hasMore,
+      nextCursor: hasMore ? String(offset + files.length) : null, scopeComplete: true };
   }
 
   async sourceResult(fileId: string, names: ReadonlyMap<string, string> = new Map()) {
@@ -285,7 +345,8 @@ export class HeadlessWorkbenchCatalog {
   }
 
   private sourceUnit(session: HeadlessProjectSession, sourceUnitKey: string): SourceUnit {
-    const matches = session.sourceUnits().filter(unit => unit.sourceUnitKey === sourceUnitKey);
+    const exact = session.sourceUnits().filter(unit => unit.sourceUnitKey === sourceUnitKey);
+    const matches = exact.length ? exact : session.sourceUnits().filter(unit => unit.logicalPath === sourceUnitKey);
     if (matches.length !== 1) throw new CatalogError(404, "SOURCE_FILE_NOT_FOUND", "找不到该源码文件");
     return matches[0]!;
   }
