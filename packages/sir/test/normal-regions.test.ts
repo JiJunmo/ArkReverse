@@ -127,4 +127,57 @@ test('shared single-entry join deduplicates continuations after real abrupt exit
   assert.ok(synthetic);
   assert.notEqual(synthetic.items.at(-1)?.kind, 'block');
   for (let seed = 1; seed <= 20; seed++) compare(base, seed);
+
+  // Explicit RegionExitCompletion contract:
+  // 1. "normal" synthetic boundary is never crossed.
+  const normalContract = planNormalRegions(base, new Map(), new Set(), 'region', undefined, {
+    exitCompletions: new Map([['2', { kind: 'normal', continuesTo: 'header' }]]),
+    enclosingRegionIds: new Set(['iter0']),
+  })!;
+  assert.notEqual(normalContract.items.at(-1)?.kind, 'block');
+
+  // 2. "break" targeting an enclosing region whose continuation is outside `scope.members` IS lifted once.
+  const validBreak = planNormalRegions(base, new Map(), new Set(), 'region', undefined, {
+    exitCompletions: new Map([['2', { kind: 'break', targetRegionId: 'iter0', continuesTo: 'outside' }]]),
+    enclosingRegionIds: new Set(['iter0']),
+  })!;
+  assert.equal(countBlock(validBreak.items, '3'), 1);
+  assert.equal(validBreak.items.at(-1)?.kind, 'block');
+
+  // 3. "break" targeting an unknown/non-enclosing region or continuing inside `scope.members` is rejected.
+  const unknownTargetBreak = planNormalRegions(base, new Map(), new Set(), 'region', undefined, {
+    exitCompletions: new Map([['2', { kind: 'break', targetRegionId: 'unknown', continuesTo: 'outside' }]]),
+    enclosingRegionIds: new Set(['iter0']),
+  })!;
+  assert.notEqual(unknownTargetBreak.items.at(-1)?.kind, 'block');
+
+  const inScopeBreak = planNormalRegions(base, new Map(), new Set(), 'region', undefined, {
+    exitCompletions: new Map([['2', { kind: 'break', targetRegionId: 'iter0', continuesTo: '3' }]]),
+    enclosingRegionIds: new Set(['iter0']),
+  })!;
+  assert.notEqual(inScopeBreak.items.at(-1)?.kind, 'block');
+
+  // 4. "continue" targeting an enclosing region is lifted, but unknown target is rejected.
+  const validContinue = planNormalRegions(base, new Map(), new Set(), 'region', undefined, {
+    exitCompletions: new Map([['2', { kind: 'continue', targetRegionId: 'iter0' }]]),
+    enclosingRegionIds: new Set(['iter0']),
+  })!;
+  assert.equal(countBlock(validContinue.items, '3'), 1);
+
+  const invalidContinue = planNormalRegions(base, new Map(), new Set(), 'region', undefined, {
+    exitCompletions: new Map([['2', { kind: 'continue', targetRegionId: 'other' }]]),
+    enclosingRegionIds: new Set(['iter0']),
+  })!;
+  assert.notEqual(invalidContinue.items.at(-1)?.kind, 'block');
+
+  // 5. Nested loop inside an arm that has both an early exit (4) and an exit to shared tail (5):
+  // child.join is null, so lifting 5 across the outer `if` is rejected to preserve trace equivalence.
+  const loopWithEarlyExitInBranch = graph([[1, 5], [2, 5], [3, 4], [2, 5], [], []]);
+  const withLoopReturns: SirFunction = {
+    ...loopWithEarlyExitInBranch,
+    operations: [returnOp('4', 'ret4'), returnOp('5', 'ret5')],
+    blocks: loopWithEarlyExitInBranch.blocks.map(b => b.blockId === '4' ? { ...b, operationIds: ['ret4'] } :
+      b.blockId === '5' ? { ...b, operationIds: ['ret5'] } : b),
+  };
+  for (let seed = 1; seed <= 25; seed++) compare(withLoopReturns, seed);
 });

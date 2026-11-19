@@ -1,4 +1,5 @@
 import * as ts from 'typescript';
+import { retainRewriteOrigins } from './readable-origins.js';
 export interface ReadableEntityTag {
     readonly key: string;
     readonly kind: 'function' | 'class';
@@ -232,7 +233,9 @@ export function copyExpression(expression: ts.Expression, context: ts.Transforma
     const clone: ts.Visitor = node => {
         const copied = Object.assign(Object.create(Object.getPrototypeOf(node)), node, { parent: undefined, pos: -1, end: -1, flags: node.flags | ts.NodeFlags.Synthesized, emitNode: undefined }) as ts.Node;
         ts.setOriginalNode(copied, node);
-        return ts.visitEachChild(copied, clone, context);
+        const result = ts.visitEachChild(copied, clone, context);
+        retainRewriteOrigins(node, result, 'copy-node');
+        return result;
     };
     return ts.visitNode(expression, clone) as ts.Expression;
 }

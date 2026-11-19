@@ -34,7 +34,7 @@ export function transformReadableTails(body:ts.Block,parameters:readonly string[
      ts.isBlock(node.thenStatement)&&node.elseStatement&&ts.isBlock(node.elseStatement)){
     const yes=[...node.thenStatement.statements],no=[...node.elseStatement.statements],tail:ts.Statement[]=[];
     while(yes.length&&no.length&&transferable(yes.at(-1)!,node)&&transferable(no.at(-1)!,node)&&equal(yes.at(-1)!,no.at(-1)!)){
-     const a=yes.pop()!,b=no.pop()!;retainRewriteOrigins(b,a);tail.unshift(a);
+     const a=yes.pop()!,b=no.pop()!;retainRewriteOrigins(b,a,'relocate-across-block');tail.unshift(a);
     }
     if(tail.length){changed=true;return [yes.length||no.length?f.updateIfStatement(node,node.expression,
      f.updateBlock(node.thenStatement,yes),no.length?f.updateBlock(node.elseStatement,no):undefined):f.createExpressionStatement(node.expression),...tail];}

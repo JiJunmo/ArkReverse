@@ -18,6 +18,16 @@ export interface NormalRegionPlan {
   readonly localDispatcherCount: number;
   readonly expandedBlockCount: number;
 }
+export type RegionExitCompletion =
+  | { readonly kind: "normal"; readonly continuesTo: string | null }
+  | { readonly kind: "return" }
+  | { readonly kind: "throw" }
+  | { readonly kind: "break"; readonly targetRegionId: string; readonly continuesTo: string | null }
+  | { readonly kind: "continue"; readonly targetRegionId: string };
+export interface NormalRegionOptions {
+  readonly exitCompletions?: ReadonlyMap<string, RegionExitCompletion>;
+  readonly enclosingRegionIds?: ReadonlySet<string>;
+}
 interface Region {
   id: string; kind: "loop" | "dispatch"; header: string; members: Set<string>;
   parent: Region | null; children: Region[]; join: string | null;
@@ -32,7 +42,8 @@ interface Path { items: NormalRegionItem[]; falls: boolean }
 export function planNormalRegions(fn: SirFunction,
   selectedEdgeByBlock: ReadonlyMap<string, string> = new Map(),
   ignoredEdges: ReadonlySet<string> = new Set(), regionPrefix = "region",
-  onReject?: (reason: string) => void): NormalRegionPlan | null {
+  onReject?: (reason: string) => void,
+  options?: NormalRegionOptions): NormalRegionPlan | null {
   const reject = (reason: string) => { onReject?.(reason); return null; };
   if (!fn.entryBlockId) return reject("normal-missing-entry");
   if (fn.blocks.length > 1800) return reject("normal-block-budget");
@@ -105,13 +116,36 @@ export function planNormalRegions(fn: SirFunction,
   }
   const opKindById = new Map(fn.operations.map(op => [op.operationId, op.kind]));
   const blockById = new Map(fn.blocks.map(b => [b.blockId, b]));
-  const isGuaranteedAbruptBlock = (blockId: string): boolean => {
+  const exitCompletionOf = (blockId: string): RegionExitCompletion | null => {
+    const explicit = options?.exitCompletions?.get(blockId);
+    if (explicit !== undefined) return explicit;
     const blk = blockById.get(blockId);
-    if (!blk || blk.operationIds.length === 0) return false;
-    return blk.operationIds.some(opId => {
-      const kind = opKindById.get(opId);
-      return kind === "Control.Return" || kind === "Control.Throw";
-    });
+    if (!blk || blk.operationIds.length === 0) return null;
+    for (let i = blk.operationIds.length - 1; i >= 0; i--) {
+      const kind = opKindById.get(blk.operationIds[i]!);
+      if (kind === "Control.Return" || kind === "Control.ReturnUndefined") return { kind: "return" };
+      if (kind === "Control.Throw") return { kind: "throw" };
+    }
+    return null;
+  };
+  const leavesBranchAbruptly = (completion: RegionExitCompletion | null, scope: Region, active: readonly Region[]): boolean => {
+    if (completion === null) return false;
+    switch (completion.kind) {
+      case "normal":
+        return false;
+      case "return":
+      case "throw":
+        return true;
+      case "break": {
+        const validTarget = active.some(r => r.id === completion.targetRegionId) ||
+          Boolean(options?.enclosingRegionIds?.has(completion.targetRegionId));
+        if (!validTarget) return false;
+        return completion.continuesTo === null || !scope.members.has(completion.continuesTo);
+      }
+      case "continue":
+        return active.some(r => r.kind === "loop" && r.id === completion.targetRegionId) ||
+          Boolean(options?.enclosingRegionIds?.has(completion.targetRegionId));
+    }
   };
   const findSharedSingleEntryJoin = (scope: Region, targetA: string, targetB: string,
     stop: string | null, active: readonly Region[]): string | null => {
@@ -155,18 +189,23 @@ export function planNormalRegions(fn: SirFunction,
     for (const node of beforeA) {
       if (node !== join && beforeB.has(node)) return null;
     }
-    // Every path inside either arm that does not reach `join` must end at a
-    // guaranteed abrupt transfer (return, throw, or loop break/continue), never
-    // a synthetic fall-off-the-end boundary (such as a for-of repeat or try/catch exit).
+    // Every path inside either arm that does not reach `join` must end at an
+    // explicit abrupt completion for the current active region stack, never a
+    // normal/fallthrough boundary or an unproven empty block.
     const allNonJoinExitsAbrupt = (armNodes: ReadonlySet<string>): boolean => {
       for (const node of armNodes) {
         if (node === join) continue;
         const child = childAt(scope, node);
+        if (child) {
+          if (child.join === null) return false;
+          const childJoinRep = childAt(scope, child.join)?.header ?? child.join;
+          if (childJoinRep !== join && !armNodes.has(childJoinRep)) return false;
+        }
         const rawBlocks = child ? [...child.members] : [node];
         for (const blkId of rawBlocks) {
           const outs = outgoing.get(blkId) ?? [];
           if (outs.length === 0) {
-            if (!isGuaranteedAbruptBlock(blkId)) return false;
+            if (!leavesBranchAbruptly(exitCompletionOf(blkId), scope, active)) return false;
             continue;
           }
           for (const edge of outs) {
@@ -178,6 +217,9 @@ export function planNormalRegions(fn: SirFunction,
               if (scope !== root && target === scope.join) continue;
               return false;
             }
+            const repTarget = childAt(scope, target)?.header ?? target;
+            if (repTarget === join || armNodes.has(repTarget)) continue;
+            return false;
           }
         }
       }

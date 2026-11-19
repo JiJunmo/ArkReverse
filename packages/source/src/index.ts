@@ -6,4 +6,5 @@ export * from "./source-project.js";
 export * from "./source-unit-catalog.js";
 export * from "./source-unit-file.js";
 export * from "./readable-origins.js";
+export { READABLE_TRANSFORM_PRECONDITIONS, sameExceptionDomain, isInitializationProvenAt, isSemanticallyNonThrowing } from "./readable-analysis.js";
 export { createModuleExportResolver, createModuleRequestResolver } from './module-bindings.js';

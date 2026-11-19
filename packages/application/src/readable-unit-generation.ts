@@ -4,7 +4,7 @@ import * as ts from "typescript";
 import { BINDING_ENGINE, recoverBindingFacts, planUnitCreations, planRuntimeEnvironments, type BindingFacts, type RecoveryContextV1 } from "@arkreverse/recover";
 import { canonicalHash } from "@arkreverse/sir";
 import { readableSourceMetadata, renderReadableSource, sourceUnitFile, applySourceMemberEvidence, type SourceUnit,
-  type ReadableAstResult, type ReadableSourceMetadata, type ReadableFunctionScope, type DirectReadableInput } from "@arkreverse/source";
+  type ReadableAstResult, type ReadableBindingIdentity, type ReadableSourceMetadata, type ReadableFunctionScope, type DirectReadableInput } from "@arkreverse/source";
 
 /** The readable result is emitted directly from the transient application AST. */
 export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[], context: RecoveryContextV1,
@@ -74,7 +74,13 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
             holeCheckedCells.has(cell.cellId) ? ts.factory.createIdentifier('__ark_hole') : undefined)),
       ];
       const nodes = new WeakMap<ts.Node, { targetKey: string; kind: 'class' | 'function' | 'method' }>();
-      const memberArities = new Map<string, number>();
+      const memberArities = new Map<string, number>(plan.memberArities ?? []);
+      const elidedModuleInitOperationIds = new Set<string>();
+      for (const [targetKey, opIds] of plan.elidedModuleInitByTargetKey ?? []) {
+        if (!retainedCreationKeys.has(targetKey)) {
+          for (const opId of opIds) elidedModuleInitOperationIds.add(opId);
+        }
+      }
       let serial = 0;
       const creationExpression: import("@arkreverse/printer").JavaScriptApplicationOptions['creationExpression'] = (ownerKey, expression, baseClass) => {
         const targetKey = expression.kind === 'intrinsic-create-class' ? expression.rawConstructorEntityKey : expression.rawFunctionEntityKey;
@@ -92,7 +98,8 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
       };
       const direct = plan.strategy === 'creation-plan';
       const built = createJavaScriptApplicationAst(units, context, { ...options, bindingFacts: emissionFacts, sourceOrigins,
-        ...(direct ? { functionBodiesOnly: true, creationExpression, structuredMemberOperationIds: plan.memberOperationIds } : {}) });
+        ...(direct ? { functionBodiesOnly: true, creationExpression, structuredMemberOperationIds: plan.memberOperationIds,
+          ...(elidedModuleInitOperationIds.size ? { elidedModuleInitOperationIds } : {}) } : {}) });
       let input: DirectReadableInput | undefined;
       if (direct) {
         const nestedKeys = new Set(plan.nested.map(n => n.targetKey));
@@ -105,7 +112,54 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
             creationSites: sites.map(e => ({ ownerEntityKey: e.ownerKey, offset: e.order, offsetKind: 'ast-order' as const,
               environmentId: null, kind: e.kind })) });
         }
+        const bindingIdentities = new Map<string, ReadableBindingIdentity>();
+        for (const imp of facts!.imports.bindings) {
+          if (imp.owner !== unit.moduleName) continue;
+          bindingIdentities.set(imp.name, {
+            name: imp.name,
+            kind: "external-import",
+            liveBinding: true,
+            readonly: true,
+            hasTdz: true,
+            hoisted: false,
+            slotIndex: imp.slot,
+          });
+        }
+        const classKeys = new Set(file.classes.map(cls => cls.constructor.id));
+        const displayNameByKey = new Map<string, string>([
+          ...file.classes.map(cls => [cls.constructor.id, names.get(cls.constructor.id) ?? cls.name] as const),
+          ...file.functions.map(fn => [fn.id, names.get(fn.id) ?? fn.displayName] as const),
+          ...file.internalFunctions.map(fn => [fn.id, names.get(fn.id) ?? fn.displayName] as const),
+        ]);
+        for (const decl of plan.declarations) {
+          const declName = displayNameByKey.get(decl.targetKey);
+          if (!declName) continue;
+          const isClass = classKeys.has(decl.targetKey);
+          bindingIdentities.set(declName, {
+            name: declName,
+            kind: isClass ? "tdz-class" : "hoisted-function",
+            liveBinding: true,
+            readonly: false,
+            hasTdz: isClass,
+            hoisted: !isClass,
+            entityKey: decl.targetKey,
+          });
+        }
+        for (const cell of facts!.cells) {
+          if (emissionFacts.aliasedCells?.has(cell.cellId)) continue;
+          const hasHoleCheck = holeCheckedCells.has(cell.cellId);
+          bindingIdentities.set(cell.name, {
+            name: cell.name,
+            kind: "captured-cell",
+            liveBinding: true,
+            readonly: false,
+            hasTdz: hasHoleCheck,
+            hoisted: false,
+            initializedBeforeEntry: cell.module && !hasHoleCheck,
+          });
+        }
         input = { bodies: built.bodies, initializers: new Set(plan.initializers),
+          bindingIdentities,
           nativeCells: facts!.cells.filter(cell => !emissionFacts.aliasedCells?.has(cell.cellId)),
           moduleDeclarationSlots: plan.moduleDeclarationSlots, localClassBases: plan.localClassBases,
           ...(cellAliases.size ? { cellAliases } : {}),
@@ -115,7 +169,9 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
           memberArities,
           derivedClasses: new Map(plan.events.filter(event => event.kind === 'class').map(event => [event.targetKey, event.derived!])),
           nativeEnvironments: true,
-          structuredFinallyKeys: new Set(built.functions.filter(fn=>(fn.controlFlow?.reductionCounts?.["try-finally"]??0)>0).map(fn=>fn.functionId)),
+          structuredFinallyKeys: new Set(built.functions
+            .filter(fn => fn.controlFlow?.strategy === 'region-reduction' || (fn.controlFlow?.reductionCounts?.["try-finally"] ?? 0) > 0)
+            .map(fn => fn.rawFunctionEntityKey ?? fn.functionId)),
           importBindings: facts!.imports.bindings.filter(binding => binding.owner === unit.moduleName),
           declarationOrder: plan.declarations.map(d => d.targetKey), scopes, nestedKeys,
           headerStatements: [...importHeaders(facts!), ...(moduleVariables.length ? [ts.factory.createVariableStatement(undefined,
@@ -263,10 +319,16 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
     coverage: { operations: units.reduce((n, unit) => n + unit.program.coverage.operations, 0),
       representedOperations: emitted.reduce((n, fn) => n + fn.representedOperationIds.length, 0) },
     syntax: { status: syntaxErrors.length ? "invalid" as const : "valid" as const, diagnostics: syntaxErrors },
-    generation: { engine: facts && !fallbackReason ? BINDING_ENGINE : "legacy-readable-v1", fallbackReason,
+    generation: {
+      engine: facts && !fallbackReason ? BINDING_ENGINE : "legacy-readable-v1",
+      mode: engine === "legacy" ? "explicit-legacy" as const : fallbackReason ? "auto-fallback" as const : "semantic" as const,
+      fallbackReason,
+      localRetentions: emitted.reduce((n, fn) => n + (fn.controlFlow?.localDispatchers ?? 0) + (fn.controlFlow?.strategy === "dispatcher" ? 1 : 0), 0) +
+        (organization?.reasons.length ?? 0),
       resolvedReads: facts && !fallbackReason ? [...facts.functions.values()].reduce((n, fn) => n + fn.reads.size, 0) : 0,
       resolvedGuards: facts && !fallbackReason ? [...facts.functions.values()].reduce((n, fn) => n + fn.initializedGuards.size, 0) -
-        facts.imports.events.filter(e => e.fusedCheck).length : 0 } };
+        facts.imports.events.filter(e => e.fusedCheck).length : 0,
+    } };
 }
 
 function importRecoveryStats(facts: BindingFacts) {

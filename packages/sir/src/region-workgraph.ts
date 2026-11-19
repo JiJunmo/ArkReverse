@@ -1,6 +1,6 @@
 import { analyzeFunction } from "./analyze-cfg.js";
 import { reduceSharedFinally } from "./finally-regions.js";
-import { planNormalRegions, type NormalRegionPlan } from "./normal-regions.js";
+import { planNormalRegions, type NormalRegionPlan, type RegionExitCompletion } from "./normal-regions.js";
 import type { SirBlock, SirFunction } from "./model.js";
 
 type Edge = SirFunction["edges"][number];
@@ -41,6 +41,7 @@ export interface RegionWorkgraphPlan {
   readonly flow: NormalRegionPlan;
   readonly regions: ReadonlyMap<string, ProtectedRegion>;
   readonly syntheticBlocks: ReadonlySet<string>;
+  readonly exitCompletions?: ReadonlyMap<string, RegionExitCompletion>;
   readonly retained?: ReadonlyMap<string, { readonly entry: string; readonly exit: string | undefined; readonly blocks: readonly string[] }>;
   readonly iterators?: ReadonlyMap<string, IteratorRegion>;
   readonly trace?: readonly RegionReductionStep[];
@@ -77,6 +78,7 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
   const nodes = new Map(fn.blocks.filter(block => reachable.has(block.blockId)).map(block =>
     [block.blockId, { block, entryOriginal: block.blockId, originals: new Set([block.blockId]) }] as [string, Node]));
   const regions = new Map<string, ProtectedRegion>(), syntheticBlocks = new Set<string>();
+  const exitCompletions = new Map<string, RegionExitCompletion>();
   const retained = new Map<string, { entry:string;exit:string|undefined;blocks:readonly string[] }>();
   const iterators = new Map<string, IteratorRegion>(), trace: RegionReductionStep[] = [];
   const iteratorExitTests = new Map<string, { iteratorRegionId:string;code:number }>();
@@ -96,7 +98,8 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
     if (boundary !== undefined) blocks.push({ ...nodes.get(exit!)!.block, blockId: boundary, operationIds: [] });
     const links = edges.filter(edge => ids.has(edge.fromBlockId) && edge.kind !== "exception")
       .map(edge => boundary !== undefined && edge.toBlockId === exit ? { ...edge, toBlockId: boundary } : edge);
-    return planNormalRegions({ ...fn, entryBlockId: start, blocks, edges: links }, new Map(), new Set(), `protected${serial++}_region`);
+    return planNormalRegions({ ...fn, entryBlockId: start, blocks, edges: links },
+      new Map(), new Set(), `protected${serial++}_region`, undefined, { exitCompletions });
   };
   // Iterator protocols are semantic regions in this same work graph. Their body
   // returns to a synthetic boundary once per iteration; all original edge copies
@@ -119,10 +122,23 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
       .map(e => candidate.repeatEdgeIds.has(e.edgeId) ? { ...e, toBlockId: boundary } :
         candidate.breakEdgeIds?.has(e.edgeId) ? { ...e, toBlockId: breakBlockId! } :
         candidate.transferEdgeTargets?.has(e.edgeId)?{...e,toBlockId:transferForTarget.get(candidate.transferEdgeTargets.get(e.edgeId)!)!}:e);
+    const iteratorPrefix = `iterator${serial++}_region`;
+    const id = fresh("block");
+    exitCompletions.set(boundary, { kind: "normal", continuesTo: candidate.header });
+    if (breakBlockId) exitCompletions.set(breakBlockId, { kind: "break", targetRegionId: id, continuesTo: candidate.exit });
+    for (const [transferId, transfer] of transferBlocks) {
+      exitCompletions.set(transferId, { kind: "break", targetRegionId: id, continuesTo: transfer.target });
+    }
     const body = planNormalRegions({ ...fn, entryBlockId: candidate.bodyEntry, blocks, edges: links },
-      new Map(), new Set(), `iterator${serial++}_region`);
-    if (!body) continue;
-    const id = fresh("block"), originals = new Set([...candidate.members].flatMap(member => [...nodes.get(member)!.originals]));
+      new Map(), new Set(), iteratorPrefix, undefined, { exitCompletions, enclosingRegionIds: new Set([id]) });
+    if (!body) {
+      for (const sId of [boundary, ...(breakBlockId ? [breakBlockId] : []), ...transferBlocks.keys()]) {
+        syntheticBlocks.delete(sId);
+        exitCompletions.delete(sId);
+      }
+      continue;
+    }
+    const originals = new Set([...candidate.members].flatMap(member => [...nodes.get(member)!.originals]));
     iterators.set(id, { candidate, body, breakBlockId,...(transferBlocks.size?{transferBlocks}:{}) });
     for (const member of candidate.members) nodes.delete(member);
     nodes.set(id, { block: { ...fn.blocks.find(b => b.blockId === candidate.header)!, blockId: id, operationIds: [] },
@@ -305,14 +321,34 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
     if (outgoing.some(edge => edge.kind !== "exception" && handler.has(edge.toBlockId)) ||
         edges.some(edge => handler.has(edge.fromBlockId) && members.has(edge.toBlockId) && edge.kind === "exception")) continue;
     const boundary = exit === undefined ? undefined : fresh("block");
+    if (boundary !== undefined) exitCompletions.set(boundary, { kind: "normal", continuesTo: exit! });
     const bodyPlan = subplan(body, bodyEntry, exit, boundary);
     const handlerPlan = sharedReturn ? { items: [], loopCount: 0, localDispatcherCount: 0, expandedBlockCount: 0 }
       : subplan(handler, handlerEntry, exit, boundary);
-    if (!bodyPlan || !handlerPlan) continue;
+    if (!bodyPlan || !handlerPlan) {
+      if (boundary !== undefined) exitCompletions.delete(boundary);
+      continue;
+    }
     expanded += bodyPlan.expandedBlockCount + handlerPlan.expandedBlockCount;
     if (expanded > budget) return reject("protected-expansion-budget");
     if (boundary !== undefined) syntheticBlocks.add(boundary);
     const id = fresh("block"), block = nodes.get(bodyEntry)!.block;
+    if (exit === undefined) {
+      const memberLeaves = [...members].filter(m =>
+        !edges.some(e => e.fromBlockId === m && e.kind !== "exception" && members.has(e.toBlockId)));
+      const leafKinds = memberLeaves.map(m => {
+        const explicit = exitCompletions.get(m);
+        if (explicit) return explicit.kind;
+        const blk = nodes.get(m)?.block;
+        const lastOp = blk?.operationIds.length ? operations.get(blk.operationIds.at(-1)!) : undefined;
+        if (lastOp?.kind === "Control.Return" || lastOp?.kind === "Control.ReturnUndefined") return "return";
+        if (lastOp?.kind === "Control.Throw") return "throw";
+        return null;
+      });
+      if (leafKinds.length > 0 && leafKinds.every(k => k === "return" || k === "throw")) {
+        exitCompletions.set(id, { kind: leafKinds.every(k => k === "return") ? "return" : "throw" });
+      }
+    }
     const catchEdgeIds = catches.map(edge => edge.edgeId), consumedCatches = new Set(catchEdgeIds);
     regions.set(id, { body: bodyPlan, handler: handlerPlan, catchValueId, catchEdgeIds });
     const originals = new Set([...members].flatMap(member => [...nodes.get(member)!.originals]));
@@ -461,7 +497,7 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
     return reject("protected-unmerged-handler");
   }
   let flow = planNormalRegions({ ...fn, entryBlockId: entry, blocks: [...nodes.values()].map(node => node.block), edges },
-    new Map(), new Set(), "protectedRoot_region");
+    new Map(), new Set(), "protectedRoot_region", undefined, { exitCompletions });
   if (!flow) return reject("protected-unstructured-outer-graph");
   if(allowNormal) flow=reduceSharedFinally(fn,flow,regions,syntheticBlocks,elidedOperationIds,trace);
   let renderedBlocks = 0;
@@ -522,6 +558,6 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
   }
   trace.push({ operator: "normal", regionId: "root", blocks: [...nodes.values()].flatMap(n => [...n.originals]),
     operationIds: [], exits: [] });
-  return withinBudget(flow.items) ? { flow, regions, syntheticBlocks, iterators, iteratorExitTests, retained, trace, elidedOperationIds, suppressedValueIds }
+  return withinBudget(flow.items) ? { flow, regions, syntheticBlocks, exitCompletions, iterators, iteratorExitTests, retained, trace, elidedOperationIds, suppressedValueIds }
     : reject("protected-expansion-budget");
 }

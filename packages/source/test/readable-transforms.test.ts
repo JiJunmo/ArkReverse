@@ -3,6 +3,9 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {simplifyReadableAst} from '../src/readable-transforms.js';
 import {simplifyReadableBlock} from '../src/readable-transforms.js';
+import {copyExpression} from '../src/readable-ast.js';
+import {readableNodeEvidence, readableNodeSemanticFacts, retainRewriteOrigins, type ReadableBindingIdentity, type ReadableNodeOrigins} from '../src/readable-origins.js';
+import {isInitializationProvenAt, sameExceptionDomain} from '../src/readable-analysis.js';
 import * as ts from 'typescript';
 const evaluate=(body:string,values:Record<string,unknown>={},params=['arg0'])=>runInNewContext(`(function(${params.join(',')}) ${body})`,values,{timeout:500});
 
@@ -286,4 +289,75 @@ test('nested no-else ifs fold into && with precedence and optional-call preserva
  const opt = `{ if (arg0) { if (arg1 !== null) { if (arg1 !== void 0) { arg1.run(); } } } }`;
  const optOut = simplifyReadableAst(opt, ['arg0', 'arg1']);
  assert.match(optOut, /arg1\?\.run\(\)/);
+});
+
+test('cross-layer semantic fact channel preserves facts on equivalence and conservatively invalidates on relocate/mutate/copy', () => {
+ const baseNode = ts.factory.createIdentifier('tag');
+ const peerNode = ts.factory.createIdentifier('other');
+ const table = new WeakMap<ts.Node, ReturnType<ReadableNodeOrigins['get']>>();
+ table.set(baseNode, [{
+  functionEntityKey: 'fn:1',
+  operationIds: ['op:1'],
+  originSetIds: ['origin:1'],
+  bindingIds: ['bind:1'],
+  cellIds: ['cell:1'],
+  semanticFacts: {
+   mayThrow: false,
+   mayInvokeUserCode: false,
+   dependsOnThisOrHomeObject: false,
+   exceptionDomain: 'handler:10',
+   initializedProven: true,
+  },
+ }]);
+ table.set(peerNode, [{
+  functionEntityKey: 'fn:1',
+  operationIds: ['op:2'],
+  originSetIds: ['origin:2'],
+  bindingIds: [],
+  cellIds: [],
+  semanticFacts: {
+   mayThrow: true,
+   mayInvokeUserCode: true,
+   dependsOnThisOrHomeObject: false,
+   exceptionDomain: 'handler:10',
+   initializedProven: false,
+  },
+ }]);
+ const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
+
+ // 1. Equivalence preserves all facts and exception domain equality.
+ const equiv = ts.factory.createParenthesizedExpression(baseNode);
+ retainRewriteOrigins(baseNode, equiv, 'equivalence');
+ assert.equal(readableNodeSemanticFacts(equiv, origins)?.initializedProven, true);
+ assert.equal(readableNodeSemanticFacts(equiv, origins)?.exceptionDomain, 'handler:10');
+ assert.equal(sameExceptionDomain(equiv, peerNode, origins), true);
+
+ // 2. Relocating across blocks invalidates initializedProven and exceptionDomain, while keeping origins.
+ const relocated = ts.factory.createIdentifier('tag');
+ retainRewriteOrigins(baseNode, relocated, 'relocate-across-block');
+ assert.equal(readableNodeEvidence(relocated, origins).length, 1);
+ assert.equal(readableNodeSemanticFacts(relocated, origins)?.initializedProven, false);
+ assert.equal(readableNodeSemanticFacts(relocated, origins)?.exceptionDomain, null);
+ assert.equal(sameExceptionDomain(relocated, peerNode, origins), false);
+
+ // 3. Mutating a write invalidates initializedProven.
+ const mutated = ts.factory.createIdentifier('tag');
+ retainRewriteOrigins(baseNode, mutated, 'mutate-write');
+ assert.equal(readableNodeSemanticFacts(mutated, origins)?.initializedProven, false);
+ assert.equal(readableNodeSemanticFacts(mutated, origins)?.exceptionDomain, 'handler:10');
+
+ // 4. copyExpression records copy-node invalidation: keeps origins/effects, invalidates position-specific init proof.
+ let copied!: ts.Expression;
+ ts.transform(baseNode, [ctx => root => { copied = copyExpression(root as ts.Expression, ctx); return root; }]).dispose();
+ assert.equal(readableNodeEvidence(copied, origins).length, 1);
+ assert.equal(readableNodeSemanticFacts(copied, origins)?.mayThrow, false);
+ assert.equal(readableNodeSemanticFacts(copied, origins)?.initializedProven, false);
+
+ // 5. Binding identities distinguish hoisted functions (no TDZ) from classes (TDZ).
+ const identities = new Map<string, ReadableBindingIdentity>([
+  ['helperFn', { name: 'helperFn', kind: 'hoisted-function', liveBinding: true, readonly: false, hasTdz: false, hoisted: true }],
+  ['MyClass', { name: 'MyClass', kind: 'tdz-class', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+ ]);
+ assert.equal(isInitializationProvenAt(ts.factory.createIdentifier('helperFn'), undefined, identities), true);
+ assert.equal(isInitializationProvenAt(ts.factory.createIdentifier('MyClass'), undefined, identities), false);
 });

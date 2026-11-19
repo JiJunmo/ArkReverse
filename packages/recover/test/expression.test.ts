@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canonicalHash, type AstFunctionPlan, type EffectSummary, type SirFunction, type SirOperation } from "@arkreverse/sir";
-import { planFunctionExpressions, recoverOperationExpressionV1, validateRecoveredExpressionV1, validateRecoveredSourceV1,
+import { planFunctionEmission, planFunctionExpressions, recoverOperationExpressionV1, validateRecoveredExpressionV1, validateRecoveredSourceV1,
   type RecoveredExpressionV1, type RecoveredSourceV1 } from "../src/index.js";
 
 const effects: EffectSummary = { reads: ["unknown"], writes: ["unknown"], mayInvokeUserCode: true, mayThrow: true,
@@ -228,4 +228,19 @@ test("fuses direct method calls across non-throwing unprotected blocks inside a 
   const opts = { applicationRuntime: true, reservedNames: new Set<string>(), recoverLiteral: () => reference("lit") };
   assert.equal(planFunctionExpressions(build(false), emptyAst, opts).directMethodCalls.has("op_call"), true);
   assert.equal(planFunctionExpressions(build(true), emptyAst, opts).directMethodCalls.has("op_call"), false);
+
+  const emission = planFunctionEmission(build(false), emptyAst, opts);
+  assert.deepEqual(emission.emissionPlan.decisions.get("op_load"), {
+    mode: "absorbed",
+    ownerOperationId: "op_call",
+    reason: "direct-method-call",
+    sourceOperationIds: ["op_load"],
+  });
+  assert.deepEqual(emission.emissionPlan.decisions.get("op_move"), {
+    mode: "absorbed",
+    ownerOperationId: "op_call",
+    reason: "direct-method-call",
+    sourceOperationIds: ["op_move"],
+  });
+  assert.deepEqual(emission.emissionPlan.decisions.get("op_call"), { mode: "emit" });
 });

@@ -27,6 +27,8 @@ export interface UnitCreationPlan {
   readonly moduleValueSlots?: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>;
   readonly memberOperationIds: ReadonlySet<string>;
   readonly structuredStaticInitializerKeys?: ReadonlySet<string>;
+  readonly elidedModuleInitByTargetKey?: ReadonlyMap<string, readonly string[]>;
+  readonly memberArities?: ReadonlyMap<string, number>;
 }
 
 /** Creation ownership is independent of control-flow structuring and capture
@@ -353,11 +355,120 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
   for (const clsKey of referenceClasses) {
     for (const opId of deadPrototypeOpsByClass.get(clsKey) ?? []) extraMemberOperationIds.add(opId);
   }
+  const memberOperationIds = new Set([...members.filter(m => referenceClasses.has(m.member.constructorKey) &&
+    planned.some(e => e.targetKey === m.targetKey && e.mode === 'reference')).map(m => m.operationId), ...extraMemberOperationIds]);
+  // Collect member arities directly from SIR/classBuffers so omitted reference creations never lose parameter length facts.
+  const memberArities = new Map<string, number>();
+  for (const fn of functions) {
+    for (const op of fn.operations) {
+      if (op.kind === 'Definition.Class') {
+        const ctorKey = op.payload.values.find(v => v.kind === 'function')?.rawEntityKey;
+        const bufKey = op.payload.values.find(v => v.kind === 'literal-array')?.rawEntityKey;
+        if (ctorKey && op.immediates.length > 0) {
+          memberArities.set(ctorKey, unsignedImmediate(op, op.immediates.length - 1, 'constructor length'));
+        }
+        const buf = bufKey ? context.classBuffers.find(b => b.rawEntityKey === bufKey) : undefined;
+        if (buf?.status === 'decoded') {
+          for (const method of buf.methods) memberArities.set(method.rawFunctionEntityKey, method.length);
+        }
+      } else if (op.kind === 'Definition.Method') {
+        const methodKey = op.payload.values.find(v => v.kind === 'function')?.rawEntityKey;
+        if (methodKey && op.immediates.length > 0) {
+          memberArities.set(methodKey, unsignedImmediate(op, op.immediates.length - 1, 'method length'));
+        }
+      }
+    }
+  }
+  // Stage 4: Proof-driven module initialization cleanup.
+  // Only elide a Binding.ModuleStore when all accesses to the slot are taken over by
+  // an equivalent top-level native binding, with a single unconditional store in the
+  // initializer entry block, no re-entrant user code or earlier read of the slot,
+  // and a pure move chain directly from the reference declaration. Never elide extends
+  // evaluation or any potentially throwing read.
+  const safeInitPrefixKinds = new Set([
+    'Environment.Push', 'Definition.Function', 'Definition.Method', 'Definition.Class',
+    'Binding.LocalModuleLoad', 'Binding.ModuleStore', 'Binding.ModuleNamespace',
+    'Binding.ExternalModuleLoad', 'Binding.LazyModuleLoad', 'Binding.LexicalStore',
+    'Binding.LexicalLoad', 'Guard.DefinedLexical',
+  ]);
+  const elidedModuleInitByTargetKey = new Map<string, string[]>();
+  const elidedModuleStoreOpIds = new Set<string>();
+  const resolvePureMoveSource = (fn: SirFunction, valueId: string | undefined, seen = new Set<string>()): SirOperation | undefined => {
+    if (!valueId || seen.has(valueId)) return undefined;
+    seen.add(valueId);
+    const def = definitions.get(fn)?.get(valueId);
+    if (!def) return undefined;
+    if (def.kind === 'Core.Move') return resolvePureMoveSource(fn, def.operandValueIds[0], seen);
+    return def;
+  };
+  for (const [slot, entries] of storeRecords) {
+    if (entries.length !== 1 || moduleValueSlots.has(slot)) continue;
+    const entry = entries[0]!;
+    if (!entry.targetKey || moduleDeclarationSlots.get(slot) !== entry.targetKey) continue;
+    const { fn, op: storeOp, targetKey } = entry;
+    if (!fn.rawFunctionEntityKey || !roots.has(fn.rawFunctionEntityKey)) continue;
+    if (storeOp.blockId !== fn.entryBlockId) continue;
+    const declEvent = planned.find(e => e.targetKey === targetKey && e.ownerKey === fn.rawFunctionEntityKey &&
+      e.mode === 'reference' && (e.kind === 'function' || e.kind === 'class'));
+    if (!declEvent) continue;
+    const storedProducer = resolvePureMoveSource(fn, roleValue(storeOp, 'value'));
+    if (!storedProducer || storedProducer.operationId !== declEvent.operationId) continue;
+    const entryBlock = fn.blocks.find(b => b.blockId === fn.entryBlockId);
+    if (!entryBlock) continue;
+    const storeIdx = entryBlock.operationIds.indexOf(storeOp.operationId);
+    if (storeIdx < 0) continue;
+    const opById = new Map(fn.operations.map(o => [o.operationId, o]));
+    let prefixSafe = true;
+    for (let i = 0; i < storeIdx; i++) {
+      const prefix = opById.get(entryBlock.operationIds[i]!);
+      if (!prefix || prefix.semanticStatus !== 'lowered') { prefixSafe = false; break; }
+      if (prefix.kind === 'Binding.LocalModuleLoad' && Number(prefix.immediates[0]?.value) === slot) {
+        prefixSafe = false; break;
+      }
+      if (!setupOperation(fn, prefix, planned)) { prefixSafe = false; break; }
+      const isOwnClassPrototypeRead = prefix.kind === 'Dyn.Ldobjbyname' &&
+        prefix.payload.values.some(v => v.kind === 'string' && v.displayText === 'prototype') &&
+        origins(fn)(roleValue(prefix, 'receiver'))?.kind === 'Definition.Class';
+      if (prefix.effects.mayInvokeUserCode && !safeInitPrefixKinds.has(prefix.kind) && !isOwnClassPrototypeRead) {
+        prefixSafe = false; break;
+      }
+    }
+    if (!prefixSafe) continue;
+    elidedModuleStoreOpIds.add(storeOp.operationId);
+    elidedModuleInitByTargetKey.set(targetKey, [...elidedModuleInitByTargetKey.get(targetKey) ?? [], storeOp.operationId]);
+  }
+  for (const event of planned) {
+    if (event.mode !== 'reference' || (event.kind !== 'function' && event.kind !== 'class')) continue;
+    if (!roots.has(event.ownerKey)) continue;
+    const fn = byKey.get(event.ownerKey);
+    if (!fn) continue;
+    const creationOp = fn.operations.find(o => o.operationId === event.operationId);
+    if (!creationOp || creationOp.blockId !== fn.entryBlockId) continue;
+    const valuesById = new Map(fn.values.map(v => [v.valueId, v]));
+    const opById = new Map(fn.operations.map(o => [o.operationId, o]));
+    const onlyElidedUsers = (valueId: string, seen = new Set<string>()): boolean => {
+      if (seen.has(valueId)) return true;
+      seen.add(valueId);
+      const info = valuesById.get(valueId);
+      if (!info) return true;
+      for (const userId of info.userOperationIds) {
+        if (elidedModuleStoreOpIds.has(userId) || memberOperationIds.has(userId)) continue;
+        const user = opById.get(userId);
+        if (user?.kind === 'Core.Move' && user.resultValueIds.every(id => onlyElidedUsers(id, seen))) continue;
+        return false;
+      }
+      return true;
+    };
+    if (creationOp.resultValueIds.every(id => onlyElidedUsers(id))) {
+      elidedModuleInitByTargetKey.set(event.targetKey, [
+        ...elidedModuleInitByTargetKey.get(event.targetKey) ?? [],
+        creationOp.operationId,
+      ]);
+    }
+  }
   return { strategy: 'creation-plan', moduleDeclarationSlots, moduleValueSlots, localClassBases, reasons: [...reasons].sort(), initializers, events: planned,
     declarations: planned.filter(e => roots.has(e.ownerKey) && e.mode === 'reference' && e.kind !== 'method')
       .map(e => ({ targetKey: e.targetKey, kind: e.kind as 'class' | 'function' })),
     nested: planned.filter(e => e.mode === 'inline').map(e => ({ targetKey: e.targetKey, ownerKey: e.ownerKey, operationId: e.operationId })),
-    memberOperationIds: new Set([...members.filter(m => referenceClasses.has(m.member.constructorKey) &&
-      planned.some(e => e.targetKey === m.targetKey && e.mode === 'reference')).map(m => m.operationId), ...extraMemberOperationIds]),
-    structuredStaticInitializerKeys };
+    memberOperationIds, structuredStaticInitializerKeys, elidedModuleInitByTargetKey, memberArities };
 }

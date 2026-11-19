@@ -82,7 +82,8 @@ export interface DecompilerFunctionFailure {
 
 export interface DecompiledSourceUnitV1 {
   readonly readableSource?: ReadableSourceMetadata;
-  readonly generation?: { readonly engine: string; readonly fallbackReason: string | null;
+  readonly generation?: { readonly engine: string; readonly mode?: "semantic" | "explicit-legacy" | "auto-fallback";
+    readonly fallbackReason: string | null; readonly localRetentions?: number;
     readonly resolvedReads: number; readonly resolvedGuards: number };
   readonly origins?: readonly { readonly originSetId: string; readonly functionEntityKey: string;
     readonly precision: "instruction_exact" | "region"; readonly pcRanges: readonly { readonly startPc: string; readonly endPcExclusive: string }[] }[];

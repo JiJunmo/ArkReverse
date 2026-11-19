@@ -1,5 +1,5 @@
 import * as ts from 'typescript';
-import { readableNodeEvidence, retainRewriteOrigins, type ReadableNodeOrigins, type ReadableOperationRange } from './readable-origins.js';
+import { readableNodeEvidence, retainRewriteOrigins, type ReadableBindingIdentity, type ReadableNodeOrigins, type ReadableOperationRange } from './readable-origins.js';
 import type { SourceClassNameEvidenceV1 } from '@arkreverse/protocol';
 import type { SourceFileSummary, SourceFunctionSummary } from './source-project.js';
 import { ReadableRuntimeAst, LexicalBindings, copyExpression, markReadableEntity, readableEntity, isReferenceIdentifier, type LexicalBinding } from './readable-ast.js';
@@ -20,6 +20,7 @@ interface ReadableNames {
 export type ReadableNameOverrides = ReadonlyMap<string, string>;
 /** Typed creation facts and body templates, not helper-call recognition. */
 export interface DirectReadableInput {
+    readonly bindingIdentities?: ReadonlyMap<string, ReadableBindingIdentity>;
     readonly nativeCells?: readonly { readonly cellId: string; readonly name: string }[];
     readonly importBindings?: readonly { readonly slot: number; readonly name: string; readonly native: boolean; readonly declaration?: 'eager' | 'lazy' | 'unobserved'; readonly kind: 'regular' | 'namespace'; readonly request: string }[];
     readonly localClassBases?: ReadonlyMap<string, string>;
@@ -242,7 +243,6 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             });
             if (filtered.length !== block.statements.length || filtered.some((s, i) => s !== block.statements[i])) {
                 block = f.updateBlock(block, filtered);
-                block = simplifyReadableBlock(block, parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), [...modulePlan.externalSlots.values(), ...modulePlan.namespaces.values(), ...modulePlan.localSlots.values()], fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization, { recoverFinally: !direct?.structuredFinallyKeys?.has(fn.id), thisInitialized: ['method','static-method','getter','setter'].includes(fn.memberKind) || (fn.memberKind === 'constructor' && !derived), methodSelf: self });
             }
         }
         if (fn.memberKind === 'constructor' && block.statements.length === 1 && ts.isReturnStatement(block.statements[0]!) && block.statements[0].expression?.kind === ts.SyntaxKind.ThisKeyword)
@@ -402,17 +402,11 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         nodes.forEach(scan);
         return found;
     };
-    const isEmptyOrVoidReturnOnly = (fnBlock: ts.Block): boolean => fnBlock.statements.every(stmt =>
-        ts.isEmptyStatement(stmt) || ts.isReturnStatement(stmt) && !stmt.expression);
     let footerStatements: ts.Statement[] = [...modulePlan.footerStatements];
     for (const item of initializerNodes) {
         const fnName = item.node.name?.text;
         const referenced = fnName ? isNameReferenced(fnName, statements) ||
             initializerNodes.some(other => other !== item && isNameReferenced(fnName, [other.node])) : true;
-        if (!referenced && item.node.body && isEmptyOrVoidReturnOnly(item.node.body)) {
-            omittedEntityKeys.add(item.fn.id);
-            continue;
-        }
         if (!referenced && item.node.body && direct?.moduleValueSlots?.size && modulePlan.valueSlots?.size) {
             const flattened = flattenValueInitializer(item.node.body, modulePlan.valueSlots, direct.moduleValueSlots, statements, footerStatements);
             if (flattened) {

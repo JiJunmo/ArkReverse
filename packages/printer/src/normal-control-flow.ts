@@ -93,7 +93,13 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
               ...copies, ...emit(protectedRegion.handler.items, routes, skips),
             ], true)), undefined)];
         }
-        if (callbacks.protectedFlow?.syntheticBlocks.has(item.blockId)) return [];
+        if (callbacks.protectedFlow?.syntheticBlocks.has(item.blockId)) {
+          const completion = callbacks.protectedFlow.exitCompletions?.get(item.blockId);
+          if (completion && completion.kind !== "normal") {
+            throw new Error(`Unhandled non-normal synthetic exit block ${item.blockId} (${completion.kind})`);
+          }
+          return [];
+        }
         const route = routes.get(item.blockId);
         const prefix = route ? [f.createExpressionStatement(f.createAssignment(f.createIdentifier(route.name), f.createNumericLiteral(route.index)))] : [];
         return [...prefix, ...callbacks.operations(item.blockId).flatMap(op=>preserveReturns(callbacks.emitOperation(op),skips,[op.operationId]))];
