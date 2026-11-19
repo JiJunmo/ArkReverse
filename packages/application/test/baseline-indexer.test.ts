@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { analyzeRawAbcFile } from "@arkreverse/abckit";
 import { INDEX_SCHEMA_VERSION, IndexService } from "@arkreverse/index";
 import { createBaselineKey, createSourceUnitKey } from "@arkreverse/protocol";
-import { indexBaselineV2, type BaselineCatalogInput } from "../src/index.js";
+import { BASELINE_POLICY_VERSION, indexBaselineV2, type BaselineCatalogInput } from "../src/index.js";
 
 const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = resolve(workspace, "artifacts/fixtures/p1/basic-control-flow.abc");
@@ -35,16 +35,23 @@ test("baseline indexer resumes by function and serves symbol, string and xref qu
         unitKind: "module",
         logicalPath: "src/main/ets/basic-control-flow.js",
         originalRecordEntityIds: [methods[0]!.classEntityId],
+        moduleName: 'target',
+        moduleDeclarations: [{ slot: 0, rawFunctionEntityKey: methods[0]!.entityKey! }],
         imports: [],
-        exports: [],
+        exports: [{ kind: 'local', exportedName: 'exported', localName: 'independentAlias', localCellIndex: 0, moduleRequest: null }],
         classes: [],
         functions: methods.map((method) => ({ entityKey: method.entityKey!, originalEntityId: method.entityId,
           displayName: method.name, hasBody: method.code !== null })),
         internalFunctions: [],
+      }, {
+        sourceUnitKey: createSourceUnitKey({ artifactId, kind: 'module', originalLocator: 'importer' }),
+        moduleName: 'importer', logicalPath: 'importer.js', originalRecordEntityIds: [],
+        imports: [{ moduleRequest: './target', importedName: 'exported', resolvedModuleName: 'target' }],
+        exports: [], classes: [], functions: [], internalFunctions: [],
       }],
     };
     const baselineKey = createBaselineKey({ artifactId, profileBuildId: "profile-test", parserBuildId: "parser-test",
-      catalogSchemaVersion: 1, indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: 1 });
+      catalogSchemaVersion: 1, indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
     const abort = new AbortController();
     await assert.rejects(indexBaselineV2(index, {
       abcPath: fixture, catalog, profileBuildId: "profile-test", parserBuildId: "parser-test",
@@ -74,11 +81,17 @@ test("baseline indexer resumes by function and serves symbol, string and xref qu
     const outgoing = index.baselineReferences(summary.baselineKey, main.entityKey!, "outgoing");
     assert.ok(outgoing.some((item) => item.relation === "function"));
     assert.ok(outgoing.some((item) => item.relation === "string"));
+    const imported = index.baselineReferences(summary.baselineKey, methods[0]!.entityKey!, 'incoming', 200, { relation: 'import' });
+    assert.ok(imported.some(item => item.sourceKey === catalog.units[1]!.sourceUnitKey && item.certainty === 'exact'),
+      'resolved module imports must reach the actual exported entity');
     const completed = await indexBaselineV2(index, {
       abcPath: fixture, catalog, profileBuildId: "profile-test", parserBuildId: "parser-test",
       workerPath: worker, resume: true,
     });
     assert.deepEqual(completed, { ...summary, resumedAt: methods.length });
+    await assert.rejects(indexBaselineV2(index, { abcPath: fixture, catalog: { ...catalog, catalogId: 'changed' },
+      profileBuildId: 'profile-test', parserBuildId: 'parser-test', workerPath: worker, resume: true }), /different catalog/,
+    'a completed checkpoint must not bypass catalog identity validation');
   } finally {
     index.close();
     await rm(root, { recursive: true, force: true });

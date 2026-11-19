@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createModuleExportResolver, createModuleRequestResolver, type ModuleBindingUnit } from '../src/module-bindings.js';
+
+test('encoded bundle, normalized and relative requests match actual module records only', () => {
+  const resolve = createModuleRequestResolver(['Lapp/phone@common/index;', 'Lapp/phone/ets/Util;', 'L&pkg/src/entry&1.0;']);
+  assert.equal(resolve('Lapp/phone/ets/Entry;', '@bundle:app/phone@common/index'), 'Lapp/phone@common/index;');
+  assert.equal(resolve('Lapp/phone/ets/Entry;', '@bundle:app/phone/ets/Util'), 'Lapp/phone/ets/Util;');
+  assert.equal(resolve('Lapp/phone/ets/Entry;', './Util'), 'Lapp/phone/ets/Util;');
+  assert.equal(resolve('', '@normalized:N&&&pkg/src/entry&1.0'), 'L&pkg/src/entry&1.0;');
+  assert.equal(resolve('', '@bundle:other/phone@common/index'), null);
+  assert.equal(resolve('', '@ohos:app.ability.UIAbility'), null);
+  assert.equal(resolve('', '@bundle:app/phone@common/missing'), null);
+});
+
+test('bundle barrel re-exports reach namespace initializers with module-scoped candidate identity', () => {
+  const namespace: ModuleBindingUnit = { moduleName: 'Lapp/common/Util;', classes: [], functions: [],
+    internalFunctions: [{ displayName: 'Util', entityKey: 'namespace', originalName: '#&#Util' },
+      { displayName: 'Util', entityKey: 'unrelated', originalName: '#nested#Util' }],
+    exports: [{ kind: 'local', exportedName: 'Util', localName: 'Util', localCellIndex: 0 }] };
+  const barrel: ModuleBindingUnit = { moduleName: 'Lapp/common/index;', classes: [], functions: [], internalFunctions: [],
+    exports: [{ kind: 'indirect', exportedName: 'PublicUtil', importedName: 'Util', moduleRequest: '@bundle:app/common/Util', resolvedModuleName: null }] };
+  const resolve = createModuleExportResolver([namespace, barrel]);
+  assert.deepEqual(resolve('Lapp/common/index;', 'PublicUtil'), [{ entityKey: 'namespace', classUnitKey: null, certainty: 'candidate' }]);
+  assert.deepEqual(resolve('Lapp/common/index;', 'Util'), []);
+});
+
+test('module identities follow export cells, aliases and cyclic re-exports without global name guessing', () => {
+  const base: ModuleBindingUnit = { moduleName: 'base', moduleDeclarations: [{ slot: 2, rawFunctionEntityKey: 'constructor' }],
+    classes: [{ displayName: 'obfuscated', classUnitKey: 'class', constructor: { entityKey: 'constructor' } }],
+    functions: [], internalFunctions: [], exports: [{ kind: 'local', localName: 'PublicBase', localCellIndex: 2, exportedName: 'Base' }] };
+  const bridge: ModuleBindingUnit = { moduleName: 'bridge', classes: [], functions: [], internalFunctions: [], exports: [
+    { kind: 'indirect', exportedName: 'Renamed', importedName: 'Base', resolvedModuleName: 'base' },
+    { kind: 'star', exportedName: '*', resolvedModuleName: 'cycle' }] };
+  const cycle: ModuleBindingUnit = { moduleName: 'cycle', classes: [], functions: [], internalFunctions: [],
+    exports: [{ kind: 'star', exportedName: '*', resolvedModuleName: 'bridge' }] };
+  const resolve = createModuleExportResolver([base, bridge, cycle]);
+  assert.deepEqual(resolve('bridge', 'Renamed'), [{ entityKey: 'constructor', classUnitKey: 'class', certainty: 'exact' }]);
+  assert.deepEqual(resolve('cycle', 'missing'), []);
+  assert.deepEqual(resolve('missing', 'Base'), []);
+  assert.deepEqual(resolve('cycle', 'default'), []);
+  const legacy = { ...base, moduleDeclarations: undefined, exports: [{ kind: 'local', exportedName: 'Base', localName: 'obfuscated' }] };
+  assert.equal(createModuleExportResolver([legacy])('base', 'Base')[0]?.certainty, 'candidate');
+});

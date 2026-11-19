@@ -12,3 +12,4 @@ export * from "./member-evidence.js";
 export * from "./unit-creation-plan.js";
 export * from "./import-bindings.js";
 export * from "./runtime-environments.js";
+export { valueOriginResolver, valueSourceResolver } from './value-origin.js';

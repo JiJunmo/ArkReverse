@@ -1308,8 +1308,24 @@ test("a single protected range emits one catch without swallowing prefix or hand
   const marker={},handlerMarker={};let bodyCalls=0;
   assert.throws(()=>singleCatch(()=>{throw marker},()=>{bodyCalls++},()=>{throw Error('unexpected handler')}),error=>error===marker);assert.equal(bodyCalls,0);
   assert.throws(()=>singleCatch(()=>{},()=>{throw marker},()=>{throw handlerMarker}),error=>error===handlerMarker);
-  // A shared handler without original range evidence keeps the bounded dispatcher.
-  const legacy=sourceFixture(base,plan),fallback=printJavaScriptSource(legacy.program,legacy.ast);
+  // A 12-block shared handler without original range evidence stays within the cloning budget,
+  // while an oversized (>64) handler without range evidence keeps the bounded dispatcher.
+  const withoutRange=sourceFixture(base,plan),inBudget=printJavaScriptSource(withoutRange.program,withoutRange.ast);
+  assert.doesNotMatch(inBudget.text,/__ark_dispatchState/);
+  const overBudgetBlocks=Array.from({length:65},(_,index)=>id+":overTry"+index);
+  const overBudgetCalls=overBudgetBlocks.map((block,index)=>call("overCall"+index,block,"regionP4"));
+  const overBudgetCaught={...caught,operandValueIds:overBudgetCalls.map(item=>item.resultValueIds[0]!),
+    operandRoles:overBudgetCalls.map(()=>"input" as const),
+    phiOperands:overBudgetCalls.map((item,operandIndex)=>({operandIndex,valueId:item.resultValueIds[0]!,kind:"throwable" as const,edgeId:null,throwableOperationId:item.operationId,status:"bound" as const}))};
+  const overBudgetEdges=[edge("overPrefixNext",prefix,overBudgetBlocks[0]!,0,"fallthrough"),...overBudgetBlocks.flatMap((block,index)=>[
+    edge("overNext"+index,block,overBudgetBlocks[index+1]??exit,0,"fallthrough"),edge("overError"+index,block,handler,1,"exception")])];
+  const overBudgetFn=functionFixture(id+"-over","singleCatch",[prefix,...overBudgetBlocks,exit,handler],
+    [...parameters,prefixCall,...overBudgetCalls,returned,overBudgetCaught,recover,handlerReturn],overBudgetEdges,
+    parameters.map(parameter=>parameter.resultValueIds[0]!));
+  const overBudgetPlan=planFixture(overBudgetFn,overBudgetEdges.map(item=>({edgeId:item.edgeId,kind:item.kind==="exception"?"exception":"unclassified"})),[
+    {bindingId:"caughtBinding",name:"caught",valueId:"regionCaught",kind:"phi",declarationScopeId:"scope"}],
+    overBudgetCalls.map((item,operandIndex)=>({operationId:overBudgetCaught.operationId,operandIndex,valueId:item.resultValueIds[0]!,reason:"catch-phi-throwable"})));
+  const legacy=sourceFixture(overBudgetFn,overBudgetPlan),fallback=printJavaScriptSource(legacy.program,legacy.ast);
   assert.match(fallback.text,/__ark_dispatchState/);
 });
 

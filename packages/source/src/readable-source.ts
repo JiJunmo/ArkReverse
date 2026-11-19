@@ -1,10 +1,10 @@
 import * as ts from 'typescript';
-import { readableNodeEvidence, type ReadableNodeOrigins, type ReadableOperationRange } from './readable-origins.js';
+import { readableNodeEvidence, retainRewriteOrigins, type ReadableNodeOrigins, type ReadableOperationRange } from './readable-origins.js';
 import type { SourceClassNameEvidenceV1 } from '@arkreverse/protocol';
 import type { SourceFileSummary, SourceFunctionSummary } from './source-project.js';
-import { ReadableRuntimeAst, LexicalBindings, copyExpression, markReadableEntity, readableEntity, isReferenceIdentifier } from './readable-ast.js';
+import { ReadableRuntimeAst, LexicalBindings, copyExpression, markReadableEntity, readableEntity, isReferenceIdentifier, type LexicalBinding } from './readable-ast.js';
 import { rewriteReadableAbi } from './readable-abi.js';
-import { recoverReadableConstructor } from './readable-constructor.js';
+import { recoverReadableConstructor, recoverDerivedSuperCalls, recoverRestParameters } from './readable-constructor.js';
 import { readableModuleInitializers } from './readable-entry.js';
 import { readableLocalClassBases } from './readable-module-classes.js';
 import { ReadableScopePlan, type ReadableFunctionScope } from './readable-scopes.js';
@@ -23,7 +23,13 @@ export interface DirectReadableInput {
     readonly nativeCells?: readonly { readonly cellId: string; readonly name: string }[];
     readonly importBindings?: readonly { readonly slot: number; readonly name: string; readonly native: boolean; readonly declaration?: 'eager' | 'lazy' | 'unobserved'; readonly kind: 'regular' | 'namespace'; readonly request: string }[];
     readonly localClassBases?: ReadonlyMap<string, string>;
+    readonly classExpressions?: ReadonlySet<string>;
+    readonly memberArities?: ReadonlyMap<string, number>;
+    readonly derivedClasses?: ReadonlyMap<string, boolean>;
     readonly moduleDeclarationSlots?: ReadonlyMap<number, string>;
+    readonly moduleValueSlots?: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>;
+    readonly cellAliases?: ReadonlyMap<string, string>;
+    readonly structuredStaticInitializerKeys?: ReadonlySet<string>;
     readonly nativeEnvironments?: boolean;
     readonly structuredFinallyKeys?: ReadonlySet<string>;
     readonly headerStatements?: readonly ts.Statement[];
@@ -36,6 +42,7 @@ export interface DirectReadableInput {
     readonly creation: (node: ts.Node) => { readonly targetKey: string; readonly kind: 'class' | 'function' | 'method' } | undefined;
 }
 export interface ReadableAstMetrics {
+    readonly runtimeHomeRegistrations?: number;
     readonly inputParses: number;
     readonly finalParses: number;
     readonly filePrints: number;
@@ -43,6 +50,7 @@ export interface ReadableAstMetrics {
     readonly optimizationBudgetHits: number;
 }
 export interface ReadableAstResult {
+    readonly omittedEntityKeys?: ReadonlySet<string>;
     readonly unboundNativeCells?: readonly { readonly entityKey: string; readonly cellId: string }[];
     readonly operationRanges?: readonly ReadableOperationRange[];
     readonly text: string;
@@ -86,15 +94,19 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         const reserve = (child: ts.Node): void => { if (ts.isIdentifier(child)) reservedNames.add(child.text); ts.forEachChild(child, reserve); };
         if (node.body) reserve(node.body);
     }
-    const names = readableNames(file, overrides, reservedNames, direct?.initializers ?? readableModuleInitializers(file, runtime.source));
+    for (const name of ['__ark_registerNativeClass','__ark_nativeMethod','__ark_nativeMethods','__ark_nativeDescriptor',
+        '__ark_nativeHomeSet','__ark_nativeHomeGet','__ark_nativeClassAdd']) reservedNames.add(name);
+    const initializers = direct?.initializers ?? readableModuleInitializers(file, runtime.source);
+    const names = readableNames(file, overrides, reservedNames, initializers);
     const localBases = direct ? direct.localClassBases ?? new Map<string, string>() : readableLocalClassBases(file, runtime.source);
     const scopePlan = direct ? { functions: direct.scopes, nestedKeys: direct.nestedKeys,
         canReferenceModuleClass: (key: string) => direct.moduleClasses.has(key), rewriteFunction: (block: ts.Block, _key: string) => block } :
         ReadableScopePlan.build(file, runtime.source, [...names.classNames.values(), ...names.functionNames.values(), ...names.memberNames.values()]);
-    const modulePlan = planReadableModule(file, runtime.source, new Map([...names.classNames, ...names.functionNames, ...names.memberNames]), direct?.creation, direct?.importBindings, direct?.moduleDeclarationSlots);
+    const modulePlan = planReadableModule(file, runtime.source, new Map([...names.classNames, ...names.functionNames, ...names.memberNames]), direct?.creation, direct?.importBindings, direct?.moduleDeclarationSlots, direct?.moduleValueSlots);
     const classNames = readableClassNameEvidence(file, modulePlan, names.classNames), warnings = [...modulePlan.warnings], optimization = { rounds: 0, budgetHits:0 };
     const summaries = new Map([...file.functions, ...file.internalFunctions, ...file.classes.flatMap(cls => [cls.constructor, ...cls.methods])].map(fn => [fn.id, fn]));
     const active = new Set<string>();
+    const omittedEntityKeys = new Set<string>();
     const tag = <T extends ts.Node>(node: T, key: string, kind: EntityTag['kind'] = 'function'): T => markReadableEntity(node, { key, kind });
     const note = <T extends ts.Node>(node: T, text: string): T => ts.addSyntheticLeadingComment(node, ts.SyntaxKind.SingleLineCommentTrivia, ' ' + cleanComment(text), true);
     const implementation = (fn: SourceFunctionSummary): ts.FunctionDeclaration | undefined => direct ? direct.bodies.get(fn.id) : fn.emittedName === null ? undefined : runtime.implementations.get(fn.emittedName);
@@ -109,9 +121,13 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         let block = scopePlan.rewriteFunction(original.body, fn.id);
         block = rewriteReadableModuleBlock(block, modulePlan, fn.id, original);
         const rewritten = f.updateFunctionDeclaration(original, original.modifiers, original.asteriskToken, original.name, original.typeParameters, original.parameters, original.type, block);
-        const abi = rewriteReadableAbi(rewritten, names.referenceExpressions.get(fn.id) ?? f.createIdentifier(names.functionNames.get(fn.id) ?? 'recovered'));
+        const cls = fn.memberKind === 'constructor' ? file.classes.find(value => value.constructor.id === fn.id) : undefined;
+        const derived = direct?.derivedClasses?.get(fn.id) ?? (!!cls?.baseClass || !!cls && localBases.has(cls.constructor.id));
+        const self = names.referenceExpressions.get(fn.id) ?? f.createIdentifier(names.functionNames.get(fn.id) ?? 'recovered');
+        const abi = rewriteReadableAbi(rewritten, self, { derivedConstructor: derived });
         block = abi.body;
-        const localBindings = new LexicalBindings(f.updateFunctionDeclaration(rewritten, rewritten.modifiers, rewritten.asteriskToken, rewritten.name, rewritten.typeParameters, abi.parameters, rewritten.type, block));
+        let parameters = abi.parameters;
+        const localBindings = new LexicalBindings(f.updateFunctionDeclaration(rewritten, rewritten.modifiers, rewritten.asteriskToken, rewritten.name, rewritten.typeParameters, parameters, rewritten.type, block));
         // Child bodies are inserted as nodes after each child's own rewrites. No text rule ever sees them.
         const result = ts.transform(block, [context => {
                 const visit: ts.Visitor = node => {
@@ -119,6 +135,12 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                         return node;
                     const creation = direct?.creation(node);
                     if (creation) {
+                        if (creation.kind === 'class' && direct?.classExpressions?.has(creation.targetKey)) {
+                            const cls = file.classes.find(cls => cls.constructor.id === creation.targetKey);
+                            if (!cls || !ts.isCallExpression(node) || !node.arguments[0]) throw new Error('Missing class creation/base facts');
+                            return f.createAssignment(f.createIdentifier(names.classNames.get(creation.targetKey)!),
+                                buildClass(cls, true, node.arguments[0]) as ts.ClassExpression);
+                        }
                         if (creation.kind === 'function' && scopePlan.nestedKeys.has(creation.targetKey) && !active.has(creation.targetKey)) {
                             const summary = summaries.get(creation.targetKey), child = summary && buildFunction(summary, true);
                             if (child) return direct?.nativeEnvironments && needsEnvironmentSnapshot(child) ? f.createCallExpression(f.createParenthesizedExpression(
@@ -152,6 +174,31 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             }]);
         block = result.transformed[0]!;
         result.dispose();
+        if (direct?.cellAliases?.size) {
+            const aliasBindings = new LexicalBindings(f.updateFunctionDeclaration(rewritten, rewritten.modifiers, rewritten.asteriskToken, rewritten.name, rewritten.typeParameters, parameters, rewritten.type, block));
+            const aliasResult = ts.transform(block, [context => {
+                const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+                const rewrite: ts.Visitor = node => {
+                    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return node;
+                    if (ts.isIdentifier(node) && isReferenceIdentifier(node, aliasBindings.index.parent(node)) &&
+                        !aliasBindings.reference(node) && direct.cellAliases!.has(node.text)) {
+                        const targetKey = direct.cellAliases!.get(node.text)!;
+                        const resolvedName = names.classNames.get(targetKey) ?? names.functionNames.get(targetKey);
+                        if (resolvedName) return f.createIdentifier(resolvedName);
+                    }
+                    return ts.visitEachChild(node, visit, context);
+                };
+                return root => ts.visitNode(root, visit) as ts.Block;
+            }]);
+            block = aliasResult.transformed[0]!;
+            aliasResult.dispose();
+        }
+        const rest = recoverRestParameters(block, parameters);
+        block = rest.body;
+        parameters = rest.parameters;
+        if (fn.memberKind !== 'constructor' || !derived) {
+            block = recoverThisCaptures(block, parameters);
+        }
         if (direct?.nativeEnvironments) {
             let usesEnvironment = false;
             const scan = (node: ts.Node): void => {
@@ -168,16 +215,39 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                 ], ts.NodeFlags.Let)), ...block.statements]);
             }
         }
-        block = simplifyReadableBlock(block, abi.parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), [...modulePlan.externalSlots.values(), ...modulePlan.namespaces.values(), ...modulePlan.localSlots.values()], fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization, { recoverFinally: !direct?.structuredFinallyKeys?.has(fn.id), thisInitialized: ['method','static-method','getter','setter'].includes(fn.memberKind) });
+        block = simplifyReadableBlock(block, parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), [...modulePlan.externalSlots.values(), ...modulePlan.namespaces.values(), ...modulePlan.localSlots.values()], fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization, { recoverFinally: !direct?.structuredFinallyKeys?.has(fn.id), thisInitialized: ['method','static-method','getter','setter'].includes(fn.memberKind) || (fn.memberKind === 'constructor' && !derived), methodSelf: self });
         if (fn.memberKind === 'constructor') {
             const cls = file.classes.find(value => value.constructor.id === fn.id);
-            const self = names.referenceExpressions.get(fn.id);
-            if (cls && self && readableInheritance(cls, names, modulePlan.importNames, localBases).expression)
-                block = recoverReadableConstructor(block, abi.parameters, self);
+            const ctorSelf = names.referenceExpressions.get(fn.id) ?? self;
+            if (cls && readableInheritance(cls, names, modulePlan.importNames, localBases).expression)
+                block = recoverReadableConstructor(block, parameters, ctorSelf);
+        }
+        if (derived) block = recoverDerivedSuperCalls(block, parameters, self);
+        if (direct && modulePlan.localSlots.size) {
+            const unwrapExpr = (e: ts.Expression): ts.Expression => ts.isParenthesizedExpression(e) ? unwrapExpr(e.expression) : e;
+            const filtered = block.statements.flatMap(stmt => {
+                if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression) ||
+                    !ts.isIdentifier(stmt.expression.expression) || stmt.expression.expression.text !== '__ark_storeLocalModule' ||
+                    stmt.expression.arguments.length !== 3) return [stmt];
+                const [ownerArg, slotArg, valueArg] = stmt.expression.arguments;
+                if (!ownerArg || !slotArg || !valueArg || !ts.isStringLiteral(ownerArg) || ownerArg.text !== modulePlan.owner ||
+                    !ts.isNumericLiteral(slotArg)) return [stmt];
+                const slot = Number(slotArg.text);
+                if (modulePlan.valueSlots?.has(slot)) return [stmt];
+                const targetName = modulePlan.localSlots.get(slot);
+                if (!targetName) return [stmt];
+                const rhs = unwrapExpr(valueArg);
+                if (ts.isIdentifier(rhs) && rhs.text === targetName) return [];
+                return [f.createExpressionStatement(valueArg)];
+            });
+            if (filtered.length !== block.statements.length || filtered.some((s, i) => s !== block.statements[i])) {
+                block = f.updateBlock(block, filtered);
+                block = simplifyReadableBlock(block, parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), [...modulePlan.externalSlots.values(), ...modulePlan.namespaces.values(), ...modulePlan.localSlots.values()], fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization, { recoverFinally: !direct?.structuredFinallyKeys?.has(fn.id), thisInitialized: ['method','static-method','getter','setter'].includes(fn.memberKind) || (fn.memberKind === 'constructor' && !derived), methodSelf: self });
+            }
         }
         if (fn.memberKind === 'constructor' && block.statements.length === 1 && ts.isReturnStatement(block.statements[0]!) && block.statements[0].expression?.kind === ts.SyntaxKind.ThisKeyword)
             block = f.createBlock([], false);
-        return { block, parameters: abi.parameters };
+        return { block, parameters };
     };
     function buildFunction(fn: SourceFunctionSummary, nested: true): ts.FunctionExpression | undefined;
     function buildFunction(fn: SourceFunctionSummary, nested?: false): ts.FunctionDeclaration | undefined;
@@ -201,6 +271,12 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         }
     }
     const statements: ts.Statement[] = [...modulePlan.headerStatements, ...direct?.headerStatements ?? []];
+    if (modulePlan.valueSlots?.size) statements.push(f.createVariableStatement(undefined,
+        f.createVariableDeclarationList([...new Set(modulePlan.valueSlots.values())].map(name =>
+            f.createVariableDeclaration(name, undefined, undefined, undefined)), ts.NodeFlags.Let)));
+    if (direct?.classExpressions?.size) statements.push(f.createVariableStatement(undefined,
+        f.createVariableDeclarationList([...direct.classExpressions].map(key => f.createVariableDeclaration(
+            names.classNames.get(key)!, undefined, undefined, f.createIdentifier('__ark_hole'))), ts.NodeFlags.Let)));
     // Class declarations have a temporal dead zone. Stable dependency order is required even
     // when the source catalog is alphabetically sorted. Initializer bodies retain their identity.
     const orderedClasses: SourceFileSummary['classes'][number][] = [], ordered = new Set<string>(), ordering = new Set<string>();
@@ -214,7 +290,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
     };
     const classOrder = direct ? [...file.classes].sort((a, b) => direct.declarationOrder.indexOf(a.constructor.id) - direct.declarationOrder.indexOf(b.constructor.id)) : file.classes;
     classOrder.forEach(orderClass);
-    for (const cls of orderedClasses) {
+    function buildClass(cls: SourceFileSummary['classes'][number], expression = false, base?: ts.Expression): ts.ClassDeclaration | ts.ClassExpression {
         const className = names.classNames.get(cls.constructor.id)!, members: ts.ClassElement[] = [];
         for (const fn of [cls.constructor, ...cls.methods]) {
             active.add(fn.id);
@@ -227,7 +303,51 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             }
             if (!parts)
                 continue;
+            const arity = direct?.memberArities?.get(fn.id);
+            if (arity !== undefined && arity < parts.parameters.length && parts.parameters.every(parameter => ts.isIdentifier(parameter.name) && !parameter.dotDotDotToken)) {
+                if (fn.memberKind === 'setter' && arity === 0 && parts.parameters.length === 1) {
+                    const parameter = parts.parameters[0]!;
+                    parts = { ...parts, parameters: [f.updateParameterDeclaration(parameter, parameter.modifiers, parameter.dotDotDotToken,
+                        parameter.name, parameter.questionToken, parameter.type, f.createVoidZero())] };
+                } else {
+                    const extra = parts.parameters.slice(arity).map((parameter, index) => f.createVariableDeclaration(
+                        parameter.name, undefined, undefined, f.createElementAccessExpression(f.createIdentifier('arguments'), arity + index)));
+                    parts = { parameters: parts.parameters.slice(0, arity), block: f.updateBlock(parts.block,
+                        [f.createVariableStatement(undefined, f.createVariableDeclarationList(extra, ts.NodeFlags.Let)), ...parts.block.statements]) };
+                }
+            }
             const original = implementation(fn)!, memberName = names.memberNames.get(fn.id) ?? fn.symbolName;
+            if (fn.symbolName === 'static_initializer' && direct?.structuredStaticInitializerKeys?.has(fn.id)) {
+                const isVoidZero = (expr: ts.Expression): boolean => ts.isVoidExpression(expr) &&
+                    ts.isNumericLiteral(expr.expression) && expr.expression.text === '0' ||
+                    ts.isIdentifier(expr) && expr.text === 'undefined';
+                const extractDefineOwn = (stmt: ts.Statement): { prop: string; value: ts.Expression } | null => {
+                    if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression) ||
+                        !ts.isIdentifier(stmt.expression.expression) || stmt.expression.expression.text !== '__ark_defineOwn' ||
+                        stmt.expression.arguments.length !== 3 || stmt.expression.arguments[0]!.kind !== ts.SyntaxKind.ThisKeyword) return null;
+                    const keyArg = stmt.expression.arguments[1]!;
+                    if (!ts.isStringLiteral(keyArg) && !ts.isNumericLiteral(keyArg)) return null;
+                    return { prop: keyArg.text, value: stmt.expression.arguments[2]! };
+                };
+                const defines = parts.block.statements.map(extractDefineOwn);
+                if (parts.block.statements.length > 0 && defines.every((d): d is { prop: string; value: ts.Expression } => d !== null)) {
+                    for (const item of defines) members.push(f.createPropertyDeclaration(
+                        [f.createModifier(ts.SyntaxKind.StaticKeyword)], property(item.prop), undefined, undefined,
+                        isVoidZero(item.value) ? undefined : item.value));
+                } else {
+                    const rewritten = parts.block.statements.map(stmt => {
+                        const item = extractDefineOwn(stmt);
+                        if (!item) return stmt;
+                        const lhs = sourceIdentifier(item.prop) ?
+                            f.createPropertyAccessExpression(f.createThis(), item.prop) :
+                            f.createElementAccessExpression(f.createThis(), f.createStringLiteral(item.prop));
+                        return f.createExpressionStatement(f.createAssignment(lhs, item.value));
+                    });
+                    if (rewritten.length) members.push(f.createClassStaticBlockDeclaration(f.updateBlock(parts.block, rewritten)));
+                }
+                omittedEntityKeys.add(fn.id);
+                continue;
+            }
             const modifiers = fn.memberKind === 'static-method' || fn.staticMember ? [f.createModifier(ts.SyntaxKind.StaticKeyword), ...async(original) ?? []] : async(original);
             const node = fn.memberKind === 'constructor' ? f.createConstructorDeclaration(undefined, parts.parameters, parts.block) :
                 fn.memberKind === 'getter' ? f.createGetAccessorDeclaration(modifiers, property(memberName), parts.parameters, undefined, parts.block) :
@@ -238,27 +358,72 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             members.push(tag(node, fn.id));
         }
         const inheritance = readableInheritance(cls, names, modulePlan.importNames, localBases);
-        const node = tag(f.createClassDeclaration(undefined, className, undefined, inheritance.expression ? [f.createHeritageClause(ts.SyntaxKind.ExtendsKeyword, [f.createExpressionWithTypeArguments(inheritance.expression, undefined)])] : undefined, members), cls.constructor.id, 'class');
+        const localParent = names.classNames.get(localBases.get(cls.constructor.id) ?? '');
+        const hasBase = direct?.derivedClasses?.get(cls.constructor.id) ?? (!!cls.baseClass || localBases.has(cls.constructor.id));
+        const parent = expression ? hasBase ?
+            localParent ? f.createIdentifier(localParent) : base : undefined : localParent ? f.createIdentifier(localParent) : inheritance.expression;
+        const heritage = parent ? [f.createHeritageClause(ts.SyntaxKind.ExtendsKeyword, [f.createExpressionWithTypeArguments(parent, undefined)])] : undefined;
+        const node = tag(expression ? f.createClassExpression(undefined, className, undefined, heritage, members) :
+            f.createClassDeclaration(undefined, className, undefined, heritage, members), cls.constructor.id, 'class');
         const publicNames = classNames.find(fact => fact.constructorEntityKey === cls.constructor.id)!.publicNames;
         if (publicNames.length)
             note(node, `公开导出名：${publicNames.map(name => JSON.stringify(name)).join(', ')}（模块槽已确认；不等同于原始声明名）`);
         if (className !== cls.name)
             note(node, '原始类名：' + JSON.stringify(cls.name));
-        if (inheritance.note)
+        if (inheritance.note && !expression)
             note(node, inheritance.note);
-        statements.push(node);
+        return node;
     }
+    for (const cls of orderedClasses) if (!direct?.classExpressions?.has(cls.constructor.id)) statements.push(buildClass(cls) as ts.ClassDeclaration);
+    const initializerNodes: { fn: SourceFunctionSummary; label: string; node: ts.FunctionDeclaration }[] = [];
     for (const [label, functions] of [['顶层函数', file.functions], ['内部与匿名函数', file.internalFunctions.filter(fn => !scopePlan.nestedKeys.has(fn.id))]] as const) {
         let first = true;
         for (const fn of functions) {
             const node = buildFunction(fn);
             if (node) {
+                if (initializers.has(fn.id) && direct) {
+                    initializerNodes.push({ fn, label, node });
+                    continue;
+                }
                 if (first)
                     note(node, label);
                 statements.push(node);
                 first = false;
             }
         }
+    }
+    const isNameReferenced = (targetName: string, nodes: readonly ts.Node[]): boolean => {
+        let found = false;
+        const scan = (node: ts.Node): void => {
+            if (found) return;
+            if (ts.isIdentifier(node) && node.text === targetName) { found = true; return; }
+            ts.forEachChild(node, scan);
+        };
+        nodes.forEach(scan);
+        return found;
+    };
+    const isEmptyOrVoidReturnOnly = (fnBlock: ts.Block): boolean => fnBlock.statements.every(stmt =>
+        ts.isEmptyStatement(stmt) || ts.isReturnStatement(stmt) && !stmt.expression);
+    let footerStatements: ts.Statement[] = [...modulePlan.footerStatements];
+    for (const item of initializerNodes) {
+        const fnName = item.node.name?.text;
+        const referenced = fnName ? isNameReferenced(fnName, statements) ||
+            initializerNodes.some(other => other !== item && isNameReferenced(fnName, [other.node])) : true;
+        if (!referenced && item.node.body && isEmptyOrVoidReturnOnly(item.node.body)) {
+            omittedEntityKeys.add(item.fn.id);
+            continue;
+        }
+        if (!referenced && item.node.body && direct?.moduleValueSlots?.size && modulePlan.valueSlots?.size) {
+            const flattened = flattenValueInitializer(item.node.body, modulePlan.valueSlots, direct.moduleValueSlots, statements, footerStatements);
+            if (flattened) {
+                footerStatements = flattened.footerStatements;
+                statements.push(...flattened.emittedStatements);
+                omittedEntityKeys.add(item.fn.id);
+                continue;
+            }
+        }
+        note(item.node, item.label);
+        statements.push(item.node);
     }
     if (direct) {
         const rank = new Map(direct.declarationOrder.map((key, index) => [key, index]));
@@ -268,7 +433,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         for (const key of rank.keys()) if (!orderedNodes.some(node => readableEntity(node)?.key === key))
             throw new Error('Creation declaration missing: ' + key);
     }
-    statements.push(...modulePlan.footerStatements);
+    statements.push(...footerStatements);
     if (trailingComments.length) {
         const notes = f.createNotEmittedStatement(runtime.source);
         for (const message of trailingComments)
@@ -283,7 +448,8 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         note(statements[0]!, message);
     if (leading)
         ts.setSyntheticLeadingComments(statements[0]!, [...ts.getSyntheticLeadingComments(statements[0]!) ?? [], ...leading]);
-    const outputFile = f.updateSourceFile(runtime.source, statements);
+    let outputFile = f.updateSourceFile(runtime.source, statements);
+    const runtimeHomeRegistrations = 0;
     const functionLocators = new Map<number, Locator>(), classLocators = new Map<number, Locator>();
     let functionOrdinal = 0, classOrdinal = 0, statementOrdinal = 0;
     const operationLocators = new Map<number, { syntax: ts.SyntaxKind; owner: string; evidence: ReturnType<ReadableNodeOrigins['get']> }>();
@@ -312,7 +478,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             if (entity)
                 owner = entity.key;
         }
-        if (ts.isClassDeclaration(node)) {
+        if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
             if (entity)
                 classLocators.set(classOrdinal, { tag: entity, syntax: node.kind, name: propertyText(node.name), owner });
             classOrdinal++;
@@ -353,7 +519,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                     warnings.push(`函数 ${locator.tag.key} 的结构位置无法对齐，未生成虚假跨度。`);
             }
         }
-        if (ts.isClassDeclaration(node)) {
+        if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
             const locator = classLocators.get(classOrdinal++);
             if (locator && node.name && locator.name === node.name.text)
                 classRanges.set(locator.tag.key, { start: node.name.getStart(parsed), end: node.name.end });
@@ -395,7 +561,9 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         }; check(parsed);
     }
     return { text, parsed, functionRanges, classRanges, operationRanges, scopes, classNames, importNames: modulePlan.importNames, warnings, unboundNativeCells,
-        metrics: { inputParses: typeof runtimeSource === 'string' ? 1 : 0, finalParses: 1, filePrints: 1, optimizationRounds: optimization.rounds, optimizationBudgetHits:optimization.budgetHits } };
+        ...(omittedEntityKeys.size ? { omittedEntityKeys } : {}),
+        metrics: { inputParses: typeof runtimeSource === 'string' ? 1 : 0, finalParses: 1, filePrints: 1, optimizationRounds: optimization.rounds,
+          optimizationBudgetHits:optimization.budgetHits, runtimeHomeRegistrations } };
 }
 
 /** A native closure needs a frame snapshot only if it still reads runtime state.
@@ -467,7 +635,13 @@ function readableInheritance(cls: SourceFileSummary['classes'][number], names: R
         return { expression: undefined, note: null };
     if (base.kind === 'null')
         return { expression: ts.factory.createNull(), note: null };
-    const value = (base.targetFunctionId ? names.classNames.get(base.targetFunctionId) : undefined) ?? (base.displayName === null ? undefined : imports.get(base.displayName) ?? base.displayName);
+    const rawName = base.displayName === null ? undefined : imports.get(base.displayName) ??
+        (base.displayName.includes('.') ? (() => {
+            const parts = base.displayName.split('.');
+            const mapped = imports.get(parts[0]!);
+            return mapped ? [mapped, ...parts.slice(1)].join('.') : base.displayName;
+        })() : base.displayName);
+    const value = (base.targetFunctionId ? names.classNames.get(base.targetFunctionId) : undefined) ?? rawName;
     if (value && value.split('.').every(sourceIdentifier)) {
         const parts = value.split('.');
         let expression: ts.Expression = ts.factory.createIdentifier(parts[0]!);
@@ -552,4 +726,323 @@ function reserved(value: string): boolean {
         "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for", "function", "if",
         "import", "in", "instanceof", "let", "new", "null", "return", "static", "super", "switch", "this",
         "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield"]).has(value);
+}
+
+/** Replace immutable `capture = this` aliases and turn pure capturing callbacks into arrow functions. */
+function recoverThisCaptures(body: ts.Block, parameters: readonly ts.ParameterDeclaration[]): ts.Block {
+    const f = ts.factory;
+    const wrapper = f.createFunctionDeclaration(undefined, undefined, '__thisCapture', undefined, parameters, undefined, body);
+    const bindings = new LexicalBindings(wrapper), index = bindings.index;
+    const paramNames = new Set(parameters.flatMap(p => ts.isIdentifier(p.name) ? [p.name.text] : []));
+    const usesOuterScopeSyntax = (fn: ts.FunctionExpression): boolean => {
+        let unsafe = false;
+        const innerBindings = new LexicalBindings(fn);
+        const scan = (node: ts.Node): void => {
+            if (unsafe) return;
+            if (node !== fn && ((ts.isFunctionLike(node) && !ts.isArrowFunction(node)) || ts.isClassLike(node))) return;
+            if (node.kind === ts.SyntaxKind.ThisKeyword || node.kind === ts.SyntaxKind.SuperKeyword ||
+                (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.NewKeyword)) {
+                unsafe = true;
+                return;
+            }
+            if (ts.isIdentifier(node) && node.text === 'arguments' &&
+                isReferenceIdentifier(node, innerBindings.index.parent(node)) && !innerBindings.reference(node)) {
+                unsafe = true;
+                return;
+            }
+            ts.forEachChild(node, scan);
+        };
+        scan(fn.body);
+        return unsafe;
+    };
+    const isDynamicFunctionUse = (fn: ts.FunctionExpression): boolean => {
+        if (fn.asteriskToken) return true;
+        let cur: ts.Node = fn;
+        while (index.parent(cur) && ts.isParenthesizedExpression(index.parent(cur)!)) cur = index.parent(cur)!;
+        const p = index.parent(cur);
+        if (!p) return false;
+        if (ts.isNewExpression(p) && p.expression === cur) return true;
+        if (ts.isPropertyAccessExpression(p) && p.expression === cur &&
+            ['prototype', 'bind', 'call', 'apply'].includes(p.name.text)) return true;
+        return false;
+    };
+    const refsByBinding = new Map<LexicalBinding, ts.Identifier[]>();
+    const writesByBinding = new Map<LexicalBinding, ts.Identifier[]>();
+    const collect = (node: ts.Node): void => {
+        if (ts.isIdentifier(node) && isReferenceIdentifier(node, index.parent(node))) {
+            const b = bindings.reference(node);
+            if (b) {
+                const p = index.parent(node);
+                if (p && ts.isBinaryExpression(p) && p.left === node &&
+                    p.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && p.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+                    writesByBinding.set(b, [...writesByBinding.get(b) ?? [], node]);
+                } else if (p && (ts.isPrefixUnaryExpression(p) || ts.isPostfixUnaryExpression(p)) &&
+                    (p.operator === ts.SyntaxKind.PlusPlusToken || p.operator === ts.SyntaxKind.MinusMinusToken)) {
+                    writesByBinding.set(b, [...writesByBinding.get(b) ?? [], node]);
+                } else {
+                    refsByBinding.set(b, [...refsByBinding.get(b) ?? [], node]);
+                }
+            }
+        }
+        ts.forEachChild(node, collect);
+    };
+    collect(body);
+    const convertedBindings = new Set<LexicalBinding>();
+    const removedDecls = new Set<ts.VariableDeclaration>();
+    const removedStmts = new Set<ts.Statement>();
+    const arrows = new Set<ts.FunctionExpression>();
+    const candidateFns = new Map<ts.FunctionExpression, boolean>();
+    const checkFn = (fn: ts.FunctionExpression): boolean => {
+        let cached = candidateFns.get(fn);
+        if (cached === undefined) {
+            cached = !isDynamicFunctionUse(fn) && !usesOuterScopeSyntax(fn);
+            candidateFns.set(fn, cached);
+        }
+        return cached;
+    };
+    for (let i = 0; i < body.statements.length; i++) {
+        const stmt = body.statements[i]!;
+        if (!ts.isVariableStatement(stmt)) continue;
+        for (const decl of stmt.declarationList.declarations) {
+            if (!ts.isIdentifier(decl.name) || paramNames.has(decl.name.text)) continue;
+            const binding = bindings.declaration(decl.name);
+            if (!binding || binding.declarations.length !== 1) continue;
+            const holeInit = decl.initializer === undefined ||
+                ts.isIdentifier(decl.initializer) && decl.initializer.text === '__ark_hole' && !bindings.reference(decl.initializer);
+            const thisInit = decl.initializer?.kind === ts.SyntaxKind.ThisKeyword;
+            if (!holeInit && !thisInit) continue;
+            const writes = writesByBinding.get(binding) ?? [];
+            let writeStmt: ts.Statement | undefined;
+            let writeIndex = i;
+            if (thisInit) {
+                if (writes.length !== 0) continue;
+            } else {
+                if (writes.length !== 1) continue;
+                const writeId = writes[0]!;
+                const bin = index.parent(writeId);
+                const exprStmt = bin && index.parent(bin);
+                if (!bin || !ts.isBinaryExpression(bin) || bin.operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
+                    bin.right.kind !== ts.SyntaxKind.ThisKeyword || !exprStmt || !ts.isExpressionStatement(exprStmt)) continue;
+                const pos = body.statements.indexOf(exprStmt);
+                if (pos < i) continue;
+                writeStmt = exprStmt;
+                writeIndex = pos;
+            }
+            const refs = refsByBinding.get(binding) ?? [];
+            if (!refs.length && !writeStmt && holeInit) continue;
+            let safe = true;
+            const localArrows = new Set<ts.FunctionExpression>();
+            for (const ref of refs) {
+                let stmtAt: ts.Node = ref;
+                while (index.parent(stmtAt) && index.parent(stmtAt) !== body) stmtAt = index.parent(stmtAt)!;
+                const stmtPos = index.parent(stmtAt) === body ? body.statements.indexOf(stmtAt as ts.Statement) : -1;
+                if (stmtPos <= writeIndex) { safe = false; break; }
+                let cur: ts.Node | undefined = index.parent(ref);
+                while (cur && cur !== wrapper) {
+                    if (ts.isFunctionLike(cur) || ts.isClassLike(cur)) {
+                        if (ts.isArrowFunction(cur)) { cur = index.parent(cur); continue; }
+                        if (ts.isFunctionExpression(cur) && checkFn(cur)) {
+                            localArrows.add(cur);
+                            cur = index.parent(cur);
+                            continue;
+                        }
+                        safe = false;
+                        break;
+                    }
+                    cur = index.parent(cur);
+                }
+                if (!safe) break;
+            }
+            if (!safe) continue;
+            convertedBindings.add(binding);
+            removedDecls.add(decl);
+            if (writeStmt) removedStmts.add(writeStmt);
+            for (const arrowFn of localArrows) arrows.add(arrowFn);
+        }
+    }
+    if (!convertedBindings.size) return body;
+    const usedNames = new Set<string>(['arguments', 'eval', 'undefined', 'globalThis']);
+    const collectUsedNames = (node: ts.Node): void => {
+        if (ts.isIdentifier(node)) {
+            const p = index.parent(node);
+            if (!(p && ts.isFunctionExpression(p) && p.name === node && arrows.has(p))) usedNames.add(node.text);
+        }
+        ts.forEachChild(node, collectUsedNames);
+    };
+    collectUsedNames(wrapper);
+    const renamedTmps = new Map<LexicalBinding, string>();
+    for (const arrowFn of arrows) {
+        if (!arrowFn.name || !ts.isIdentifier(arrowFn.name)) continue;
+        const fnName = arrowFn.name.text;
+        if (/^anonymous(?:_\d+)?$/.test(fnName) || usedNames.has(fnName)) continue;
+        let cur: ts.Node = arrowFn;
+        while (index.parent(cur) && ts.isParenthesizedExpression(index.parent(cur)!)) cur = index.parent(cur)!;
+        const decl = index.parent(cur);
+        if (!decl || !ts.isVariableDeclaration(decl) || decl.initializer !== cur || !ts.isIdentifier(decl.name) ||
+            !/^tmp\d+$/.test(decl.name.text)) continue;
+        const tmpBinding = bindings.declaration(decl.name);
+        if (!tmpBinding || tmpBinding.declarations.length !== 1 || (writesByBinding.get(tmpBinding)?.length ?? 0) > 0) continue;
+        renamedTmps.set(tmpBinding, fnName);
+        usedNames.add(fnName);
+    }
+    const canDropParens = (paren: ts.ParenthesizedExpression): boolean => {
+        const p = index.parent(paren);
+        if (!p) return false;
+        return ts.isCallExpression(p) && p.arguments.includes(paren) ||
+            ts.isNewExpression(p) && (p.arguments?.includes(paren) ?? false) ||
+            ts.isArrayLiteralExpression(p) ||
+            ts.isPropertyAssignment(p) && p.initializer === paren ||
+            ts.isVariableDeclaration(p) && p.initializer === paren ||
+            ts.isReturnStatement(p) ||
+            ts.isBinaryExpression(p) && p.right === paren && p.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+    };
+    const transformed = ts.transform(body, [context => {
+        const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
+        const rewrite: ts.Visitor = node => {
+            if (ts.isStatement(node) && removedStmts.has(node)) return f.createEmptyStatement();
+            if (ts.isVariableStatement(node)) {
+                const kept = node.declarationList.declarations.filter(d => !removedDecls.has(d));
+                if (kept.length === 0) return f.createEmptyStatement();
+                if (kept.length !== node.declarationList.declarations.length) {
+                    const updated = f.updateVariableStatement(node, node.modifiers,
+                        f.updateVariableDeclarationList(node.declarationList, kept));
+                    return ts.visitEachChild(updated, visit, context);
+                }
+            }
+            if (ts.isShorthandPropertyAssignment(node)) {
+                const b = bindings.reference(node.name);
+                const renamed = b ? renamedTmps.get(b) : undefined;
+                if (renamed !== undefined) {
+                    return f.createPropertyAssignment(f.createIdentifier(node.name.text), f.createIdentifier(renamed));
+                }
+            }
+            if (ts.isIdentifier(node)) {
+                const declBinding = bindings.declaration(node);
+                const renamedDecl = declBinding ? renamedTmps.get(declBinding) : undefined;
+                if (renamedDecl !== undefined) return f.createIdentifier(renamedDecl);
+            }
+            if (ts.isIdentifier(node) && isReferenceIdentifier(node, index.parent(node))) {
+                const b = bindings.reference(node);
+                if (b && convertedBindings.has(b)) return f.createThis();
+                const renamed = b ? renamedTmps.get(b) : undefined;
+                if (renamed !== undefined) return f.createIdentifier(renamed);
+            }
+            if (ts.isParenthesizedExpression(node) && ts.isFunctionExpression(node.expression) &&
+                arrows.has(node.expression) && canDropParens(node)) {
+                return visit(node.expression);
+            }
+            if (ts.isFunctionExpression(node) && arrows.has(node)) {
+                const visitedBody = ts.visitNode(node.body, visit) as ts.Block;
+                const parameters = node.parameters.map(parameter => ts.visitNode(parameter, visit) as ts.ParameterDeclaration);
+                const arrow = f.createArrowFunction(node.modifiers, node.typeParameters, parameters,
+                    node.type, f.createToken(ts.SyntaxKind.EqualsGreaterThanToken), visitedBody);
+                const entity = readableEntity(node);
+                const tagged = entity ? markReadableEntity(arrow, entity) : arrow;
+                const selfBinding = node.name && bindings.declaration(node.name);
+                if (node.name && selfBinding && ((refsByBinding.get(selfBinding)?.length ?? 0) > 0 ||
+                    (writesByBinding.get(selfBinding)?.length ?? 0) > 0)) {
+                    // A named function's self binding is private to this value.
+                    // Preserve it independently of any mutable outer alias, also
+                    // making it available to recursive parameter defaults.
+                    return f.createCallExpression(f.createParenthesizedExpression(f.createArrowFunction(
+                        undefined, undefined, [], undefined, f.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+                        f.createBlock([
+                            f.createVariableStatement(undefined, f.createVariableDeclarationList([
+                                f.createVariableDeclaration(node.name, undefined, undefined, tagged),
+                            ], ts.NodeFlags.Const)),
+                            f.createReturnStatement(f.createIdentifier(node.name.text)),
+                        ], true))), undefined, []);
+                }
+                return tagged;
+            }
+            return ts.visitEachChild(node, visit, context);
+        };
+        return root => ts.visitNode(root, visit) as ts.Block;
+    }]);
+    const nextBody = transformed.transformed[0]!;
+    transformed.dispose();
+    return f.updateBlock(nextBody, nextBody.statements.filter(stmt => !ts.isEmptyStatement(stmt)));
+}
+
+/** Flatten pure module value initializers (e.g. `export const __BUNDLE_NAME__ = ...`) out of `func_main_0`. */
+function flattenValueInitializer(fnBlock: ts.Block, valueSlots: ReadonlyMap<number, string>,
+    moduleValueSlots: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>,
+    statements: ts.Statement[], footerStatements: readonly ts.Statement[]): {
+    emittedStatements: readonly ts.Statement[];
+    footerStatements: ts.Statement[];
+} | null {
+    const f = ts.factory;
+    if (!moduleValueSlots.size) return null;
+    for (const info of moduleValueSlots.values()) {
+        if (!info.initializerOnly || info.writeCount !== 1) return null;
+    }
+    const slotNames = new Set(valueSlots.values());
+    let unsafe = false;
+    const scanFn = (node: ts.Node): void => {
+        if (unsafe) return;
+        if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+        if (node.kind === ts.SyntaxKind.ThisKeyword || node.kind === ts.SyntaxKind.SuperKeyword ||
+            (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.NewKeyword) ||
+            ts.isReturnStatement(node) && !!node.expression || ts.isThrowStatement(node) ||
+            ts.isIdentifier(node) && node.text === 'arguments') {
+            unsafe = true;
+            return;
+        }
+        ts.forEachChild(node, scanFn);
+    };
+    for (const stmt of fnBlock.statements) scanFn(stmt);
+    if (unsafe) return null;
+    const assignedValues = new Set<string>();
+    const entries: { kind: 'assign'; name: string; value: ts.Expression }[] = [];
+    for (let i = 0; i < fnBlock.statements.length; i++) {
+        const stmt = fnBlock.statements[i]!;
+        if (ts.isEmptyStatement(stmt)) continue;
+        if (ts.isReturnStatement(stmt) && !stmt.expression && i === fnBlock.statements.length - 1) continue;
+        if (ts.isExpressionStatement(stmt) && ts.isBinaryExpression(stmt.expression) &&
+            stmt.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(stmt.expression.left) &&
+            slotNames.has(stmt.expression.left.text)) {
+            const name = stmt.expression.left.text;
+            if (assignedValues.has(name)) return null;
+            assignedValues.add(name);
+            entries.push({ kind: 'assign', name, value: stmt.expression.right });
+            continue;
+        }
+        return null;
+    }
+    if (!entries.length) return null;
+    const sameNameExported = new Set<string>();
+    const nextFooter: ts.Statement[] = [];
+    for (const stmt of footerStatements) {
+        if (ts.isExportDeclaration(stmt) && !stmt.moduleSpecifier && stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+            const remaining: ts.ExportSpecifier[] = [];
+            for (const spec of stmt.exportClause.elements) {
+                const local = (spec.propertyName ?? spec.name).text;
+                const exported = spec.name.text;
+                if (assignedValues.has(local) && local === exported) {
+                    sameNameExported.add(local);
+                } else {
+                    remaining.push(spec);
+                }
+            }
+            if (remaining.length) {
+                nextFooter.push(f.updateExportDeclaration(stmt, stmt.modifiers, stmt.isTypeOnly,
+                    f.updateNamedExports(stmt.exportClause, remaining), stmt.moduleSpecifier, stmt.attributes));
+            }
+            continue;
+        }
+        nextFooter.push(stmt);
+    }
+    for (let i = statements.length - 1; i >= 0; i--) {
+        const stmt = statements[i]!;
+        if (!ts.isVariableStatement(stmt) || (stmt.declarationList.flags & ts.NodeFlags.Let) === 0) continue;
+        const kept = stmt.declarationList.declarations.filter(d => !ts.isIdentifier(d.name) || !assignedValues.has(d.name.text));
+        if (kept.length === 0) statements.splice(i, 1);
+        else if (kept.length !== stmt.declarationList.declarations.length) {
+            statements[i] = f.updateVariableStatement(stmt, stmt.modifiers, f.updateVariableDeclarationList(stmt.declarationList, kept));
+        }
+    }
+    const emittedStatements = entries.map(entry => f.createVariableStatement(
+        sameNameExported.has(entry.name) ? [f.createModifier(ts.SyntaxKind.ExportKeyword)] : undefined,
+        f.createVariableDeclarationList([f.createVariableDeclaration(entry.name, undefined, undefined, entry.value)], ts.NodeFlags.Const)));
+    return { emittedStatements, footerStatements: nextFooter };
 }

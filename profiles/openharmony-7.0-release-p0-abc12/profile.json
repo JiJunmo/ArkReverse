@@ -2,8 +2,13 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0-abc12",
-  "buildId": "sha256:55ac924ff262f778318b97b37db70d12c2eb77f23e0295ad04ec2209436124f0",
-  "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
+  "buildId": "sha256:5d2be76e249d1e6945adc603051b8019079d63b9acb1326b7accce0b25fabc78",
+  "host": {
+    "os": "darwin",
+    "arch": "arm64",
+    "abi": "darwin-arm64",
+    "minimumVersion": null
+  },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
     "runtimeCoreCommit": "3e147bb76e0b622cc2e4399ef954b030c0639691",
@@ -11,9 +16,19 @@
     "abckitApiVersion": "ABCKIT_VERSION_RELEASE_1_0_0",
     "patchsetSha256": "e6b8c0ed4a6bce6bf2e0a095c862b946ecf6adc51a4b83ba63d751230296310f"
   },
-  "targets": ["dynamic-js", "dynamic-arkts"],
+  "targets": [
+    "dynamic-js",
+    "dynamic-arkts"
+  ],
   "versionPolicy": {
-    "runtimeRange": { "minimum": "0.0.0.2", "maximum": "24.0.0.0", "excluded": ["11.0.0.0", "11.0.1.0"] },
+    "runtimeRange": {
+      "minimum": "0.0.0.2",
+      "maximum": "24.0.0.0",
+      "excluded": [
+        "11.0.0.0",
+        "11.0.1.0"
+      ]
+    },
     "analysisEpochs": [
       {
         "abcVersion": "12.0.6.0",
@@ -25,13 +40,34 @@
     ]
   },
   "formatRules": [
-    { "probeId": "panda-magic-v1", "offset": 0, "encoding": "bytes", "expectedHex": "50414e4441000000" },
-    { "probeId": "panda-version-v1", "offset": 12, "encoding": "u8x4", "accepted": ["12.0.6.0"] }
+    {
+      "probeId": "panda-magic-v1",
+      "offset": 0,
+      "encoding": "bytes",
+      "expectedHex": "50414e4441000000"
+    },
+    {
+      "probeId": "panda-version-v1",
+      "offset": 12,
+      "encoding": "u8x4",
+      "accepted": [
+        "12.0.6.0"
+      ]
+    }
   ],
   "components": {
-    "semantics": { "path": "dynamic-bytecode-semantics.json", "sha256": "b07e1f1851a19ad62f62a929d021feec295276aab4982481c8b4a9cdcef4d96a" },
-    "capabilities": { "path": "capabilities.json", "sha256": "4b853f2a84876b03514d1493414caf063dbbcc9d2b78c76555e276e6fd1a20ec" },
-    "compatibility": { "path": "compatibility.json", "sha256": "77245bee1b03bb41eb9bed53f0cca3c5e65516f9382f84fbfd0c0d8de56d2d3f" },
+    "semantics": {
+      "path": "dynamic-bytecode-semantics.json",
+      "sha256": "b07e1f1851a19ad62f62a929d021feec295276aab4982481c8b4a9cdcef4d96a"
+    },
+    "capabilities": {
+      "path": "capabilities.json",
+      "sha256": "4b853f2a84876b03514d1493414caf063dbbcc9d2b78c76555e276e6fd1a20ec"
+    },
+    "compatibility": {
+      "path": "compatibility.json",
+      "sha256": "77245bee1b03bb41eb9bed53f0cca3c5e65516f9382f84fbfd0c0d8de56d2d3f"
+    },
     "recoveryRules": {
       "paths": [
         "packages/sir/src/import-raw-cfg.ts",
@@ -96,14 +132,35 @@
         "packages/source/src/readable-flow.ts",
         "packages/source/src/readable-copies.ts",
         "packages/source/src/readable-tails.ts",
-        "packages/recover/src/runtime-environments.ts"
+        "packages/recover/src/runtime-environments.ts",
+        "packages/recover/src/value-origin.ts",
+        "packages/source/src/module-bindings.ts",
+        "packages/recover/src/class-inheritance.ts",
+        "packages/application/src/baseline-indexer.ts",
+        "packages/application/src/semantic-references.ts"
       ],
-      "sha256": "d96e245fe284947980a180c7df2d67c449620a58332e6cb9e8bc05173fe26dc8"
+      "sha256": "697e7f78102bcdbd0001514e6d35f29de3451fba688bf602f832e7e5239c60d1"
     }
   },
   "backendRequirements": [
-    { "backend": "raw", "protocolVersion": 1, "requiredCapabilities": ["raw.metadata", "raw.instructions", "raw.exceptions"] },
-    { "backend": "graph", "protocolVersion": 1, "apiVersion": 0, "requiredCapabilities": ["graph.ssa", "mapping.instruction"] }
+    {
+      "backend": "raw",
+      "protocolVersion": 1,
+      "requiredCapabilities": [
+        "raw.metadata",
+        "raw.instructions",
+        "raw.exceptions"
+      ]
+    },
+    {
+      "backend": "graph",
+      "protocolVersion": 1,
+      "apiVersion": 0,
+      "requiredCapabilities": [
+        "graph.ssa",
+        "mapping.instruction"
+      ]
+    }
   ],
   "testedConfigurations": [
     {
@@ -119,5 +176,8 @@
       "evidence": "reports/p2/hwwallet-real-sample-review.md"
     }
   ],
-  "toolchainRefs": ["toolchains/manifest.lock.xml", "toolchains/dependencies.lock.json"]
+  "toolchainRefs": [
+    "toolchains/manifest.lock.xml",
+    "toolchains/dependencies.lock.json"
+  ]
 }

@@ -52,7 +52,7 @@ const SUPPORTED_KINDS = new Set([
     "Binding.LexicalStore", "Guard.DefinedLexical", "Definition.Function", "Binding.LocalModuleLoad",
     "Binding.ModuleStore", "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad", "Definition.Class",
     "Definition.Method", "Dyn.DefineGetterSetterByValue", "Dyn.Supercallthisrange",
-    "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"].includes(kind)),
+    "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Dyn.Ldsuperbyvalue", "Dyn.Stsuperbyvalue", "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"].includes(kind)),
   "Core.Parameter", "Core.Nop", "Control.If",
   "Core.CatchPhi", "Control.Jump", "Control.Return", "Control.ReturnUndefined", "Control.Throw",
 ]);
@@ -64,7 +64,7 @@ for (const kind of ["Dyn.CopyRestArgs", "Dyn.ArraySpread", "Dyn.SuperCallSpread"
   APPLICATION_RUNTIME_KINDS.add(kind);
 for (const kind of APPLICATION_RUNTIME_KINDS) SUPPORTED_KINDS.delete(kind);
 for (const kind of ["Definition.Class", "Definition.Method", "Dyn.DefineGetterSetterByValue",
-  "Dyn.Supercallthisrange", "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname",
+  "Dyn.Supercallthisrange", "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Dyn.Ldsuperbyvalue", "Dyn.Stsuperbyvalue",
   "Guard.SuperCorrectCall", "Dyn.SuperCallForwardAllArgs"]) APPLICATION_RUNTIME_KINDS.add(kind);
 const CONTEXTUAL_JAVASCRIPT_KINDS = new Set(["Core.Phi", "Core.CatchPhi", "Control.If", "Control.Jump",
   ...ASYNC_PROTOCOL_KINDS]);
@@ -200,7 +200,7 @@ export interface JavaScriptApplicationUnit {
 
 export interface JavaScriptApplicationOptions {
   readonly functionBodiesOnly?: boolean;
-  readonly creationExpression?: (ownerKey: string, expression: import("./javascript-expression.js").RecoveredCreationExpression) => ts.Expression | undefined;
+  readonly creationExpression?: (ownerKey: string, expression: import("./javascript-expression.js").RecoveredCreationExpression, baseClass?: ts.Expression) => ts.Expression | undefined;
   readonly structuredMemberOperationIds?: ReadonlySet<string>;
   readonly sourceOrigins?: JavaScriptSourceOrigins;
   readonly bindingFacts?: BindingFacts;
@@ -228,7 +228,29 @@ function buildJavaScriptApplication(units: readonly JavaScriptApplicationUnit[],
     CREATE_METHOD_INTRINSIC_HELPER, DEFINE_ACCESSOR_INTRINSIC_HELPER, SUPER_CALL_INTRINSIC_HELPER,
     SUPER_GET_INTRINSIC_HELPER, SUPER_SET_INTRINSIC_HELPER, SUPER_CORRECT_CALL_INTRINSIC_HELPER,
     "__ark_objectFromBuffer", "__ark_dynamicImport", "__ark_getModuleNamespace", "__ark_moduleNamespaces", "__ark_superSpread",
-    "__ark_restArgs", "__ark_copyRestArray", FORWARDED_ARGUMENTS]);
+    "__ark_restArgs", "__ark_copyRestArray", "__ark_registerNativeClass", "__ark_nativeMethods", "__ark_nativeMethod", "__ark_nativeDescriptor",
+    "__ark_nativeHomeSet", "__ark_nativeHomeGet", "__ark_nativeClassAdd", FORWARDED_ARGUMENTS]);
+  const holeCheckedCells = new Set<string>();
+  if (options.bindingFacts) {
+    for (const unit of units) for (const fn of unit.program.functions) {
+      const fnBindings = options.bindingFacts.functions.get(fn.functionId);
+      if (!fnBindings) continue;
+      const defs = new Map(fn.operations.flatMap(op => op.resultValueIds.map(id => [id, op] as const)));
+      const resolve = (id: string | undefined, seen = new Set<string>()): SirOperation | undefined => {
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        const op = defs.get(id);
+        return op?.kind === "Core.Move" ? resolve(op.operandValueIds[0], seen) : op;
+      };
+      for (const op of fn.operations) {
+        if (op.kind !== "Guard.DefinedLexical" || fnBindings.initializedGuards.has(op.operationId)) continue;
+        const load = resolve(roleValue(op, "value"));
+        const read = load && fnBindings.reads.get(load.operationId);
+        const cellId = read?.kind === "identifier" ? read.cellId : undefined;
+        if (cellId) holeCheckedCells.add(cellId);
+      }
+    }
+  }
   const attempts: ApplicationAttempt[] = units.flatMap((unit): ApplicationAttempt[] => {
     if (unit.ast.sirId !== unit.program.sirId) throw new Error("Application AST and SIR identities differ.");
     const plans = new Map(unit.ast.functions.map((item) => [item.functionId, item]));
@@ -242,7 +264,7 @@ function buildJavaScriptApplication(units: readonly JavaScriptApplicationUnit[],
       if (plan === undefined || summary === undefined || reasons.length > 0) return { fn, reasons };
       const emittedName = uniqueIdentifier(`__ark_impl_${summary.entityId}`, Number(summary.entityId), usedNames);
       try { return { fn, built: buildFunction(fn, plan, emittedName, context, asyncProtocol, true, options.nameOverlays,
-        options.bindingFacts?.functions.get(fn.functionId), options.sourceOrigins, options.creationExpression, options.structuredMemberOperationIds),
+        options.bindingFacts?.functions.get(fn.functionId), options.sourceOrigins, options.creationExpression, options.structuredMemberOperationIds, holeCheckedCells),
         reasons: [] as string[] }; }
       catch (error) { return { fn, reasons: [error instanceof Error ? error.message : String(error)] }; }
     });
@@ -487,10 +509,11 @@ function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, asyncProtocol
 function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: string,
                        context: RecoveryContextV1 | undefined, asyncProtocol: AsyncProtocolAnalysis, applicationRuntime = false,
                        nameOverlays?: ReadonlyMap<string, string>, bindings?: FunctionBindingFacts, origins?: JavaScriptSourceOrigins,
-                       creation?: JavaScriptApplicationOptions["creationExpression"], structuredMembers?: ReadonlySet<string>): BuiltFunction {
+                       creation?: JavaScriptApplicationOptions["creationExpression"], structuredMembers?: ReadonlySet<string>,
+                       holeCheckedCells?: ReadonlySet<string>): BuiltFunction {
   const f: ts.NodeFactory = Object.assign(Object.create(ts.factory), {
     ...(creation && fn.rawFunctionEntityKey ? {
-      recoveredCreation: (expression: import("./javascript-expression.js").RecoveredCreationExpression) => creation(fn.rawFunctionEntityKey!, expression),
+      recoveredCreation: (expression: import("./javascript-expression.js").RecoveredCreationExpression, baseClass?: ts.Expression) => creation(fn.rawFunctionEntityKey!, expression, baseClass),
     } : {}),
     ...(bindings?.runtimeEnvironmentRequired === false ? { recoveredEnvironment: ts.factory.createNull() } : {}),
   });
@@ -504,10 +527,13 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   const recoverExpression = (operation: SirOperation,
                              value: (valueId: string) => RecoveredExpressionV1): RecoveredExpressionV1 => {
     // The unit creation plan already represents this definition as a native
-    // class accessor. Replaying the runtime write would redefine its descriptor.
+    // class accessor or static initializer. Replaying the runtime write/call would duplicate it.
     if (["Dyn.DefineGetterSetterByValue", "Dyn.Stownbyname", "Dyn.DefinePropertyByName"].includes(operation.kind) &&
         structuredMembers?.has(operation.operationId))
       return value(roleValue(operation, "receiver"));
+    if (structuredMembers?.has(operation.operationId) &&
+        (operation.kind === "Definition.Method" || operation.kind.startsWith("Dyn.Call")))
+      return { kind: "undefined" };
     const read = bindings?.reads.get(operation.operationId);
     if (read) {
       inlineOrigins?.add(operation.operationId);
@@ -570,6 +596,39 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   const { fusedNumericConversions, elidedNumericConversions, directMethodCalls, directFunctionCalls,
     fusedCallElidedOperationIds, conditionProducers, conditionSentinels, edgeReferencedValueIds,
     elidedMoveOperationIds, elidedMoveIdsByConsumerOperationId } = expressionPlan;
+  if (reducedFlow) {
+    const liveOps = new Set<string>();
+    for (const op of fn.operations) {
+      if (["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind)) continue;
+      if (reducedFlow.elidedOperationIds?.has(op.operationId) || asyncProtocol.elidedOperationIds.has(op.operationId) ||
+          bindings?.removedPops.has(op.operationId) || bindings?.elidedLexicalStores?.has(op.operationId) ||
+          bindings?.elidedEnvironmentOperationIds?.has(op.operationId)) continue;
+      if (op.kind === "Guard.DefinedLexical" && bindings?.initializedGuards.has(op.operationId) &&
+          !op.resultValueIds.some(id => nameByValue.has(id))) continue;
+      if (structuredMembers?.has(op.operationId) &&
+          (op.kind === "Definition.Method" || op.kind === "Dyn.Ldobjbyname" || op.kind.startsWith("Dyn.Call") ||
+           ["Dyn.DefineGetterSetterByValue", "Dyn.Stownbyname", "Dyn.DefinePropertyByName"].includes(op.kind))) continue;
+      op.operandValueIds.forEach(id => liveOps.add(id));
+    }
+    for (const iterator of reducedFlow.iterators?.values() ?? []) {
+      liveOps.add(iterator.candidate.iterableValueId);
+      liveOps.add(iterator.candidate.iterationValueId);
+    }
+    let propagated = true;
+    while (propagated) {
+      propagated = false;
+      for (const id of [...liveOps]) {
+        const def = definitions.get(id);
+        if (def && ["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(def.kind)) {
+          for (const inp of def.operandValueIds) if (!liveOps.has(inp)) { liveOps.add(inp); propagated = true; }
+        }
+      }
+    }
+    for (const op of fn.operations) {
+      if (!["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind)) continue;
+      for (const id of op.resultValueIds) if (!liveOps.has(id)) suppressedValues.add(id);
+    }
+  }
   const directGlobalIdentifierName = (op: SirOperation) => expressionPlan.globalIdentifierNames.get(op.operationId) ?? null;
   const locallyDeclaredValueIds = new Set<string>();
   if (dispatch && (normalControlFlow !== null || protectedFlow !== null || acyclicControlFlow !== null || naturalLoopControlFlow !== null)) {
@@ -675,14 +734,20 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     const current = rejectedReturnIds.get(producer.operationId) ?? []; current.push(operation.operationId);
     rejectedReturnIds.set(producer.operationId, current);
   }
+  const sirValueById = new Map(fn.values.map((item) => [item.valueId, item]));
   const emitOperation = (operation: SirOperation): ts.Statement[] => {
     const declarations = bindings?.declarations.get(operation.operationId);
+    if (structuredMembers?.has(operation.operationId) &&
+        (operation.kind === "Definition.Method" || operation.kind.startsWith("Dyn.Call") || operation.kind === "Dyn.Ldobjbyname") &&
+        operation.resultValueIds.every(id => suppressedValues.has(id) ||
+          !(sirValueById.get(id)?.userOperationIds.some(userId => !structuredMembers.has(userId)))))
+      return [];
     if (reducedFlow?.elidedOperationIds?.has(operation.operationId)) return [];
     if (["Core.Move","Core.Phi","Core.CatchPhi"].includes(operation.kind) && operation.resultValueIds.every(id => suppressedValues.has(id))) return [];
-    if (bindings?.removedPops.has(operation.operationId)) return [];
+    if (bindings?.removedPops.has(operation.operationId) || bindings?.elidedLexicalStores?.has(operation.operationId)) return [];
     if (bindings?.elidedEnvironmentOperationIds?.has(operation.operationId)) return declarations?.length ?
       [record(f.createVariableStatement(undefined, f.createVariableDeclarationList(declarations.map(cell =>
-        f.createVariableDeclaration(cell.name, undefined, undefined, f.createIdentifier(HOLE_INTRINSIC_VALUE))), ts.NodeFlags.Let)),
+        f.createVariableDeclaration(cell.name, undefined, undefined, holeCheckedCells?.has(cell.cellId) ? f.createIdentifier(HOLE_INTRINSIC_VALUE) : undefined)), ts.NodeFlags.Let)),
         [operation.operationId])] : [];
     if (asyncProtocol.elidedOperationIds.has(operation.operationId) ||
         fusedCallElidedOperationIds.has(operation.operationId) ||
@@ -742,7 +807,7 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
         f.createAssignment(f.createIdentifier('__ark_moduleEnvironment'), f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER))), [operation.operationId]));
       if (declarations?.length) pushed.push(record(f.createVariableStatement(undefined, f.createVariableDeclarationList(
         declarations.map(cell => f.createVariableDeclaration(cell.name, undefined, undefined,
-          f.createIdentifier(HOLE_INTRINSIC_VALUE))), ts.NodeFlags.Let)), [operation.operationId]));
+          holeCheckedCells?.has(cell.cellId) ? f.createIdentifier(HOLE_INTRINSIC_VALUE) : undefined)), ts.NodeFlags.Let)), [operation.operationId]));
       for (const cell of bindings?.bridges.get(operation.operationId) ?? []) pushed.push(record(f.createExpressionStatement(
         f.createCallExpression(f.createPropertyAccessExpression(f.createIdentifier('Object'), 'defineProperty'), undefined, [
           f.createPropertyAccessExpression(f.createIdentifier(LEXICAL_ENVIRONMENT_PARAMETER), 'slots'), f.createNumericLiteral(cell.slot),
@@ -1052,7 +1117,11 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     catchRoutes: edgeIds => {
       const routes = new Map<string, { edgeId: string; blocks: string[] }>();
       for (const edgeId of edgeIds) {
-        const shape = JSON.stringify(copyByEdge.get(edgeId)?.sequentialMoves ?? []);
+        const activeMoves = (copyByEdge.get(edgeId)?.sequentialMoves ?? []).filter(move => {
+          const binding = plan.bindings.find(b => b.bindingId === move.targetBindingId);
+          return !binding?.valueId || !suppressedValues.has(binding.valueId);
+        });
+        const shape = JSON.stringify(activeMoves);
         let route = routes.get(shape);
         if (!route) { route = { edgeId, blocks: [] }; routes.set(shape, route); }
         route.blocks.push(edgesById.get(edgeId)!.fromBlockId);

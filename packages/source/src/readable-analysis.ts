@@ -23,6 +23,7 @@ export const writeIdentifier = (node: ts.Identifier, index: AstIndex) => {
             (p.operator === ts.SyntaxKind.PlusPlusToken || p.operator === ts.SyntaxKind.MinusMinusToken);
 };
 export interface Binding {
+    opaqueWrites?: boolean;
     declarations: ts.Identifier[];
     writes: ts.Node[];
     reads: ts.Identifier[];
@@ -90,7 +91,7 @@ export function facts(root: ts.Block, parameters: readonly string[]): Bindings {
         ts.forEachChild(node, child => walk(child, nested));
     };
     walk(root);
-    for(const node of opaqueWrites){const binding=byId.get(key(node.text,node));if(binding)binding.nested=true;}
+    for(const node of opaqueWrites){const binding=byId.get(key(node.text,node));if(binding){binding.nested=true;binding.opaqueWrites=true;}}
     if (argumentsAlias) for (const binding of byId.values()) if (binding.parameter) binding.nested = true;
     // Compatibility index for rules that require an unambiguous spelling. These
     // summaries never drive occurrence substitution, effects or local scheduling.

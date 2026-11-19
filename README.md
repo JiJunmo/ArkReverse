@@ -19,6 +19,10 @@
 
 当前发行构建针对 macOS arm64，采用 ad-hoc 签名；没有 Developer ID 签名与 Apple 公证。可以把 App 放入 `/Applications`。
 
+源码操作参考 [JADX 的默认快捷键](https://github.com/skylot/jadx/wiki/JADX-GUI-Key-bindings)：`D` 跳转定义、`X` 查找引用、`N` 重命名、`;` 添加批注、`Esc` 返回、`Alt+→` 前进、`Tab` 切换当前函数源码与字节码。支持双击或 Ctrl/Cmd+点击跳定义、鼠标侧键前进后退、中键关闭标签。单键操作仅在代码区焦点下生效；弹窗中 Esc 优先关闭弹窗。
+
+`Ctrl/Cmd+N` 搜索文件，`Ctrl/Cmd+F` 文件内查找，`Ctrl/Cmd+Shift+F` 打开全应用文本搜索，`Ctrl/Cmd+W` 关闭源码标签。桌面端新建项目改为 `Ctrl/Cmd+Shift+N`，导入应用为 `Ctrl/Cmd+O`，打开已有项目为 `Ctrl/Cmd+Shift+O`。
+
 ## 从源码运行
 
 开发环境：Node 24–26、pnpm 11.9.0。完整分析还需要原生后端及对应 profile；TypeScript 构建成功不代表原生后端已经准备好。
@@ -37,10 +41,13 @@ CLI 的常见流程：
 pnpm cli import /absolute/path/entry.hap --project /absolute/path/entry.arkr
 pnpm cli files --project /absolute/path/entry.arkr --format json
 pnpm cli source '<source-unit-key>' --project /absolute/path/entry.arkr
+pnpm cli reindex --project /absolute/path/entry.arkr
 pnpm cli export --project /absolute/path/entry.arkr --out /absolute/path/export --stream
 ```
 
 `source-unit-key` 从文件列表取得。`source` 支持 `--mode readable-js` 和 `--mode low-level-js`。CLI 是普通命令行，没有 TUI。
+
+升级引用构建规则后，关闭占用项目的桌面会话，再用 `reindex` 重建已有轻量项目；原始输入从项目内容对象库读取，实体批注保留。详见[引用构建与覆盖边界](docs/XREF-PIPELINE.zh-CN.md)。
 
 ## MCP
 

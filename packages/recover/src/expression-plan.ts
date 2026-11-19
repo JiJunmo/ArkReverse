@@ -125,12 +125,8 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     }
     return current;
   };
-  const planInlineCallArguments = (call: SirOperation, block: SirFunction["blocks"][number],
-                                   producerIndex: number, callIndex: number,
+  const planInlineCallArguments = (call: SirOperation, interval: readonly SirOperation[],
                                    fixedOperationIds: ReadonlySet<string>): InlineCallArgumentPlan | null => {
-    const interval = block.operationIds.slice(producerIndex + 1, callIndex)
-      .map((operationId) => operationById.get(operationId))
-      .filter((item): item is SirOperation => item !== undefined);
     const intervalIds = new Set(interval.map((item) => item.operationId));
     const definedLexicalGuardsByValueId = new Map<string, SirOperation>();
     for (const guard of interval.filter((item) => item.kind === "Guard.DefinedLexical")) {
@@ -314,6 +310,55 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
       definedLexicalGuardsByValueId: new Map([...definedLexicalGuardsByValueId].filter(([valueId]) =>
         selectedIds.has(definitions.get(valueId)?.operationId ?? ""))) };
   };
+  const incomingNormal = new Map<string, SirFunction["edges"][number][]>();
+  const outgoingNormal = new Map<string, SirFunction["edges"][number][]>();
+  const exceptionHandlerTarget = new Map<string, string>();
+  const catchEnteredBlocks = new Set<string>();
+  for (const b of fn.blocks) {
+    incomingNormal.set(b.blockId, []);
+    outgoingNormal.set(b.blockId, []);
+    exceptionHandlerTarget.set(b.blockId, fn.edges.filter(e => e.fromBlockId === b.blockId && e.kind === "exception").map(e => e.toBlockId).sort().join("\0"));
+  }
+  for (const e of fn.edges) {
+    if (e.kind === "exception") { catchEnteredBlocks.add(e.toBlockId); continue; }
+    if (e.kind === "resume") continue;
+    outgoingNormal.get(e.fromBlockId)?.push(e);
+    incomingNormal.get(e.toBlockId)?.push(e);
+  }
+  const blockCanThrow = (blockId: string): boolean => {
+    const b = sirBlockById.get(blockId);
+    if (!b) return true;
+    return b.operationIds.some(id => {
+      const op = operationById.get(id);
+      return !op || op.effects.mayThrow || op.semanticStatus !== "lowered";
+    });
+  };
+  const linearBlockChain = (startBlockId: string, endBlockId: string): SirFunction["blocks"][number][] | null => {
+    if (startBlockId === endBlockId) {
+      const b = sirBlockById.get(startBlockId);
+      return b ? [b] : null;
+    }
+    const targetProt = exceptionHandlerTarget.get(endBlockId);
+    const chainBlocks: SirFunction["blocks"][number][] = [];
+    let cur = endBlockId;
+    const seen = new Set<string>();
+    for (let steps = 0; steps < 32; steps++) {
+      const b = sirBlockById.get(cur);
+      if (!b || seen.has(cur)) return null;
+      seen.add(cur);
+      chainBlocks.unshift(b);
+      if (cur === startBlockId) return chainBlocks;
+      if (catchEnteredBlocks.has(cur)) return null;
+      const preds = incomingNormal.get(cur) ?? [];
+      if (preds.length !== 1) return null;
+      const predId = preds[0]!.fromBlockId;
+      if ((outgoingNormal.get(predId)?.length ?? 0) !== 1) return null;
+      const predProt = exceptionHandlerTarget.get(predId);
+      if (predProt !== targetProt && (predProt !== "" || blockCanThrow(predId))) return null;
+      cur = predId;
+    }
+    return null;
+  };
   for (const operation of fn.operations.filter((item) => CALL_WITH_RECEIVER_KINDS.has(item.kind))) {
     const calleeValueId = roleValue(operation, "callee"); const receiverValueId = roleValue(operation, "receiver");
     const receiverRoot = moveRoot(receiverValueId);
@@ -331,9 +376,18 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     const producerUsers = valueInfoById.get(currentValueId)?.userOperationIds ?? [];
     if (producerUsers.length !== 1 || producerUsers[0] !== consumerId) continue;
     const chain = [definition, ...aliases];
-    if (chain.some((item) => item.blockId !== operation.blockId)) continue;
-    const block = sirBlockById.get(operation.blockId); const producerIndex = block?.operationIds.indexOf(definition.operationId) ?? -1;
-    const callIndex = block?.operationIds.indexOf(operation.operationId) ?? -1;
+    const pathBlocks = linearBlockChain(definition.blockId, operation.blockId);
+    if (pathBlocks === null) continue;
+    const pathBlockSet = new Set(pathBlocks.map(b => b.blockId));
+    if (chain.some((item) => !pathBlockSet.has(item.blockId))) continue;
+    const pathOperationIds = pathBlocks.length === 1
+      ? pathBlocks[0]!.operationIds
+      : pathBlocks.flatMap((b, idx) => idx < pathBlocks.length - 1
+          ? b.operationIds.filter(id => operationById.get(id)?.kind !== "Control.Jump")
+          : b.operationIds);
+    const block = sirBlockById.get(operation.blockId);
+    const producerIndex = pathOperationIds.indexOf(definition.operationId);
+    const callIndex = pathOperationIds.indexOf(operation.operationId);
     if (block === undefined || producerIndex < 0 || callIndex <= producerIndex) continue;
     const receiverAliases = [...new Map([receiverValueId, propertyReceiverValueId].flatMap((valueId) => {
       const result: SirOperation[] = []; let current = valueId;
@@ -344,14 +398,13 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
       }
       return result;
     }).map((item) => [item.operationId, item])).values()];
-    const between = block.operationIds.slice(producerIndex + 1, callIndex)
+    const between = pathOperationIds.slice(producerIndex + 1, callIndex)
       .map((operationId) => operationById.get(operationId))
       .filter((item): item is SirOperation => item !== undefined);
     const fixedOperationIds = new Set([...aliases, ...receiverAliases].map((item) => item.operationId));
     const hasObservableArgumentWork = between.some((item) =>
       !fixedOperationIds.has(item.operationId) && observable(item));
-    const attemptedInlineArgumentPlan = planInlineCallArguments(operation, block, producerIndex, callIndex,
-      fixedOperationIds);
+    const attemptedInlineArgumentPlan = planInlineCallArguments(operation, between, fixedOperationIds);
     const inlineArgumentPlan = attemptedInlineArgumentPlan ?? (!hasObservableArgumentWork
       ? { operations: [], literalBuildersByOperationId: new Map<string, InlineLiteralBuilderPlan>(),
           definedLexicalGuardsByValueId: new Map<string, SirOperation>() } : null);
@@ -375,18 +428,18 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     const receiverRootIsLocallyAvailable = parameterValueIds.has(receiverRoot) ||
       (materializedValueIds.has(receiverRoot) && receiverRootDefinition?.blockId === operation.blockId);
     if (stableReceiverValueId !== receiverRoot && receiverRootIsLocallyAvailable && exclusiveReceiverAliases &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) stableReceiverValueId = receiverRoot;
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) stableReceiverValueId = receiverRoot;
     const nestedReceiverCall = receiverRootDefinition === undefined ? undefined :
       directMethodCalls.get(receiverRootDefinition.operationId);
     if (nestedReceiverCall !== undefined && receiverRootDefinition !== undefined && exclusiveReceiver &&
-        receiverRootDefinition.blockId === operation.blockId &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) {
+        pathBlockSet.has(receiverRootDefinition.blockId) &&
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) {
       const receiverOperations = [...nestedReceiverCall.elidedOperationIds, receiverRootDefinition.operationId,
         ...receiverAliases.map((item) => item.operationId)];
       const receiverOperationSet = new Set(receiverOperations);
-      const receiverIndexes = receiverOperations.map((operationId) => block.operationIds.indexOf(operationId));
+      const receiverIndexes = receiverOperations.map((operationId) => pathOperationIds.indexOf(operationId));
       const firstReceiverIndex = Math.min(...receiverIndexes);
-      const receiverBetween = firstReceiverIndex < 0 ? [] : block.operationIds.slice(firstReceiverIndex, producerIndex)
+      const receiverBetween = firstReceiverIndex < 0 ? [] : pathOperationIds.slice(firstReceiverIndex, producerIndex)
         .map((operationId) => operationById.get(operationId))
         .filter((item): item is SirOperation => item !== undefined);
       if (receiverIndexes.every((index) => index >= 0 && index < producerIndex) &&
@@ -398,13 +451,13 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     }
     const globalName = receiverRootDefinition === undefined ? null : directGlobalIdentifierName(receiverRootDefinition);
     if (receiverCallOperationId === null && globalName !== null && receiverRootDefinition !== undefined &&
-        receiverRootDefinition.blockId === operation.blockId &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) {
-      const globalIndex = block.operationIds.indexOf(receiverRootDefinition.operationId);
+        pathBlockSet.has(receiverRootDefinition.blockId) &&
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) {
+      const globalIndex = pathOperationIds.indexOf(receiverRootDefinition.operationId);
       const fusedOperations = new Set([definition.operationId, ...aliases.map((item) => item.operationId),
         ...receiverAliases.map((item) => item.operationId),
         ...inlineArgumentOperations.map((item) => item.operationId)]);
-      const globalBetween = globalIndex < 0 ? [] : block.operationIds.slice(globalIndex + 1, callIndex)
+      const globalBetween = globalIndex < 0 ? [] : pathOperationIds.slice(globalIndex + 1, callIndex)
         .map((operationId) => operationById.get(operationId))
         .filter((item): item is SirOperation => item !== undefined);
       if (exclusiveReceiver && globalIndex >= 0 && globalIndex < producerIndex &&
@@ -414,10 +467,10 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     }
     if (receiverCallOperationId === null && receiverGlobalName === null &&
         stableReceiverValueId === receiverRoot && exclusiveReceiverAliases &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) chain.push(...receiverAliases);
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) chain.push(...receiverAliases);
     if (stableReceiverValueId === null && receiverGlobalName === null && receiverCallOperationId === null) continue;
     const elidedOperationIds = [...new Map(chain.map((item) => [item.operationId, item])).values()]
-      .sort((left, right) => block.operationIds.indexOf(left.operationId) - block.operationIds.indexOf(right.operationId))
+      .sort((left, right) => pathOperationIds.indexOf(left.operationId) - pathOperationIds.indexOf(right.operationId))
       .map((item) => item.operationId);
     directMethodCalls.set(operation.operationId,
       { receiverValueId: stableReceiverValueId, receiverGlobalName,

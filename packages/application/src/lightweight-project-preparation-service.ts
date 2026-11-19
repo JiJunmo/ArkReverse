@@ -9,7 +9,7 @@ import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
 import { canonicalHash } from "@arkreverse/sir";
 import type { Sha256Hash } from "@arkreverse/storage";
-import { indexBaselineV2, type BaselineIndexSummary } from "./baseline-indexer.js";
+import { BASELINE_POLICY_VERSION, indexBaselineV2, type BaselineIndexSummary } from "./baseline-indexer.js";
 import { publishHeadlessProjectContext, type HeadlessProjectArtifactV1,
   type HeadlessProjectContextV1 } from "./headless-application-service.js";
 import { LightweightCatalogService } from "./lightweight-catalog-service.js";
@@ -154,12 +154,13 @@ export class LightweightProjectPreparationService {
         ];
         const baselineKey = createBaselineKey({ artifactId: built.catalog.artifactId,
           profileBuildId: doctor.profileBuildId, parserBuildId, catalogSchemaVersion: built.catalog.schemaVersion,
-          indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: 1 });
+          indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
         pending.push({ input: abc, catalog: built.catalog, catalogArtifactId: catalogImport.artifact.artifactId,
           recoveryContextArtifactId: recoveryImport.artifact.artifactId,
           sourceUnits: built.catalog.counts.sourceUnits, classes: built.catalog.counts.classes,
           functions: built.catalog.counts.functions, profileBuildId: doctor.profileBuildId, parserBuildId,
           descriptor: { abcArtifactId: abc.imported.artifact.artifactId,
+            baselinePolicyVersion: BASELINE_POLICY_VERSION,
             recoveryEvidence: built.recoveryEvidence,
             catalogArtifactId: catalogImport.artifact.artifactId,
             recoveryContextArtifactId: recoveryImport.artifact.artifactId,

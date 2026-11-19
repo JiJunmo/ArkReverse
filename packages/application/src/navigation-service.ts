@@ -85,7 +85,7 @@ export class NavigationService {
     const units = this.provider
       .units()
       .filter((unit) =>
-        functions(unit).some((fn) => fn.entityKey === entityKey) || unit.classes.some(cls => cls.classUnitKey === entityKey),
+        unit.sourceUnitKey === entityKey || functions(unit).some((fn) => fn.entityKey === entityKey) || unit.classes.some(cls => cls.classUnitKey === entityKey),
       );
     if (!units.length)
       throw new NavigationError("ENTITY_NOT_FOUND", "实体没有源码归属");
@@ -127,10 +127,10 @@ export class NavigationService {
           range:
             origin && "range" in origin
               ? origin.range
-              : (symbol?.range ?? fn?.bodyRange ?? null),
+              : (symbol?.range ?? fn?.bodyRange ?? (unit.sourceUnitKey === entityKey ? { sourceId: view.sourceId, start: 0, end: 0 } : null)),
           precision: origin?.precision ?? "function",
-          state: fn?.state ?? (symbol ? "generated" : "unsupported"),
-          reason: symbol
+          state: fn?.state ?? (symbol || unit.sourceUnitKey === entityKey ? "generated" : "unsupported"),
+          reason: unit.sourceUnitKey === entityKey ? '模块级引用，定位到所属源码文件' : symbol
             ? "带实体身份的源码定义"
             : "函数尚未生成定义，保留字节码和诊断入口",
         };

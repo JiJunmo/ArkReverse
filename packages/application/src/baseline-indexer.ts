@@ -1,10 +1,19 @@
 import { createHash } from "node:crypto";
-import { AbcRandomAccessSession, type RawAbcInstruction, type RawAbcString } from "@arkreverse/abckit";
+import { AbcRandomAccessSession, buildBytecodeCfg, createEntityKey, loadBytecodeSemanticsCatalogForVersion,
+  readAbcHeader, toRawSnapshotFunction, type RawAbcInstruction, type RawAbcString, type RawFunctionResult } from "@arkreverse/abckit";
 import { INDEX_SCHEMA_VERSION, type BaselineEntityIndexRecord, type BaselineStringIndexRecord,
   type BaselineUsageIndexRecord, type IndexService, type ReferenceRelation } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
+import { createModuleExportResolver, createModuleRequestResolver } from '@arkreverse/source';
+import { buildSir, canonicalHash, importRawCfgFunction, lowerSir } from '@arkreverse/sir';
+import { createSemanticReferenceAnalyzer } from './semantic-references.js';
+
+export const BASELINE_POLICY_VERSION = 3;
 
 export interface BaselineCatalogFunction {
+  readonly originalName?: string;
+  readonly memberKind?: string;
+  readonly staticMember?: boolean;
   readonly entityKey: string;
   readonly originalEntityId: string;
   readonly originalRecordEntityId?: string;
@@ -22,13 +31,18 @@ export interface BaselineCatalogClass {
 }
 
 export interface BaselineCatalogUnit {
+  readonly moduleName?: string;
+  readonly moduleRequests?: readonly string[];
+  readonly moduleDeclarations?: readonly { readonly slot: number; readonly rawFunctionEntityKey: string }[];
   readonly sourceUnitKey: string;
   /** Older source-unit catalog v1 files predate this field and used module for every unit. */
   readonly unitKind?: "module" | "record";
   readonly logicalPath: string;
   readonly originalRecordEntityIds?: readonly string[];
-  readonly imports: readonly { readonly moduleRequest: string; readonly importedName: string }[];
-  readonly exports: readonly { readonly exportedName: string; readonly moduleRequest: string | null }[];
+  readonly imports: readonly { readonly moduleRequest: string; readonly importedName: string; readonly resolvedModuleName?: string | null;
+    readonly kind?: string; readonly recordIndex?: number }[];
+  readonly exports: readonly { readonly exportedName: string; readonly moduleRequest: string | null; readonly kind?: string;
+    readonly localName?: string | null; readonly localCellIndex?: number | null; readonly importedName?: string | null; readonly resolvedModuleName?: string | null }[];
   readonly classes: readonly BaselineCatalogClass[];
   readonly functions: readonly BaselineCatalogFunction[];
   readonly internalFunctions: readonly BaselineCatalogFunction[];
@@ -96,12 +110,12 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
   const baselineKey = createBaselineKey({ artifactId: catalog.artifactId,
     profileBuildId: input.profileBuildId, parserBuildId: input.parserBuildId,
     catalogSchemaVersion: catalog.schemaVersion, indexSchemaVersion: INDEX_SCHEMA_VERSION,
-    baselinePolicyVersion: input.baselinePolicyVersion ?? 1 });
+    baselinePolicyVersion: input.baselinePolicyVersion ?? BASELINE_POLICY_VERSION });
   const previous = index.baseline(baselineKey);
-  if (previous?.state === "complete" && input.resume === true) return summarize(index, baselineKey, previous.checkpointOrdinal);
   if (previous !== null && (previous.catalogId !== catalog.catalogId || previous.expectedFunctions !== functions.length)) {
     throw new Error("Existing baseline checkpoint belongs to different catalog inputs");
   }
+  if (previous?.state === "complete" && input.resume === true) return summarize(index, baselineKey, previous.checkpointOrdinal);
   if (previous === null || input.resume !== true) {
     index.resetBaseline({ baselineKey, artifactId: catalog.artifactId, catalogId: catalog.catalogId,
       state: "indexing", structureComplete: false, enumerationComplete: false, expectedFunctions: functions.length,
@@ -131,6 +145,26 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
     if (session.functionCount !== null && session.functionCount !== functions.length) {
       throw new Error(`Source-unit catalog function count differs from ABC: ${functions.length}/${session.functionCount}`);
     }
+    const semantics = await loadBytecodeSemanticsCatalogForVersion((await readAbcHeader(input.abcPath)).versionText);
+    if (!semantics) throw new Error('No semantics catalog for reference analysis');
+    const owners = new Map(functions.map(owner => [owner.fn.entityKey, owner]));
+    const unitByFunction = new Map(catalog.units.flatMap(unit => [...unit.functions, ...unit.internalFunctions,
+      ...unit.classes.flatMap(cls => [cls.constructor, ...cls.methods])].map(fn => [fn.entityKey, unit] as const)));
+    const names = new Map(functions.map(({ fn }) => [fn.originalEntityId, fn.originalName ?? fn.displayName]));
+    const programFor = async (key: string, loaded?: RawFunctionResult) => {
+      const owner = owners.get(key); if (!owner) throw new Error(`Reference target has no function locator: ${key}`);
+      input.signal?.throwIfAborted();
+      const read = loaded ?? await session!.readFunction(key, input.signal === undefined ? {} : { signal: input.signal });
+      const parent = createEntityKey({ artifactId: catalog.artifactId, formatNamespace: session!.formatNamespace,
+        entityKind: 'class', rawEntityId: owner.recordEntityId });
+      const raw = toRawSnapshotFunction(read.function, parent), cfg = buildBytecodeCfg(raw);
+      const imported = importRawCfgFunction(raw, cfg, semantics, { artifactId: catalog.artifactId,
+        rawSnapshotId: `baseline:${catalog.artifactId}`, bytecodeCfgSnapshotId: canonicalHash({ key, kind: 'xref-cfg-v1' }),
+        profileId: semantics.profileId, moduleName: unitByFunction.get(key)?.moduleName ?? '',
+        stringsByEntityId: new Map(read.referencedStrings.map(value => [value.entityId, value])), functionNamesByEntityId: names });
+      return lowerSir(buildSir(imported), semantics);
+    };
+    const semanticReferences = createSemanticReferenceAnalyzer(catalog, key => programFor(key));
     let batchEntities: BaselineEntityIndexRecord[] = [];
     let batchStrings: BaselineStringIndexRecord[] = [];
     let batchUsages: BaselineUsageIndexRecord[] = [];
@@ -139,30 +173,30 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
       const owner = functions[ordinal]!; const sourceId = entityIds.get(owner.fn.entityKey)!;
       const sites = new Map<string, { targetId: number; targetText: string; relation: ReferenceRelation;
         values: { pc: number; operandIndex: number }[] }>();
-      let offset = 0; let firstPage = true;
-      do {
-        const page = await session.readFunctionPage(owner.fn.entityKey, { instructionOffset: offset,
-          instructionLimit: 1000, includeCodeBytes: false });
-        if (firstPage) {
-          const added = ensureReferencedEntities(baselineKey, page.referencedStrings, page.referencedLiteralArrays,
-            entityIds, () => nextEntityId++);
-          batchEntities.push(...added.entities); batchStrings.push(...added.strings);
-          firstPage = false;
-        }
-        const instructions = page.function.code?.decode.instructions ?? [];
-        const referenced = ensureInstructionEntities(baselineKey, instructions, entityIds, () => nextEntityId++);
-        batchEntities.push(...referenced);
-        for (const instruction of instructions) {
-          collectInstructionSites(instruction, entityIds, sites);
-        }
-        const returned = page.function.code?.decode.page.returned ?? 0;
-        offset += returned;
-        if (page.function.code === null || !page.function.code.decode.page.hasMore) break;
-        if (returned === 0) throw new Error(`Instruction pagination made no progress for ${owner.fn.entityKey}`);
-      } while (true);
+      const loaded = await session.readFunction(owner.fn.entityKey, input.signal === undefined ? {} : { signal: input.signal });
+      const added = ensureReferencedEntities(baselineKey, loaded.referencedStrings, loaded.referencedLiteralArrays,
+        entityIds, () => nextEntityId++);
+      batchEntities.push(...added.entities); batchStrings.push(...added.strings);
+      const instructions = loaded.function.code?.decode.instructions ?? [];
+      batchEntities.push(...ensureInstructionEntities(baselineKey, instructions, entityIds, () => nextEntityId++));
+      for (const instruction of instructions) collectInstructionSites(instruction, entityIds, sites);
       const usages = [...sites.values()].map((item): BaselineUsageIndexRecord => ({ baselineKey, sourceId,
         targetId: item.targetId, targetText: item.targetText, relation: item.relation, certainty: "exact",
         sites: item.values }));
+      if (loaded.function.code) {
+        const program = await programFor(owner.fn.entityKey, loaded);
+        for (const reference of await semanticReferences(program, unitByFunction.get(owner.fn.entityKey)!)) {
+          const targetId = reference.targetKey === null ? 0 : entityIds.get(reference.targetKey);
+          if (targetId === undefined) throw new Error(`Semantic reference target is absent: ${reference.targetKey}`);
+          const existing = usages.find(item => item.targetId === targetId && item.targetText === reference.targetText &&
+            item.relation === reference.relation && item.certainty === reference.certainty);
+          if (existing) {
+            if (!existing.sites.some(site => site.pc === reference.pc))
+              (existing.sites as { pc: number; operandIndex: number }[]).push({ pc: reference.pc, operandIndex: -1 });
+          } else usages.push({ baselineKey, sourceId, targetId, targetText: reference.targetText, relation: reference.relation,
+            certainty: reference.certainty, sites: [{ pc: reference.pc, operandIndex: -1 }] });
+        }
+      }
       batchUsages.push(...usages);
       const completedFunctions = ordinal + 1;
       if (completedFunctions % checkpointBatchSize === 0 || completedFunctions === functions.length) {
@@ -233,6 +267,8 @@ function buildStructuralEntities(baselineKey: string, catalog: BaselineCatalogIn
   for (const owner of functions) add(owner.fn.entityKey, "function", owner.fn.originalEntityId,
     owner.parentKey, owner.fn.displayName, null, owner.fn.hasBody ? 1 : 0);
   const usages: BaselineUsageIndexRecord[] = [];
+  const resolveExport = createModuleExportResolver(catalog.units);
+  const resolveRequest = createModuleRequestResolver(catalog.units.flatMap(unit => unit.moduleName ? [unit.moduleName] : []));
   for (const unit of catalog.units) {
     const unitId = ids.get(unit.sourceUnitKey)!;
     for (const sourceClass of unit.classes) {
@@ -241,26 +277,44 @@ function buildStructuralEntities(baselineKey: string, catalog: BaselineCatalogIn
         sourceId: ids.get(sourceClass.classUnitKey)!, targetId: ids.get(target)!, targetText: "", relation: "extends",
         certainty: sourceClass.baseClass!.certainty, sites: [{ pc: 0, operandIndex: -1 }] });
     }
-    for (const item of unit.imports) {
+    for (const [ordinal, item] of unit.imports.entries()) {
       const displayName = `${item.moduleRequest}:${item.importedName}`;
-      const targetId = add(bindingKey("import", item.moduleRequest, item.importedName), "binding", null,
+      const targetId = add(bindingKey("import", unit.sourceUnitKey, item.moduleRequest, item.importedName), "binding", null,
         null, displayName, null);
       usages.push({ baselineKey, sourceId: unitId, targetId, targetText: "", relation: "import", certainty: "exact",
-        sites: [{ pc: 0, operandIndex: -1 }] });
+        sites: [{ pc: item.recordIndex ?? ordinal, operandIndex: -1 }] });
+      const module = item.resolvedModuleName ?? resolveRequest(unit.moduleName ?? '', item.moduleRequest);
+      if (module) for (const target of resolveExport(module, item.importedName)) {
+        const entityId = ids.get(target.entityKey);
+        if (entityId !== undefined) usages.push({ baselineKey, sourceId: unitId, targetId: entityId, targetText: '',
+          relation: 'import', certainty: target.certainty, sites: [{ pc: item.recordIndex ?? ordinal, operandIndex: -1 }] });
+      }
     }
-    for (const item of unit.exports) {
+    for (const [ordinal, item] of unit.exports.entries()) {
       const displayName = item.moduleRequest === null ? item.exportedName : `${item.moduleRequest}:${item.exportedName}`;
-      const targetId = add(bindingKey("export", item.moduleRequest, item.exportedName), "binding", null,
+      const targetId = add(bindingKey("export", unit.sourceUnitKey, item.moduleRequest, item.exportedName), "binding", null,
         null, displayName, null);
       usages.push({ baselineKey, sourceId: unitId, targetId, targetText: "", relation: "export", certainty: "exact",
-        sites: [{ pc: 0, operandIndex: -1 }] });
+        sites: [{ pc: ordinal, operandIndex: -1 }] });
+      if (unit.moduleName) for (const target of resolveExport(unit.moduleName, item.exportedName)) {
+        const entityId = ids.get(target.entityKey);
+        if (entityId !== undefined) usages.push({ baselineKey, sourceId: unitId, targetId: entityId, targetText: '',
+          relation: 'export', certainty: target.certainty, sites: [{ pc: ordinal, operandIndex: -1 }] });
+      }
     }
   }
-  return { entities, usages };
+  const merged = new Map<string, BaselineUsageIndexRecord>();
+  for (const usage of usages) {
+    const key = JSON.stringify([usage.sourceId, usage.targetId, usage.targetText, usage.relation, usage.certainty]);
+    const previous = merged.get(key);
+    merged.set(key, previous ? { ...previous, sites: [...new Map([...previous.sites, ...usage.sites]
+      .map(site => [`${site.pc}:${site.operandIndex}`, site])).values()] } : usage);
+  }
+  return { entities, usages: [...merged.values()] };
 }
 
-function bindingKey(relation: "import" | "export", moduleRequest: string | null, name: string): string {
-  const digest = createHash("sha256").update(JSON.stringify([relation, moduleRequest, name])).digest("hex");
+function bindingKey(relation: "import" | "export", owner: string, moduleRequest: string | null, name: string): string {
+  const digest = createHash("sha256").update(JSON.stringify([relation, owner, moduleRequest, name])).digest("hex");
   return `baseline-binding:v1:sha256:${digest}`;
 }
 

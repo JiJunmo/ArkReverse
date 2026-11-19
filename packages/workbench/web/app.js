@@ -53,6 +53,14 @@ const sourceEditor = createSourceEditor(elements["code-panel"], event => {
   workflow.pointer(event); if (!event.command && !event.context) void handleCodeMappingClick(event);
 });
 const workflow = createSourceWorkflow({ state, editor: sourceEditor, api, mutate: mutationApi,
+  search() {
+    setNavigationMode("search");
+    document.getElementById("source-search-scope").value = "full";
+    state.searchPage = null;
+    renderSearchResults();
+    elements["function-search"].placeholder = "搜索全应用源码，回车开始";
+    elements["function-search"].focus();
+  },
   details: openIndexedEntity, empty() { state.viewRequest?.abort(); state.selectedFile=null;state.selectedFunction=null;
     state.viewResult=null;renderSelectionHeader();renderEmpty(); },
   refresh: async () => { await refreshSourceTreeNames(); renderSelectionHeader();
@@ -899,6 +907,8 @@ function renderCallGraphCard() {
   elements["callgraph-note"].textContent = graph.truncated ?
     `图已按 ${graph.maxNodes} 个节点截断，另有 ${graph.omittedCallsites.toLocaleString()} 个调用点未展开。` :
     `显示根函数周围 ${graph.depth} 层；边上的数字表示相同调用关系的调用点数量。`;
+  if (graph.coverage?.requiresReindex) elements["callgraph-note"].textContent += " 当前引用索引需要重建。";
+  if (graph.dynamicDispatchComplete === false) elements["callgraph-note"].textContent += " 动态调用仍可能有未解析目标。";
   const version = ++callGraphRenderVersion; void drawCallGraph(graph, version);
 }
 
@@ -925,7 +935,8 @@ function renderXrefList() {
   const page = state.xrefPage, list = elements["xref-list"]; list.replaceChildren();
   elements["xref-total"].textContent = page === null ? "0" : page.total === null ?
     `已加载 ${page.items.length} 条${page.nextCursor ? "，可继续加载" : ""}` : `${page.total.toLocaleString()} 条`;
-  if (page === null || page.items.length === 0) list.append(messageNode("没有符合条件的引用"));
+  if (page === null || page.items.length === 0) list.append(messageNode(page?.coverage?.requiresReindex
+    ? "当前引用索引需要重建，尚不能判断是否存在引用" : "没有符合条件的已记录引用"));
   else for (const item of page.items) list.append(xrefRow(item));
   elements["xref-more-button"].hidden = page?.nextCursor == null;
 }
@@ -943,7 +954,7 @@ function xrefRow(item) {
   if (item.targetKey === null) target.textContent = item.targetText ?? "<未解析>";
   path.append(source, arrow, target);
   const site = document.createElement("div"); site.className = "xref-site";
-  site.textContent = `PC ${item.pc ?? "?"} · ${item.siteId}`;
+  site.textContent = item.pc === null ? `模块 / 继承关系 · ${item.siteId}` : `PC ${item.pc} · ${item.siteId}`;
   if (state.unit?.id === "on-demand" && item.pc !== null) {
     const jump = document.createElement("button"); jump.textContent = "打开调用位置";
     jump.addEventListener("click", () => { void workflow.navigateEntity(item.sourceKey, item.pc); }); site.append(jump);

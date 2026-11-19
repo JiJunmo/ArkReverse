@@ -90,3 +90,41 @@ test('deterministic graph differential covers accepted normal regions and bounde
   }
   assert.ok(accepted > 150, `Only ${accepted} plans accepted`);
 });
+
+test('shared single-entry join deduplicates continuations after real abrupt exits but never across synthetic boundaries', () => {
+  const base = graph([[1, 3], [2, 3], [], []]);
+  const countBlock = (items: readonly NormalRegionItem[], id: string): number =>
+    items.reduce((sum, item) => sum + (item.kind === 'block' && item.blockId === id ? 1 :
+      item.kind === 'if' ? countBlock(item.yes, id) + countBlock(item.no, id) :
+      item.kind === 'loop' ? countBlock(item.body, id) :
+      item.kind === 'dispatch' ? item.cases.reduce((acc, c) => acc + countBlock(c.body, id), 0) : 0), 0);
+  const returnOp = (blockId: string, operationId: string): SirFunction['operations'][number] => ({
+    operationId, sourceNodeId: operationId, blockId, order: 0, kind: 'Control.Return',
+    opcode: { isa: 'dynamic', value: 0, name: 'RETURN' }, conditionCode: null,
+    operandValueIds: [], operandRoles: [], resultValueIds: [], immediates: [],
+    payload: { status: 'none', values: [], unavailableReason: null }, phiOperands: [], semanticStatus: 'lowered',
+    effects: { reads: [], writes: [], mayInvokeUserCode: false, mayThrow: false,
+      maySuspend: false, allocatesIdentity: false, orderBarrier: false },
+    lowering: { ruleId: 'test', catalogOpcodeName: 'RETURN', catalogSemanticsStatus: 'official', reason: 'fixture' },
+    originSetIds: [],
+  });
+  // With real Control.Return on block 2, block 3 is lifted once after the outer `if`.
+  const withReturn: SirFunction = {
+    ...base,
+    operations: [returnOp('2', 'ret2'), returnOp('3', 'ret3')],
+    blocks: base.blocks.map(b => b.blockId === '2' ? { ...b, operationIds: ['ret2'] } :
+      b.blockId === '3' ? { ...b, operationIds: ['ret3'] } : b),
+  };
+  const deduped = planNormalRegions(withReturn)!;
+  assert.ok(deduped);
+  assert.equal(countBlock(deduped.items, '3'), 1);
+  assert.equal(deduped.items.at(-1)?.kind, 'block');
+  for (let seed = 1; seed <= 20; seed++) compare(withReturn, seed);
+
+  // Without Control.Return/Control.Throw on block 2 (synthetic boundary like for-of repeat or try/catch exit),
+  // block 3 must NOT be lifted after the outer `if` so an empty block 2 cannot fall through into block 3.
+  const synthetic = planNormalRegions(base)!;
+  assert.ok(synthetic);
+  assert.notEqual(synthetic.items.at(-1)?.kind, 'block');
+  for (let seed = 1; seed <= 20; seed++) compare(base, seed);
+});

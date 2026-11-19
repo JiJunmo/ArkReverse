@@ -101,13 +101,18 @@ export function createSourceEditor(root, onPointer) {
   };
   input.addEventListener("scroll", schedule);
   new ResizeObserver(schedule).observe(root);
-  input.addEventListener("mouseup", (event) =>
+  input.addEventListener("mouseup", (event) => {
+    if (event.button !== 0) return;
     onPointer({
       offset: input.selectionStart,
       command: event.metaKey || event.ctrlKey,
       event,
-    }),
-  );
+    });
+  });
+  input.addEventListener("dblclick", (event) => {
+    if (!event.metaKey && !event.ctrlKey)
+      onPointer({ offset: input.selectionStart, command: true, event });
+  });
   input.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     onPointer({ offset: input.selectionStart, context: true, event });

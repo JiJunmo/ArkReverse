@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalHash, type EffectSummary, type SirOperation } from "@arkreverse/sir";
-import { recoverOperationExpressionV1, validateRecoveredExpressionV1, validateRecoveredSourceV1,
+import { canonicalHash, type AstFunctionPlan, type EffectSummary, type SirFunction, type SirOperation } from "@arkreverse/sir";
+import { planFunctionExpressions, recoverOperationExpressionV1, validateRecoveredExpressionV1, validateRecoveredSourceV1,
   type RecoveredExpressionV1, type RecoveredSourceV1 } from "../src/index.js";
 
 const effects: EffectSummary = { reads: ["unknown"], writes: ["unknown"], mayInvokeUserCode: true, mayThrow: true,
@@ -137,6 +137,11 @@ test("recovers named super property reads and writes with the current function h
     functionObject: reference("__ark_funcObj"), receiver: reference("owner"),
     property: { kind: "string-literal", value: "state" }, value: reference("next") });
   assert.deepEqual(validateRecoveredExpressionV1(store), []);
+  assert.deepEqual(recoverOperationExpressionV1(operation("Dyn.Ldsuperbyvalue",
+    ["receiver", "key"], ["owner", "computed"]), reference), { ...load, property: reference("computed") });
+  assert.deepEqual(recoverOperationExpressionV1(operation("Dyn.Stsuperbyvalue",
+    ["value", "receiver", "key"], ["next", "owner", "computed"]), reference),
+  { ...store, property: reference("computed") });
 });
 
 test("recovers the global object and iterator protocol checks", () => {
@@ -168,3 +173,59 @@ function operation(kind: string, roles: readonly string[], values: readonly stri
     effects, lowering: { ruleId: "test", catalogOpcodeName: kind, catalogSemanticsStatus: "official", reason: "fixture" },
     originSetIds: [] };
 }
+
+test("fuses direct method calls across non-throwing unprotected blocks inside a protected handler, but rejects throwing mismatches", () => {
+  const pure: EffectSummary = { reads: [], writes: [], mayInvokeUserCode: false, mayThrow: false,
+    maySuspend: false, allocatesIdentity: false, orderBarrier: false };
+  const build = (midMayThrow: boolean): SirFunction => {
+    const loadOp: SirOperation = {
+      ...operation("Dyn.Ldobjbyname", ["receiver"], ["recv"]),
+      operationId: "op_load", sourceNodeId: "op_load", blockId: "b0", order: 0, resultValueIds: ["fnVal"],
+      payload: { status: "complete", values: [{ kind: "string", rawEntityKey: null, displayText: "log", evidence: "raw-operand" }], unavailableReason: null },
+    };
+    const moveOp: SirOperation = {
+      ...operation("Core.Move", ["source"], ["fnVal"]),
+      operationId: "op_move", sourceNodeId: "op_move", blockId: "b1", order: 0, resultValueIds: ["moved"],
+      effects: midMayThrow ? { ...pure, mayThrow: true } : pure,
+    };
+    const callOp: SirOperation = {
+      ...operation("Dyn.Callthis0", ["callee", "receiver"], ["moved", "recv"]),
+      operationId: "op_call", sourceNodeId: "op_call", blockId: "b2", order: 0, resultValueIds: ["res"],
+    };
+    const edges = [
+      { edgeId: "e01", fromBlockId: "b0", toBlockId: "b1", successorIndex: 0, kind: "fallthrough" as const, evidence: "sir-explicit" as const },
+      { edgeId: "e0h", fromBlockId: "b0", toBlockId: "bh", successorIndex: 1, kind: "exception" as const, evidence: "sir-explicit" as const },
+      { edgeId: "e12", fromBlockId: "b1", toBlockId: "b2", successorIndex: 0, kind: "fallthrough" as const, evidence: "sir-explicit" as const },
+      { edgeId: "e2h", fromBlockId: "b2", toBlockId: "bh", successorIndex: 0, kind: "exception" as const, evidence: "sir-explicit" as const },
+    ];
+    const mkBlock = (blockId: string, rpoIndex: number, operationIds: readonly string[]) => ({
+      blockId, rpoIndex, immediateDominatorBlockId: null,
+      flags: { start: rpoIndex === 0, end: false, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: blockId === "bh", catchBody: blockId === "bh" },
+      predecessorEdgeIds: edges.filter(e => e.toBlockId === blockId).map(e => e.edgeId),
+      successorEdgeIds: edges.filter(e => e.fromBlockId === blockId).map(e => e.edgeId),
+      operationIds,
+    });
+    return {
+      functionId: "fn", graphRevision: 1, rawFunctionEntityKey: null, moduleName: "m", name: "f",
+      role: "top-level", target: "dynamic", importStatus: "complete", semantics: "complete",
+      entryBlockId: "b0", endBlockId: "b2", parameterValueIds: ["recv"],
+      operations: [loadOp, moveOp, callOp],
+      values: [
+        { valueId: "recv", sourceNodeId: "recv", typeId: 0, definingOperationId: "op_param", userOperationIds: ["op_load", "op_call"] },
+        { valueId: "fnVal", sourceNodeId: "fnVal", typeId: 0, definingOperationId: "op_load", userOperationIds: ["op_move"] },
+        { valueId: "moved", sourceNodeId: "moved", typeId: 0, definingOperationId: "op_move", userOperationIds: ["op_call"] },
+        { valueId: "res", sourceNodeId: "res", typeId: 0, definingOperationId: "op_call", userOperationIds: [] },
+      ],
+      edges,
+      blocks: [mkBlock("b0", 0, ["op_load"]), mkBlock("b1", 1, ["op_move"]), mkBlock("b2", 2, ["op_call"]), mkBlock("bh", 3, [])],
+    };
+  };
+  const emptyAst: AstFunctionPlan = {
+    functionId: "fn", graphRevision: 1, sourceOperationCount: 3, functionScopeId: "s0",
+    rootItems: [], rootNodeIds: [], scopes: [], bindings: [], blockNodes: [], regionNodes: [],
+    operationNodes: [], transfers: [], edgeCopies: [], unresolvedPhiOperands: [],
+  };
+  const opts = { applicationRuntime: true, reservedNames: new Set<string>(), recoverLiteral: () => reference("lit") };
+  assert.equal(planFunctionExpressions(build(false), emptyAst, opts).directMethodCalls.has("op_call"), true);
+  assert.equal(planFunctionExpressions(build(true), emptyAst, opts).directMethodCalls.has("op_call"), false);
+});

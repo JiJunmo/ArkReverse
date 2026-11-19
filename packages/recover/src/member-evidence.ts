@@ -1,5 +1,6 @@
 import type { SirFunction, SirOperation } from "@arkreverse/sir";
 import type { ClassMemberEvidenceV1 } from "./context.js";
+import { valueOriginResolver } from './value-origin.js';
 
 export interface RecoveredMemberDefinition {
   readonly targetKey: string;
@@ -12,19 +13,10 @@ export interface RecoveredMemberDefinition {
 export function recoverMemberDefinitions(fn: Pick<SirFunction, "operations" | "rawFunctionEntityKey">): {
   readonly definitions: readonly RecoveredMemberDefinition[];
   readonly retainedOperationIds: readonly string[];
+  readonly retainedConstructorKeys: readonly string[];
 } {
-  const definitions = new Map(fn.operations.flatMap(op => op.resultValueIds.map(id => [id, op] as const)));
   const role = (op: SirOperation, name: string) => op.operandValueIds[op.operandRoles.indexOf(name)];
-  const root = (id: string | undefined, seen = new Set<string>()): SirOperation | undefined => {
-    if (!id || seen.has(id)) return;
-    const op = definitions.get(id), next = new Set([...seen, id]);
-    if (op?.kind === "Core.Move") return root(op.operandValueIds[0], next);
-    if (op?.kind === "Core.Phi") {
-      const roots = op.operandValueIds.map(value => root(value, next));
-      return roots[0] && roots.every(value => value === roots[0]) ? roots[0] : undefined;
-    }
-    return op;
-  };
+  const root = valueOriginResolver(fn);
   const functionKey = (op: SirOperation | undefined) => op?.payload.values.find(value => value.kind === "function")?.rawEntityKey;
   const text = (op: SirOperation | undefined) => op?.payload.values.find(value => value.kind === "string")?.displayText;
   const owner = (id: string | undefined): { key: string; static: boolean } | undefined => {
@@ -39,13 +31,16 @@ export function recoverMemberDefinitions(fn: Pick<SirFunction, "operations" | "r
     return;
   };
   const result: RecoveredMemberDefinition[] = [], retained = new Set<string>();
+  const retainedOwners = new Map<string, string>();
   const writes = new Map<string, string[]>();
   const record = (op: SirOperation, key: string, name: string) => {
     const signature = `${key}:${name}`; writes.set(signature, [...writes.get(signature) ?? [], op.operationId]);
   };
   for (const op of fn.operations) {
+    if (!['Dyn.DefineGetterSetterByValue', 'Dyn.Stownbyname', 'Dyn.DefinePropertyByName'].includes(op.kind)) continue;
     const receiver = owner(role(op, "receiver"));
     if (!receiver) continue;
+    retainedOwners.set(op.operationId, receiver.key);
     if (op.kind === "Dyn.DefineGetterSetterByValue") {
       const name = text(root(role(op, "key")));
       if (name === undefined) { retained.add(op.operationId); continue; }
@@ -76,5 +71,6 @@ export function recoverMemberDefinitions(fn: Pick<SirFunction, "operations" | "r
       members.every(m => m.member.kind === "getter" || m.member.kind === "setter");
     if (!complementary) ids.forEach(id => retained.add(id));
   }
-  return { definitions: result.filter(d => !retained.has(d.operationId)), retainedOperationIds: [...retained].sort() };
+  return { definitions: result.filter(d => !retained.has(d.operationId)), retainedOperationIds: [...retained].sort(),
+    retainedConstructorKeys: [...new Set([...retained].flatMap(id => retainedOwners.get(id) ?? []))] };
 }

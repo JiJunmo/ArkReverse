@@ -33,7 +33,7 @@ export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
   "Binding.LocalModuleLoad", "Binding.ModuleStore",
   "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad",
   "Definition.Class", "Definition.Method", "Dyn.DefineGetterSetterByValue", "Dyn.Supercallthisrange",
-  "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall",
+  "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Dyn.Ldsuperbyvalue", "Dyn.Stsuperbyvalue", "Guard.SuperCorrectCall",
   "Dyn.SuperCallForwardAllArgs",
 ]);
 
@@ -224,17 +224,19 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
     newTarget: { kind: "identifier", name: NEW_TARGET_PARAMETER },
     argumentsList: { kind: "identifier", name: FORWARDED_ARGUMENTS },
   };
-  if (operation.kind === "Dyn.Ldsuperbyname") return {
+  if (["Dyn.Ldsuperbyname", "Dyn.Ldsuperbyvalue"].includes(operation.kind)) return {
     kind: "intrinsic-super-get", intrinsic: "class-runtime",
     functionObject: { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER },
     receiver: value(roleValue(operation, "receiver")),
-    property: { kind: "string-literal", value: payloadString(operation) },
+    property: operation.kind.endsWith("byvalue") ? value(roleValue(operation, "key")) :
+      { kind: "string-literal", value: payloadString(operation) },
   };
-  if (operation.kind === "Dyn.Stsuperbyname") return {
+  if (["Dyn.Stsuperbyname", "Dyn.Stsuperbyvalue"].includes(operation.kind)) return {
     kind: "intrinsic-super-set", intrinsic: "class-runtime",
     functionObject: { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER },
     receiver: value(roleValue(operation, "receiver")),
-    property: { kind: "string-literal", value: payloadString(operation) },
+    property: operation.kind.endsWith("byvalue") ? value(roleValue(operation, "key")) :
+      { kind: "string-literal", value: payloadString(operation) },
     value: value(roleValue(operation, "value")),
   };
   if (operation.kind === "Guard.SuperCorrectCall") {

@@ -115,6 +115,19 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                 return f.updateDoStatement(next, next.statement, normalizeTruthTest(next.expression));
             if (ts.isForStatement(next) && next.condition)
                 return f.updateForStatement(next, next.initializer, normalizeTruthTest(next.condition), next.incrementor, next.statement);
+            if (ts.isTryStatement(next) && !next.finallyBlock) {
+                const bodyStmts = next.tryBlock.statements.filter(stmt => !ts.isEmptyStatement(stmt));
+                if (!bodyStmts.length) { changed = true; return f.createEmptyStatement(); }
+                if (next.catchClause?.variableDeclaration && ts.isIdentifier(next.catchClause.variableDeclaration.name)) {
+                    const errName = next.catchClause.variableDeclaration.name.text;
+                    const catchStmts = next.catchClause.block.statements.filter(stmt => !ts.isEmptyStatement(stmt));
+                    if (catchStmts.length === 1 && ts.isThrowStatement(catchStmts[0]!) && catchStmts[0].expression &&
+                        ts.isIdentifier(catchStmts[0].expression) && catchStmts[0].expression.text === errName) {
+                        changed = true;
+                        return f.updateBlock(next.tryBlock, bodyStmts);
+                    }
+                }
+            }
             if (ts.isBlock(next)) {
                 const statements: ts.Statement[] = []; let edited = false;
                 const append = (statement: ts.Statement): void => {

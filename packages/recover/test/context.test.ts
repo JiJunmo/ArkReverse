@@ -1,14 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { EffectSummary, SirOperation } from "@arkreverse/sir";
+import { canonicalHash, type EffectSummary, type SirOperation } from "@arkreverse/sir";
 import { buildRecoveryContextV1, recoverClassBaseEvidenceV1, recoverOperationExpressionV1,
-  resolveClassBaseEvidenceV1, validateRecoveryContextV1,
+  resolveClassBaseEvidenceV1, restoreRecoveryContextOrderV1, validateRecoveryContextV1,
   type RecoveredExpressionV1 } from "../src/index.js";
 
 const key = `sha256:${"a".repeat(64)}`;
 const effects: EffectSummary = { reads: ["heap"], writes: [], mayInvokeUserCode: false, mayThrow: true,
   maySuspend: false, allocatesIdentity: true, orderBarrier: true };
 const reference = (id: string): RecoveredExpressionV1 => ({ kind: "identifier", name: id });
+
+test("restores legacy locale ordering without accepting corrupt hashes or duplicate modules", () => {
+  const canonical = buildRecoveryContextV1(key, [], [], ["L_a;", "La;", "LA;"].map((moduleName, index) =>
+    ({ moduleName, moduleRecordEntityId: String(index), imports: [], exports: [] })));
+  assert.equal(restoreRecoveryContextOrderV1(canonical), canonical);
+  const { contextId: _old, ...unsigned } = { ...canonical, modules: [...canonical.modules].reverse() };
+  const legacy = { ...unsigned, contextId: canonicalHash(unsigned) };
+  assert.deepEqual(validateRecoveryContextV1(legacy), ["Recovery context modules are not in canonical order"]);
+  assert.deepEqual(restoreRecoveryContextOrderV1(legacy), canonical);
+  assert.equal(legacy.modules[0], unsigned.modules[0], "the persisted input is never mutated");
+  assert.throws(() => restoreRecoveryContextOrderV1({ ...legacy, contextId: key }), /ID does not match/);
+  const duplicate = { ...unsigned, modules: [unsigned.modules[0]!, unsigned.modules[0]!] };
+  assert.throws(() => restoreRecoveryContextOrderV1({ ...duplicate, contextId: canonicalHash(duplicate) }), /not unique/);
+});
 
 test("builds a canonical primitive literal context and reports unsupported literal tags", () => {
   const context = buildRecoveryContextV1(`sha256:${"b".repeat(64)}`, [
@@ -142,7 +156,7 @@ test("recovers class inheritance from SIR definitions without guessing names", (
     imports: [{ kind: "regular", recordIndex: 2, localName: "UIAbility", importedName: "default",
       moduleRequest: "@ohos.app.ability.UIAbility", resolvedModuleName: null }], exports: [] });
   assert.deepEqual(resolved, { kind: "named", name: "UIAbility", rawFunctionEntityKey: null,
-    valueId: "external-value", operationId: "load-op", certainty: "candidate" });
+    valueId: "external-value", operationId: "load-op", certainty: "candidate", importSlot: 2 });
 });
 
 function operation(kind: string): SirOperation {

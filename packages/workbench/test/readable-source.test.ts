@@ -212,8 +212,10 @@ test("retains proven local cells, matching super receivers and nested chained ca
   ].join("\n");
   const output = renderReadableSourceFile(file, runtime);
   // A temporary can disappear; verify the receiver identity, not its spelling.
-  assert.match(output, /__ark_call\(__ark_superGet\(MainAbility\.prototype\["onWindowStageCreate"\], ([$\w]+), "onWindowStageCreate"\), \1, \[/);
-  assert.match(output, /let capture0 = __ark_hole, capture1 = __ark_hole/);
+  assert.match(output, /super\.onWindowStageCreate\(/);
+  assert.doesNotMatch(output, /__ark_superGet/);
+  assert.match(output, /let capture0, capture1;/);
+  assert.doesNotMatch(output, /__ark_hole/);
   assert.match(output, /\.getMainWindow\(\)\.then\(\(function anonymous_1/);
   assert.match(output, /\.catch\(\(function anonymous_2/);
   assert.doesNotMatch(output, /__ark_(?:createClosure|pushLexicalEnvironment|loadLexical|storeLexical)/);

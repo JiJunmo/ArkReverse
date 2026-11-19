@@ -40,6 +40,6 @@ test("line positions preserve UTF-16 with Chinese and non-BMP text; large files 
   const starts = lineOffsets("a\n".repeat(100000));
   assert.equal(starts.length, 100001);
   assert.equal(lineAt(starts, 199998), 99999);
-  assert.equal(sourceCommand({ key: "F12", shiftKey: true }), "references");
+  assert.equal(sourceCommand({ key: "x" }, { sourceFocused: true }), "references");
   assert.equal(sourceCommand({ key: "g", ctrlKey: true }), "line");
 });

@@ -15,6 +15,7 @@ export interface ReadableModulePlan {
     readonly externalSlots: ReadonlyMap<number, string>;
     readonly namespaces: ReadonlyMap<string, string>;
     readonly localSlots: ReadonlyMap<number, string>;
+    readonly valueSlots?: ReadonlyMap<number, string>;
     readonly owner: string;
     readonly namespaceSlots: ReadonlyMap<number, string>;
     readonly moduleEnvFunctions: ReadonlySet<string>;
@@ -39,7 +40,8 @@ const number = (node: ts.Expression | undefined) => node && ts.isNumericLiteral(
 const callName = (node: ts.Node): string | undefined => ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression.text : undefined;
 /** Module cells and declarations are joined by recorded function identities, never by similar names. */
 export function planReadableModule(file: SourceFileSummary, runtime: string | ts.SourceFile, declarations: ReadonlyMap<string, string>, creation?: (node: ts.Node) => { readonly targetKey: string } | undefined,
-    imports?: readonly { readonly slot: number; readonly name: string; readonly native: boolean; readonly declaration?: 'eager' | 'lazy' | 'unobserved'; readonly kind: 'regular' | 'namespace'; readonly request: string }[], moduleDeclarationSlots?: ReadonlyMap<number, string>): ReadableModulePlan {
+    imports?: readonly { readonly slot: number; readonly name: string; readonly native: boolean; readonly declaration?: 'eager' | 'lazy' | 'unobserved'; readonly kind: 'regular' | 'namespace'; readonly request: string }[], moduleDeclarationSlots?: ReadonlyMap<number, string>,
+    moduleValueSlots?: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>): ReadableModulePlan {
     const parsed = typeof runtime === "string" ? ts.createSourceFile("runtime.js", runtime, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS) : runtime;
     const initializers = readableModuleInitializers(file, parsed);
     const used = new Set([...declarations.values(), "args", "method"]);
@@ -161,7 +163,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
     for (const [slot, targets] of stores)
         if (targets.length > 0 && targets[0] !== null && targets.every(target => target === targets[0]))
             localSlots.set(slot, targets[0]!);
-    const externalSlots = new Map<number, string>(), namespaces = new Map<string, string>(), importNames = new Map<string, string>();
+    const externalSlots = new Map<number, string>(), namespaces = new Map<string, string>(), importNames = new Map<string, string>(), valueSlots = new Map<number, string>();
     const importLines = new Map<string, string[]>(), reexports = new Map<string, string[]>(), notes: string[] = [], footer: string[] = [];
     const f = ts.factory, statements = new Map<string, ts.Statement>();
     const publicName = (name: string) => identifier(name) ? f.createIdentifier(name) : f.createStringLiteral(name);
@@ -194,6 +196,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
             continue;
         }
         const name = typed?.name ?? unique(item.localName), request = JSON.stringify(item.moduleRequest);
+        used.add(name);
         if (item.kind === "namespace") {
             add(importLines, item.moduleRequest, `import * as ${name} from ${request};`, f.createImportDeclaration(undefined, f.createImportClause(false, undefined, f.createNamespaceImport(f.createIdentifier(name))), f.createStringLiteral(item.moduleRequest)));
             namespaces.set(item.moduleRequest, name);
@@ -209,6 +212,12 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
             continue;
         }
         importNames.set(item.localName, name);
+    }
+    if (moduleValueSlots) for (const [slot, info] of moduleValueSlots) {
+        if (localSlots.has(slot)) continue;
+        const name = unique(identifier(info.preferredName) ? info.preferredName : `_export_${slot}`);
+        localSlots.set(slot, name);
+        valueSlots.set(slot, name);
     }
     const exported = new Set<string>();
     for (const item of file.exports) {
@@ -264,7 +273,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
         const name = namespaces.get(requests[0]);
         return name === undefined ? [] : [[slot, name] as const];
     }));
-    return { ...(imports ? { typedImports: true } : {}), header: [...header, ...notes], footer, headerStatements: header.flatMap(line => statements.get(line) ?? []), footerStatements: footer.map(line => statements.get(line)!), warnings: notes.map(note => note.replace(/^\/\/ /, "")), importNames, externalSlots, namespaces, localSlots, owner: file.moduleName,
+    return { ...(imports ? { typedImports: true } : {}), ...(valueSlots.size ? { valueSlots } : {}), header: [...header, ...notes], footer, headerStatements: header.flatMap(line => statements.get(line) ?? []), footerStatements: footer.map(line => statements.get(line)!), warnings: notes.map(note => note.replace(/^\/\/ /, "")), importNames, externalSlots, namespaces, localSlots, owner: file.moduleName,
         namespaceSlots, moduleEnvFunctions };
 }
 /** Only statically identified module slots become lexical module bindings; lazy loads remain explicit. */
@@ -322,6 +331,15 @@ export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModuleP
                 if (ts.isFunctionLike(node))
                     return node;
                 if (ts.isCallExpression(node)) {
+                    if (callName(node) === '__ark_storeLocalModule' && !bindings?.reference(node.expression as ts.Identifier) &&
+                        string(node.arguments[0]) === plan.owner) {
+                        const slot = number(node.arguments[1]);
+                        const targetName = slot === undefined ? undefined : plan.valueSlots?.get(slot);
+                        if (targetName !== undefined && node.arguments[2]) {
+                            const rhs = ts.visitNode(node.arguments[2], visit) as ts.Expression;
+                            return context.factory.createAssignment(context.factory.createIdentifier(targetName), rhs);
+                        }
+                    }
                     const name = moduleReference(node);
                     if (name !== undefined)
                         return context.factory.createIdentifier(name);

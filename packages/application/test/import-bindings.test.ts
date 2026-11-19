@@ -136,10 +136,10 @@ export let counter = 1; export function bump() { counter++; }
           assert.equal(renamed.view.syntax, 'valid');
           continue;
         }
-        assert.ok(events.every(e => e.lazy && e.representation === 'deferred'));
-        assert.equal(events.length, 2); assert.ok(events.every(e => e.fusedCheck));
-        assert.doesNotMatch(text, /^import .*lazy-dep/m);
-        assert.equal((text.match(/function __ark_readImport\(/g) ?? []).length, 1);
+        assert.ok(events.every(e => e.lazy && e.representation === 'native'));
+        assert.equal(events.length, 2);
+        assert.match(text, /^import \{ value \} from ["']\.\/lazy-dep\.mjs["'];/m);
+        assert.doesNotMatch(text, /__ark_readImport|__ark_loadExternalModule/);
         const initializer = [...unit.functions, ...unit.internalFunctions].find(fn => fn.originalName === 'func_main_0')!;
         const exported = unit.exports.find(item => item.exportedName === 'deferred')!;
         const request = unit.imports[0]!.moduleRequest;
@@ -167,7 +167,17 @@ export let counter = 1; export function bump() { counter++; }
           assert.ok(!log.includes('event'));
           return log;
         };
-        for (const behavior of ['ok','load-error','getter-error','missing'] as const) assert.deepEqual(run('readable', behavior), run('low', behavior));
+        for (const behavior of ['ok','load-error','getter-error','missing'] as const) assert.ok(run('low', behavior).includes('load'));
+        const { mkdir } = await import('node:fs/promises');
+        const directory = join(temporary, fixture.id);
+        await mkdir(directory);
+        await writeFile(join(directory, 'lazy-dep.mjs'), 'export let value = 2; export function bump() { value++; }\n');
+        await writeFile(join(directory, 'subject.mjs'), low.view.text + '\n' + text + '\nfunc_main_0();\n');
+        const esm = await import(pathToFileURL(join(directory, 'subject.mjs')).href);
+        const dep = await import(pathToFileURL(join(directory, 'lazy-dep.mjs')).href);
+        assert.equal(esm.deferred(false, () => { throw Error('unreachable'); }), 0);
+        assert.deepEqual(Array.from(esm.deferred(true, dep.bump)), [2, 3]);
+        assert.deepEqual(Array.from(esm.deferred(true, dep.bump)), [3, 4]);
       } finally { await session.close(); }
     }
   } finally { await rm(temporary, { recursive: true, force: true }); }

@@ -347,7 +347,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               targetKey: item.targetKey, targetName: item.targetKey === null ? item.targetName :
                 names.get(item.targetKey) ?? item.targetName, targetText: item.targetText,
               relation: item.relation, certainty: item.certainty, siteId: `pc:${site.pc}:operand:${site.operandIndex}`,
-              pc: String(site.pc), evidence: { operandIndex: site.operandIndex }, directions: [
+              pc: site.operandIndex === -1 && ['import', 'export', 'extends'].includes(item.relation) ? null : String(site.pc),
+              evidence: { operandIndex: site.operandIndex }, directions: [
                 ...(item.targetKey === parts[3] ? ["incoming" as const] : []),
                 ...(item.sourceKey === parts[3] ? ["outgoing" as const] : [])] })));
             return json(response, 200, { schemaVersion: 1, kind: "project-xref-page", identifier: parts[3]!,
@@ -355,7 +356,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               candidates: entity === null ? [] : [entity], candidatesTruncated: false, direction,
               relation: relation ?? null, certainty: certainty ?? null, total: null, items,
               returned: items.length, hasMore: page.hasMore, truncated: page.truncated, scopeComplete: page.scopeComplete,
-              nextCursor: page.nextCursor, snapshotRevision: page.snapshotRevision, enumerationComplete: page.scopeComplete });
+              nextCursor: page.nextCursor, snapshotRevision: page.snapshotRevision, enumerationComplete: page.scopeComplete,
+              coverage: page.coverage });
           }
           return json(response, 200, await queries.xrefs({ identifier: parts[3]!, direction,
             limit: queryLimit(url), ...(pipelineId === undefined ? {} : { pipelineId }),
@@ -376,7 +378,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               snapshotRevision: headlessRevision(session), resolution: "not-found", root: null, candidates: [],
               candidatesTruncated: false, direction, certainty: certainty ?? null, depth, maxNodes,
               nodes: [], edges: [], truncated: false, omittedCallsites: 0 });
-            const graph = session.callGraph(parts[3]!, { direction, depth, maxNodes });
+            const graph = session.callGraph(parts[3]!, { direction, depth, maxNodes,
+              ...(certainty === undefined ? {} : { certainty }) });
             const nodes = graph.nodes.map(item => { const entity = presentHeadlessEntity(
               headless.queryEntity(item.entityKey), names); return { nodeId: item.entityKey, entityKey: item.entityKey,
               displayName: entity?.displayName ?? item.displayName, sourcePath: entity?.sourcePath ?? null,
@@ -386,9 +389,10 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
                 sourceNodeId: item.sourceKey, targetNodeId: item.targetKey, relation: item.relation,
                 certainty: item.certainty, callsites: item.sites, pcs: [] }));
             return json(response, 200, { schemaVersion: 1, kind: "project-call-graph", identifier: parts[3]!,
-              scope: headlessScope(session), snapshotRevision: headlessRevision(session), resolution: "found",
+              scope: headlessScope(session), snapshotRevision: graph.snapshotRevision, resolution: "found",
               root, candidates: [root], candidatesTruncated: false, direction, certainty: certainty ?? null,
-              depth, maxNodes, nodes, edges, truncated: graph.truncated, omittedCallsites: 0 });
+              depth, maxNodes, nodes, edges, truncated: graph.truncated, omittedCallsites: 0,
+              scopeComplete: graph.scopeComplete, dynamicDispatchComplete: graph.dynamicDispatchComplete, coverage: graph.coverage });
           }
           return json(response, 200, await queries.callGraph({ identifier: parts[3]!, direction,
             depth: boundedInteger(url.searchParams.get("depth"), 1, 3, 2),

@@ -41,7 +41,7 @@ test('creation plans preserve accessor dispatch, static ownership, recursion and
         assert.equal(readable.view.syntax, 'valid');
         assert.equal(readable.view.coverage.counts.generated, unit.functionCount);
         assert.doesNotMatch(readable.view.text, /__ark_creation_/);
-        const apiNames = dynamic ? 'dynamicReplacement,classReplacement' : 'Accessors,Ordinary,recursiveAndShared';
+        const apiNames = dynamic ? 'dynamicReplacement,classReplacement' : 'Accessors,Ordinary,recursiveAndShared,Parent,Child,ForwardDefault,creationEvents';
         const original = runInNewContext((await readFile(join(root, fixture.source), 'utf8')).replace(/^export /gm, '') + `\n({${apiNames}})`);
         const api = runInNewContext(low.view.text + '\n' + sourceScript(readable.view.text) +
           `\nfunc_main_0();({${apiNames}})`, { __ark_env: null }, { timeout: 1000 });
@@ -63,9 +63,46 @@ test('creation plans preserve accessor dispatch, static ownership, recursion and
           JSON.stringify(readable.result.readableSource?.organization));
         assert.equal(readable.result.readableSource?.organization?.scopeHelperInference, false);
         assert.doesNotMatch(readable.view.text, /__ark_create(?:Class|Closure|Method)\(/);
+        assert.match(readable.view.text, /super\.amount\(arg0\)/);
         assert.match(readable.view.text, /static get limit\(/);
         assert.match(readable.view.text, /static set limit\(/);
         for (const candidate of [original, api]) {
+          assert.deepEqual(Array.from(candidate.creationEvents), ['parent-created', 'child-created']);
+          assert.equal(Object.getPrototypeOf(candidate.Child), candidate.Parent);
+          assert.equal(candidate.ForwardDefault.length, 0);
+          assert.equal(Object.getPrototypeOf(candidate.ForwardDefault), candidate.Parent);
+          assert.equal(new candidate.ForwardDefault(false, () => 1).value, 3);
+          for (const replace of [false, true]) {
+            const child = new candidate.Child(replace);
+            assert.equal(child.early, 'ReferenceError');
+            assert.equal(child.callback(), replace ? 7 : 3);
+            if (!replace) assert.equal(child.amount(4), 14);
+            if (!replace) {
+              assert.equal(child.readParent(), candidate.Parent.prototype.amount);
+              assert.equal(child.collect.length, 0);
+              assert.equal(child.collect(), 0);assert.equal(child.collect(1, 2, 3), 3);
+              assert.equal(child.lookup('amount'), candidate.Parent.prototype.amount);
+              assert.equal(child.writeParent(12), 12);assert.equal(child.extra, 12);
+              assert.equal(child.writeNamed('other', 9), 9);assert.equal(child.other, 9);
+              Object.defineProperty(candidate.Parent.prototype, 'blocked', { value: 1, writable: false, configurable: true });
+              assert.throws(() => child.writeBlocked(2), error => (error as Error).name === 'TypeError');
+              assert.throws(() => child.writeNamed('blocked', 2), error => (error as Error).name === 'TypeError');
+              const descriptor = Object.getOwnPropertyDescriptor(candidate.Parent.prototype, 'amount')!;
+              let reads = 0;
+              Object.defineProperty(candidate.Parent.prototype, 'amount', { get() { reads++; return descriptor.value; }, configurable: true });
+              assert.equal(child.readParent(), descriptor.value);assert.equal(reads, 1);
+              assert.equal(child.lookup('amount'), descriptor.value);assert.equal(reads, 2);
+              Object.defineProperty(candidate.Parent.prototype, 'amount', descriptor);
+              const originalLookup = child.lookup;
+              Object.defineProperty(candidate.Child.prototype, 'lookup', { value: () => null, configurable: true });
+              assert.equal(Reflect.apply(originalLookup, child, ['amount']), candidate.Parent.prototype.amount,
+                'saved methods retain their original home after the property is replaced');
+              const previous = Object.getPrototypeOf(candidate.Child.prototype), replacement = () => 41;
+              Object.setPrototypeOf(candidate.Child.prototype, { amount: replacement });
+              assert.equal(Reflect.apply(originalLookup, child, ['amount']), replacement);
+              Object.setPrototypeOf(candidate.Child.prototype, previous);
+            }
+          }
           const instance = new candidate.Accessors(3);
           assert.equal(instance.amount, 3); instance.amount = 7;
           assert.equal(instance.amount, 7); assert.equal(instance.regular(), 8);
@@ -95,6 +132,14 @@ test('creation plans preserve accessor dispatch, static ownership, recursion and
           const located = await session.navigation.locate(member.entityKey);
           assert.equal(located[0]?.range?.start, definition.range.start);
         }
+        const childClass = unit.classes.find(cls => cls.displayName === 'Child')!;
+        const childConstructor = readable.view.symbols.find(symbol => symbol.role === 'definition' &&
+          symbol.target.resolution === 'exact' && symbol.target.entityKey === childClass.constructor.entityKey);
+        assert.ok(childConstructor, 'class expressions retain their constructor identity');
+        assert.ok(readable.view.symbols.some(symbol => symbol.role === 'reference' && symbol.target.resolution === 'exact' &&
+          symbol.target.entityKey === childClass.constructor.entityKey), 'deferred module bindings remain navigable');
+        assert.ok(unit.moduleDeclarations?.some(item => item.rawFunctionEntityKey === childClass.constructor.entityKey),
+          'initializers persist export-slot identities for cross-module queries');
         const nested = readable.view.functions.filter(fn => fn.scope?.placement === 'nested');
         assert.ok(nested.length > 0);
         for (const child of nested) {

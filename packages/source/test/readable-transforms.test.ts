@@ -2,7 +2,49 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {simplifyReadableAst} from '../src/readable-transforms.js';
+import {simplifyReadableBlock} from '../src/readable-transforms.js';
+import * as ts from 'typescript';
 const evaluate=(body:string,values:Record<string,unknown>={},params=['arg0'])=>runInNewContext(`(function(${params.join(',')}) ${body})`,values,{timeout:500});
+
+test('switch matching keeps case reads, writes, exceptions and default/fallthrough order live',()=>{
+ const cases=[
+  `{let tmp0;tmp0=arg1;switch(arg0){case tmp0:return 1;default:return 0;}}`,
+  `{let tmp0;tmp0=arg1;switch(arg0){default:return 0;case arg2(tmp0):return 1;}}`,
+  `{let tmp0;tmp0=arg1;switch(arg0){case arg2(tmp0):arg2('body');case arg2(3):return tmp0;default:return 0;}}`,
+  `{let tmp0;tmp0=arg1;switch(arg0){case (tmp0=arg2(tmp0)):return tmp0;default:return tmp0;}}`,
+  `{let tmp0;try{tmp0=arg1;switch(arg0){case arg2(2):return 1;default:return 0;}}catch(error){return tmp0;}}`,
+ ];
+ const params=['arg0','arg1','arg2'];
+ for(const body of cases){
+  const output=simplifyReadableAst(body,params);
+  for(const input of [2,3,4])for(const throws of [false,true]){
+   const run=(text:string)=>{
+    const trace:unknown[]=[];
+    try{return {value:evaluate(text,{},params)(input,2,(value:unknown)=>{
+     trace.push(value);if(throws)throw Error('case');return value;
+    }),trace};}catch(error){return {error:(error as Error).message,trace};}
+   };
+   assert.deepEqual(run(output),run(body),output);
+  }
+ }
+ const dead=`{let tmp0;tmp0=arg1;switch(arg0){case 1:return 10;default:return 20;}}`;
+ const output=simplifyReadableAst(dead,params);
+ assert.doesNotMatch(output,/tmp0\s*=/,'unrelated dead stores still disappear');
+});
+
+test('forwarded initializers preserve declarations for later writes and constant assignment errors',()=>{
+ for(const kind of ['let','const']){
+  const body=`{'use strict';${kind} tmp0=arg0();const original=tmp0;tmp0=arg1();return original;}`;
+  const output=simplifyReadableAst(body,['arg0','arg1']);
+  const run=(text:string)=>{
+   const calls:string[]=[];
+   try{return {value:evaluate(text,{},['arg0','arg1'])(()=>{calls.push('first');return 7;},
+    ()=>{calls.push('second');return 9;}),calls};}
+   catch(error){return {error:(error as Error).name,calls};}
+  };
+  assert.deepEqual(run(output),run(body),output);
+ }
+});
 
 test('finally stores remain live on a pending throw into an enclosing catch',()=>{
  const cases=[
@@ -202,4 +244,46 @@ test('class super calls keep the home object, receiver and getter count',()=>{
  assert.match(simplifyReadableAst(body,['arg0']),/__ark_superGet/);
  const effectful=`{return __ark_call(__ark_superGet(arg0(),this,"value"),this,[]);}`;
  assert.match(simplifyReadableAst(effectful,['arg0'],[],true),/__ark_superGet\(arg0\(\)/);
+});
+
+test('ABI member identities and captured receivers recover super without accepting mutable captures', () => {
+ const transform=(mutation:string,initial='receiver=this;')=>{
+  const source=ts.createSourceFile('method.js',`function method(arg0){let receiver;${initial}${mutation}
+   observe();const tmp0=receiver;return __ark_call(__ark_superGet(Child.prototype["method"],tmp0,"value"),tmp0,[arg0]);}`,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS);
+  const fn=source.statements[0] as ts.FunctionDeclaration;
+  const self=ts.factory.createElementAccessExpression(ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('Child'),'prototype'),ts.factory.createStringLiteral('method'));
+  const block=simplifyReadableBlock(fn.body!,['arg0'],[],true,undefined,{methodSelf:self,thisInitialized:true});
+  return ts.createPrinter().printNode(ts.EmitHint.Unspecified,block,source);
+ };
+ assert.match(transform('save(()=>receiver);'),/super\.value\(arg0\)/);
+ assert.match(transform('save(()=>{receiver=arg0;});'),/__ark_superGet/);
+ assert.match(transform('[receiver]=arg0;'),/__ark_superGet/);
+ assert.match(transform('', 'if(arg0)receiver=this;'),/__ark_superGet/);
+});
+
+test('nested no-else ifs fold into && with precedence and optional-call preservation', () => {
+ const nested = `{ if (arg0) { if (arg1) { return 1; } } return 2; }`;
+ const folded = simplifyReadableAst(nested, ['arg0', 'arg1']);
+ assert.match(folded, /if \(arg0 && arg1\)/);
+ assert.equal(evaluate(folded, {}, ['arg0', 'arg1'])(true, true), 1);
+ assert.equal(evaluate(folded, {}, ['arg0', 'arg1'])(true, false), 2);
+ assert.equal(evaluate(folded, {}, ['arg0', 'arg1'])(false, true), 2);
+
+ // Lower-precedence conditions (||, ??) must be parenthesized to preserve semantics and syntax.
+ const prec = `{ if (arg0 || arg1) { if (arg2 ?? false) { return 1; } } return 2; }`;
+ const precOut = simplifyReadableAst(prec, ['arg0', 'arg1', 'arg2']);
+ assert.match(precOut, /\(arg0 \|\| arg1\) && \(arg2 \?\? false\)/);
+ assert.equal(evaluate(precOut, {}, ['arg0', 'arg1', 'arg2'])(false, true, true), 1);
+ assert.equal(evaluate(precOut, {}, ['arg0', 'arg1', 'arg2'])(false, false, true), 2);
+
+ // Nested if with an else clause must never be merged into &&.
+ const withElse = `{ if (arg0) { if (arg1) { return 1; } else { return 3; } } return 2; }`;
+ const withElseOut = simplifyReadableAst(withElse, ['arg0', 'arg1']);
+ assert.equal(evaluate(withElseOut, {}, ['arg0', 'arg1'])(true, false), 3);
+ assert.equal(evaluate(withElseOut, {}, ['arg0', 'arg1'])(false, false), 2);
+
+ // Optional call chains nested inside another if still recover `?.()`.
+ const opt = `{ if (arg0) { if (arg1 !== null) { if (arg1 !== void 0) { arg1.run(); } } } }`;
+ const optOut = simplifyReadableAst(opt, ['arg0', 'arg1']);
+ assert.match(optOut, /arg1\?\.run\(\)/);
 });

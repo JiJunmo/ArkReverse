@@ -11,7 +11,7 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
   usedNames: ReadonlySet<string>;
   value(valueId: string): ts.Expression;
   hasValue(valueId: string): boolean;
-  retained(entry:string,exit:string,blocks:readonly string[]):ts.Statement[];
+  retained(entry:string,exit:string|undefined,blocks:readonly string[]):ts.Statement[];
   protectedFlow: ProtectedRegionPlan | null;
   nameByValue: ReadonlyMap<string, string>;
   catchRoutes(edgeIds: readonly string[]): readonly { edgeId: string; blocks: readonly string[] }[];
@@ -77,7 +77,7 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
           const localRoutes = new Map(routes);
           const prefix: ts.Statement[] = [];
           let copies: ts.Statement[];
-          if (transfers.length === 1) copies = callbacks.emitCopies(transfers[0]!.edgeId);
+          if (transfers.length <= 1) copies = transfers.length ? callbacks.emitCopies(transfers[0]!.edgeId) : [];
           else {
             const name = fresh("__ark_catchRoute");
             prefix.push(f.createVariableStatement(undefined, f.createVariableDeclarationList([
