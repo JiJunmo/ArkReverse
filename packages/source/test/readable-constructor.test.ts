@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as ts from 'typescript';
 import { runInNewContext } from 'node:vm';
-import { recoverReadableConstructor } from '../src/readable-constructor.js';
+import { recoverReadableConstructor, recoverDerivedSuperCalls } from '../src/readable-constructor.js';
+import { rewriteReadableAbi } from '../src/readable-abi.js';
 
 const body=`const actual=Array.prototype.slice.call(arguments);let tmp0;tmp0=__ark_superSpread(Child,new.target,actual);__ark_superCorrectCall(this,1);__ark_superCorrectCall(tmp0,0);tmp0.ready=true;return tmp0;`;
 function transform(input:string):string{
@@ -54,4 +55,28 @@ test('forward-all super keeps actual arguments without invoking an Array iterato
  }
  assert.match(transform(forwarding.replace('tmp0=__ark_superCall','observe();tmp0=__ark_superCall')), /__ark_superCall/);
  assert.match(transform(forwarding.replace('return tmp0;', 'observe(__ark_args);return tmp0;')), /__ark_superCall/);
+});
+
+test('derived ABI capture observes uninitialized state during super and the replacement object afterwards', () => {
+ const source=ts.createSourceFile('ctor.js',`function impl(__ark_env,__ark_funcObj,__ark_newTarget,__ark_thisValue){
+ let captured=__ark_thisValue;
+ const callback=function(){__ark_superCorrectCall(captured,0);return captured;};
+ const result=__ark_superCall(__ark_funcObj,__ark_newTarget,[true,callback]);
+ __ark_superCorrectCall(captured,1);captured=result;captured.ready=true;return captured;
+ }`,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS);
+ const original=source.statements[0] as ts.FunctionDeclaration,self=ts.factory.createIdentifier('Child');
+ const abi=rewriteReadableAbi(original,self,{derivedConstructor:true});
+ const block=recoverDerivedSuperCalls(abi.body,abi.parameters,self);
+ const output=ts.createPrinter().printNode(ts.EmitHint.Unspecified,block,source);
+ assert.match(output,/super\(true, callback\)/);
+ const factory=runInNewContext(`(replace=>{let callback;let earlyError;
+ class Parent{constructor(flag,cb){callback=cb;try{cb();}catch(error){earlyError=error.name;}if(replace)return {replacement:true};}}
+ const __ark_superCorrectCall=(value,mode)=>{if(mode===0&&value===undefined||mode===1&&value!==undefined)throw new ReferenceError('receiver');};
+ class Child extends Parent{constructor()${output}}
+ const value=new Child();return {value,captured:callback(),earlyError,Child,Parent};})`);
+ for(const replace of[false,true]){
+  const result=factory(replace);assert.equal(result.earlyError,'ReferenceError');assert.equal(result.captured,result.value);
+  assert.equal(result.value.ready,true);assert.equal(result.value.replacement,replace?true:undefined);
+  if(!replace)assert.ok(result.value instanceof result.Child);
+ }
 });

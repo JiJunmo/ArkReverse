@@ -533,7 +533,7 @@ function planAcyclicControlFlow(fn: SirFunction, plan: AstFunctionPlan,
   }
   if (exceptionEdges.some((edge) => ordinaryReachable.has(edge.toBlockId) && !groupedEdges.has(edge.edgeId)))
     return reject("acyclic-shared-handler-entry");
-  if (exceptionEdges.filter(edge => !groupedEdges.has(edge.edgeId)).length > 8) return reject("acyclic-handler-budget");
+  if (exceptionEdges.filter(edge => !groupedEdges.has(edge.edgeId)).length > 64) return reject("acyclic-handler-budget");
 
   const expansionLimit = Math.max(256, reachable.size * 8); const memo = new Map<string, number>();
   const expansion = (start: string, stop: string | null, active = new Set<string>()): number => {
@@ -572,7 +572,7 @@ function planNaturalLoopControlFlow(fn: SirFunction, plan: AstFunctionPlan,
   if (fn.entryBlockId === null) return null;
   // Like the acyclic emitter, this emitter expands handler paths recursively.
   // Many protected operations must use the bounded block dispatcher instead.
-  if (fn.edges.filter(edge => edge.kind === "exception" && !ignoredExceptionEdgeIds.has(edge.edgeId)).length > 8) {
+  if (fn.edges.filter(edge => edge.kind === "exception" && !ignoredExceptionEdgeIds.has(edge.edgeId)).length > 64) {
     onReject("natural-loop-handler-budget");
     return null;
   }

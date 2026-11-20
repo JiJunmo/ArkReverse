@@ -8,7 +8,7 @@ import { installSecurityWorkspace } from "./security-host.js";
 import {scopedChildren,independentFunctions,classPublicNames,ownsFunction} from './source-tree-scopes.js';
 
 const elements = Object.fromEntries([
-  "package-mode-button", "app-info-button", "resources-button", "package-panel", "project-select", "unit-select", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "summary-status", "summary-title",
+  "package-mode-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
   "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list",
   "tree-mode-button", "search-mode-button", "navigator-heading", "function-title", "function-meta",
   "xref-button", "copy-button", "download-button", "view-tabs", "content-area",
@@ -54,6 +54,14 @@ const sourceEditor = createSourceEditor(elements["code-panel"], event => {
   workflow.pointer(event); if (!event.command && !event.context) void handleCodeMappingClick(event);
 });
 const workflow = createSourceWorkflow({ state, editor: sourceEditor, api, mutate: mutationApi,
+  search() {
+    setNavigationMode("search");
+    document.getElementById("source-search-scope").value = "full";
+    state.searchPage = null;
+    renderSearchResults();
+    elements["function-search"].placeholder = "搜索全应用源码，回车开始";
+    elements["function-search"].focus();
+  },
   details: openIndexedEntity, empty() { state.viewRequest?.abort(); state.selectedFile=null;state.selectedFunction=null;
     state.viewResult=null;renderSelectionHeader();renderEmpty(); },
   refresh: async () => { await refreshSourceTreeNames(); renderSelectionHeader();
@@ -108,8 +116,6 @@ if (consumePendingDesktopImport !== null) await consumePendingDesktopImport();
 function bindEvents() {
   document.getElementById("source-search-scope").addEventListener("change", () => { state.searchPage=null;renderSearchResults(); });
   document.getElementById("source-search-start").addEventListener("click", () => { void runGlobalSearch(false); });
-  elements["project-select"].addEventListener("change", () => loadProject(elements["project-select"].value));
-  elements["unit-select"].addEventListener("change", () => selectUnit(elements["unit-select"].value));
   elements["refresh-button"].addEventListener("click", () => loadProjects(true));
   elements["theme-button"].addEventListener("click", toggleTheme);
   elements["export-button"].addEventListener("click", () => { openExportPanel(); });
@@ -221,7 +227,7 @@ function bindDesktop() {
   installProjectLibrary(desktop);
   desktop.onSourceCommand(command => { if (command === "toggle-theme") toggleTheme(); });
   document.documentElement.dataset.desktop = "true";
-  for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "desktop-delete-project-separator", "task-choose-file-button",
+  for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "task-choose-file-button",
     "export-choose-directory-button"]) elements[id].hidden = false;
   elements["connection-status"].textContent = "macOS 本地分析服务";
   elements["desktop-import-application-button"].addEventListener("click", async () => {
@@ -350,7 +356,12 @@ function renderSearchResults() {
     elements["function-count"].textContent = "0"; return;
   }
   elements["function-count"].textContent = `${state.searchPage.items.length.toLocaleString()} 条`;
-  if (state.searchPage.items.length === 0) { container.append(messageNode("没有匹配的索引记录")); return; }
+  const coverageNote = indexCoverageNote(state.searchPage);
+  if (coverageNote) container.append(messageNode(coverageNote));
+  if (state.searchPage.items.length === 0) {
+    if (!coverageNote) container.append(messageNode("没有匹配的索引记录"));
+    return;
+  }
   for (const item of state.searchPage.items) {
     const button = document.createElement("button"); button.type = "button";
     button.className = `search-result${state.indexedEntity?.entityKey === item.entityKey ? " selected" : ""}`;
@@ -453,18 +464,20 @@ function taskCard(task) {
     resume.addEventListener("click", () => { void taskAction(task, "resume"); }); actions.append(resume); }
   if (task.canCancel) { const cancel = document.createElement("button"); cancel.className = "small-button danger-button";
     cancel.textContent = "取消"; cancel.addEventListener("click", () => { void taskAction(task, "cancel"); }); actions.append(cancel); }
-  if (task.state === "completed") { const open = document.createElement("button"); open.className = "small-button";
-    open.textContent = task.resultProjectId ? "打开当前结果" : "打开结果";
-    open.addEventListener("click", () => { void openTaskResult(task.resultProjectId ?? task.pipelineId); }); actions.append(open); }
+  if (task.sourceReady || task.state === "completed") {
+    const open = document.createElement("button"); open.className = "small-button";
+    open.textContent = task.active ? "浏览源码" : task.resultProjectId ? "打开当前结果" : "打开结果";
+    open.addEventListener("click", () => { void openTaskResult(task.resultProjectId ?? task.pipelineId, !task.sourceReady); });
+    actions.append(open);
+  }
   footer.append(meta, actions); card.append(footer); return card;
 }
 
-async function openTaskResult(pipelineId) {
+async function openTaskResult(pipelineId, refresh) {
   try {
-    const response = await api("/api/projects?refresh=1"); state.projects = response.projects;
-    replaceOptions(elements["project-select"], state.projects.map((project) => [project.id, project.name]));
+    const response = await api(refresh ? "/api/projects?refresh=1" : "/api/projects"); state.projects = response.projects;
     if (!state.projects.some((project) => project.id === pipelineId)) throw new Error("该任务尚未生成可打开的源码结果");
-    elements["project-select"].value = pipelineId; await loadProject(pipelineId);
+    await loadProject(pipelineId);
   } catch (error) { setTaskMessage(`打开失败：${error.message}`, true); }
 }
 
@@ -901,6 +914,9 @@ function renderCallGraphCard() {
   elements["callgraph-note"].textContent = graph.truncated ?
     `图已按 ${graph.maxNodes} 个节点截断，另有 ${graph.omittedCallsites.toLocaleString()} 个调用点未展开。` :
     `显示根函数周围 ${graph.depth} 层；边上的数字表示相同调用关系的调用点数量。`;
+  const coverageNote = indexCoverageNote(graph);
+  if (coverageNote) elements["callgraph-note"].textContent += ` ${coverageNote}`;
+  if (graph.dynamicDispatchComplete === false) elements["callgraph-note"].textContent += " 动态调用仍可能有未解析目标。";
   const version = ++callGraphRenderVersion; void drawCallGraph(graph, version);
 }
 
@@ -927,9 +943,19 @@ function renderXrefList() {
   const page = state.xrefPage, list = elements["xref-list"]; list.replaceChildren();
   elements["xref-total"].textContent = page === null ? "0" : page.total === null ?
     `已加载 ${page.items.length} 条${page.nextCursor ? "，可继续加载" : ""}` : `${page.total.toLocaleString()} 条`;
-  if (page === null || page.items.length === 0) list.append(messageNode("没有符合条件的引用"));
-  else for (const item of page.items) list.append(xrefRow(item));
+  const coverageNote = indexCoverageNote(page);
+  if (coverageNote) list.append(messageNode(coverageNote));
+  if ((page?.items.length ?? 0) === 0 && !coverageNote) list.append(messageNode("没有符合条件的已记录引用"));
+  for (const item of page?.items ?? []) list.append(xrefRow(item));
   elements["xref-more-button"].hidden = page?.nextCursor == null;
+}
+
+function indexCoverageNote(page) {
+  const coverage = page?.coverage;
+  if (coverage?.requiresReindex) return "当前项目索引需要重建。";
+  if (coverage?.scanComplete !== false) return "";
+  if (!(coverage.totalFunctions > 0)) return "索引扫描尚未完成。";
+  return `索引扫描尚未完成，已提交 ${coverage.indexedFunctions.toLocaleString()} / ${coverage.totalFunctions.toLocaleString()} 个函数。`;
 }
 
 function xrefRow(item) {
@@ -945,7 +971,7 @@ function xrefRow(item) {
   if (item.targetKey === null) target.textContent = item.targetText ?? "<未解析>";
   path.append(source, arrow, target);
   const site = document.createElement("div"); site.className = "xref-site";
-  site.textContent = `PC ${item.pc ?? "?"} · ${item.siteId}`;
+  site.textContent = item.pc === null ? `模块 / 继承关系 · ${item.siteId}` : `PC ${item.pc} · ${item.siteId}`;
   if (state.unit?.id === "on-demand" && item.pc !== null) {
     const jump = document.createElement("button"); jump.textContent = "打开调用位置";
     jump.addEventListener("click", () => { void workflow.navigateEntity(item.sourceKey, item.pc); }); site.append(jump);
@@ -964,9 +990,7 @@ async function openIndexedSource(entityKey) {
   try {
     const location = await api(`/api/navigation/functions/${enc(entityKey)}?project=${enc(state.project.id)}`);
     if (state.project.id !== location.projectId) await loadProject(location.projectId);
-    if (state.unit?.id !== location.unitId) {
-      elements["unit-select"].value = location.unitId; await selectUnit(location.unitId);
-    }
+    if (state.unit?.id !== location.unitId) await selectUnit(location.unitId);
     const position = state.tree?.files.findIndex((item) => item.id === location.file.id) ?? -1;
     if (position >= 0) state.tree.files[position] = location.file;
     setNavigationMode("tree"); selectFunction(location.file, location.function, "source");
@@ -1040,9 +1064,7 @@ async function openMappingBytecode() {
   try {
     const location = await api(`/api/navigation/functions/${enc(mapping.functionKey)}?project=${enc(state.project.id)}`);
     if (state.project.id !== location.projectId) await loadProject(location.projectId);
-    if (state.unit?.id !== location.unitId) {
-      elements["unit-select"].value = location.unitId; await selectUnit(location.unitId);
-    }
+    if (state.unit?.id !== location.unitId) await selectUnit(location.unitId);
     const position = state.tree?.files.findIndex((item) => item.id === location.file.id) ?? -1;
     if (position >= 0) state.tree.files[position] = location.file;
     state.mappingItems = saved.items; state.mappingIndex = saved.index; state.mappingMessage = saved.message;
@@ -1075,7 +1097,10 @@ function stageName(value) { return ({ import: "导入", decode: "解码", semant
   ready: "目录可用", complete: "完成", index: "索引", process: "分析进程", preparation: "准备" })[value] ?? value; }
 function pipelineStateName(value) { return ({ pending: "等待中", running: "分析中", cancelling: "取消中",
   completed: "已完成", failed: "失败", cancelled: "已取消" })[value] ?? value; }
-function taskStateName(task) { return task.active && task.state === "pending" ? "启动中" : pipelineStateName(task.state); }
+function taskStateName(task) {
+  if (task.failure?.code === "ABC_ENCRYPTED") return "检测到加密";
+  return task.active && task.state === "pending" ? "启动中" : pipelineStateName(task.state);
+}
 function formatTime(value) { const date = new Date(value); return Number.isNaN(date.valueOf()) ? value : date.toLocaleString(); }
 function kindName(kind) { return ({ function: "函数", class: "类", field: "字段", string: "字符串", module: "模块",
   "module-record": "模块记录", "literal-array": "常量数组" })[kind] ?? kind; }
@@ -1089,13 +1114,11 @@ async function loadProjects(refresh) {
   try {
     const response = await api(`/api/projects${refresh ? "?refresh=1" : ""}`);
     state.projects = response.projects;
-    replaceOptions(elements["project-select"], state.projects.map((project) => [project.id, project.name]));
     if (state.projects.length === 0) {
       state.project = null; state.unit = null; state.tree = null; renderNoProjects(); return;
     }
     const preferred = state.project && state.projects.some((project) => project.id === state.project.id)
       ? state.project.id : state.projects[0].id;
-    elements["project-select"].value = preferred;
     await loadProject(preferred);
   } catch (error) { showGlobalError(error); }
   finally { setTopBusy(false); }
@@ -1105,10 +1128,9 @@ async function loadProject(projectId) {
   setTopBusy(true);
   try {
     state.project = await api(`/api/projects/${enc(projectId)}`); updateProjectDeleteButton();
-    replaceOptions(elements["unit-select"], state.project.units.map((unit) => [unit.id, unit.name]));
     const preferred = state.unit && state.project.units.some((unit) => unit.id === state.unit.id)
       ? state.unit.id : state.project.units[0]?.id;
-    if (preferred) { elements["unit-select"].value = preferred; await selectUnit(preferred); }
+    if (preferred) await selectUnit(preferred);
   } catch (error) { showGlobalError(error); }
   finally { setTopBusy(false); }
 }
@@ -1775,8 +1797,6 @@ function memberKindName(kind) {
 function renderNoProjects() {
   updateProjectDeleteButton();
   const opened = state.capabilities.taskControl;
-  replaceOptions(elements["project-select"], [["", opened ? "尚无源码结果" : "没有打开项目"]]);
-  replaceOptions(elements["unit-select"], []);
   elements["summary-title"].textContent = opened ? "项目已打开，正在等待分析结果" : "请打开 HAP / APP 开始分析";
   elements["summary-subtitle"].textContent = opened ? "可在“分析任务”中查看实时进度和失败原因" : "桌面版会自动创建分析项目";
   elements["summary-metrics"].replaceChildren(); renderSourceTree(); renderSelectionHeader(); renderEmpty();
@@ -1804,7 +1824,6 @@ async function mutationApi(path, body) {
     error.code = value.error?.code; throw error; }
   return value;
 }
-function replaceOptions(select, entries) { select.replaceChildren(...entries.map(([value, label]) => { const option = document.createElement("option"); option.value = value; option.textContent = label; return option; })); }
 function enc(value) { return encodeURIComponent(value); }
 function debounce(fn, delay) { let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); }; }
 function formatBytes(size) { return size < 1024 ? `${size} B` : size < 1024 ** 2 ? `${(size / 1024).toFixed(1)} KB` :

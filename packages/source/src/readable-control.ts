@@ -1,4 +1,4 @@
-import { retainRewriteOrigins } from './readable-origins.js';
+import { invalidateReadablePlacement, retainRewriteOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { bindingIdentifiers } from './readable-ast.js';
 
@@ -115,6 +115,20 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                 return f.updateDoStatement(next, next.statement, normalizeTruthTest(next.expression));
             if (ts.isForStatement(next) && next.condition)
                 return f.updateForStatement(next, next.initializer, normalizeTruthTest(next.condition), next.incrementor, next.statement);
+            if (ts.isTryStatement(next) && !next.finallyBlock) {
+                const bodyStmts = next.tryBlock.statements.filter(stmt => !ts.isEmptyStatement(stmt));
+                if (!bodyStmts.length) { changed = true; return f.createEmptyStatement(); }
+                if (next.catchClause?.variableDeclaration && ts.isIdentifier(next.catchClause.variableDeclaration.name)) {
+                    const errName = next.catchClause.variableDeclaration.name.text;
+                    const catchStmts = next.catchClause.block.statements.filter(stmt => !ts.isEmptyStatement(stmt));
+                    if (catchStmts.length === 1 && ts.isThrowStatement(catchStmts[0]!) && catchStmts[0].expression &&
+                        ts.isIdentifier(catchStmts[0].expression) && catchStmts[0].expression.text === errName) {
+                        changed = true;
+                        bodyStmts.forEach(statement => invalidateReadablePlacement(statement));
+                        return f.updateBlock(next.tryBlock, bodyStmts);
+                    }
+                }
+            }
             if (ts.isBlock(next)) {
                 const statements: ts.Statement[] = []; let edited = false;
                 const append = (statement: ts.Statement): void => {
@@ -127,6 +141,8 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                         edited = true;
                         append(f.updateIfStatement(statement, statement.expression, statement.thenStatement, undefined));
                         // Retain the old else block when its declarations need that scope.
+                        // The else arm leaves the conditional without leaving its enclosing try.
+                        invalidateReadablePlacement(statement.elseStatement, 'relocate-in-domain');
                         append(ts.isBlock(statement.elseStatement) ? statement.elseStatement : f.createBlock([statement.elseStatement], true));
                     } else append(statement);
                 }

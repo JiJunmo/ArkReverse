@@ -11,7 +11,7 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
   usedNames: ReadonlySet<string>;
   value(valueId: string): ts.Expression;
   hasValue(valueId: string): boolean;
-  retained(entry:string,exit:string,blocks:readonly string[]):ts.Statement[];
+  retained(entry:string,exit:string|undefined,blocks:readonly string[]):ts.Statement[];
   protectedFlow: ProtectedRegionPlan | null;
   nameByValue: ReadonlyMap<string, string>;
   catchRoutes(edgeIds: readonly string[]): readonly { edgeId: string; blocks: readonly string[] }[];
@@ -48,9 +48,14 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
       case "block": {
         const retained=callbacks.protectedFlow?.retained?.get(item.blockId);
         if(retained)return callbacks.retained(retained.entry,retained.exit,retained.blocks);
-        for(const [regionId, iterator] of callbacks.protectedFlow?.iterators ?? []) {
+        const completion = callbacks.protectedFlow?.exitCompletions?.get(item.blockId);
+        if (completion?.kind === "break") {
+          const regionId = completion.targetRegionId;
+          const iterator = callbacks.protectedFlow?.iterators?.get(regionId);
+          if (!iterator) throw new Error(`Missing iterator region for exit ${item.blockId}`);
           const transfer=iterator.transferBlocks?.get(item.blockId);
-          if(iterator.breakBlockId !== item.blockId&&!transfer)continue;
+          if (iterator.breakBlockId !== item.blockId && !transfer)
+            throw new Error(`Missing transfer route for iterator exit ${item.blockId}`);
           return [f.createExpressionStatement(f.createAssignment(state(regionId), iterator.transferBlocks?.size?
             f.createNumericLiteral(transfer?.code??1):f.createFalse())), f.createBreakStatement(label(regionId))];
         }
@@ -77,7 +82,7 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
           const localRoutes = new Map(routes);
           const prefix: ts.Statement[] = [];
           let copies: ts.Statement[];
-          if (transfers.length === 1) copies = callbacks.emitCopies(transfers[0]!.edgeId);
+          if (transfers.length <= 1) copies = transfers.length ? callbacks.emitCopies(transfers[0]!.edgeId) : [];
           else {
             const name = fresh("__ark_catchRoute");
             prefix.push(f.createVariableStatement(undefined, f.createVariableDeclarationList([
@@ -93,7 +98,13 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
               ...copies, ...emit(protectedRegion.handler.items, routes, skips),
             ], true)), undefined)];
         }
-        if (callbacks.protectedFlow?.syntheticBlocks.has(item.blockId)) return [];
+        if (callbacks.protectedFlow?.syntheticBlocks.has(item.blockId)) {
+          if (callbacks.protectedFlow.iteratorExitTests?.has(item.blockId)) return [];
+          if (completion?.kind !== "normal") {
+            throw new Error(`Unhandled synthetic exit block ${item.blockId} (${completion?.kind ?? "missing completion"})`);
+          }
+          return [];
+        }
         const route = routes.get(item.blockId);
         const prefix = route ? [f.createExpressionStatement(f.createAssignment(f.createIdentifier(route.name), f.createNumericLiteral(route.index)))] : [];
         return [...prefix, ...callbacks.operations(item.blockId).flatMap(op=>preserveReturns(callbacks.emitOperation(op),skips,[op.operationId]))];

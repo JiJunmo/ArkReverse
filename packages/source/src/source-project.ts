@@ -16,6 +16,7 @@ export interface RecoveryDefinitionSiteInput {
 }
 
 export interface ClassBaseEvidenceInput {
+  readonly importSlot?: number;
   readonly kind: "none" | "null" | "class" | "named" | "unknown";
   readonly name: string | null;
   readonly rawFunctionEntityKey: string | null;
@@ -50,6 +51,7 @@ export interface RecoveryClassBufferInput {
 }
 
 export interface RecoveryModuleInput {
+  readonly declarations?: readonly { readonly slot: number; readonly rawFunctionEntityKey: string }[];
   readonly moduleName: string;
   /** Raw ABC module-record identity. Older recovery summaries may omit it. */
   readonly moduleRecordEntityId?: string;
@@ -97,6 +99,7 @@ export interface SourceClassSummary {
 }
 
 export interface SourceBaseClassSummary {
+  readonly importSlot?: number;
   readonly kind: "null" | "class" | "named" | "unknown";
   readonly displayName: string | null;
   readonly targetClassId: string | null;
@@ -350,6 +353,7 @@ function sourceBaseClass(evidence: ClassBaseEvidenceInput | null,
   if (evidence === null || evidence.kind === "none") return null;
   const target = evidence.rawFunctionEntityKey === null ? undefined : classes.get(evidence.rawFunctionEntityKey);
   return { kind: evidence.kind, displayName: target?.name ?? evidence.name,
+    ...(evidence.importSlot === undefined ? {} : { importSlot: evidence.importSlot }),
     targetClassId: target?.id ?? null, targetFunctionId: evidence.rawFunctionEntityKey,
     certainty: evidence.certainty, evidenceOperationId: evidence.operationId };
 }

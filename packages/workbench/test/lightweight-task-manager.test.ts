@@ -11,20 +11,29 @@ const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = resolve(workspace, "artifacts/fixtures/p1/basic-control-flow.abc");
 const worker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
 
-test("desktop default task uses the lightweight baseline and publishes the project result", async context => {
+for (const failFirstRefresh of [false, true]) test(failFirstRefresh
+  ? "desktop task retries a failed directory refresh before publishing completion"
+  : "desktop default task uses the lightweight baseline and publishes the project result", async context => {
   try { await Promise.all([access(fixture), access(worker)]); }
   catch { context.skip("native fixture or raw worker is unavailable"); return; }
   const temporary = await mkdtemp(join(tmpdir(), "arkreverse-lightweight-task-"));
   const project = await ProjectService.create(join(temporary, "fixture.arkr"), { name: "fixture" });
   let refreshes = 0;
-  const manager = new LightweightWorkbenchTaskManager(project, worker, async () => { refreshes += 1; });
+  let published = false;
+  const manager = new LightweightWorkbenchTaskManager(project, worker, async () => {
+    refreshes += 1;
+    if (failFirstRefresh && refreshes === 1) throw new Error("Directory refresh interrupted");
+    published = true;
+  });
   try {
     const started = await manager.import({ inputPath: fixture });
     assert.notEqual(started.pipelineId, project.manifest.projectId); assert.equal(started.resultProjectId, project.manifest.projectId); assert.equal(started.active, true);
     const completed = await waitForCompletion(manager);
     assert.equal(completed.state, "completed"); assert.equal(completed.overallProgress, 1);
     assert.equal(completed.abcFiles, 1);
-    assert.equal(completed.canResume, false); assert.ok(refreshes >= 2);
+    assert.equal(completed.canResume, false);
+    assert.equal(published, true);
+    assert.equal(refreshes, failFirstRefresh ? 2 : 1);
     assert.deepEqual(await readdir(join(project.root, "analyses")).catch(() => []), []);
   } finally { await manager.close(); await project.close(); await rm(temporary, { recursive: true, force: true }); }
 });

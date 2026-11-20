@@ -11,6 +11,36 @@ const constructor=`function __ark_impl_constructor(${abi}){return __ark_thisValu
 const helpers=`const __ark_hole=Symbol('hole');const __ark_definedLexical=(value)=>{if(value===__ark_hole)throw new ReferenceError('uninitialized');return value;};`;
 const evaluate=(text:string)=>runInNewContext(helpers+'\n'+text+'\nExample',{}, {timeout:500});
 
+test('this-capturing recursive arrows keep their private self binding and function identity',()=>{
+ const raw=constructor+`function __ark_impl_make(${abi}){
+ const capture0=__ark_thisValue;
+ let tmp0=(function recur(arg0){
+  if(arg0>0)return recur(arg0-1);
+  return {value:capture0.value,self:recur,shadow:(function recur(){return 'shadow';})()};
+ });
+ const original=tmp0;tmp0=()=>99;return original;
+ }`;
+ const text=renderReadableSourceFile(file({internalFunctions:[],functionCount:2}),raw);
+ assert.match(text,/=>/);assert.doesNotMatch(text,/function recur\(arg0\)/);
+ const Example=evaluate(text),first=new Example(),second=new Example();first.value=7;second.value=11;
+ const a=first.make(),b=second.make();
+ const result=a.call({value:99},3);
+ assert.equal(result.value,7);assert.equal(result.self,a);assert.equal(result.shadow,'shadow');
+ assert.equal(a.name,'recur');assert.equal(b(2).value,11);assert.notEqual(a,b);
+});
+
+test('recursive arrow self bindings remain visible to default parameters',()=>{
+ const raw=constructor+`function __ark_impl_make(${abi}){
+ const capture0=__ark_thisValue;
+ return (function recur(arg0=recur){return [capture0.value,arg0];});
+ }`;
+ const text=renderReadableSourceFile(file({internalFunctions:[],functionCount:2}),raw);
+ const Example=evaluate(text),instance=new Example();instance.value=7;
+ const callback=instance.make();
+ assert.equal(callback()[0],7);assert.equal(callback()[1],callback);
+ assert.equal(callback('explicit')[1],'explicit');
+});
+
 test('nested callbacks preserve per-invocation cells, mutations, this capture and shadowed arguments',()=>{
  const raw=constructor+`function __ark_impl_make(${abi},arg0){
  __ark_env=__ark_pushLexicalEnvironment(__ark_env,2);

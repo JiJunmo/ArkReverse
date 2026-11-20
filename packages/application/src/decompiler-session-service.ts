@@ -17,6 +17,7 @@ import {
   recoverClassBaseEvidenceV1,
   resolveClassBaseEvidenceV1,
   recoverMemberDefinitions,
+  valueOriginResolver,
   validateRecoveryContextV1,
   type FunctionDefinitionSiteInputV1,
   type FunctionEnvironmentEventInputV1,
@@ -30,6 +31,7 @@ import { generateReadableUnit } from "./readable-unit-generation.js";
 import {
   buildSir,
   canonicalHash,
+  compareText,
   importRawCfgFunction,
   lowerSir,
   planLoweredSir,
@@ -80,7 +82,8 @@ export interface DecompilerFunctionFailure {
 
 export interface DecompiledSourceUnitV1 {
   readonly readableSource?: ReadableSourceMetadata;
-  readonly generation?: { readonly engine: string; readonly fallbackReason: string | null;
+  readonly generation?: { readonly engine: string; readonly mode?: "semantic" | "explicit-legacy" | "auto-fallback";
+    readonly fallbackReason: string | null; readonly localRetentions?: number;
     readonly resolvedReads: number; readonly resolvedGuards: number };
   readonly origins?: readonly { readonly originSetId: string; readonly functionEntityKey: string;
     readonly precision: "instruction_exact" | "region"; readonly pcRanges: readonly { readonly startPc: string; readonly endPcExclusive: string }[] }[];
@@ -400,9 +403,13 @@ async function buildSourceUnitRecoveryContext(
       const record = page.records[0];
       if (record?.name !== sourceUnit.moduleName || record.moduleBindings?.moduleRequests === undefined) continue;
       const bindings = record.moduleBindings;
-      const imports = bindings.imports.map(item => ({ ...item, resolvedModuleName: null }));
+      const imports = bindings.imports.map(item => ({ ...item,
+        resolvedModuleName: sourceUnit.imports.find(src => src.recordIndex === item.recordIndex &&
+          src.localName === item.localName && src.moduleRequest === item.moduleRequest)?.resolvedModuleName ?? null }));
       const exports = bindings.exports.map(item => ({ ...item,
-        resolvedModuleName: item.kind === "local" ? sourceUnit.moduleName : null }));
+        resolvedModuleName: item.kind === "local" ? sourceUnit.moduleName :
+          sourceUnit.exports.find(src => src.exportedName === item.exportedName &&
+            src.moduleRequest === item.moduleRequest)?.resolvedModuleName ?? null }));
       if (!imports.every(isRecoveryImport) || !exports.every(isRecoveryExport))
         throw new Error("Raw owning-record module bindings are invalid");
       module = { ...(module ?? { moduleName: sourceUnit.moduleName,
@@ -481,6 +488,22 @@ async function buildSourceUnitRecoveryContext(
   const known = new Set(functionInputs.map(fn => fn.rawEntityKey));
   for (const fn of localSeed?.functions ?? []) if (functionByKey.has(fn.rawEntityKey) && !known.has(fn.rawEntityKey))
     functionInputs.push({ ...fn, definitionSites: definitionSites.get(fn.rawEntityKey) ?? fn.definitionSites });
+  if (module && programFunctions.some(fn => fn.name === '#*#' || fn.name.startsWith('func_main_'))) {
+    const slots = new Map<number, (string | undefined)[]>();
+    for (const fn of programFunctions) {
+      const origin = valueOriginResolver(fn);
+      for (const op of fn.operations.filter(op => op.kind === 'Binding.ModuleStore')) {
+        const value = origin(op.operandValueIds[op.operandRoles.indexOf('value')]);
+        const key = value && ['Definition.Class', 'Definition.Function'].includes(value.kind) ?
+          value.payload.values.find(value => value.kind === 'function')?.rawEntityKey : undefined;
+        const slot = unsignedImmediate(op, 0, 'module slot');
+        slots.set(slot, [...slots.get(slot) ?? [], key ?? undefined]);
+      }
+    }
+    module = { ...module, declarations: [...slots].flatMap(([slot, keys]) => keys[0] && keys.every(key => key === keys[0]) ?
+      [{ slot, rawFunctionEntityKey: keys[0] }] : []).sort((a,b) => a.slot-b.slot) };
+    moduleInputs = moduleInputs.map(item => item.moduleName === module!.moduleName ? module! : item);
+  }
   return buildRecoveryContextV1(artifactId, literalInputs, functionInputs, moduleInputs);
 }
 
@@ -530,6 +553,7 @@ export async function recoverCatalogContext(session: AbcRandomAccessSession, cat
   const functions = new Map(seed.functions.map(fn => [fn.rawEntityKey, fn]));
   const literalArrays = new Map<string, RecoveryContextV1["literalArrays"][number]>();
   const classBuffers = new Map<string, RecoveryContextV1["classBuffers"][number]>();
+  const modules = new Map(seed.modules.map(module => [module.moduleName, module]));
   let completedSourceUnits = 0;
   for (const unit of catalog.units) {
     throwIfAborted(signal);
@@ -567,6 +591,7 @@ export async function recoverCatalogContext(session: AbcRandomAccessSession, cat
       const context = await buildSourceUnitRecoveryContext(session, catalog, unit, unitFunctions, programs, literalIds, signal, seed);
       for (const literal of context.literalArrays) literalArrays.set(literal.rawEntityKey, literal);
       for (const buffer of context.classBuffers) classBuffers.set(buffer.rawEntityKey, buffer);
+      for (const module of context.modules) modules.set(module.moduleName, module);
       for (const fn of context.functions) {
         // Seed fallbacks must not replace richer facts from another unit.
         if (fn.definitionSites.some(site => !site.operationId.startsWith("catalog-name:")) || fn.environmentEvents.length > 0 ||
@@ -582,11 +607,14 @@ export async function recoverCatalogContext(session: AbcRandomAccessSession, cat
   }
   const unsigned = { schemaVersion: 1 as const, kind: "recovery-context" as const,
     canonicalization: "canonical-json-v1" as const, artifactId: catalog.artifactId,
-    literalArrays: [...literalArrays.values()].sort((a,b) => a.rawEntityKey.localeCompare(b.rawEntityKey)),
-    classBuffers: [...classBuffers.values()].sort((a,b) => a.rawEntityKey.localeCompare(b.rawEntityKey)),
+    literalArrays: [...literalArrays.values()].sort((a,b) => compareText(a.rawEntityKey, b.rawEntityKey)),
+    classBuffers: [...classBuffers.values()].sort((a,b) => compareText(a.rawEntityKey, b.rawEntityKey)),
     functions: [...functions.values()].sort((a,b) => BigInt(a.entityId) < BigInt(b.entityId) ? -1 : 1),
-    modules: seed.modules };
-  return { ...unsigned, contextId: canonicalHash(unsigned) };
+    modules: [...modules.values()].sort((a,b) => compareText(a.moduleName, b.moduleName)) };
+  const result = { ...unsigned, contextId: canonicalHash(unsigned) };
+  const errors = validateRecoveryContextV1(result);
+  if (errors.length) throw new Error(`Invalid catalog recovery context: ${errors.join("; ")}`);
+  return result;
 }
 
 async function readLiteralInputs(

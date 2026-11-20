@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalHash, type EffectSummary, type SirOperation } from "@arkreverse/sir";
-import { recoverOperationExpressionV1, validateRecoveredExpressionV1, validateRecoveredSourceV1,
+import { canonicalHash, type AstFunctionPlan, type EffectSummary, type SirFunction, type SirOperation } from "@arkreverse/sir";
+import { planFunctionEmission, planFunctionExpressions, recoverOperationExpressionV1, validateRecoveredExpressionV1, validateRecoveredSourceV1,
   type RecoveredExpressionV1, type RecoveredSourceV1 } from "../src/index.js";
 
 const effects: EffectSummary = { reads: ["unknown"], writes: ["unknown"], mayInvokeUserCode: true, mayThrow: true,
@@ -137,6 +137,11 @@ test("recovers named super property reads and writes with the current function h
     functionObject: reference("__ark_funcObj"), receiver: reference("owner"),
     property: { kind: "string-literal", value: "state" }, value: reference("next") });
   assert.deepEqual(validateRecoveredExpressionV1(store), []);
+  assert.deepEqual(recoverOperationExpressionV1(operation("Dyn.Ldsuperbyvalue",
+    ["receiver", "key"], ["owner", "computed"]), reference), { ...load, property: reference("computed") });
+  assert.deepEqual(recoverOperationExpressionV1(operation("Dyn.Stsuperbyvalue",
+    ["value", "receiver", "key"], ["next", "owner", "computed"]), reference),
+  { ...store, property: reference("computed") });
 });
 
 test("recovers the global object and iterator protocol checks", () => {
@@ -168,3 +173,180 @@ function operation(kind: string, roles: readonly string[], values: readonly stri
     effects, lowering: { ruleId: "test", catalogOpcodeName: kind, catalogSemanticsStatus: "official", reason: "fixture" },
     originSetIds: [] };
 }
+
+test("fuses direct method calls across non-throwing unprotected blocks inside a protected handler, but rejects throwing mismatches", () => {
+  const pure: EffectSummary = { reads: [], writes: [], mayInvokeUserCode: false, mayThrow: false,
+    maySuspend: false, allocatesIdentity: false, orderBarrier: false };
+  const build = (midMayThrow: boolean): SirFunction => {
+    const loadOp: SirOperation = {
+      ...operation("Dyn.Ldobjbyname", ["receiver"], ["recv"]),
+      operationId: "op_load", sourceNodeId: "op_load", blockId: "b0", order: 0, resultValueIds: ["fnVal"],
+      payload: { status: "complete", values: [{ kind: "string", rawEntityKey: null, displayText: "log", evidence: "raw-operand" }], unavailableReason: null },
+    };
+    const moveOp: SirOperation = {
+      ...operation("Core.Move", ["source"], ["fnVal"]),
+      operationId: "op_move", sourceNodeId: "op_move", blockId: "b1", order: 0, resultValueIds: ["moved"],
+      effects: midMayThrow ? { ...pure, mayThrow: true } : pure,
+    };
+    const callOp: SirOperation = {
+      ...operation("Dyn.Callthis0", ["callee", "receiver"], ["moved", "recv"]),
+      operationId: "op_call", sourceNodeId: "op_call", blockId: "b2", order: 0, resultValueIds: ["res"],
+    };
+    const edges = [
+      { edgeId: "e01", fromBlockId: "b0", toBlockId: "b1", successorIndex: 0, kind: "fallthrough" as const, evidence: "sir-explicit" as const },
+      { edgeId: "e0h", fromBlockId: "b0", toBlockId: "bh", successorIndex: 1, kind: "exception" as const, evidence: "sir-explicit" as const },
+      { edgeId: "e12", fromBlockId: "b1", toBlockId: "b2", successorIndex: 0, kind: "fallthrough" as const, evidence: "sir-explicit" as const },
+      { edgeId: "e2h", fromBlockId: "b2", toBlockId: "bh", successorIndex: 0, kind: "exception" as const, evidence: "sir-explicit" as const },
+    ];
+    const mkBlock = (blockId: string, rpoIndex: number, operationIds: readonly string[]) => ({
+      blockId, rpoIndex, immediateDominatorBlockId: null,
+      flags: { start: rpoIndex === 0, end: false, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: blockId === "bh", catchBody: blockId === "bh" },
+      predecessorEdgeIds: edges.filter(e => e.toBlockId === blockId).map(e => e.edgeId),
+      successorEdgeIds: edges.filter(e => e.fromBlockId === blockId).map(e => e.edgeId),
+      operationIds,
+    });
+    return {
+      functionId: "fn", graphRevision: 1, rawFunctionEntityKey: null, moduleName: "m", name: "f",
+      role: "top-level", target: "dynamic", importStatus: "complete", semantics: "complete",
+      entryBlockId: "b0", endBlockId: "b2", parameterValueIds: ["recv"],
+      operations: [loadOp, moveOp, callOp],
+      values: [
+        { valueId: "recv", sourceNodeId: "recv", typeId: 0, definingOperationId: "op_param", userOperationIds: ["op_load", "op_call"] },
+        { valueId: "fnVal", sourceNodeId: "fnVal", typeId: 0, definingOperationId: "op_load", userOperationIds: ["op_move"] },
+        { valueId: "moved", sourceNodeId: "moved", typeId: 0, definingOperationId: "op_move", userOperationIds: ["op_call"] },
+        { valueId: "res", sourceNodeId: "res", typeId: 0, definingOperationId: "op_call", userOperationIds: [] },
+      ],
+      edges,
+      blocks: [mkBlock("b0", 0, ["op_load"]), mkBlock("b1", 1, ["op_move"]), mkBlock("b2", 2, ["op_call"]), mkBlock("bh", 3, [])],
+    };
+  };
+  const emptyAst: AstFunctionPlan = {
+    functionId: "fn", graphRevision: 1, sourceOperationCount: 3, functionScopeId: "s0",
+    rootItems: [], rootNodeIds: [], scopes: [], bindings: [], blockNodes: [], regionNodes: [],
+    operationNodes: [], transfers: [], edgeCopies: [], unresolvedPhiOperands: [],
+  };
+  const opts = { applicationRuntime: true, readableExpressions: true, reservedNames: new Set<string>(), recoverLiteral: () => reference("lit") };
+  assert.equal(planFunctionExpressions(build(false), emptyAst, { ...opts, readableExpressions: false }).directMethodCalls.has("op_call"), false);
+  assert.equal(planFunctionExpressions(build(false), emptyAst, opts).directMethodCalls.has("op_call"), true);
+  assert.equal(planFunctionExpressions(build(true), emptyAst, opts).directMethodCalls.has("op_call"), false);
+
+  const emission = planFunctionEmission(build(false), emptyAst, opts);
+  assert.deepEqual(emission.emissionPlan.decisions.get("op_load"), {
+    mode: "absorbed",
+    ownerOperationId: "op_call",
+    reason: "direct-method-call",
+    sourceOperationIds: ["op_load"],
+  });
+  assert.deepEqual(emission.emissionPlan.decisions.get("op_move"), {
+    mode: "absorbed",
+    ownerOperationId: "op_call",
+    reason: "direct-method-call",
+    sourceOperationIds: ["op_move"],
+  });
+  assert.deepEqual(emission.emissionPlan.decisions.get("op_call"), { mode: "emit" });
+});
+
+test("standalone literal builder assembles unescaped objects and rejects duplicate or try-catch-escaped builders", () => {
+  const mkOp = (
+    operationId: string,
+    blockId: string,
+    kind: string,
+    operandRoles: readonly string[],
+    operandValueIds: readonly string[],
+    resultValueIds: readonly string[],
+    mayThrow: boolean,
+    key?: string,
+  ): SirOperation => ({
+    ...operation(kind, operandRoles, operandValueIds),
+    operationId,
+    blockId,
+    resultValueIds,
+    effects: { ...effects, mayThrow, mayInvokeUserCode: mayThrow, orderBarrier: mayThrow },
+    ...(key === undefined ? {} : {
+      payload: {
+        status: "complete" as const,
+        values: [{ kind: "string" as const, rawEntityKey: null, displayText: key, evidence: "abckit-getter" as const }],
+        unavailableReason: null,
+      },
+    }),
+  });
+  const build = (variant: "clean" | "duplicate" | "catch-escape"): { fn: SirFunction; ast: AstFunctionPlan } => {
+    const rootOp = mkOp("op_root", "b0", "Definition.EmptyObject", [], [], ["v_obj"], false);
+    const valA = mkOp("op_va", "b0", "Dyn.Ldobjbyname", ["receiver"], ["p0"], ["v_a"], true, "a");
+    const storeA = mkOp("op_sa", "b0", "Dyn.Stownbyname", ["receiver", "value"], ["v_obj", "v_a"], [], true, "a");
+    const valB = mkOp("op_vb", "b0", "Dyn.Ldobjbyname", ["receiver"], ["p0"], ["v_b"], true, "b");
+    const storeB = mkOp("op_sb", "b0", "Dyn.Stownbyname", ["receiver", "value"], ["v_obj", "v_b"], [], true, variant === "duplicate" ? "a" : "b");
+    const retOp = mkOp("op_ret", "b0", "Control.Return", ["value"], ["v_obj"], [], false);
+    const catchRet = mkOp("op_catch", "bh", "Control.Return", ["value"], ["v_obj"], [], false);
+    const ops = variant === "catch-escape"
+      ? [rootOp, valA, storeA, valB, storeB, retOp, catchRet]
+      : [rootOp, valA, storeA, valB, storeB, retOp];
+    const edges = variant === "catch-escape"
+      ? [{ edgeId: "e0h", fromBlockId: "b0", toBlockId: "bh", successorIndex: 0, kind: "exception" as const, evidence: "sir-explicit" as const }]
+      : [];
+    const blocks: SirFunction["blocks"] = [
+      {
+        blockId: "b0", rpoIndex: 0, immediateDominatorBlockId: null,
+        flags: { start: true, end: variant !== "catch-escape", loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: false, catchBody: false },
+        predecessorEdgeIds: [],
+        successorEdgeIds: edges.map(e => e.edgeId),
+        operationIds: ["op_root", "op_va", "op_sa", "op_vb", "op_sb", "op_ret"],
+      },
+      ...(variant === "catch-escape" ? [{
+        blockId: "bh", rpoIndex: 1, immediateDominatorBlockId: null,
+        flags: { start: false, end: true, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: true, catchBody: true },
+        predecessorEdgeIds: ["e0h"],
+        successorEdgeIds: [],
+        operationIds: ["op_catch"],
+      }] : []),
+    ];
+    const fn: SirFunction = {
+      functionId: "fn_lit", graphRevision: 1, rawFunctionEntityKey: null, moduleName: "m", name: "f",
+      role: "top-level", target: "dynamic", importStatus: "complete", semantics: "complete",
+      entryBlockId: "b0", endBlockId: "b0", parameterValueIds: ["p0"],
+      operations: ops,
+      values: [
+        { valueId: "p0", sourceNodeId: "p0", typeId: 0, definingOperationId: "op_p0", userOperationIds: ["op_va", "op_vb"] },
+        { valueId: "v_obj", sourceNodeId: "v_obj", typeId: 0, definingOperationId: "op_root", userOperationIds: variant === "catch-escape" ? ["op_sa", "op_sb", "op_ret", "op_catch"] : ["op_sa", "op_sb", "op_ret"] },
+        { valueId: "v_a", sourceNodeId: "v_a", typeId: 0, definingOperationId: "op_va", userOperationIds: ["op_sa"] },
+        { valueId: "v_b", sourceNodeId: "v_b", typeId: 0, definingOperationId: "op_vb", userOperationIds: ["op_sb"] },
+      ],
+      edges,
+      blocks,
+    };
+    const ast: AstFunctionPlan = {
+      functionId: "fn_lit", graphRevision: 1, sourceOperationCount: ops.length, functionScopeId: "s0",
+      rootItems: [], rootNodeIds: [], scopes: [],
+      bindings: [
+        { bindingId: "b:obj", name: "tmp0", valueId: "v_obj", kind: "temporary", declarationScopeId: "s0" },
+        { bindingId: "b:a", name: "tmp1", valueId: "v_a", kind: "temporary", declarationScopeId: "s0" },
+        { bindingId: "b:b", name: "tmp2", valueId: "v_b", kind: "temporary", declarationScopeId: "s0" },
+      ],
+      blockNodes: [], regionNodes: [], operationNodes: [], transfers: [], edgeCopies: [], unresolvedPhiOperands: [],
+    };
+    return { fn, ast };
+  };
+  const opts = {
+    applicationRuntime: true,
+    readableExpressions: true,
+    reservedNames: new Set<string>(),
+    recoverLiteral: (op: SirOperation, val: (id: string) => RecoveredExpressionV1) => recoverOperationExpressionV1(op, val),
+  };
+
+  const clean = build("clean");
+  const cleanEmission = planFunctionEmission(clean.fn, clean.ast, opts);
+  assert.equal(cleanEmission.expressions.standaloneLiteralBuildersByOwnerId.has("op_sb"), true);
+  assert.deepEqual(cleanEmission.emissionPlan.decisions.get("op_root"), {
+    mode: "absorbed", ownerOperationId: "op_sb", reason: "standalone-literal-builder", sourceOperationIds: ["op_root"],
+  });
+  assert.deepEqual(cleanEmission.emissionPlan.decisions.get("op_sa"), {
+    mode: "absorbed", ownerOperationId: "op_sb", reason: "standalone-literal-builder", sourceOperationIds: ["op_sa"],
+  });
+  assert.deepEqual(cleanEmission.emissionPlan.decisions.get("op_sb"), { mode: "emit" });
+
+  const dup = build("duplicate");
+  assert.equal(planFunctionExpressions(dup.fn, dup.ast, opts).standaloneLiteralBuildersByOwnerId.size, 0);
+
+  const catchEsc = build("catch-escape");
+  assert.equal(planFunctionExpressions(catchEsc.fn, catchEsc.ast, opts).standaloneLiteralBuildersByOwnerId.size, 0);
+});

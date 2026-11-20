@@ -460,6 +460,19 @@ export class ReadableScopePlan {
             const values = (this.entries.get(ref.entry) ?? []).map(r => resolve(r, new Set([...seen, ref.entry])));
             return values.length && values[0] && values.every(v => v?.id === values[0]!.id) ? values[0] : null;
         };
+        const holeCheckedCellIds = new Set<string>();
+        for (const otherInfo of this.infos.values()) {
+            walkOwned(otherInfo.node, child => {
+                if (!ts.isCallExpression(child) || callName(child, otherInfo.bindings) !== '__ark_definedLexical') return;
+                const inner = unwrap(child.arguments[0] ?? ts.factory.createVoidZero());
+                if (!ts.isCallExpression(inner) || callName(inner, otherInfo.bindings) !== '__ark_loadLexical' || !env(inner.arguments[0])) return;
+                let targetFrame = resolve(otherInfo.flow.at.get(inner) ?? null);
+                const lvl = num(inner.arguments[1]), slt = num(inner.arguments[2]);
+                if (lvl === undefined || slt === undefined) return;
+                for (let i = 0; i < lvl && targetFrame; i++) targetFrame = resolve(targetFrame.parent);
+                if (targetFrame) holeCheckedCellIds.add(`${targetFrame.id}:${slt}`);
+            });
+        }
         const transformed = ts.transform(body, [context => {
                 const f = context.factory;
                 const binding = (node: ts.CallExpression): {
@@ -512,9 +525,9 @@ export class ReadableScopePlan {
                         const frame = pushed ? this.frames.get(pushed) : popped ? this.frames.get(popped) : undefined;
                         if (frame && !frame.module && frame.safe) {
                             if (!pushed) return f.createEmptyStatement();
-                            const names = [...this.cells].filter(([id]) => id.startsWith(frame.id + ':')).map(([, name]) => name);
-                            return names.length ? f.createVariableStatement(undefined, f.createVariableDeclarationList(names.map(name =>
-                                f.createVariableDeclaration(name, undefined, undefined, f.createIdentifier('__ark_hole'))), ts.NodeFlags.Let)) : f.createEmptyStatement();
+                            const entries = [...this.cells].filter(([id]) => id.startsWith(frame.id + ':'));
+                            return entries.length ? f.createVariableStatement(undefined, f.createVariableDeclarationList(entries.map(([id, name]) =>
+                                f.createVariableDeclaration(name, undefined, undefined, holeCheckedCellIds.has(id) ? f.createIdentifier('__ark_hole') : undefined)), ts.NodeFlags.Let)) : f.createEmptyStatement();
                         }
                     }
                     // Apply access rewriting to original nodes; recursively descend statements so allocations

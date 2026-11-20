@@ -1,6 +1,6 @@
 import { analyzeFunction } from "./analyze-cfg.js";
 import { reduceSharedFinally } from "./finally-regions.js";
-import { planNormalRegions, type NormalRegionPlan } from "./normal-regions.js";
+import { planNormalRegions, type NormalRegionPlan, type RegionExitCompletion } from "./normal-regions.js";
 import type { SirBlock, SirFunction } from "./model.js";
 
 type Edge = SirFunction["edges"][number];
@@ -41,7 +41,8 @@ export interface RegionWorkgraphPlan {
   readonly flow: NormalRegionPlan;
   readonly regions: ReadonlyMap<string, ProtectedRegion>;
   readonly syntheticBlocks: ReadonlySet<string>;
-  readonly retained?: ReadonlyMap<string, { readonly entry: string; readonly exit: string; readonly blocks: readonly string[] }>;
+  readonly exitCompletions?: ReadonlyMap<string, RegionExitCompletion>;
+  readonly retained?: ReadonlyMap<string, { readonly entry: string; readonly exit: string | undefined; readonly blocks: readonly string[] }>;
   readonly iterators?: ReadonlyMap<string, IteratorRegion>;
   readonly trace?: readonly RegionReductionStep[];
   readonly elidedOperationIds?: ReadonlySet<string>;
@@ -60,7 +61,7 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
   const reject = (reason: string) => { onReject?.(reason); return null; };
   const tables = fn.exceptionRegions ?? [];
   if (!fn.entryBlockId || !allowNormal && !tables.length) return reject("protected-no-exception-table");
-  if (tables.length > 24 || fn.blocks.length > 1800) return reject("protected-region-budget");
+  if (tables.length > 64 || fn.blocks.length > 4000) return reject("protected-region-budget");
   let edges = fn.edges.filter(edge => !ignored.has(edge.edgeId) &&
     (edge.kind === "exception" || !selected.has(edge.fromBlockId) || selected.get(edge.fromBlockId) === edge.edgeId));
   const operations = new Map(fn.operations.map(operation => [operation.operationId, operation]));
@@ -77,12 +78,13 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
   const nodes = new Map(fn.blocks.filter(block => reachable.has(block.blockId)).map(block =>
     [block.blockId, { block, entryOriginal: block.blockId, originals: new Set([block.blockId]) }] as [string, Node]));
   const regions = new Map<string, ProtectedRegion>(), syntheticBlocks = new Set<string>();
-  const retained = new Map<string, { entry:string;exit:string;blocks:readonly string[] }>();
+  const exitCompletions = new Map<string, RegionExitCompletion>();
+  const retained = new Map<string, { entry:string;exit:string|undefined;blocks:readonly string[] }>();
   const iterators = new Map<string, IteratorRegion>(), trace: RegionReductionStep[] = [];
   const iteratorExitTests = new Map<string, { iteratorRegionId:string;code:number }>();
   const elidedOperationIds = new Set<string>();
   let entry = fn.entryBlockId, serial = 0, expanded = 0;
-  const budget = Math.min(12000, Math.max(256, nodes.size * 8));
+  const budget = Math.min(24000, Math.max(512, nodes.size * 12));
   const allBlockIds = new Set(fn.blocks.map(block => block.blockId));
   const allEdgeIds = new Set(fn.edges.map(edge => edge.edgeId));
   const fresh = (kind: "block" | "edge") => {
@@ -96,7 +98,8 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
     if (boundary !== undefined) blocks.push({ ...nodes.get(exit!)!.block, blockId: boundary, operationIds: [] });
     const links = edges.filter(edge => ids.has(edge.fromBlockId) && edge.kind !== "exception")
       .map(edge => boundary !== undefined && edge.toBlockId === exit ? { ...edge, toBlockId: boundary } : edge);
-    return planNormalRegions({ ...fn, entryBlockId: start, blocks, edges: links }, new Map(), new Set(), `protected${serial++}_region`);
+    return planNormalRegions({ ...fn, entryBlockId: start, blocks, edges: links },
+      new Map(), new Set(), `protected${serial++}_region`, undefined, { exitCompletions });
   };
   // Iterator protocols are semantic regions in this same work graph. Their body
   // returns to a synthetic boundary once per iteration; all original edge copies
@@ -119,17 +122,31 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
       .map(e => candidate.repeatEdgeIds.has(e.edgeId) ? { ...e, toBlockId: boundary } :
         candidate.breakEdgeIds?.has(e.edgeId) ? { ...e, toBlockId: breakBlockId! } :
         candidate.transferEdgeTargets?.has(e.edgeId)?{...e,toBlockId:transferForTarget.get(candidate.transferEdgeTargets.get(e.edgeId)!)!}:e);
+    const iteratorPrefix = `iterator${serial++}_region`;
+    const id = fresh("block");
+    exitCompletions.set(boundary, { kind: "normal", continuesTo: candidate.header });
+    if (breakBlockId) exitCompletions.set(breakBlockId, { kind: "break", targetRegionId: id, continuesTo: candidate.exit });
+    for (const [transferId, transfer] of transferBlocks) {
+      exitCompletions.set(transferId, { kind: "break", targetRegionId: id, continuesTo: transfer.target });
+    }
     const body = planNormalRegions({ ...fn, entryBlockId: candidate.bodyEntry, blocks, edges: links },
-      new Map(), new Set(), `iterator${serial++}_region`);
-    if (!body) continue;
-    const id = fresh("block"), originals = new Set([...candidate.members].flatMap(member => [...nodes.get(member)!.originals]));
+      new Map(), new Set(), iteratorPrefix, undefined, { exitCompletions, enclosingRegionIds: new Set([id]) });
+    if (!body) {
+      for (const sId of [boundary, ...(breakBlockId ? [breakBlockId] : []), ...transferBlocks.keys()]) {
+        syntheticBlocks.delete(sId);
+        exitCompletions.delete(sId);
+      }
+      continue;
+    }
+    const originals = new Set([...candidate.members].flatMap(member => [...nodes.get(member)!.originals]));
     iterators.set(id, { candidate, body, breakBlockId,...(transferBlocks.size?{transferBlocks}:{}) });
     for (const member of candidate.members) nodes.delete(member);
     nodes.set(id, { block: { ...fn.blocks.find(b => b.blockId === candidate.header)!, blockId: id, operationIds: [] },
       entryOriginal: candidate.header, originals });
     edges = edges.flatMap(edge => {
       const from = candidate.members.has(edge.fromBlockId), to = candidate.members.has(edge.toBlockId);
-      if (from) return [];
+      if (from) return edge.kind === "exception" && !to && !candidate.exceptionEdgeIds.has(edge.edgeId)
+        ? [{ ...edge, fromBlockId: id }] : [];
       return [to ? { ...edge, toBlockId: id } : edge];
     });
     let next=candidate.exit;
@@ -168,7 +185,11 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
   });
   const returnTailOperation = (id: string): boolean => {
     const op = operations.get(id);
-    return !!op && (['Core.Move','Core.Phi','Control.Return','Control.ReturnUndefined','Literal.Undefined'].includes(op.kind) || loweredProtocolOperationIds.has(id));
+    if (!op) return false;
+    if (['Core.Move','Core.Phi','Control.Return','Control.ReturnUndefined','Literal.Undefined'].includes(op.kind) ||
+        loweredProtocolOperationIds.has(id)) return true;
+    return !op.effects.mayThrow && !op.effects.mayInvokeUserCode && !op.effects.maySuspend &&
+      !op.effects.allocatesIdentity && (op.kind.startsWith('Literal.') || op.kind === 'Core.ConstantBits');
   };
   const transparentHandlerTail = (blockId: string): boolean => {
     const block = blocksById.get(blockId);
@@ -194,7 +215,7 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
         const outside = originals.filter(block => !coverage.has(block));
         // An already structured inner handler can end with register copies just
         // beyond an enclosing exception range. These cannot enter a catch.
-        if (outside.length && (!regions.has(id) || !coverage.has(node.entryOriginal) ||
+        if (outside.length && ((!regions.has(id) && !iterators.has(id)) || !coverage.has(node.entryOriginal) ||
             !outside.every(transparentHandlerTail))) { partial = true; break; }
         if (outside.length) crossesTransparentTail = true;
         body.add(id);
@@ -300,14 +321,34 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
     if (outgoing.some(edge => edge.kind !== "exception" && handler.has(edge.toBlockId)) ||
         edges.some(edge => handler.has(edge.fromBlockId) && members.has(edge.toBlockId) && edge.kind === "exception")) continue;
     const boundary = exit === undefined ? undefined : fresh("block");
+    if (boundary !== undefined) exitCompletions.set(boundary, { kind: "normal", continuesTo: exit! });
     const bodyPlan = subplan(body, bodyEntry, exit, boundary);
     const handlerPlan = sharedReturn ? { items: [], loopCount: 0, localDispatcherCount: 0, expandedBlockCount: 0 }
       : subplan(handler, handlerEntry, exit, boundary);
-    if (!bodyPlan || !handlerPlan) continue;
+    if (!bodyPlan || !handlerPlan) {
+      if (boundary !== undefined) exitCompletions.delete(boundary);
+      continue;
+    }
     expanded += bodyPlan.expandedBlockCount + handlerPlan.expandedBlockCount;
     if (expanded > budget) return reject("protected-expansion-budget");
     if (boundary !== undefined) syntheticBlocks.add(boundary);
     const id = fresh("block"), block = nodes.get(bodyEntry)!.block;
+    if (exit === undefined) {
+      const memberLeaves = [...members].filter(m =>
+        !edges.some(e => e.fromBlockId === m && e.kind !== "exception" && members.has(e.toBlockId)));
+      const leafKinds = memberLeaves.map(m => {
+        const explicit = exitCompletions.get(m);
+        if (explicit) return explicit.kind;
+        const blk = nodes.get(m)?.block;
+        const lastOp = blk?.operationIds.length ? operations.get(blk.operationIds.at(-1)!) : undefined;
+        if (lastOp?.kind === "Control.Return" || lastOp?.kind === "Control.ReturnUndefined") return "return";
+        if (lastOp?.kind === "Control.Throw") return "throw";
+        return null;
+      });
+      if (leafKinds.length > 0 && leafKinds.every(k => k === "return" || k === "throw")) {
+        exitCompletions.set(id, { kind: leafKinds.every(k => k === "return") ? "return" : "throw" });
+      }
+    }
     const catchEdgeIds = catches.map(edge => edge.edgeId), consumedCatches = new Set(catchEdgeIds);
     regions.set(id, { body: bodyPlan, handler: handlerPlan, catchValueId, catchEdgeIds });
     const originals = new Set([...members].flatMap(member => [...nodes.get(member)!.originals]));
@@ -370,13 +411,93 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
       if(members.has(entry))entry=id;
     }
   }
+  if (allowNormal && edges.some(edge => edge.kind === 'exception')) {
+    const graph = { ...fn, entryBlockId: entry, blocks: [...nodes.values()].map(n => ({ ...n.block, operationIds: [] })),
+      operations: [], values: [], parameterValueIds: [], edges };
+    const cfg = analyzeFunction(graph);
+    const domByBlock = new Map(cfg.blocks.map(b => [b.blockId, new Set(b.dominatorBlockIds)]));
+    const activeIds = [...nodes.keys()];
+    const outAll = new Map<string, string[]>(activeIds.map(id => [id, []]));
+    for (const e of edges) outAll.get(e.fromBlockId)?.push(e.toBlockId);
+    const EXIT = "__ark_virtual_exit__";
+    const postDom = new Map<string, Set<string>>();
+    const allSet = new Set([...activeIds, EXIT]);
+    for (const id of activeIds) postDom.set(id, (outAll.get(id)?.length ?? 0) === 0 ? new Set([id, EXIT]) : new Set(allSet));
+    let pdChanged = true;
+    while (pdChanged) {
+      pdChanged = false;
+      for (const id of activeIds) {
+        const succs = outAll.get(id) ?? [];
+        if (succs.length === 0) continue;
+        const first = postDom.get(succs[0]!)!;
+        const next = new Set<string>([id]);
+        for (const cand of first) {
+          if (cand === id || succs.every(s => postDom.get(s)!.has(cand))) next.add(cand);
+        }
+        const cur = postDom.get(id)!;
+        if (next.size !== cur.size || [...next].some(x => !cur.has(x))) {
+          postDom.set(id, next); pdChanged = true;
+        }
+      }
+    }
+    const collapseBadRegion = (regionEntry: string, regionExit: string | undefined): boolean => {
+      const members = new Set<string>(), q = [regionEntry];
+      while (q.length) {
+        const cur = q.pop()!;
+        if (cur === regionExit || members.has(cur)) continue;
+        members.add(cur);
+        for (const e of edges) if (e.fromBlockId === cur) q.push(e.toBlockId);
+      }
+      if (!edges.some(e => members.has(e.fromBlockId) && e.kind === 'exception')) return false;
+      if ([...members].some(m => !nodes.has(m))) return false;
+      if (edges.some(e => members.has(e.toBlockId) && !members.has(e.fromBlockId) && e.toBlockId !== regionEntry)) return false;
+      if (members.size === nodes.size && regionExit === undefined) return false;
+      const id = fresh('block');
+      const originals = new Set([...members].flatMap(m => [...nodes.get(m)!.originals]));
+      const entryNode = nodes.get(regionEntry)!;
+      const exitOrig = regionExit ? nodes.get(regionExit)!.entryOriginal : undefined;
+      retained.set(id, { entry: entryNode.entryOriginal, exit: exitOrig, blocks: [...originals] });
+      for (const blockId of originals) for (const op of blocksById.get(blockId)?.operationIds ?? []) elidedOperationIds.delete(op);
+      for (const m of members) {
+        regions.delete(m);
+        const it = iterators.get(m);
+        if (it) iterators.delete(m);
+      }
+      for (const [key, value] of iterators) if ([...value.candidate.members].every(m => originals.has(m))) iterators.delete(key);
+      nodes.set(id, { block: { ...entryNode.block, blockId: id, operationIds: [] }, entryOriginal: entryNode.entryOriginal, originals });
+      for (const m of members) nodes.delete(m);
+      edges = edges.flatMap(e => members.has(e.fromBlockId) ? [] : [members.has(e.toBlockId) ? { ...e, toBlockId: id } : e]);
+      if (regionExit !== undefined) {
+        edges.push({ edgeId: fresh('edge'), fromBlockId: id, toBlockId: regionExit, successorIndex: 0, kind: 'fallthrough', evidence: 'sir-explicit' });
+      }
+      trace.push({ operator: 'retained', regionId: id, blocks: [...originals], operationIds: [], exits: exitOrig ? [exitOrig] : [] });
+      if (members.has(entry)) entry = id;
+      return true;
+    };
+    const remExceptionEdges = edges.filter(e => e.kind === 'exception');
+    const badNodes = new Set(remExceptionEdges.flatMap(e => [e.fromBlockId, e.toBlockId]));
+    const commonDoms = [...domByBlock.get([...badNodes][0]!) ?? []].filter(d =>
+      [...badNodes].every(n => domByBlock.get(n)?.has(d))).sort((a, b) =>
+      (domByBlock.get(b)?.size ?? 0) - (domByBlock.get(a)?.size ?? 0));
+    if (commonDoms.length > 0) {
+      const regionEntry = commonDoms[0]!;
+      const pds = [...(postDom.get(regionEntry) ?? [])]
+        .filter(p => p !== regionEntry && p !== EXIT && !badNodes.has(p) && nodes.has(p))
+        .sort((a, b) => (postDom.get(b)?.size ?? 0) - (postDom.get(a)?.size ?? 0));
+      let placed = false;
+      for (const regionExit of pds) {
+        if (collapseBadRegion(regionEntry, regionExit)) { placed = true; break; }
+      }
+      if (!placed) collapseBadRegion(regionEntry, undefined);
+    }
+  }
   if ((!allowNormal && !regions.size) || edges.some(edge => edge.kind === "exception")) {
     if(allowNormal)for(const edge of edges.filter(e=>e.kind==='exception').slice(0,6))
       onReject?.(`region-unmerged-exception:${edge.fromBlockId}->${edge.toBlockId}`);
     return reject("protected-unmerged-handler");
   }
   let flow = planNormalRegions({ ...fn, entryBlockId: entry, blocks: [...nodes.values()].map(node => node.block), edges },
-    new Map(), new Set(), "protectedRoot_region");
+    new Map(), new Set(), "protectedRoot_region", undefined, { exitCompletions });
   if (!flow) return reject("protected-unstructured-outer-graph");
   if(allowNormal) flow=reduceSharedFinally(fn,flow,regions,syntheticBlocks,elidedOperationIds,trace);
   let renderedBlocks = 0;
@@ -437,6 +558,6 @@ export function planRegionWorkgraph(fn: SirFunction, ignored: ReadonlySet<string
   }
   trace.push({ operator: "normal", regionId: "root", blocks: [...nodes.values()].flatMap(n => [...n.originals]),
     operationIds: [], exits: [] });
-  return withinBudget(flow.items) ? { flow, regions, syntheticBlocks, iterators, iteratorExitTests, retained, trace, elidedOperationIds, suppressedValueIds }
+  return withinBudget(flow.items) ? { flow, regions, syntheticBlocks, exitCompletions, iterators, iteratorExitTests, retained, trace, elidedOperationIds, suppressedValueIds }
     : reject("protected-expansion-budget");
 }

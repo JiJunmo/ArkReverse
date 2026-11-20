@@ -371,7 +371,8 @@ export class IndexService {
 
   baselineReferences(baselineKey: string, entityKey: string,
                      direction: "incoming" | "outgoing" | "both" = "both", limit = 200,
-                     options: { readonly offset?: number; readonly relation?: string; readonly certainty?: string } = {}): readonly BaselineReferenceResult[] {
+                     options: { readonly offset?: number; readonly relation?: string; readonly relations?: readonly string[];
+                       readonly certainty?: string; readonly resolvedOnly?: boolean } = {}): readonly BaselineReferenceResult[] {
     const offset = options.offset ?? 0;
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid reference offset");
     const baselineId = this.baselineId(baselineKey);
@@ -384,7 +385,13 @@ export class IndexService {
     const ids = direction === "both" ? [entity.localId, entity.localId] : [entity.localId];
     const filters: string[] = []; const filterParameters: string[] = [];
     if (options.relation !== undefined) { filters.push("u.relation=?"); filterParameters.push(options.relation); }
+    if (options.relations !== undefined) {
+      if (!options.relations.length) return [];
+      filters.push(`u.relation IN (${options.relations.map(() => '?').join(',')})`);
+      filterParameters.push(...options.relations);
+    }
     if (options.certainty !== undefined) { filters.push("u.certainty=?"); filterParameters.push(options.certainty); }
+    if (options.resolvedOnly) filters.push("te.entity_key IS NOT NULL");
     const rows = this.database.prepare(`SELECT u.source_id AS sourceId,se.entity_key AS sourceKey,
       se.display_name AS sourceName,u.target_id AS targetId,te.entity_key AS targetKey,
       te.display_name AS targetName,u.target_text AS targetText,u.relation,u.certainty,u.site_count AS siteCount,

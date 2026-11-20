@@ -59,6 +59,14 @@ test("an explicitly resolved module import binds only unshadowed identifier uses
   assert.equal(symbols[0]!.exact, true);
 });
 
+test('renderer-owned deferred descriptors bind uses while nested shadows and uncertainty remain visible', () => {
+ const text='const deferred={slot:0};function use(){return read(deferred);}function shadow(deferred){return deferred;}';
+ const symbols=inspectSourceSymbols(text,[],new Map([['deferred',{entityKeys:['target'],exact:false,localDeclaration:true}]]));
+ assert.equal(symbols.length,1);assert.equal(symbols[0]!.start,text.indexOf('read(deferred)')+5);
+ assert.deepEqual(symbols[0]!.entityKeys,['target']);assert.equal(symbols[0]!.exact,false);
+ assert.equal(inspectSourceSymbols(text,[],new Map([['deferred',['target']]])).length,0,'ordinary locals still shadow imports');
+});
+
 test('nested function expressions bind their variable and self without leaking into siblings',()=>{
  const callback='function callback(arg0){return arg0?callback(arg0-1):1;}';
  const text=`function owner(){const tmp0=(${callback});function shadow(tmp0){return tmp0();}return tmp0();}\ncallback();tmp0();`;

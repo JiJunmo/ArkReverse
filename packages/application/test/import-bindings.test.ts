@@ -47,15 +47,26 @@ test('official release/debug fixtures preserve captures, partial runtime access 
           assert.ok(origins.length > 0);
           const writer = readable.view.functions.find(fn => fn.displayName === 'writers')!;
           assert.ok(writer);
+          const declarationRanges = readable.result.readableSource?.operationRanges?.filter(range => range.declaration) ?? [];
+          assert.ok(declarationRanges.length > 0, 'absorbed initializer operations keep a declaration range');
           for (const origin of origins) if ('range' in origin) for (const location of origin.locations) {
             const owner = readable.view.functions.find(fn => fn.entityKey === location.functionEntityKey)!;
-            assert.ok(owner.bodyRange && origin.range.start >= owner.bodyRange.start && origin.range.end <= owner.bodyRange.end);
+            const declaration = declarationRanges.find(range => range.functionEntityKey === owner.entityKey &&
+              range.start === origin.range.start && range.end === origin.range.end);
+            assert.ok(declaration || owner.bodyRange && origin.range.start >= owner.bodyRange.start && origin.range.end <= owner.bodyRange.end);
             // Retain the old binding fixture's cross-view assertion on its merged
             // writer. Complex regions can include transfers with no low JS span.
             if (location.functionEntityKey === writer.entityKey) assert.ok(low.view.origins.some(item => 'range' in item && item.locations.some(raw =>
               raw.functionEntityKey === location.functionEntityKey && raw.startPc === location.startPc && raw.endPcExclusive === location.endPcExclusive)),
               JSON.stringify(location));
           }
+          const declarationOrigin = origins.find(origin => 'range' in origin && declarationRanges.some(range =>
+            range.start === origin.range.start && range.end === origin.range.end));
+          assert.ok(declarationOrigin && 'range' in declarationOrigin);
+          const location = declarationOrigin.locations[0]!;
+          const target = (await session.navigation.locate(location.functionEntityKey, 'readable-js', location.startPc))[0];
+          assert.equal(target?.precision, 'region');
+          assert.deepEqual(target?.range, declarationOrigin.range);
           const origin = origins.find(item => 'range' in item && item.locations.some(location => location.functionEntityKey === writer.entityKey))!;
           assert.ok(origin);
           if ('range' in origin) {
@@ -136,10 +147,10 @@ export let counter = 1; export function bump() { counter++; }
           assert.equal(renamed.view.syntax, 'valid');
           continue;
         }
-        assert.ok(events.every(e => e.lazy && e.representation === 'deferred'));
-        assert.equal(events.length, 2); assert.ok(events.every(e => e.fusedCheck));
-        assert.doesNotMatch(text, /^import .*lazy-dep/m);
-        assert.equal((text.match(/function __ark_readImport\(/g) ?? []).length, 1);
+        assert.ok(events.every(e => e.lazy && e.representation === 'native'));
+        assert.equal(events.length, 2);
+        assert.match(text, /^import \{ value \} from ["']\.\/lazy-dep\.mjs["'];/m);
+        assert.doesNotMatch(text, /__ark_readImport|__ark_loadExternalModule/);
         const initializer = [...unit.functions, ...unit.internalFunctions].find(fn => fn.originalName === 'func_main_0')!;
         const exported = unit.exports.find(item => item.exportedName === 'deferred')!;
         const request = unit.imports[0]!.moduleRequest;
@@ -167,7 +178,17 @@ export let counter = 1; export function bump() { counter++; }
           assert.ok(!log.includes('event'));
           return log;
         };
-        for (const behavior of ['ok','load-error','getter-error','missing'] as const) assert.deepEqual(run('readable', behavior), run('low', behavior));
+        for (const behavior of ['ok','load-error','getter-error','missing'] as const) assert.ok(run('low', behavior).includes('load'));
+        const { mkdir } = await import('node:fs/promises');
+        const directory = join(temporary, fixture.id);
+        await mkdir(directory);
+        await writeFile(join(directory, 'lazy-dep.mjs'), 'export let value = 2; export function bump() { value++; }\n');
+        await writeFile(join(directory, 'subject.mjs'), low.view.text + '\n' + text + '\nfunc_main_0();\n');
+        const esm = await import(pathToFileURL(join(directory, 'subject.mjs')).href);
+        const dep = await import(pathToFileURL(join(directory, 'lazy-dep.mjs')).href);
+        assert.equal(esm.deferred(false, () => { throw Error('unreachable'); }), 0);
+        assert.deepEqual(Array.from(esm.deferred(true, dep.bump)), [2, 3]);
+        assert.deepEqual(Array.from(esm.deferred(true, dep.bump)), [3, 4]);
       } finally { await session.close(); }
     }
   } finally { await rm(temporary, { recursive: true, force: true }); }

@@ -2,11 +2,33 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildSourceUnitCatalog,
+  refreshCatalogMemberEvidence,
   type RawSourceUnitFunctionInput,
   type RecoveryContextInput,
 } from "../src/index.js";
 
 const artifactId = `sha256:${"a".repeat(64)}`;
+
+test('opening legacy catalogs repairs bundle import and re-export links without changing persisted input', () => {
+  const base = buildSourceUnitCatalog({ artifactId, rawSnapshotId: 'raw', recoveryContextId: null,
+    classes: [{ entityId: '10', name: 'Lapp/Entry;', module: true }],
+    functions: [raw('entry', '1', '10', '#*#main')], context: null });
+  const entry = { ...base.units[0]!, imports: [{ kind: 'regular' as const, recordIndex: 0,
+    localName: 'Util', importedName: 'Util', moduleRequest: '@bundle:app/common/index', resolvedModuleName: null }] };
+  const barrel = { ...base.units[0]!, moduleName: 'Lapp/common/index;', imports: [],
+    exports: [{ kind: 'indirect' as const, recordIndex: 0, exportedName: 'Util', importedName: 'Util',
+      localName: null, localCellIndex: null, moduleRequest: '@bundle:app/common/Util', resolvedModuleName: null }] };
+  const target = { ...base.units[0]!, moduleName: 'Lapp/common/Util;', imports: [], exports: [] };
+  const legacy = { ...base, units: [entry, barrel, target] };
+  const context: RecoveryContextInput = { functions: [], classBuffers: [], modules: [] };
+  const repaired = refreshCatalogMemberEvidence(legacy, context);
+  assert.equal(repaired.units[0]!.imports[0]!.resolvedModuleName, barrel.moduleName);
+  assert.equal(repaired.units[1]!.exports[0]!.resolvedModuleName, target.moduleName);
+  assert.notEqual(repaired.catalogId, legacy.catalogId);
+  assert.equal(legacy.units[0]!.imports[0]!.resolvedModuleName, null);
+  assert.equal(legacy.units[1]!.exports[0]!.resolvedModuleName, null);
+  assert.equal(refreshCatalogMemberEvidence(repaired, context), repaired);
+});
 
 test("builds a complete directory, class and inheritance catalog without source text", () => {
   const functions = [

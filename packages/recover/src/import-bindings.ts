@@ -1,6 +1,7 @@
 import { canonicalHash, type SirFunction, type SirOperation, type SirProgramV1 } from '@arkreverse/sir';
 import type { RecoveryContextV1 } from './context.js';
 import type { RecoveredExpressionV1 } from './model.js';
+import { valueSourceResolver } from './value-origin.js';
 
 export interface ImportBinding {
   readonly bindingId: string;
@@ -40,7 +41,7 @@ const slot = (op: SirOperation) => Number(op.immediates.find(i => i.index === 0)
 /** Bind imports before target syntax exists. Every read stays an event; descriptors
  * do not load a module, and deferred reads are never memoized here. */
 export function recoverImportBindings(programs: readonly SirProgramV1[], context: RecoveryContextV1,
-  reserved: ReadonlySet<string>): ImportBindingFacts {
+  reserved: ReadonlySet<string>, options: { readonly readable?: boolean } = {}): ImportBindingFacts {
   const functions = programs.flatMap(p => p.functions);
   const owners = new Set(functions.map(fn => fn.moduleName));
   const reads = new Map<string, RecoveredExpressionV1>(), removedGuards = new Set<string>();
@@ -49,22 +50,13 @@ export function recoverImportBindings(programs: readonly SirProgramV1[], context
   const unique = (preferred: string) => { let name = preferred, index = 2; while (used.has(name)) name = preferred + '_' + index++; used.add(name); return name; };
   const guards = new Map<string, { guard: SirOperation; safe: boolean }>();
   const guardsByRead = new Map<string, SirOperation[]>();
+  const completeGuards = new Set<string>();
   for (const fn of functions) {
     const operations = new Map(fn.operations.map(op => [op.operationId, op]));
-    const defs = new Map(fn.operations.flatMap(op => op.resultValueIds.map(id => [id, op] as const)));
-    const roots = (id: string, seen = new Set<string>()): { reads: Set<SirOperation>; complete: boolean } => {
-      if (seen.has(id)) return { reads: new Set(), complete: false };
-      const op = defs.get(id), next = new Set(seen).add(id);
-      if (op && ['Core.Move','Core.Phi','Core.CatchPhi'].includes(op.kind)) {
-        const inputs = op.operandValueIds.map(value => roots(value, next));
-        return { reads: new Set(inputs.flatMap(input => [...input.reads])),
-          complete: inputs.length > 0 && inputs.every(input => input.complete) };
-      }
-      const imported = op && ['Binding.ExternalModuleLoad','Binding.LazyModuleLoad'].includes(op.kind);
-      return { reads: new Set(imported ? [op] : []), complete: !!imported };
-    };
+    const roots = valueSourceResolver(fn, new Set(['Binding.ExternalModuleLoad', 'Binding.LazyModuleLoad']));
     for (const guard of fn.operations.filter(op => op.kind === 'Guard.DefinedLexical')) {
       const inputs = roots(guard.operandValueIds[guard.operandRoles.indexOf('value')]!);
+      if (inputs.complete) completeGuards.add(guard.operationId);
       for (const read of inputs.reads) {
         guardsByRead.set(read.operationId, [...guardsByRead.get(read.operationId) ?? [], guard]);
         const safe = inputs.complete && inputs.reads.size === 1 && canAdvanceImportCheck(fn, read, guard, operations);
@@ -78,11 +70,11 @@ export function recoverImportBindings(programs: readonly SirProgramV1[], context
       item.kind === 'regular' ? ['Binding.ExternalModuleLoad','Binding.LazyModuleLoad'].includes(op.kind) && slot(op) === item.recordIndex :
         op.kind === 'Binding.ModuleNamespace' && module.moduleRequests?.[slot(op)] === item.moduleRequest).map(op => ({ fn, op })));
     const hasLazy = sites.some(s => s.op.kind === 'Binding.LazyModuleLoad');
-    const declaration = item.kind === 'namespace' || sites.length && !hasLazy ? 'eager' : hasLazy ? 'lazy' : 'unobserved';
-    const native = declaration === 'eager';
-    // A deferred descriptor is deliberately distinct from the imported value.
+    const declaration = item.kind === 'namespace' ? 'eager' : hasLazy ? 'lazy' : sites.length ? 'eager' : 'unobserved';
+    // In readable mode, any observed static ES/ArkTS import (including auto-lazy-import opcodes) resolves to a native import binding.
+    const native = options.readable ? item.kind === 'namespace' || sites.length > 0 : declaration === 'eager';
     const name = unique(native ? item.localName : '__ark_import_' + item.localName);
-    const descriptorName = native && sites.some(s => item.kind !== 'namespace' && !guards.get(s.op.operationId)?.safe) ? unique('__ark_import_' + item.localName) : undefined;
+    const descriptorName = !options.readable && native && sites.some(s => item.kind !== 'namespace' && !guards.get(s.op.operationId)?.safe) ? unique('__ark_import_' + item.localName) : undefined;
     const binding: ImportBinding = { bindingId: 'import:' + canonicalHash({ artifactId: context.artifactId,
       owner: module.moduleName, kind: item.kind, slot: item.recordIndex }), owner: module.moduleName,
       slot: item.recordIndex, localName: item.localName, name, importedName: item.importedName,
@@ -90,16 +82,21 @@ export function recoverImportBindings(programs: readonly SirProgramV1[], context
     bindings.push(binding);
     for (const { fn, op } of sites) {
       const checked = guards.get(op.operationId), fused = checked?.safe === true;
-      const nativeRead = native && (item.kind === 'namespace' || fused);
+      const nativeRead = options.readable ? native : native && (item.kind === 'namespace' || fused);
       const checkName = checked?.guard.payload.values.find(v => v.kind === 'string')?.displayText ?? null;
       reads.set(op.operationId, nativeRead ? { kind: 'identifier', name, bindingId: binding.bindingId } : {
         kind: 'intrinsic-import-read', intrinsic: 'module-runtime', bindingName: descriptorName ?? name, lazy: op.kind === 'Binding.LazyModuleLoad',
         ...(fused ? { checkName } : {}),
       });
+      const allGuards = guardsByRead.get(op.operationId) ?? [];
       if (fused) removedGuards.add(checked!.guard.operationId);
+      if (options.readable && nativeRead) {
+        for (const guard of allGuards) if (completeGuards.has(guard.operationId)) removedGuards.add(guard.operationId);
+      }
       events.push({ functionId: fn.functionId, operationId: op.operationId, bindingId: binding.bindingId,
         lazy: op.kind === 'Binding.LazyModuleLoad', representation: nativeRead ? 'native' : 'deferred',
-        checkOperationId: checked?.guard.operationId ?? null, checkOperationIds: [...new Set((guardsByRead.get(op.operationId) ?? []).map(g => g.operationId))], fusedCheck: !nativeRead && fused,
+        checkOperationId: checked?.guard.operationId ?? null, checkOperationIds: [...new Set(allGuards.map(g => g.operationId))],
+        fusedCheck: !nativeRead && fused,
         reason: nativeRead ? 'native-binding' : op.kind === 'Binding.LazyModuleLoad' ? 'lazy-read' : 'guard-order-retained' });
     }
   }

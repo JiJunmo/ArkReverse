@@ -15,12 +15,18 @@ export interface PrintedSymbol {
   readonly exact: boolean;
   readonly reason: string;
 }
+export type SourceImportTarget = readonly string[] | {
+  readonly entityKeys: readonly string[];
+  readonly exact: boolean;
+  /** Renderer-owned module descriptor, not an arbitrary local with a matching name. */
+  readonly localDeclaration?: boolean;
+};
 
 /** Seeds come from the renderer's entity-bearing constructs, never from a global name search. */
 export function inspectSourceSymbols(
   text: string,
   seeds: readonly SourceSymbolSeed[],
-  imports: ReadonlyMap<string, readonly string[]> = new Map(),
+  imports: ReadonlyMap<string, SourceImportTarget> = new Map(),
   parsed?:ts.SourceFile,
 ): readonly PrintedSymbol[] {
   if(parsed&&parsed.text!==text)throw new Error("Source symbol tree belongs to another text revision");
@@ -35,6 +41,7 @@ export function inspectSourceSymbols(
   const bindings = new Map<ts.Node, Map<string, string[]>>();
   const members = new Map<ts.Node, Map<string, string[]>>();
   const definitions = new Set<ts.Node>();
+  const uncertain = new Set<string>();
   const scopes: { node: ts.Node; locals: Set<string> }[] = [];
   const addBinding = (
     table: Map<ts.Node, Map<string, string[]>>,
@@ -53,12 +60,14 @@ export function inspectSourceSymbols(
   ): node is
     | ts.FunctionDeclaration
     | ts.FunctionExpression
+    | ts.ArrowFunction
     | ts.MethodDeclaration
     | ts.ConstructorDeclaration
     | ts.GetAccessorDeclaration
     | ts.SetAccessorDeclaration =>
     ts.isFunctionDeclaration(node) ||
     ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
     ts.isMethodDeclaration(node) ||
     ts.isConstructorDeclaration(node) ||
     ts.isGetAccessor(node) ||
@@ -83,7 +92,9 @@ export function inspectSourceSymbols(
       );
       const name = ts.isConstructorDeclaration(node)
         ? node.getFirstToken(file)
-        : node.name;
+        : ts.isArrowFunction(node)
+          ? node.equalsGreaterThanToken
+          : node.name;
       if (seed !== undefined && name !== undefined) {
         definitions.add(name);
         symbols.push({
@@ -119,7 +130,7 @@ export function inspectSourceSymbols(
         }
       }
     }
-    if (ts.isClassDeclaration(node) && node.name) {
+    if ((ts.isClassDeclaration(node) || ts.isClassExpression(node)) && node.name) {
       const seed = seeds.find(
         (seed) =>
           seed.kind === "class" &&
@@ -128,7 +139,7 @@ export function inspectSourceSymbols(
       );
       if (seed) {
         definitions.add(node.name);
-        addBinding(bindings, scopeFor(node), node.name.text, seed.entityKey);
+        addBinding(bindings, ts.isClassExpression(node) ? node : scopeFor(node), node.name.text, seed.entityKey);
         symbols.push({
           start: seed.start,
           end: seed.end,
@@ -142,8 +153,14 @@ export function inspectSourceSymbols(
     ts.forEachChild(node, collect);
   };
   collect(file);
-  for (const [name, keys] of imports)
-    for (const key of keys) addBinding(bindings, file, name, key);
+  for (const [name, target] of imports) {
+    const fact: Exclude<SourceImportTarget, readonly string[]> = Array.isArray(target) ? { entityKeys: target, exact: true } : target as Exclude<SourceImportTarget, readonly string[]>;
+    for (const key of fact.entityKeys) addBinding(bindings, file, name, key);
+    if (!fact.exact) uncertain.add(name);
+    if (fact.localDeclaration) for (const statement of file.statements) if (ts.isVariableStatement(statement))
+      for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.name.text === name)
+        definitions.add(declaration.name);
+  }
   const declareName = (name: ts.BindingName, locals: Set<string>) => {
     if (ts.isIdentifier(name)) {if(!definitions.has(name))locals.add(name.text);}
     else
@@ -179,6 +196,7 @@ export function inspectSourceSymbols(
       ts.isSourceFile(node) ||
       ts.isFunctionLike(node) ||
       ts.isBlock(node) ||
+      ts.isClassExpression(node) ||
       ts.isCatchClause(node);
     if (scoped) scopes.push({ node, locals: scopeLocals(node) });
     if (ts.isIdentifier(node) && !definitions.has(node)) {
@@ -198,7 +216,7 @@ export function inspectSourceSymbols(
       } else if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
         if (parent.expression.kind === ts.SyntaxKind.ThisKeyword) {
           let owner: ts.Node | undefined = parent;
-          while (owner && !ts.isClassDeclaration(owner)) {
+          while (owner && !ts.isClassDeclaration(owner) && !ts.isClassExpression(owner)) {
             // A nested ordinary function owns a different `this`; arrows inherit the method's receiver.
             if (
               ts.isFunctionExpression(owner) ||
@@ -236,7 +254,7 @@ export function inspectSourceSymbols(
           end: node.end,
           role: "reference",
           entityKeys: keys,
-          exact: exact && keys.length === 1,
+          exact: exact && keys.length === 1 && !uncertain.has(node.text),
           reason,
         });
     }

@@ -78,7 +78,9 @@ test("lightweight workbench task manager reports encryption failure directly in 
     assert.ok(settled !== undefined);
     assert.equal(settled.state, "failed");
     assert.equal(settled.stages[0]?.state, "failed");
-    assert.match(settled.failure?.message ?? "", /检测到应用字节码已加密（modules\.abc.*可通过 ArkAbcDoctor 无损还原），已停止逆向分析。/);
+    assert.equal(settled.failure?.code, "ABC_ENCRYPTED");
+    assert.equal(settled.failure?.stage, "inspect");
+    assert.match(settled.failure?.message ?? "", /检测到应用字节码已加密（modules\.abc），已停止逆向分析。请使用未加密/);
   } finally {
     await manager.close();
     await service.close();

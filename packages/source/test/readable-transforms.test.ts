@@ -2,7 +2,52 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {simplifyReadableAst} from '../src/readable-transforms.js';
+import {simplifyReadableBlock} from '../src/readable-transforms.js';
+import {copyExpression} from '../src/readable-ast.js';
+import {readableNodeEvidence, readableNodeSemanticFacts, retainRewriteOrigins, type ReadableBindingIdentity, type ReadableNodeOrigins} from '../src/readable-origins.js';
+import {isInitializationProvenAt, sameExceptionDomain} from '../src/readable-analysis.js';
+import * as ts from 'typescript';
 const evaluate=(body:string,values:Record<string,unknown>={},params=['arg0'])=>runInNewContext(`(function(${params.join(',')}) ${body})`,values,{timeout:500});
+
+test('switch matching keeps case reads, writes, exceptions and default/fallthrough order live',()=>{
+ const cases=[
+  `{let tmp0;tmp0=arg1;switch(arg0){case tmp0:return 1;default:return 0;}}`,
+  `{let tmp0;tmp0=arg1;switch(arg0){default:return 0;case arg2(tmp0):return 1;}}`,
+  `{let tmp0;tmp0=arg1;switch(arg0){case arg2(tmp0):arg2('body');case arg2(3):return tmp0;default:return 0;}}`,
+  `{let tmp0;tmp0=arg1;switch(arg0){case (tmp0=arg2(tmp0)):return tmp0;default:return tmp0;}}`,
+  `{let tmp0;try{tmp0=arg1;switch(arg0){case arg2(2):return 1;default:return 0;}}catch(error){return tmp0;}}`,
+ ];
+ const params=['arg0','arg1','arg2'];
+ for(const body of cases){
+  const output=simplifyReadableAst(body,params);
+  for(const input of [2,3,4])for(const throws of [false,true]){
+   const run=(text:string)=>{
+    const trace:unknown[]=[];
+    try{return {value:evaluate(text,{},params)(input,2,(value:unknown)=>{
+     trace.push(value);if(throws)throw Error('case');return value;
+    }),trace};}catch(error){return {error:(error as Error).message,trace};}
+   };
+   assert.deepEqual(run(output),run(body),output);
+  }
+ }
+ const dead=`{let tmp0;tmp0=arg1;switch(arg0){case 1:return 10;default:return 20;}}`;
+ const output=simplifyReadableAst(dead,params);
+ assert.doesNotMatch(output,/tmp0\s*=/,'unrelated dead stores still disappear');
+});
+
+test('forwarded initializers preserve declarations for later writes and constant assignment errors',()=>{
+ for(const kind of ['let','const']){
+  const body=`{'use strict';${kind} tmp0=arg0();const original=tmp0;tmp0=arg1();return original;}`;
+  const output=simplifyReadableAst(body,['arg0','arg1']);
+  const run=(text:string)=>{
+   const calls:string[]=[];
+   try{return {value:evaluate(text,{},['arg0','arg1'])(()=>{calls.push('first');return 7;},
+    ()=>{calls.push('second');return 9;}),calls};}
+   catch(error){return {error:(error as Error).name,calls};}
+  };
+  assert.deepEqual(run(output),run(body),output);
+ }
+});
 
 test('finally stores remain live on a pending throw into an enclosing catch',()=>{
  const cases=[
@@ -202,4 +247,202 @@ test('class super calls keep the home object, receiver and getter count',()=>{
  assert.match(simplifyReadableAst(body,['arg0']),/__ark_superGet/);
  const effectful=`{return __ark_call(__ark_superGet(arg0(),this,"value"),this,[]);}`;
  assert.match(simplifyReadableAst(effectful,['arg0'],[],true),/__ark_superGet\(arg0\(\)/);
+});
+
+test('ABI member identities and captured receivers recover super without accepting mutable captures', () => {
+ const transform=(mutation:string,initial='receiver=this;')=>{
+  const source=ts.createSourceFile('method.js',`function method(arg0){let receiver;${initial}${mutation}
+   observe();const tmp0=receiver;return __ark_call(__ark_superGet(Child.prototype["method"],tmp0,"value"),tmp0,[arg0]);}`,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS);
+  const fn=source.statements[0] as ts.FunctionDeclaration;
+  const self=ts.factory.createElementAccessExpression(ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('Child'),'prototype'),ts.factory.createStringLiteral('method'));
+  const block=simplifyReadableBlock(fn.body!,['arg0'],[],true,undefined,{methodSelf:self,thisInitialized:true});
+  return ts.createPrinter().printNode(ts.EmitHint.Unspecified,block,source);
+ };
+ assert.match(transform('save(()=>receiver);'),/super\.value\(arg0\)/);
+ assert.match(transform('save(()=>{receiver=arg0;});'),/__ark_superGet/);
+ assert.match(transform('[receiver]=arg0;'),/__ark_superGet/);
+ assert.match(transform('', 'if(arg0)receiver=this;'),/__ark_superGet/);
+});
+
+test('nested no-else ifs fold into && with precedence and optional-call preservation', () => {
+ const nested = `{ if (arg0) { if (arg1) { return 1; } } return 2; }`;
+ const folded = simplifyReadableAst(nested, ['arg0', 'arg1']);
+ assert.match(folded, /if \(arg0 && arg1\)/);
+ assert.equal(evaluate(folded, {}, ['arg0', 'arg1'])(true, true), 1);
+ assert.equal(evaluate(folded, {}, ['arg0', 'arg1'])(true, false), 2);
+ assert.equal(evaluate(folded, {}, ['arg0', 'arg1'])(false, true), 2);
+
+ // Lower-precedence conditions (||, ??) must be parenthesized to preserve semantics and syntax.
+ const prec = `{ if (arg0 || arg1) { if (arg2 ?? false) { return 1; } } return 2; }`;
+ const precOut = simplifyReadableAst(prec, ['arg0', 'arg1', 'arg2']);
+ assert.match(precOut, /\(arg0 \|\| arg1\) && \(arg2 \?\? false\)/);
+ assert.equal(evaluate(precOut, {}, ['arg0', 'arg1', 'arg2'])(false, true, true), 1);
+ assert.equal(evaluate(precOut, {}, ['arg0', 'arg1', 'arg2'])(false, false, true), 2);
+
+ // Nested if with an else clause must never be merged into &&.
+ const withElse = `{ if (arg0) { if (arg1) { return 1; } else { return 3; } } return 2; }`;
+ const withElseOut = simplifyReadableAst(withElse, ['arg0', 'arg1']);
+ assert.equal(evaluate(withElseOut, {}, ['arg0', 'arg1'])(true, false), 3);
+ assert.equal(evaluate(withElseOut, {}, ['arg0', 'arg1'])(false, false), 2);
+
+ // Optional call chains nested inside another if still recover `?.()`.
+ const opt = `{ if (arg0) { if (arg1 !== null) { if (arg1 !== void 0) { arg1.run(); } } } }`;
+ const optOut = simplifyReadableAst(opt, ['arg0', 'arg1']);
+ assert.match(optOut, /arg1\?\.run\(\)/);
+});
+
+test('cross-layer semantic fact channel preserves facts on equivalence and conservatively invalidates on relocate/mutate/copy', () => {
+ const baseNode = ts.factory.createIdentifier('tag');
+ const peerNode = ts.factory.createIdentifier('other');
+ const table = new WeakMap<ts.Node, ReturnType<ReadableNodeOrigins['get']>>();
+ table.set(baseNode, [{
+  functionEntityKey: 'fn:1',
+  operationIds: ['op:1'],
+  originSetIds: ['origin:1'],
+  bindingIds: ['bind:1'],
+  cellIds: ['cell:1'],
+  semanticFacts: {
+   mayThrow: false,
+   mayInvokeUserCode: false,
+   dependsOnThisOrHomeObject: false,
+   exceptionDomain: 'handler:10',
+   initializedProven: true,
+  },
+ }]);
+ table.set(peerNode, [{
+  functionEntityKey: 'fn:1',
+  operationIds: ['op:2'],
+  originSetIds: ['origin:2'],
+  bindingIds: [],
+  cellIds: [],
+  semanticFacts: {
+   mayThrow: true,
+   mayInvokeUserCode: true,
+   dependsOnThisOrHomeObject: false,
+   exceptionDomain: 'handler:10',
+   initializedProven: false,
+  },
+ }]);
+ const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
+
+ const reused = ts.factory.createIdentifier('reused');
+ table.set(reused, table.get(baseNode)!);
+ retainRewriteOrigins(ts.factory.createIdentifier('noFacts'), reused, 'relocate-across-block');
+ assert.equal(readableNodeSemanticFacts(reused, origins)?.initializedProven, false);
+ assert.equal(readableNodeSemanticFacts(reused, origins)?.exceptionDomain, null);
+ assert.equal(readableNodeEvidence(reused, origins).length, 1);
+ const inPlace = ts.factory.createIdentifier('inPlace');
+ table.set(inPlace, table.get(baseNode)!);
+ retainRewriteOrigins(inPlace, inPlace, 'mutate-write');
+ assert.equal(readableNodeSemanticFacts(inPlace, origins)?.initializedProven, false);
+
+ // 1. Equivalence preserves all facts and exception domain equality.
+ const equiv = ts.factory.createParenthesizedExpression(baseNode);
+ retainRewriteOrigins(baseNode, equiv, 'equivalence');
+ assert.equal(readableNodeSemanticFacts(equiv, origins)?.initializedProven, true);
+ assert.equal(readableNodeSemanticFacts(equiv, origins)?.exceptionDomain, 'handler:10');
+ assert.equal(sameExceptionDomain(equiv, peerNode, origins), true);
+
+ // 2. Relocating across blocks invalidates initializedProven and exceptionDomain, while keeping origins.
+ const relocated = ts.factory.createIdentifier('tag');
+ retainRewriteOrigins(baseNode, relocated, 'relocate-across-block');
+ assert.equal(readableNodeEvidence(relocated, origins).length, 1);
+ assert.equal(readableNodeSemanticFacts(relocated, origins)?.initializedProven, false);
+ assert.equal(readableNodeSemanticFacts(relocated, origins)?.exceptionDomain, null);
+ assert.equal(sameExceptionDomain(relocated, peerNode, origins), false);
+
+ // 3. Mutating a write invalidates initializedProven.
+ const mutated = ts.factory.createIdentifier('tag');
+ retainRewriteOrigins(baseNode, mutated, 'mutate-write');
+ assert.equal(readableNodeSemanticFacts(mutated, origins)?.initializedProven, false);
+ assert.equal(readableNodeSemanticFacts(mutated, origins)?.exceptionDomain, 'handler:10');
+
+ // 4. copyExpression records copy-node invalidation: keeps origins/effects, invalidates position-specific init proof.
+ let copied!: ts.Expression;
+ ts.transform(baseNode, [ctx => root => { copied = copyExpression(root as ts.Expression, ctx); return root; }]).dispose();
+ assert.equal(readableNodeEvidence(copied, origins).length, 1);
+ assert.equal(readableNodeSemanticFacts(copied, origins)?.mayThrow, false);
+ assert.equal(readableNodeSemanticFacts(copied, origins)?.initializedProven, false);
+
+ // 5. Binding identities distinguish hoisted functions (no TDZ) from classes (TDZ).
+ const identities = new Map<string, ReadableBindingIdentity>([
+  ['helperFn', { name: 'helperFn', kind: 'hoisted-function', liveBinding: true, readonly: false, hasTdz: false, hoisted: true }],
+  ['MyClass', { name: 'MyClass', kind: 'tdz-class', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+ ]);
+ assert.equal(isInitializationProvenAt(ts.factory.createIdentifier('helperFn'), undefined, identities), true);
+ assert.equal(isInitializationProvenAt(ts.factory.createIdentifier('MyClass'), undefined, identities), false);
+});
+
+test('TDZ guard cleanup respects bindingIdentities, hole-initialized classes, and invalidated semantic facts', () => {
+ const printBlock = (body: string, moduleBindings: readonly string[], options: Parameters<typeof simplifyReadableBlock>[5]) => {
+  const sf = ts.createSourceFile('t.js', `function __body() ${body}`, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const fn = sf.statements[0] as ts.FunctionDeclaration;
+  const out = simplifyReadableBlock(fn.body!, [], moduleBindings, false, undefined, options);
+  return ts.createPrinter({ newLine: ts.NewLineKind.LineFeed }).printNode(ts.EmitHint.Unspecified, out, sf);
+ };
+ const identities = new Map<string, ReadableBindingIdentity>([
+  ['hoistedFn', { name: 'hoistedFn', kind: 'hoisted-function', liveBinding: true, readonly: false, hasTdz: false, hoisted: true, initializedBeforeEntry: true }],
+  ['HoleClass', { name: 'HoleClass', kind: 'tdz-class', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+  ['mutableSlot', { name: 'mutableSlot', kind: 'module-local-slot', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+ ]);
+ // Hoisted function guard is stripped even without moduleBindings.
+ assert.doesNotMatch(printBlock('{ return __ark_definedLexical(hoistedFn, "hoistedFn"); }', [], { bindingIdentities: identities }), /__ark_definedLexical/);
+ // Hole-initialized class (excluded from native moduleBindings) MUST keep TDZ guard.
+ assert.match(printBlock('{ return __ark_definedLexical(HoleClass, "HoleClass"); }', [], { bindingIdentities: identities }), /__ark_definedLexical/);
+ // Mutable module-local-slot MUST keep TDZ guard even if listed in moduleBindings.
+ assert.match(printBlock('{ return __ark_definedLexical(mutableSlot, "mutableSlot"); }', ['mutableSlot'], { bindingIdentities: identities }), /__ark_definedLexical/);
+
+ // Semantic fact initializedProven=true strips guard; after relocate-across-block invalidation, guard is retained.
+ const sf1 = ts.createSourceFile('f1.js', 'function __body() { return __ark_definedLexical(captured, "captured"); }', ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+ const fn1 = sf1.statements[0] as ts.FunctionDeclaration;
+ const guard1 = (fn1.body!.statements[0] as ts.ReturnStatement).expression as ts.CallExpression;
+ const table = new WeakMap<ts.Node, ReturnType<ReadableNodeOrigins['get']>>();
+ table.set(guard1, [{
+  functionEntityKey: 'fn:1', operationIds: ['op:g'], originSetIds: ['o:g'], bindingIds: [], cellIds: ['c:1'],
+  semanticFacts: { mayThrow: false, mayInvokeUserCode: false, dependsOnThisOrHomeObject: false, exceptionDomain: null, initializedProven: true },
+ }]);
+ const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
+ const cleaned = simplifyReadableBlock(fn1.body!, [], [], false, undefined, { origins });
+ assert.doesNotMatch(ts.createPrinter().printNode(ts.EmitHint.Unspecified, cleaned, sf1), /__ark_definedLexical/);
+
+ const sf2 = ts.createSourceFile('f2.js', 'function __body() { return __ark_definedLexical(captured, "captured"); }', ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+ const fn2 = sf2.statements[0] as ts.FunctionDeclaration;
+ const guard2 = (fn2.body!.statements[0] as ts.ReturnStatement).expression as ts.CallExpression;
+ retainRewriteOrigins(guard1, guard2, 'relocate-across-block');
+ const degraded = simplifyReadableBlock(fn2.body!, [], [], false, undefined, { origins });
+ assert.match(ts.createPrinter().printNode(ts.EmitHint.Unspecified, degraded, sf2), /__ark_definedLexical/);
+});
+
+test('local method-call fallback requires matching non-invalidated exception domain and refuses mutable live module receiver', () => {
+ const runWithFacts = (body: string, params: readonly string[], calleeDomain: string | null, callDomain: string | null, invalidateCallee = false, bindingIdentities?: ReadonlyMap<string, ReadableBindingIdentity>) => {
+  const sf = ts.createSourceFile('c.js', `function __body(${params.join(',')}) ${body}`, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const fn = sf.statements[0] as ts.FunctionDeclaration;
+  const callExpr = (fn.body!.statements[0] as ts.ReturnStatement).expression as ts.CallExpression;
+  const calleeExpr = callExpr.arguments[0]!;
+  const table = new WeakMap<ts.Node, ReturnType<ReadableNodeOrigins['get']>>();
+  const calleeOriginNode = invalidateCallee ? ts.factory.createIdentifier('orig') : calleeExpr;
+  if (invalidateCallee) retainRewriteOrigins(calleeOriginNode, calleeExpr, 'relocate-across-block');
+  table.set(calleeOriginNode, [{
+   functionEntityKey: 'fn:1', operationIds: ['op:1'], originSetIds: ['o:1'], bindingIds: [], cellIds: [],
+   semanticFacts: { mayThrow: true, mayInvokeUserCode: true, dependsOnThisOrHomeObject: false, exceptionDomain: calleeDomain, initializedProven: false },
+  }]);
+  table.set(callExpr, [{
+   functionEntityKey: 'fn:1', operationIds: ['op:2'], originSetIds: ['o:2'], bindingIds: [], cellIds: [],
+   semanticFacts: { mayThrow: true, mayInvokeUserCode: true, dependsOnThisOrHomeObject: false, exceptionDomain: callDomain, initializedProven: false },
+  }]);
+  const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
+  const out = simplifyReadableBlock(fn.body!, params, [], false, undefined, { origins, ...(bindingIdentities ? { bindingIdentities } : {}) });
+  return ts.createPrinter().printNode(ts.EmitHint.Unspecified, out, sf);
+ };
+ // Same exception domain fuses cleanly.
+ assert.match(runWithFacts('{ return __ark_call(arg0.run, arg0, [1]); }', ['arg0'], 'h1', 'h1'), /arg0\.run\(1\)/);
+ // Different exception domains refuse fusion.
+ assert.match(runWithFacts('{ return __ark_call(arg0.run, arg0, [1]); }', ['arg0'], 'h1', 'h2'), /__ark_call/);
+ // Invalidated exception domain (relocate-across-block) refuses fusion.
+ assert.match(runWithFacts('{ return __ark_call(arg0.run, arg0, [1]); }', ['arg0'], 'h1', 'h1', true), /__ark_call/);
+ // Mutable module-local-slot receiver refuses fusion even in same exception domain.
+ const modIdentities = new Map<string, ReadableBindingIdentity>([
+  ['modObj', { name: 'modObj', kind: 'module-local-slot', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+ ]);
+ assert.match(runWithFacts('{ return __ark_call(modObj.run, modObj, [1]); }', [], '', '', false, modIdentities), /__ark_call/);
 });

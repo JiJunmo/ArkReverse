@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createSourceUnitKey, type SourceUnitKey } from "@arkreverse/protocol";
 import { sourceUnitFile } from "./source-unit-file.js";
+import { linkCatalogBaseClasses } from './module-bindings.js';
 import type { FunctionSummary } from "./model.js";
 import {
   buildSourceProjectTree, createSourceMemberEvidence,
@@ -55,6 +56,7 @@ export interface SourceUnitFunction {
 }
 
 export interface SourceUnitBaseClass {
+  readonly importSlot?: number;
   readonly kind: SourceBaseClassSummary["kind"];
   readonly displayName: string | null;
   readonly targetClassUnitKey: SourceUnitKey | null;
@@ -73,6 +75,7 @@ export interface SourceUnitClass {
 }
 
 export interface SourceUnit {
+  readonly moduleDeclarations?: readonly { readonly slot: number; readonly rawFunctionEntityKey: string }[];
   readonly sourceUnitKey: SourceUnitKey;
   readonly unitKind: "module" | "record";
   /** Raw ABC record IDs that own the functions in this output unit. */
@@ -115,8 +118,8 @@ export interface SourceUnitCatalogV1 {
 export function refreshCatalogMemberEvidence(catalog: SourceUnitCatalogV1, context: RecoveryContextInput): SourceUnitCatalogV1 {
   let changed = false;
   const applyMembers = createSourceMemberEvidence(context);
+  const modules = new Map(context.modules.map(module => [module.moduleName, module]));
   const units = catalog.units.map(unit => {
-    if (!unit.classes.length) return unit;
     const file = applyMembers(sourceUnitFile(unit));
     const members = new Map(file.classes.flatMap(cls => cls.methods.map(fn => [fn.id, fn] as const)));
     const classes = unit.classes.map(cls => ({ ...cls, methods: cls.methods.map(fn => {
@@ -125,10 +128,14 @@ export function refreshCatalogMemberEvidence(catalog: SourceUnitCatalogV1, conte
       changed = true;
       return { ...fn, displayName: fact.symbolName, memberKind: fact.memberKind, staticMember: !!fact.staticMember };
     }) }));
-    return { ...unit, classes };
+    const declarations = modules.get(unit.moduleName)?.declarations;
+    if (declarations && JSON.stringify(declarations) !== JSON.stringify(unit.moduleDeclarations)) changed = true;
+    return { ...unit, ...(declarations ? { moduleDeclarations: declarations } : {}), classes };
   });
-  if (!changed) return catalog;
-  const { catalogId: _old, ...unsigned } = { ...catalog, units };
+  const linked = linkCatalogBaseClasses(units);
+  if (!changed && linked.every((unit, i) => unit.imports === units[i]!.imports && unit.exports === units[i]!.exports &&
+    unit.classes.every((cls, j) => cls.baseClass === units[i]!.classes[j]!.baseClass))) return catalog;
+  const { catalogId: _old, ...unsigned } = { ...catalog, units: linked };
   return { ...unsigned, catalogId: canonicalHash(unsigned) };
 }
 
@@ -210,6 +217,7 @@ export function buildSourceUnitCatalog(input: SourceUnitCatalogBuildInput): Sour
         confidence: sourceClass.confidence,
         baseClass: sourceClass.baseClass === null ? null : {
           kind: sourceClass.baseClass.kind,
+          ...(sourceClass.baseClass.importSlot === undefined ? {} : { importSlot: sourceClass.baseClass.importSlot }),
           displayName: sourceClass.baseClass.displayName,
           targetClassUnitKey: sourceClass.baseClass.targetClassId === null
             ? null
@@ -222,6 +230,8 @@ export function buildSourceUnitCatalog(input: SourceUnitCatalogBuildInput): Sour
     });
     return {
       sourceUnitKey,
+      ...(input.context?.modules.find(item => item.moduleName === file.moduleName)?.declarations ?
+        { moduleDeclarations: input.context.modules.find(item => item.moduleName === file.moduleName)!.declarations } : {}),
       unitKind,
       originalRecordEntityIds: recordIds,
       moduleRecordEntityId: input.context?.modules.find((item) => item.moduleName === file.moduleName)
@@ -260,7 +270,7 @@ export function buildSourceUnitCatalog(input: SourceUnitCatalogBuildInput): Sour
     status: enumerationComplete && input.context !== null ? "complete" as const : "partial" as const,
     enumerationComplete,
     counts,
-    units,
+    units: linkCatalogBaseClasses(units),
   };
   return { ...unsigned, catalogId: canonicalHash(unsigned) };
 }

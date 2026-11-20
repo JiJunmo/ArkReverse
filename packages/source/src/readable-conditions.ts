@@ -158,6 +158,43 @@ export function recoverReadableConditional(node: ts.IfStatement, bindings: Bindi
     if (optional)
         return optional;
     const f = context.factory, index = bindings.index, parent = index.parent(node);
+    const emptyBranch = (statement: ts.Statement | undefined): boolean =>
+        !statement || (ts.isBlock(statement) && !statement.statements.length);
+    const outerThen = statements(node.thenStatement);
+    if (emptyBranch(node.elseStatement) && outerThen.length === 1 && ts.isIfStatement(outerThen[0]!) &&
+        emptyBranch(outerThen[0].elseStatement)) {
+        const inner = outerThen[0];
+        const outerNull = checkedNullish(node.expression, 'null'), innerUndef = checkedNullish(inner.expression, 'undefined');
+        const keepForOptionalSelf = !!outerNull && !!innerUndef &&
+            bindings.key(outerNull.text, outerNull) === bindings.key(innerUndef.text, innerUndef);
+        const innerThen = statements(inner.thenStatement);
+        const innerNull = checkedNullish(inner.expression, 'null');
+        const innerChildUndef = innerThen.length === 1 && ts.isIfStatement(innerThen[0]!) ?
+            checkedNullish(innerThen[0].expression, 'undefined') : undefined;
+        const keepForOptionalInner = !!innerNull && !!innerChildUndef &&
+            bindings.key(innerNull.text, innerNull) === bindings.key(innerChildUndef.text, innerChildUndef);
+        if (!keepForOptionalSelf && !keepForOptionalInner) {
+            const wrapForAnd = (expr: ts.Expression): ts.Expression => {
+                if (ts.isParenthesizedExpression(expr)) return expr;
+                if (ts.isConditionalExpression(expr) || ts.isArrowFunction(expr) || ts.isYieldExpression(expr) || ts.isSpreadElement(expr))
+                    return f.createParenthesizedExpression(expr);
+                if (ts.isBinaryExpression(expr)) {
+                    const op = expr.operatorToken.kind;
+                    if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken ||
+                        op === ts.SyntaxKind.CommaToken ||
+                        (op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment))
+                        return f.createParenthesizedExpression(expr);
+                }
+                return expr;
+            };
+            return f.updateIfStatement(
+                node,
+                f.createBinaryExpression(wrapForAnd(node.expression), ts.SyntaxKind.AmpersandAmpersandToken, wrapForAnd(inner.expression)),
+                inner.thenStatement,
+                undefined,
+            );
+        }
+    }
     if (parent && (ts.isBlock(parent) || ts.isCaseClause(parent) || ts.isDefaultClause(parent)) && ts.isBlock(node.thenStatement) && node.elseStatement && ts.isBlock(node.elseStatement)) {
         const yes = [...node.thenStatement.statements], no = [...node.elseStatement.statements], common: ts.Statement[] = [];
         while (yes.length && no.length) {

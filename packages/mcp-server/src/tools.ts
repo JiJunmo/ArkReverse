@@ -111,7 +111,7 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
 
   server.registerTool("arkreverse_find_references", {
     title: "Find references",
-    description: "Read bounded incoming/outgoing baseline references for an exact entity key.",
+    description: "Read bounded incoming/outgoing references for an exact entity key: explicit bytecode operands and resolved module/inheritance edges. scopeComplete denotes index scan coverage, not complete dynamic dispatch resolution; an empty result does not prove absence of callers.",
     inputSchema: z.object({ projectId, entityKey: identity,
       direction: z.enum(["incoming", "outgoing", "both"]).default("both"),
       relation: z.string().optional(), certainty: z.enum(["exact", "candidate", "unresolved"]).optional(),
@@ -123,11 +123,12 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
 
   server.registerTool("arkreverse_get_graph", {
     title: "Get control-flow or call graph",
-    description: "Get a bounded call graph inline, or a transient CFG slice through a JSON resource URI.",
+    description: "Get a bounded invocation/constructor graph, excluding function-definition references. Includes index freshness and resolution coverage; unknown dynamic calls are not proof of absent callers. Or get a transient CFG slice through a JSON resource URI.",
     inputSchema: z.discriminatedUnion("graph", [
       z.object({ graph: z.literal("call"), projectId, functionEntityKey: identity,
         direction: z.enum(["incoming", "outgoing", "both"]).optional(),
-        depth: z.number().int().min(1).max(3).optional(), maxNodes: z.number().int().min(2).max(200).optional() }),
+        depth: z.number().int().min(1).max(3).optional(), maxNodes: z.number().int().min(2).max(200).optional(),
+        certainty: z.enum(["exact", "candidate", "unresolved"]).optional() }),
       z.object({ graph: z.literal("cfg"), projectId, functionEntityKey: identity,
         maxBlocks: z.number().int().min(1).max(500).optional(), maxEdges: z.number().int().min(1).max(5000).optional() }),
     ]),
@@ -136,7 +137,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
     if (input.graph === "call") return jsonResult(session.callGraph(input.functionEntityKey, {
       ...(input.direction === undefined ? {} : { direction: input.direction }),
       ...(input.depth === undefined ? {} : { depth: input.depth }),
-      ...(input.maxNodes === undefined ? {} : { maxNodes: input.maxNodes }) }));
+      ...(input.maxNodes === undefined ? {} : { maxNodes: input.maxNodes }),
+      ...(input.certainty === undefined ? {} : { certainty: input.certainty }) }));
     const maxBlocks = input.maxBlocks ?? 100; const maxEdges = input.maxEdges ?? 1000;
     const graph = await runtime.query(input.projectId, `cfg:${input.functionEntityKey}:${maxBlocks}:${maxEdges}`, signal =>
       session.cfgSlice({ functionEntityKey: input.functionEntityKey, maxBlocks, maxEdges, signal }), context.mcpReq.signal);

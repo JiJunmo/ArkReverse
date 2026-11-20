@@ -34,12 +34,14 @@ export interface FunctionBindingFacts {
   /** Frames retain one physical storage; recovered slots expose native variables through accessors. */
   readonly bridges: ReadonlyMap<string, readonly SemanticCell[]>;
   readonly elidedChecks: ReadonlyMap<string, readonly string[]>;
+  readonly elidedLexicalStores?: ReadonlySet<string>;
 }
 export interface BindingFacts {
   readonly imports: ImportBindingFacts;
   readonly engine: typeof BINDING_ENGINE;
   readonly functions: ReadonlyMap<string, FunctionBindingFacts>;
   readonly cells: readonly SemanticCell[];
+  readonly aliasedCells?: ReadonlyMap<string, string>;
   readonly diagnostics: readonly { functionId: string; operationId: string | null; code: string }[];
 }
 
@@ -48,7 +50,8 @@ const cellKey = (site: string, slot: number) => `${site}:slot:${slot}`;
 /** Unit-local analysis. Context joins retain every observed creation environment. */
 export function recoverBindingFacts(programs: readonly SirProgramV1[], context: RecoveryContextV1,
                                     reservedNames: ReadonlySet<string> = new Set(),
-                                    retainedSites: ReadonlySet<string> = new Set()): BindingFacts {
+                                    retainedSites: ReadonlySet<string> = new Set(),
+                                    options: { readonly readable?: boolean } = {}): BindingFacts {
   const functions = programs.flatMap(program => program.functions);
   const functionsById = new Map(functions.map(fn => [fn.functionId, fn]));
   const byKey = new Map(functions.flatMap(fn => fn.rawFunctionEntityKey ? [[fn.rawFunctionEntityKey, fn] as const] : []));
@@ -168,7 +171,7 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
   const constants = new Map<string, RecoveredExpressionV1>();
   const cells: SemanticCell[] = [];
   const usedNames = new Set(reservedNames);
-  const imports = recoverImportBindings(programs, context, usedNames);
+  const imports = recoverImportBindings(programs, context, usedNames, options);
   for (const binding of imports.bindings) usedNames.add(binding.name);
   for (const fn of functions) for (const op of fn.operations)
     if (['Dyn.Tryldglobalbyname','Dyn.Ldglobalbyname','Dyn.Ldglobalvar'].includes(op.kind))
@@ -190,6 +193,68 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
       const key = cellKey(access.siteId, access.slot), set = names.get(key) ?? new Set<string>(); set.add(name); names.set(key, set);
     }
   }
+  const moduleInitSafeBeforeStore = (ownerFn: SirFunction, storeOp: SirOperation): boolean => {
+    const entry = ownerFn.blocks.find(block => block.blockId === ownerFn.entryBlockId);
+    if (!entry || storeOp.blockId !== ownerFn.entryBlockId) return false;
+    const index = entry.operationIds.indexOf(storeOp.operationId);
+    if (index < 0) return false;
+    const defs = new Map(ownerFn.operations.flatMap(op => op.resultValueIds.map(id => [id, op] as const)));
+    const opsById = new Map(ownerFn.operations.map(op => [op.operationId, op]));
+    const localSlotTargets = new Map<number, SirOperation>();
+    const resolveCreatedEntity = (valueId: string | undefined, seen = new Set<string>()): SirOperation | undefined => {
+      if (!valueId || seen.has(valueId)) return undefined;
+      seen.add(valueId);
+      const def = defs.get(valueId);
+      if (!def) return undefined;
+      if (def.kind === "Core.Move" || def.kind === "Guard.DefinedLexical") {
+        return resolveCreatedEntity(def.operandValueIds[0], seen);
+      }
+      if (def.kind === "Binding.LocalModuleLoad") {
+        const slot = Number(def.immediates[0]?.value);
+        return Number.isInteger(slot) ? localSlotTargets.get(slot) : undefined;
+      }
+      if (def.kind === "Definition.Class" || def.kind === "Definition.Function") return def;
+      return undefined;
+    };
+    const safeSetupKinds = new Set([
+      "Environment.Push", "Definition.Function", "Definition.Method", "Definition.Class",
+      "Definition.ObjectFromBuffer", "Definition.EmptyObject", "Definition.EmptyArray", "Definition.ArrayFromBuffer",
+      "Binding.LocalModuleLoad", "Binding.ModuleStore", "Binding.ModuleNamespace",
+      "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad", "Binding.LexicalStore", "Binding.LexicalLoad",
+      "Guard.DefinedLexical",
+    ]);
+    for (let i = 0; i < index; i++) {
+      const op = opsById.get(entry.operationIds[i]!);
+      if (!op || op.semanticStatus !== "lowered") return false;
+      if (op.kind === "Binding.ModuleStore") {
+        const slot = Number(op.immediates[0]?.value);
+        const target = resolveCreatedEntity(op.operandValueIds[op.operandRoles.indexOf("value")]);
+        if (Number.isInteger(slot)) {
+          if (target) localSlotTargets.set(slot, target);
+          else localSlotTargets.delete(slot);
+        }
+        continue;
+      }
+      if (op.kind === "Dyn.Ldobjbyname") {
+        const prop = op.payload.values.find(v => v.kind === "string")?.displayText;
+        const receiver = resolveCreatedEntity(op.operandValueIds[op.operandRoles.indexOf("receiver")]);
+        if (receiver && (prop === "prototype" || prop === "name")) {
+          if (receiver.kind === "Definition.Class") {
+            const literalKey = receiver.payload.values.find(v => v.kind === "literal-array")?.rawEntityKey;
+            const buf = literalKey ? classBuffers.get(literalKey) : undefined;
+            if (buf?.methods.some(m => m.static && m.name === prop)) return false;
+          }
+          continue;
+        }
+        return false;
+      }
+      if (!op.effects.mayInvokeUserCode) continue;
+      if (safeSetupKinds.has(op.kind)) continue;
+      return false;
+    }
+    return true;
+  };
+  const safeModuleInitCells = new Map<string, Set<string>>();
   let serial = 0;
   const fresh = () => { let name: string; do { name = `capture${serial++}`; } while (usedNames.has(name)); usedNames.add(name); return name; };
   for (const [key, accesses] of uses) {
@@ -220,13 +285,19 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
           constants.set(key, imported!); continue;
         }
       }
-      const constant = store && store.fn === owner && store.op.blockId === owner.entryBlockId && entry &&
-        !owner.operations.some(op => creation(op) && (op.blockId !== owner.entryBlockId || entry.operationIds.indexOf(op.operationId) <= index)) ?
-        constantStoredValue(owner, store.op) : undefined;
+      const safePreStore = store && store.fn === owner && store.op.blockId === owner.entryBlockId && entry &&
+        (!owner.operations.some(op => creation(op) && (op.blockId !== owner.entryBlockId || entry.operationIds.indexOf(op.operationId) <= index)) ||
+          Boolean(options.readable) && moduleInitSafeBeforeStore(owner, store.op));
+      const constant = safePreStore ? constantStoredValue(owner, store.op) : undefined;
       // Reads in the initializer also require the write to dominate their evaluation.
       if (constant && accesses.filter(item => item.kind === "load" && item.fn === owner)
         .every(item => item.op.blockId === owner.entryBlockId && entry!.operationIds.indexOf(item.op.operationId) > index))
         { constants.set(key, constant); continue; }
+      if (options.readable && safePreStore && store) {
+        const set = safeModuleInitCells.get(owner.functionId) ?? new Set<string>();
+        set.add(key);
+        safeModuleInitCells.set(owner.functionId, set);
+      }
     }
     if (protocols.get(owner.functionId)!.reasons.length && owner.operations.some(op => op.kind.startsWith('Generator.'))) continue;
     const candidates = names.get(key), candidate = candidates?.size === 1 ? [...candidates][0] : undefined;
@@ -248,9 +319,14 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
     for (const fn of functions) initializations.set(fn.functionId, analyzeInitialization(fn, environments.get(fn.functionId)!,
       { stableCells, recordOperationIds: initializationPoints.get(fn.functionId)!, ...(inherited.has(fn.functionId) ? { entry: inherited.get(fn.functionId)! } : {}) }));
     const arrivals = new Map<string, ReadonlyMap<string, import('@arkreverse/sir').InitializationState>[]>();
-    for (const fn of functions) for (const op of fn.operations.filter(creation)) for (const key of targets(op)) {
-      const target = byKey.get(key); if (!target) continue;
-      arrivals.set(target.functionId, [...arrivals.get(target.functionId) ?? [], initializations.get(fn.functionId)!.atOperation.get(op.operationId) ?? new Map()]);
+    for (const fn of functions) {
+      const moduleCells = safeModuleInitCells.get(fn.functionId);
+      for (const op of fn.operations.filter(creation)) for (const key of targets(op)) {
+        const target = byKey.get(key); if (!target) continue;
+        const baseState = initializations.get(fn.functionId)!.atOperation.get(op.operationId) ?? new Map();
+        const arrival = moduleCells?.size ? new Map([...baseState, ...[...moduleCells].filter(c => stableCells.has(c)).map(c => [c, 'initialized' as const] as const)]) : baseState;
+        arrivals.set(target.functionId, [...arrivals.get(target.functionId) ?? [], arrival]);
+      }
     }
     const next = new Map([...arrivals].map(([id, paths]) => [id, new Map([...stableCells].flatMap(key =>
       paths.every(p => p.get(key) === 'initialized') ? [[key, 'initialized' as const]] : []))]));
@@ -265,6 +341,7 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
     const environment = environments.get(fn.functionId)!;
     const initialization = initializations.get(fn.functionId)!;
     const reads = new Map<string, RecoveredExpressionV1>(), writes = new Map<string, SemanticCell>();
+    const elidedLexicalStores = new Set<string>();
     const declarations = new Map<string, readonly SemanticCell[]>();
     const bridges = new Map<string, readonly SemanticCell[]>();
     const dominance = new Map(analyzeFunction(fn).blocks.map(b => [b.blockId, new Set(b.dominatorBlockIds)]));
@@ -286,6 +363,8 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
         if (constant) reads.set(access.operationId, constant);
         else if (binding) reads.set(access.operationId, { kind: "identifier", name: binding.name,
           bindingId: binding.bindingId, cellId: binding.cellId });
+      } else if (constant) {
+        elidedLexicalStores.add(access.operationId);
       } else if (binding) writes.set(access.operationId, binding);
     }
     const definitions = new Map(fn.operations.flatMap(op => op.resultValueIds.map(id => [id, op] as const)));
@@ -310,7 +389,7 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
         else if (load?.kind === "Binding.LexicalLoad")
           diagnostics.push({ functionId: fn.functionId, operationId: op.operationId, code: "INITIALIZATION_PROOF_MISSING" });
       }
-      if (op.kind === "Binding.LazyModuleLoad")
+      if (op.kind === "Binding.LazyModuleLoad" && (!options.readable || imported?.kind !== "identifier"))
         diagnostics.push({ functionId: fn.functionId, operationId: op.operationId, code: "LAZY_MODULE_READ_RETAINED" });
       if (['Binding.ExternalModuleLoad','Binding.LazyModuleLoad','Binding.ModuleNamespace'].includes(op.kind) && !imports.reads.has(op.operationId))
         diagnostics.push({ functionId: fn.functionId, operationId: op.operationId, code: 'IMPORT_BINDING_UNRESOLVED' });
@@ -322,7 +401,7 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
     }
     plans.set(fn.functionId, { protocol: protocols.get(fn.functionId)!, functionId: fn.functionId, graphRevision: fn.graphRevision, environment, initialization,
       reads, writes, declarations, removedPops, initializedGuards, bridges,
-      elidedChecks });
+      elidedChecks, elidedLexicalStores });
   }
   return { engine: BINDING_ENGINE, functions: plans, cells: safeCells, imports,
     diagnostics: [...diagnostics, ...[...environments.values()].flatMap(facts =>

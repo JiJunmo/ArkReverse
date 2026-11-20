@@ -58,7 +58,7 @@ test('official release/debug ABC preserve scoped callbacks, unregister identity 
    assert.deepEqual(resolved.target,{resolution:'exact',entityKey:callback.entityKey});
    const located=await session.navigation.locate(callback.entityKey);assert.equal(located[0]?.range?.start,definition.range.start);
    const renamed=await session.getSource({sourceUnitKey:unit.sourceUnitKey,nameOverlays:{[callback.entityKey]:'renamedCallback'}});
-   assert.match(renamed.view.text,/function renamedCallback\(/);assert.equal(renamed.view.functions.find(fn=>fn.entityKey===callback.entityKey)?.scope?.parentEntityKey,callback.scope!.parentEntityKey);
+   assert.match(renamed.view.text,/(?:const |function )renamedCallback\b/);assert.equal(renamed.view.functions.find(fn=>fn.entityKey===callback.entityKey)?.scope?.parentEntityKey,callback.scope!.parentEntityKey);
   }finally{await session.close()}
  }}finally{await rm(temporary,{recursive:true,force:true})}
 });
