@@ -35,6 +35,8 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
         ...rawPlan,
         events: rawPlan.events.map(e => retainedCreationKeys.has(e.targetKey) ? { ...e, mode: 'retain' as const } : e),
         declarations: rawPlan.declarations.filter(d => !retainedCreationKeys.has(d.targetKey)),
+        initializedDeclarationSlots: new Set([...rawPlan.initializedDeclarationSlots ?? []].filter(slot =>
+          !retainedCreationKeys.has(rawPlan.moduleDeclarationSlots.get(slot)!))),
         nested: rawPlan.nested.filter(n => !retainedCreationKeys.has(n.targetKey)),
       };
       const emissionFacts = planRuntimeEnvironments(units.map(unit => unit.program), context, facts!, plan);
@@ -75,10 +77,10 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
       ];
       const nodes = new WeakMap<ts.Node, { targetKey: string; kind: 'class' | 'function' | 'method' }>();
       const memberArities = new Map<string, number>(plan.memberArities ?? []);
-      const elidedModuleInitOperationIds = new Set<string>();
+      const moduleInitDeclarationTargets = new Map<string, string>();
       for (const [targetKey, opIds] of plan.elidedModuleInitByTargetKey ?? []) {
         if (!retainedCreationKeys.has(targetKey)) {
-          for (const opId of opIds) elidedModuleInitOperationIds.add(opId);
+          for (const opId of opIds) moduleInitDeclarationTargets.set(opId, targetKey);
         }
       }
       let serial = 0;
@@ -99,7 +101,7 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
       const direct = plan.strategy === 'creation-plan';
       const built = createJavaScriptApplicationAst(units, context, { ...options, bindingFacts: emissionFacts, sourceOrigins,
         ...(direct ? { functionBodiesOnly: true, creationExpression, structuredMemberOperationIds: plan.memberOperationIds,
-          ...(elidedModuleInitOperationIds.size ? { elidedModuleInitOperationIds } : {}) } : {}) });
+          ...(moduleInitDeclarationTargets.size ? { moduleInitDeclarationTargets } : {}) } : {}) });
       let input: DirectReadableInput | undefined;
       if (direct) {
         const nestedKeys = new Set(plan.nested.map(n => n.targetKey));
@@ -162,6 +164,7 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
           bindingIdentities,
           nativeCells: facts!.cells.filter(cell => !emissionFacts.aliasedCells?.has(cell.cellId)),
           moduleDeclarationSlots: plan.moduleDeclarationSlots, localClassBases: plan.localClassBases,
+          ...(plan.initializedDeclarationSlots ? { initializedDeclarationSlots: plan.initializedDeclarationSlots } : {}),
           ...(cellAliases.size ? { cellAliases } : {}),
           ...(plan.moduleValueSlots?.size ? { moduleValueSlots: plan.moduleValueSlots } : {}),
           ...(plan.structuredStaticInitializerKeys?.size ? { structuredStaticInitializerKeys: plan.structuredStaticInitializerKeys } : {}),
@@ -169,9 +172,6 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
           memberArities,
           derivedClasses: new Map(plan.events.filter(event => event.kind === 'class').map(event => [event.targetKey, event.derived!])),
           nativeEnvironments: true,
-          structuredFinallyKeys: new Set(built.functions
-            .filter(fn => fn.controlFlow?.strategy === 'region-reduction' || (fn.controlFlow?.reductionCounts?.["try-finally"] ?? 0) > 0)
-            .map(fn => fn.rawFunctionEntityKey ?? fn.functionId)),
           importBindings: facts!.imports.bindings.filter(binding => binding.owner === unit.moduleName),
           declarationOrder: plan.declarations.map(d => d.targetKey), scopes, nestedKeys,
           headerStatements: [...importHeaders(facts!), ...(moduleVariables.length ? [ts.factory.createVariableStatement(undefined,
@@ -290,9 +290,9 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
   const at = (offset: number) => point(starts, offset);
   const emitted = functions.map(fn => {
     const range = fn.rawFunctionEntityKey && rendered.functionRanges.get(fn.rawFunctionEntityKey);
-    const spans = new Map<string, { start: number; end: number }[]>();
+    const spans = new Map<string, { start: number; end: number; declaration?: boolean }[]>();
     for (const item of rangesByFunction.get(fn.rawFunctionEntityKey ?? '') ?? []) {
-      if (!range || item.start < range.start || item.end > range.end) continue;
+      if (!item.declaration && (!range || item.start < range.start || item.end > range.end)) continue;
       for (const id of item.operationIds) {
         if (!fn.representedOperationIds.includes(id)) continue;
         const before = spans.get(id) ?? [];
@@ -302,7 +302,7 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
     }
     const operationSpans = [...spans].flatMap(([id, items]) => items.map(item => ({
       spanId: `readable:${fn.functionId}:${id}:${item.start}:${item.end}`, kind: 'operation' as const,
-      sourceEntityId: id, parentSpanId: `readable:${fn.functionId}`,
+      sourceEntityId: id, parentSpanId: item.declaration ? null : `readable:${fn.functionId}`,
       originSetIds: operationById.get(id)?.originSetIds ?? [],
       textHash: canonicalHash(rendered.text.slice(item.start, item.end)), start: at(item.start), end: at(item.end),
     })));

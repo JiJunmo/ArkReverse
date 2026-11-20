@@ -35,6 +35,8 @@ export interface ReadableBindingIdentity {
  * - "equivalence": preserves all semantic facts (pure expression / condition equivalence).
  * - "relocate-across-block": moving a statement/expression across block or branch boundaries
  *   (invalidates control-flow-dependent initializedProven and exceptionDomain).
+ * - "relocate-in-domain": changing position under the same enclosing exception
+ *   handlers by construction (invalidates initializedProven).
  * - "mutate-write": modifying assignment target or adding a write
  *   (invalidates initializedProven).
  * - "copy-node": duplicating a node (inherits origins and intrinsic effects, but invalidates
@@ -43,6 +45,7 @@ export interface ReadableBindingIdentity {
 export type ReadableRewriteKind =
   | "equivalence"
   | "relocate-across-block"
+  | "relocate-in-domain"
   | "mutate-write"
   | "copy-node";
 
@@ -58,6 +61,7 @@ export interface ReadableNodeEvidenceEntry {
 /** Structural bridge supplied by application; source has no dependency on SIR or printer. */
 export interface ReadableNodeOrigins {
   get(node: ts.Node): readonly ReadableNodeEvidenceEntry[];
+  declaration?(entityKey: string): readonly ReadableNodeEvidenceEntry[];
 }
 export interface ReadableOperationRange {
   readonly functionEntityKey: string;
@@ -68,16 +72,20 @@ export interface ReadableOperationRange {
   readonly start: number;
   readonly end: number;
   readonly precision: "region";
+  /** The original operation now belongs to a separately emitted declaration. */
+  readonly declaration?: true;
 }
 interface RewriteEdge {
   readonly from: ts.Node;
   readonly kind: ReadableRewriteKind;
 }
 const rewrittenEdges = new WeakMap<ts.Node, Map<ts.Node, ReadableRewriteKind>>();
+const placementInvalidations = new WeakMap<ts.Node, { initialization: boolean; exceptionDomain: boolean }>();
 const kindSeverity: Record<ReadableRewriteKind, number> = {
   "equivalence": 0,
   "copy-node": 1,
   "mutate-write": 2,
+  "relocate-in-domain": 2,
   "relocate-across-block": 3,
 };
 
@@ -89,6 +97,13 @@ export function retainRewriteOrigins(
 ): ts.VisitResult<ts.Node | undefined> {
   const nodes: readonly ts.Node[] = !output ? [] : Array.isArray(output) ? output : [output as ts.Node];
   for (const node of nodes) {
+    if (kind !== "equivalence") {
+      const previous = placementInvalidations.get(node);
+      placementInvalidations.set(node, {
+        initialization: true,
+        exceptionDomain: kind === "relocate-across-block" || previous?.exceptionDomain === true,
+      });
+    }
     if (node === input) continue;
     const edges = rewrittenEdges.get(node) ?? new Map<ts.Node, ReadableRewriteKind>();
     const prev = edges.get(input);
@@ -98,6 +113,14 @@ export function retainRewriteOrigins(
     rewrittenEdges.set(node, edges);
   }
   return output;
+}
+
+/** A reused subtree at a new control-flow location keeps its lineage only. */
+export function invalidateReadablePlacement(node: ts.Node,
+    kind: "relocate-across-block" | "relocate-in-domain" = "relocate-across-block"): void {
+  retainRewriteOrigins(node, node, kind);
+  if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+  ts.forEachChild(node, child => invalidateReadablePlacement(child, kind));
 }
 
 export function readableNodeEvidence(node: ts.Node, origins: ReadableNodeOrigins): readonly ReadableNodeEvidenceEntry[] {
@@ -140,7 +163,13 @@ export function readableNodeSemanticFacts(
   const domains = new Set<string>();
 
   while (work.length) {
-    const state = work.pop()!;
+    const input = work.pop()!;
+    const invalidation = placementInvalidations.get(input.node);
+    const state: VisitState = {
+      node: input.node,
+      invalidatedInit: input.invalidatedInit || invalidation?.initialization === true,
+      invalidatedExceptionDomain: input.invalidatedExceptionDomain || invalidation?.exceptionDomain === true,
+    };
     const prev = visited.get(state.node);
     if (prev &&
         (!state.invalidatedInit || prev.invalidatedInit) &&
@@ -169,7 +198,7 @@ export function readableNodeSemanticFacts(
     const step = (from: ts.Node, kind: ReadableRewriteKind): void => {
       work.push({
         node: from,
-        invalidatedInit: state.invalidatedInit || kind === "relocate-across-block" || kind === "mutate-write" || kind === "copy-node",
+        invalidatedInit: state.invalidatedInit || kind !== "equivalence",
         invalidatedExceptionDomain: state.invalidatedExceptionDomain || kind === "relocate-across-block",
       });
     };

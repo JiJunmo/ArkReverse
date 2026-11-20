@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0",
-  "buildId": "sha256:fed7aa1ca32139b8bc8414bc2b71c35d8a66a171a8c3ab887769972e75a626ab",
+  "buildId": "sha256:37bc489c910ad837ab72d4996fad1fa7a6fd3b93283d3edbeae4109a59e546fd",
   "host": {
     "os": "darwin",
     "arch": "arm64",
@@ -71,6 +71,7 @@
     "recoveryRules": {
       "paths": [
         "packages/sir/src/import-raw-cfg.ts",
+        "packages/sir/src/reference-graph.ts",
         "packages/sir/src/lower.ts",
         "packages/sir/src/analyze-cfg.ts",
         "packages/sir/src/schedule.ts",
@@ -139,7 +140,7 @@
         "packages/application/src/baseline-indexer.ts",
         "packages/application/src/semantic-references.ts"
       ],
-      "sha256": "d7946aae54b2ff87a16f63c68bd488eccb6ae06288bfe63565d4e20f51e617cb"
+      "sha256": "18b0932a0c6ab2947b016f46b3a5fc652551c178eb1266726c876f4db9a7138f"
     }
   },
   "backendRequirements": [

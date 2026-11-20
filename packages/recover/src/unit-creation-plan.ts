@@ -24,6 +24,7 @@ export interface UnitCreationPlan {
   readonly nested: readonly { readonly targetKey: string; readonly ownerKey: string; readonly operationId: string }[];
   readonly localClassBases: ReadonlyMap<string, string>;
   readonly moduleDeclarationSlots: ReadonlyMap<number, string>;
+  readonly initializedDeclarationSlots?: ReadonlySet<number>;
   readonly moduleValueSlots?: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>;
   readonly memberOperationIds: ReadonlySet<string>;
   readonly structuredStaticInitializerKeys?: ReadonlySet<string>;
@@ -379,6 +380,35 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
       }
     }
   }
+  // A request that cannot be resolved in the available context could lead back
+  // to this module. Preserve the store when cyclic visibility is unknown.
+  const modulesByName = new Map(context.modules.map(module => [module.moduleName, module]));
+  const moduleInitCannotReenter = (owner: string): boolean => {
+    const pending = [owner];
+    const visited = new Set<string>(pending);
+    for (let index = 0; index < pending.length; index++) {
+      const module = modulesByName.get(pending[index]!);
+      if (!module) return false;
+      const requests = new Map<string, string | null>();
+      for (const entry of [...module.imports, ...module.exports]) {
+        if (entry.moduleRequest === null) continue;
+        const previous = requests.get(entry.moduleRequest);
+        requests.set(entry.moduleRequest, previous === undefined || previous === entry.resolvedModuleName
+          ? entry.resolvedModuleName : null);
+      }
+      for (const request of new Set([...(module.moduleRequests ?? []), ...requests.keys()])) {
+        const target = requests.get(request);
+        if (!target || target === owner) return false;
+        if (!visited.has(target)) {
+          visited.add(target);
+          pending.push(target);
+        }
+      }
+    }
+    return true;
+  };
+  const safeModules = new Map([...new Set(functions.map(fn => fn.moduleName))]
+    .map(name => [name, moduleInitCannotReenter(name)]));
   // Stage 4: Proof-driven module initialization cleanup.
   // Only elide a Binding.ModuleStore when all accesses to the slot are taken over by
   // an equivalent top-level native binding, with a single unconditional store in the
@@ -393,6 +423,7 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
   ]);
   const elidedModuleInitByTargetKey = new Map<string, string[]>();
   const elidedModuleStoreOpIds = new Set<string>();
+  const initializedDeclarationSlots = new Set<number>();
   const resolvePureMoveSource = (fn: SirFunction, valueId: string | undefined, seen = new Set<string>()): SirOperation | undefined => {
     if (!valueId || seen.has(valueId)) return undefined;
     seen.add(valueId);
@@ -407,7 +438,7 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
     if (!entry.targetKey || moduleDeclarationSlots.get(slot) !== entry.targetKey) continue;
     const { fn, op: storeOp, targetKey } = entry;
     if (!fn.rawFunctionEntityKey || !roots.has(fn.rawFunctionEntityKey)) continue;
-    if (storeOp.blockId !== fn.entryBlockId) continue;
+    if (storeOp.blockId !== fn.entryBlockId || !safeModules.get(fn.moduleName)) continue;
     const declEvent = planned.find(e => e.targetKey === targetKey && e.ownerKey === fn.rawFunctionEntityKey &&
       e.mode === 'reference' && (e.kind === 'function' || e.kind === 'class'));
     if (!declEvent) continue;
@@ -418,10 +449,14 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
     const storeIdx = entryBlock.operationIds.indexOf(storeOp.operationId);
     if (storeIdx < 0) continue;
     const opById = new Map(fn.operations.map(o => [o.operationId, o]));
+    const base = declEvent.kind === 'class' ? origins(fn)(roleValue(storedProducer, 'baseClass')) : undefined;
+    if (declEvent.kind === 'class' && base?.kind !== 'Literal.Hole') continue;
     let prefixSafe = true;
     for (let i = 0; i < storeIdx; i++) {
       const prefix = opById.get(entryBlock.operationIds[i]!);
       if (!prefix || prefix.semanticStatus !== 'lowered') { prefixSafe = false; break; }
+      if (prefix.effects.maySuspend || prefix.kind === 'Definition.Class' &&
+          origins(fn)(roleValue(prefix, 'baseClass'))?.kind !== 'Literal.Hole') { prefixSafe = false; break; }
       if (prefix.kind === 'Binding.LocalModuleLoad' && Number(prefix.immediates[0]?.value) === slot) {
         prefixSafe = false; break;
       }
@@ -429,23 +464,26 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
       const isOwnClassPrototypeRead = prefix.kind === 'Dyn.Ldobjbyname' &&
         prefix.payload.values.some(v => v.kind === 'string' && v.displayText === 'prototype') &&
         origins(fn)(roleValue(prefix, 'receiver'))?.kind === 'Definition.Class';
-      if (prefix.effects.mayInvokeUserCode && !safeInitPrefixKinds.has(prefix.kind) && !isOwnClassPrototypeRead) {
+      if (prefix.effects.mayInvokeUserCode && (!safeInitPrefixKinds.has(prefix.kind) ||
+          ['Binding.ExternalModuleLoad', 'Binding.LazyModuleLoad', 'Binding.ModuleNamespace'].includes(prefix.kind)) && !isOwnClassPrototypeRead) {
         prefixSafe = false; break;
       }
     }
     if (!prefixSafe) continue;
+    initializedDeclarationSlots.add(slot);
     elidedModuleStoreOpIds.add(storeOp.operationId);
     elidedModuleInitByTargetKey.set(targetKey, [...elidedModuleInitByTargetKey.get(targetKey) ?? [], storeOp.operationId]);
   }
   for (const event of planned) {
     if (event.mode !== 'reference' || (event.kind !== 'function' && event.kind !== 'class')) continue;
-    if (!roots.has(event.ownerKey)) continue;
+    if (!roots.has(event.ownerKey) || !elidedModuleInitByTargetKey.has(event.targetKey)) continue;
     const fn = byKey.get(event.ownerKey);
     if (!fn) continue;
     const creationOp = fn.operations.find(o => o.operationId === event.operationId);
     if (!creationOp || creationOp.blockId !== fn.entryBlockId) continue;
     const valuesById = new Map(fn.values.map(v => [v.valueId, v]));
     const opById = new Map(fn.operations.map(o => [o.operationId, o]));
+    const deadAliases = new Set<string>();
     const onlyElidedUsers = (valueId: string, seen = new Set<string>()): boolean => {
       if (seen.has(valueId)) return true;
       seen.add(valueId);
@@ -454,7 +492,10 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
       for (const userId of info.userOperationIds) {
         if (elidedModuleStoreOpIds.has(userId) || memberOperationIds.has(userId)) continue;
         const user = opById.get(userId);
-        if (user?.kind === 'Core.Move' && user.resultValueIds.every(id => onlyElidedUsers(id, seen))) continue;
+        if (user?.kind === 'Core.Move' && user.resultValueIds.every(id => onlyElidedUsers(id, seen))) {
+          deadAliases.add(userId);
+          continue;
+        }
         return false;
       }
       return true;
@@ -463,10 +504,11 @@ export function planUnitCreations(programs: readonly SirProgramV1[], context: Re
       elidedModuleInitByTargetKey.set(event.targetKey, [
         ...elidedModuleInitByTargetKey.get(event.targetKey) ?? [],
         creationOp.operationId,
+        ...deadAliases,
       ]);
     }
   }
-  return { strategy: 'creation-plan', moduleDeclarationSlots, moduleValueSlots, localClassBases, reasons: [...reasons].sort(), initializers, events: planned,
+  return { strategy: 'creation-plan', moduleDeclarationSlots, initializedDeclarationSlots, moduleValueSlots, localClassBases, reasons: [...reasons].sort(), initializers, events: planned,
     declarations: planned.filter(e => roots.has(e.ownerKey) && e.mode === 'reference' && e.kind !== 'method')
       .map(e => ({ targetKey: e.targetKey, kind: e.kind as 'class' | 'function' })),
     nested: planned.filter(e => e.mode === 'inline').map(e => ({ targetKey: e.targetKey, ownerKey: e.ownerKey, operationId: e.operationId })),

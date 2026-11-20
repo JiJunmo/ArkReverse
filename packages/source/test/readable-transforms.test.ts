@@ -325,6 +325,17 @@ test('cross-layer semantic fact channel preserves facts on equivalence and conse
  }]);
  const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
 
+ const reused = ts.factory.createIdentifier('reused');
+ table.set(reused, table.get(baseNode)!);
+ retainRewriteOrigins(ts.factory.createIdentifier('noFacts'), reused, 'relocate-across-block');
+ assert.equal(readableNodeSemanticFacts(reused, origins)?.initializedProven, false);
+ assert.equal(readableNodeSemanticFacts(reused, origins)?.exceptionDomain, null);
+ assert.equal(readableNodeEvidence(reused, origins).length, 1);
+ const inPlace = ts.factory.createIdentifier('inPlace');
+ table.set(inPlace, table.get(baseNode)!);
+ retainRewriteOrigins(inPlace, inPlace, 'mutate-write');
+ assert.equal(readableNodeSemanticFacts(inPlace, origins)?.initializedProven, false);
+
  // 1. Equivalence preserves all facts and exception domain equality.
  const equiv = ts.factory.createParenthesizedExpression(baseNode);
  retainRewriteOrigins(baseNode, equiv, 'equivalence');
@@ -360,4 +371,78 @@ test('cross-layer semantic fact channel preserves facts on equivalence and conse
  ]);
  assert.equal(isInitializationProvenAt(ts.factory.createIdentifier('helperFn'), undefined, identities), true);
  assert.equal(isInitializationProvenAt(ts.factory.createIdentifier('MyClass'), undefined, identities), false);
+});
+
+test('TDZ guard cleanup respects bindingIdentities, hole-initialized classes, and invalidated semantic facts', () => {
+ const printBlock = (body: string, moduleBindings: readonly string[], options: Parameters<typeof simplifyReadableBlock>[5]) => {
+  const sf = ts.createSourceFile('t.js', `function __body() ${body}`, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const fn = sf.statements[0] as ts.FunctionDeclaration;
+  const out = simplifyReadableBlock(fn.body!, [], moduleBindings, false, undefined, options);
+  return ts.createPrinter({ newLine: ts.NewLineKind.LineFeed }).printNode(ts.EmitHint.Unspecified, out, sf);
+ };
+ const identities = new Map<string, ReadableBindingIdentity>([
+  ['hoistedFn', { name: 'hoistedFn', kind: 'hoisted-function', liveBinding: true, readonly: false, hasTdz: false, hoisted: true, initializedBeforeEntry: true }],
+  ['HoleClass', { name: 'HoleClass', kind: 'tdz-class', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+  ['mutableSlot', { name: 'mutableSlot', kind: 'module-local-slot', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+ ]);
+ // Hoisted function guard is stripped even without moduleBindings.
+ assert.doesNotMatch(printBlock('{ return __ark_definedLexical(hoistedFn, "hoistedFn"); }', [], { bindingIdentities: identities }), /__ark_definedLexical/);
+ // Hole-initialized class (excluded from native moduleBindings) MUST keep TDZ guard.
+ assert.match(printBlock('{ return __ark_definedLexical(HoleClass, "HoleClass"); }', [], { bindingIdentities: identities }), /__ark_definedLexical/);
+ // Mutable module-local-slot MUST keep TDZ guard even if listed in moduleBindings.
+ assert.match(printBlock('{ return __ark_definedLexical(mutableSlot, "mutableSlot"); }', ['mutableSlot'], { bindingIdentities: identities }), /__ark_definedLexical/);
+
+ // Semantic fact initializedProven=true strips guard; after relocate-across-block invalidation, guard is retained.
+ const sf1 = ts.createSourceFile('f1.js', 'function __body() { return __ark_definedLexical(captured, "captured"); }', ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+ const fn1 = sf1.statements[0] as ts.FunctionDeclaration;
+ const guard1 = (fn1.body!.statements[0] as ts.ReturnStatement).expression as ts.CallExpression;
+ const table = new WeakMap<ts.Node, ReturnType<ReadableNodeOrigins['get']>>();
+ table.set(guard1, [{
+  functionEntityKey: 'fn:1', operationIds: ['op:g'], originSetIds: ['o:g'], bindingIds: [], cellIds: ['c:1'],
+  semanticFacts: { mayThrow: false, mayInvokeUserCode: false, dependsOnThisOrHomeObject: false, exceptionDomain: null, initializedProven: true },
+ }]);
+ const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
+ const cleaned = simplifyReadableBlock(fn1.body!, [], [], false, undefined, { origins });
+ assert.doesNotMatch(ts.createPrinter().printNode(ts.EmitHint.Unspecified, cleaned, sf1), /__ark_definedLexical/);
+
+ const sf2 = ts.createSourceFile('f2.js', 'function __body() { return __ark_definedLexical(captured, "captured"); }', ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+ const fn2 = sf2.statements[0] as ts.FunctionDeclaration;
+ const guard2 = (fn2.body!.statements[0] as ts.ReturnStatement).expression as ts.CallExpression;
+ retainRewriteOrigins(guard1, guard2, 'relocate-across-block');
+ const degraded = simplifyReadableBlock(fn2.body!, [], [], false, undefined, { origins });
+ assert.match(ts.createPrinter().printNode(ts.EmitHint.Unspecified, degraded, sf2), /__ark_definedLexical/);
+});
+
+test('local method-call fallback requires matching non-invalidated exception domain and refuses mutable live module receiver', () => {
+ const runWithFacts = (body: string, params: readonly string[], calleeDomain: string | null, callDomain: string | null, invalidateCallee = false, bindingIdentities?: ReadonlyMap<string, ReadableBindingIdentity>) => {
+  const sf = ts.createSourceFile('c.js', `function __body(${params.join(',')}) ${body}`, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const fn = sf.statements[0] as ts.FunctionDeclaration;
+  const callExpr = (fn.body!.statements[0] as ts.ReturnStatement).expression as ts.CallExpression;
+  const calleeExpr = callExpr.arguments[0]!;
+  const table = new WeakMap<ts.Node, ReturnType<ReadableNodeOrigins['get']>>();
+  const calleeOriginNode = invalidateCallee ? ts.factory.createIdentifier('orig') : calleeExpr;
+  if (invalidateCallee) retainRewriteOrigins(calleeOriginNode, calleeExpr, 'relocate-across-block');
+  table.set(calleeOriginNode, [{
+   functionEntityKey: 'fn:1', operationIds: ['op:1'], originSetIds: ['o:1'], bindingIds: [], cellIds: [],
+   semanticFacts: { mayThrow: true, mayInvokeUserCode: true, dependsOnThisOrHomeObject: false, exceptionDomain: calleeDomain, initializedProven: false },
+  }]);
+  table.set(callExpr, [{
+   functionEntityKey: 'fn:1', operationIds: ['op:2'], originSetIds: ['o:2'], bindingIds: [], cellIds: [],
+   semanticFacts: { mayThrow: true, mayInvokeUserCode: true, dependsOnThisOrHomeObject: false, exceptionDomain: callDomain, initializedProven: false },
+  }]);
+  const origins: ReadableNodeOrigins = { get: n => table.get(n) ?? [] };
+  const out = simplifyReadableBlock(fn.body!, params, [], false, undefined, { origins, ...(bindingIdentities ? { bindingIdentities } : {}) });
+  return ts.createPrinter().printNode(ts.EmitHint.Unspecified, out, sf);
+ };
+ // Same exception domain fuses cleanly.
+ assert.match(runWithFacts('{ return __ark_call(arg0.run, arg0, [1]); }', ['arg0'], 'h1', 'h1'), /arg0\.run\(1\)/);
+ // Different exception domains refuse fusion.
+ assert.match(runWithFacts('{ return __ark_call(arg0.run, arg0, [1]); }', ['arg0'], 'h1', 'h2'), /__ark_call/);
+ // Invalidated exception domain (relocate-across-block) refuses fusion.
+ assert.match(runWithFacts('{ return __ark_call(arg0.run, arg0, [1]); }', ['arg0'], 'h1', 'h1', true), /__ark_call/);
+ // Mutable module-local-slot receiver refuses fusion even in same exception domain.
+ const modIdentities = new Map<string, ReadableBindingIdentity>([
+  ['modObj', { name: 'modObj', kind: 'module-local-slot', liveBinding: true, readonly: false, hasTdz: true, hoisted: false }],
+ ]);
+ assert.match(runWithFacts('{ return __ark_call(modObj.run, modObj, [1]); }', [], '', '', false, modIdentities), /__ark_call/);
 });

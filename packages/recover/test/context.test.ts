@@ -197,7 +197,7 @@ test('object buffers require resolved methods, preserve accessor slots and canno
  assert.equal(build(values.map(value=>value.tag==='METHOD'?{...value,tag:'GENERATORMETHOD'}:value)).literalArrays[0]!.status,'unsupported');
 });
 
-test('module init cleanup elides proven single-write declaration stores but refuses duplicate writes, re-entrant reads, user calls, and class expressions', () => {
+test('module init cleanup requires single-write declarations and preserves early reads, calls and cycles', () => {
   const artifactId = `sha256:${'f'.repeat(64)}`;
   const mainKey = `sha256:${'1'.repeat(64)}`;
   const fnKey = `sha256:${'2'.repeat(64)}`;
@@ -206,7 +206,7 @@ test('module init cleanup elides proven single-write declaration stores but refu
   const userCallEff: EffectSummary = { reads: ['unknown'], writes: ['unknown'], mayInvokeUserCode: true, mayThrow: true,
     maySuspend: false, allocatesIdentity: false, orderBarrier: true };
 
-  const runPlan = (variant: 'clean' | 'duplicate-write' | 'reentrant-read' | 'user-call-before-store') => {
+  const runPlan = (variant: 'clean' | 'duplicate-write' | 'reentrant-read' | 'user-call-before-store' | 'cyclic-import') => {
     const defFnOp: SirOperation = {
       ...operation('Definition.Function'), operationId: 'op_def', sourceNodeId: 'op_def', blockId: 'b0', order: 0,
       operandValueIds: [], operandRoles: [], resultValueIds: ['v_fn'], effects: pure,
@@ -277,14 +277,21 @@ test('module init cleanup elides proven single-write declaration stores but refu
       functions: [mainFn, helperFn], originSets: [],
       coverage: { functions: 2, completeFunctions: 2, partialFunctions: 0, blocks: 2, edges: 0, operations: ops.length + 1, values: 1, exactOrigins: 0, boundPhiOperands: 0, totalPhiOperands: 0, loweredOperations: ops.length + 1, opaqueOperations: 0, unloweredOperations: 0 },
     };
+    const imported = (request: string, target: string) => ({
+      kind: 'regular' as const, recordIndex: 0, localName: 'other', importedName: 'other',
+      moduleRequest: request, resolvedModuleName: target,
+    });
     const context = buildRecoveryContextV1(artifactId, [], [
       { rawEntityKey: mainKey, entityId: '1', functionId: 'fn_main', moduleName: 'L_entry;', name: 'func_main_0',
         role: 'top-level', target: 'dynamic', parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
       { rawEntityKey: fnKey, entityId: '2', functionId: 'fn_helper', moduleName: 'L_entry;', name: 'helper',
         role: 'top-level', target: 'dynamic', parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
-    ], [{ moduleName: 'L_entry;', moduleRecordEntityId: '1', imports: [], exports: [
+    ], [{ moduleName: 'L_entry;', moduleRecordEntityId: '1',
+      imports: variant === 'cyclic-import' ? [imported('./dep', 'L_dep;')] : [], exports: [
       { kind: 'local', recordIndex: 0, localName: 'helper', exportedName: 'helper', importedName: null, moduleRequest: null, localCellIndex: 0, resolvedModuleName: 'L_entry;' },
-    ] }]);
+    ] }, ...(variant === 'cyclic-import' ? [{
+      moduleName: 'L_dep;', moduleRecordEntityId: '2', imports: [imported('./entry', 'L_entry;')], exports: [],
+    }] : [])]);
     const bindingFacts = recoverBindingFacts([program], context, new Set(), undefined, { readable: true });
     return planUnitCreations([program], context, bindingFacts);
   };
@@ -294,4 +301,5 @@ test('module init cleanup elides proven single-write declaration stores but refu
   assert.equal(runPlan('duplicate-write').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
   assert.equal(runPlan('reentrant-read').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
   assert.equal(runPlan('user-call-before-store').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
+  assert.equal(runPlan('cyclic-import').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
 });

@@ -6,12 +6,15 @@ import { resultDefinitions, roleValue } from "./operation-utils.js";
 
 export type OperationEmissionDecision =
   | { readonly mode: "emit" }
+  | { readonly mode: "declaration-absorbed"; readonly targetEntityKey: string;
+      readonly reason: "elided-module-init"; readonly sourceOperationIds: readonly string[] }
   | {
       readonly mode: "absorbed";
       readonly ownerOperationId: string;
       readonly reason:
         | "direct-method-call"
         | "direct-function-call"
+        | "standalone-literal-builder"
         | "numeric-conversion"
         | "same-block-move"
         | "branch-condition"
@@ -39,7 +42,6 @@ export type OperationEmissionDecision =
       readonly mode: "omitted";
       readonly reason:
         | "structured-member"
-        | "elided-module-init"
         | "reduced-flow-protocol"
         | "dead-dataflow"
         | "environment-pop"
@@ -68,7 +70,6 @@ export interface OperationEmissionPlan {
   readonly suppressedValueIds: ReadonlySet<string>;
   readonly locallyDeclaredValueIds: ReadonlySet<string>;
   readonly forwardedMoveOperationIds: ReadonlySet<string>;
-  readonly rejectedReturnIdsByRejectOperationId: ReadonlyMap<string, readonly string[]>;
   readonly suppressDispatchDeclarationOperationIds: ReadonlySet<string>;
 }
 
@@ -82,10 +83,6 @@ function isStructuredMemberOmissibleKind(kind: string): boolean {
   return kind === "Definition.Method" || kind === "Dyn.Ldobjbyname" || kind.startsWith("Dyn.Call");
 }
 
-function isStructuredMemberLivenessSkippedKind(kind: string): boolean {
-  return isStructuredMemberOmissibleKind(kind) || STRUCTURED_MEMBER_RECEIVER_KINDS.has(kind);
-}
-
 /** One revision-bound decision transaction. Printers consume it without selecting a second strategy. */
 export function planFunctionEmission(
   fn: SirFunction,
@@ -95,7 +92,7 @@ export function planFunctionEmission(
     readonly regionRecovery?: boolean;
     readonly bindings?: FunctionBindingFacts;
     readonly structuredMembers?: ReadonlySet<string>;
-    readonly elidedModuleInitOperationIds?: ReadonlySet<string>;
+    readonly moduleInitDeclarationTargets?: ReadonlyMap<string, string>;
   },
 ) {
   if (fn.functionId !== ast.functionId || fn.graphRevision !== ast.graphRevision)
@@ -106,7 +103,7 @@ export function planFunctionEmission(
   const asyncProtocol = options.asyncProtocol ?? analyzeAsyncProtocol(fn);
   const flow = planFunctionControlFlow(fn, ast, asyncProtocol, undefined, !!options.regionRecovery);
   const expressions = planFunctionExpressions(fn, ast, options);
-  const emissionPlan = buildOperationEmissionPlan(fn, ast, asyncProtocol, flow, expressions, options.bindings, options.structuredMembers, options.elidedModuleInitOperationIds);
+  const emissionPlan = buildOperationEmissionPlan(fn, ast, asyncProtocol, flow, expressions, options.bindings, options.structuredMembers, options.moduleInitDeclarationTargets);
   return { functionId: fn.functionId, graphRevision: fn.graphRevision, flow, expressions, emissionPlan };
 }
 
@@ -118,7 +115,7 @@ function buildOperationEmissionPlan(
   expressions: ReturnType<typeof planFunctionExpressions>,
   bindings: FunctionBindingFacts | undefined,
   structuredMembers: ReadonlySet<string> | undefined,
-  elidedModuleInitOperationIds: ReadonlySet<string> | undefined,
+  moduleInitDeclarationTargets: ReadonlyMap<string, string> | undefined,
 ): OperationEmissionPlan {
   const definitions = resultDefinitions(fn);
   const operationById = new Map(fn.operations.map(op => [op.operationId, op]));
@@ -165,100 +162,11 @@ function buildOperationEmissionPlan(
     ...expressions.immutableValueRoots.keys(),
   ]);
 
-  if (reducedFlow) {
-    const liveOps = new Set<string>();
-    for (const op of fn.operations) {
-      if (["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind)) continue;
-      if (
-        reducedFlow.elidedOperationIds?.has(op.operationId) ||
-        asyncProtocol.elidedOperationIds.has(op.operationId) ||
-        bindings?.removedPops.has(op.operationId) ||
-        bindings?.elidedLexicalStores?.has(op.operationId) ||
-        bindings?.elidedEnvironmentOperationIds?.has(op.operationId) ||
-        elidedModuleInitOperationIds?.has(op.operationId)
-      ) continue;
-      if (
-        op.kind === "Guard.DefinedLexical" &&
-        bindings?.initializedGuards.has(op.operationId) &&
-        !op.resultValueIds.some(id => materializedValueIds.has(id))
-      ) continue;
-      if (structuredMembers?.has(op.operationId) && isStructuredMemberLivenessSkippedKind(op.kind)) continue;
-      op.operandValueIds.forEach(id => liveOps.add(id));
-    }
-    for (const iterator of reducedFlow.iterators?.values() ?? []) {
-      liveOps.add(iterator.candidate.iterableValueId);
-      liveOps.add(iterator.candidate.iterationValueId);
-    }
-    let propagated = true;
-    while (propagated) {
-      propagated = false;
-      for (const id of [...liveOps]) {
-        const def = definitions.get(id);
-        if (def && ["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(def.kind)) {
-          for (const inp of def.operandValueIds) {
-            if (!liveOps.has(inp)) {
-              liveOps.add(inp);
-              propagated = true;
-            }
-          }
-        }
-      }
-    }
-    for (const op of fn.operations) {
-      if (!["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind)) continue;
-      for (const id of op.resultValueIds) {
-        if (!liveOps.has(id)) suppressedValueIds.add(id);
-      }
-    }
-  }
-
-  const locallyDeclaredValueIds = new Set<string>();
-  const { normalControlFlow, protectedFlow, acyclicControlFlow, naturalLoopControlFlow, dispatch } = flow;
-  if (dispatch && (normalControlFlow !== null || protectedFlow !== null || acyclicControlFlow !== null || naturalLoopControlFlow !== null)) {
-    const exceptionSourceBlocks = new Set(fn.edges.filter(edge => edge.kind === "exception").map(edge => edge.fromBlockId));
-    const edgeReferencedBindingIds = new Set<string>();
-    const edgeReferencedValueIds = new Set(expressions.edgeReferencedValueIds);
-    for (const copy of ast.edgeCopies) {
-      for (const move of copy.sequentialMoves) {
-        edgeReferencedBindingIds.add(move.targetBindingId);
-        if (move.source.kind === "binding") edgeReferencedBindingIds.add(move.source.id);
-        else edgeReferencedValueIds.add(move.source.id);
-      }
-    }
-    for (const binding of ast.bindings) {
-      if (
-        binding.kind !== "temporary" ||
-        binding.valueId === null ||
-        edgeReferencedBindingIds.has(binding.bindingId) ||
-        edgeReferencedValueIds.has(binding.valueId)
-      ) continue;
-      const valueInfo = sirValueById.get(binding.valueId);
-      const definition = definitions.get(binding.valueId);
-      if (
-        valueInfo === undefined ||
-        definition === undefined ||
-        exceptionSourceBlocks.has(definition.blockId) ||
-        asyncProtocol.elidedOperationIds.has(definition.operationId) ||
-        expressions.fusedCallElidedOperationIds.has(definition.operationId) ||
-        expressions.conditionProducers.has(definition.operationId) ||
-        expressions.conditionSentinels.has(definition.operationId)
-      ) continue;
-      const usersStayInBlock = valueInfo.userOperationIds.every(
-        operationId => operationById.get(operationId)?.blockId === definition.blockId,
-      );
-      if (usersStayInBlock) locallyDeclaredValueIds.add(binding.valueId);
-    }
-  }
-
-  const rejectedReturnIdsByRejectOperationId = new Map<string, string[]>();
   const rejectOwnerByReturnId = new Map<string, string>();
   for (const op of fn.operations) {
     if (op.kind !== "Control.Return") continue;
     const producer = definitions.get(roleValue(op, "value"));
     if (producer?.kind !== "Async.Reject") continue;
-    const current = rejectedReturnIdsByRejectOperationId.get(producer.operationId) ?? [];
-    current.push(op.operationId);
-    rejectedReturnIdsByRejectOperationId.set(producer.operationId, current);
     rejectOwnerByReturnId.set(op.operationId, producer.operationId);
   }
 
@@ -317,6 +225,8 @@ function buildOperationEmissionPlan(
     ...asyncProtocol.elidedOperationIds,
     ...expressions.elidedNumericConversions,
     ...expressions.fusedCallElidedOperationIds,
+    ...[...expressions.standaloneLiteralBuildersByOwnerId.values()].flatMap(b =>
+      b.elidedOperationIds.filter(id => operationById.get(id)?.resultValueIds[0] !== b.outputValueId)),
   ]);
 
   for (const op of fn.operations) {
@@ -327,9 +237,11 @@ function buildOperationEmissionPlan(
       forwardedMoveOperationIds.add(op.operationId);
     }
 
-    if (elidedModuleInitOperationIds?.has(op.operationId)) {
+    const targetEntityKey = moduleInitDeclarationTargets?.get(op.operationId);
+    if (targetEntityKey !== undefined) {
       decisions.set(op.operationId, {
-        mode: "omitted",
+        mode: "declaration-absorbed",
+        targetEntityKey,
         reason: "elided-module-init",
         sourceOperationIds: [op.operationId],
       });
@@ -341,7 +253,6 @@ function buildOperationEmissionPlan(
       isStructuredMemberOmissibleKind(op.kind) &&
       op.resultValueIds.every(
         id =>
-          suppressedValueIds.has(id) ||
           !sirValueById.get(id)?.userOperationIds.some(userId => !structuredMembers.has(userId)),
       )
     ) {
@@ -357,18 +268,6 @@ function buildOperationEmissionPlan(
       decisions.set(op.operationId, {
         mode: "omitted",
         reason: "reduced-flow-protocol",
-        sourceOperationIds: [op.operationId],
-      });
-      continue;
-    }
-
-    if (
-      ["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind) &&
-      op.resultValueIds.every(id => suppressedValueIds.has(id))
-    ) {
-      decisions.set(op.operationId, {
-        mode: "omitted",
-        reason: "dead-dataflow",
         sourceOperationIds: [op.operationId],
       });
       continue;
@@ -446,6 +345,16 @@ function buildOperationEmissionPlan(
         mode: "absorbed",
         ownerOperationId: numericOwnerByConversionId.get(op.operationId) ?? op.operationId,
         reason: "numeric-conversion",
+        sourceOperationIds: [op.operationId],
+      });
+      continue;
+    }
+
+    if (expressions.standaloneLiteralElidedOperationIds.has(op.operationId)) {
+      decisions.set(op.operationId, {
+        mode: "absorbed",
+        ownerOperationId: expressions.standaloneLiteralOwnerByElidedId.get(op.operationId) ?? op.operationId,
+        reason: "standalone-literal-builder",
         sourceOperationIds: [op.operationId],
       });
       continue;
@@ -529,6 +438,93 @@ function buildOperationEmissionPlan(
     decisions.set(op.operationId, { mode: "emit" });
   }
 
+  if (reducedFlow) {
+    const liveOps = new Set<string>();
+    for (const op of fn.operations) {
+      if (["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind)) continue;
+      const decision = decisions.get(op.operationId)!;
+      if (decision.mode === "declaration-only" || decision.mode === "declaration-absorbed" ||
+          decision.mode === "value-substituted" || expressionSubstitutions.get(op.operationId)?.reason.startsWith("structured-member") ||
+          decision.mode === "omitted" && decision.reason !== "control-terminator") continue;
+      op.operandValueIds.forEach(id => liveOps.add(id));
+    }
+    for (const iterator of reducedFlow.iterators?.values() ?? []) {
+      liveOps.add(iterator.candidate.iterableValueId);
+      liveOps.add(iterator.candidate.iterationValueId);
+    }
+    let propagated = true;
+    while (propagated) {
+      propagated = false;
+      for (const id of [...liveOps]) {
+        const def = definitions.get(id);
+        if (def && ["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(def.kind)) {
+          for (const inp of def.operandValueIds) {
+            if (!liveOps.has(inp)) {
+              liveOps.add(inp);
+              propagated = true;
+            }
+          }
+        }
+      }
+    }
+    for (const op of fn.operations) {
+      if (!["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind)) continue;
+      for (const id of op.resultValueIds) {
+        if (!liveOps.has(id)) suppressedValueIds.add(id);
+      }
+    }
+  }
+
+  for (const op of fn.operations) {
+    if (["Core.Move", "Core.Phi", "Core.CatchPhi"].includes(op.kind) &&
+        op.resultValueIds.every(id => suppressedValueIds.has(id))) {
+      const decision = decisions.get(op.operationId)!;
+      // Suppressed values must not discard the source of a move already
+      // carried by another operation.
+      if (decision.mode === "absorbed" || decision.mode === "declaration-absorbed" ||
+          decision.mode === "omitted" && decision.reason === "reduced-flow-protocol") continue;
+      decisions.set(op.operationId, { mode: "omitted", reason: "dead-dataflow", sourceOperationIds: [op.operationId] });
+    }
+  }
+
+  const locallyDeclaredValueIds = new Set<string>();
+  const { normalControlFlow, protectedFlow, acyclicControlFlow, naturalLoopControlFlow, dispatch } = flow;
+  if (dispatch && (normalControlFlow !== null || protectedFlow !== null || acyclicControlFlow !== null || naturalLoopControlFlow !== null)) {
+    const exceptionSourceBlocks = new Set(fn.edges.filter(edge => edge.kind === "exception").map(edge => edge.fromBlockId));
+    const edgeReferencedBindingIds = new Set<string>();
+    const edgeReferencedValueIds = new Set(expressions.edgeReferencedValueIds);
+    for (const copy of ast.edgeCopies) {
+      for (const move of copy.sequentialMoves) {
+        edgeReferencedBindingIds.add(move.targetBindingId);
+        if (move.source.kind === "binding") edgeReferencedBindingIds.add(move.source.id);
+        else edgeReferencedValueIds.add(move.source.id);
+      }
+    }
+    for (const binding of ast.bindings) {
+      if (
+        binding.kind !== "temporary" ||
+        binding.valueId === null ||
+        edgeReferencedBindingIds.has(binding.bindingId) ||
+        edgeReferencedValueIds.has(binding.valueId)
+      ) continue;
+      const valueInfo = sirValueById.get(binding.valueId);
+      const definition = definitions.get(binding.valueId);
+      const definitionDecision = definition && decisions.get(definition.operationId);
+      if (
+        valueInfo === undefined ||
+        definition === undefined ||
+        exceptionSourceBlocks.has(definition.blockId) ||
+        suppressDispatchDeclarationOperationIds.has(definition.operationId) ||
+        definitionDecision?.mode === "absorbed" &&
+          ["branch-condition", "condition-sentinel"].includes(definitionDecision.reason)
+      ) continue;
+      const usersStayInBlock = valueInfo.userOperationIds.every(
+        operationId => operationById.get(operationId)?.blockId === definition.blockId,
+      );
+      if (usersStayInBlock) locallyDeclaredValueIds.add(binding.valueId);
+    }
+  }
+
   return {
     functionId: fn.functionId,
     graphRevision: fn.graphRevision,
@@ -537,7 +533,6 @@ function buildOperationEmissionPlan(
     suppressedValueIds,
     locallyDeclaredValueIds,
     forwardedMoveOperationIds,
-    rejectedReturnIdsByRejectOperationId,
     suppressDispatchDeclarationOperationIds,
   };
 }

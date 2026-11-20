@@ -203,21 +203,9 @@ export function inspectAbcEncryption(bytes: Uint8Array): AbcEncryptionProbe {
 export function assertAbcNotEncrypted(bytes: Uint8Array, occurrencePath = "modules.abc"): void {
   const probe = inspectAbcEncryption(bytes);
   if (!probe.encrypted) return;
-  if (probe.status === "encrypted_lossless_recoverable") {
-    throw new AbcHeaderError(
-      "ABC_ENCRYPTED",
-      `检测到应用字节码已加密（${occurrencePath}：首页面 [60..4096) 加密，共 ${probe.encryptedClassSlots} 个类索引受影响，可通过 ArkAbcDoctor 无损还原），已停止逆向分析。`,
-    );
-  }
-  if (probe.status === "encrypted_partial_structural") {
-    throw new AbcHeaderError(
-      "ABC_ENCRYPTED",
-      `检测到应用字节码已加密（${occurrencePath}：首页面 [60..4096) 加密，且索引区位于加密页内），已停止逆向分析。`,
-    );
-  }
   throw new AbcHeaderError(
     "ABC_ENCRYPTED",
-    `检测到应用字节码已加密（${occurrencePath}），已停止逆向分析。`,
+    `检测到应用字节码已加密（${occurrencePath}），已停止逆向分析。请使用未加密的 ABC 文件或安装包。`,
   );
 }
 

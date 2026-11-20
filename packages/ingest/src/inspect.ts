@@ -12,6 +12,10 @@ import type {
 } from "./model.js";
 import { DEFAULT_ARCHIVE_LIMITS, ZipArchive, type ArchiveLimits } from "./zip.js";
 
+const BYTECODE_ENCRYPTION_METADATA_PATH = "encrypt/metadata.info";
+const BYTECODE_ENCRYPTION_MAGIC = Buffer.from("HCIF");
+const MAX_ENCRYPTION_METADATA_BYTES = 64 * 1024;
+
 export interface InspectionOptions {
   readonly limits?: ArchiveLimits;
   readonly maxNestedDepth?: number;
@@ -127,8 +131,18 @@ function inspectArchiveBytes(
   const artifacts: ArtifactInfo[] = [];
   const modules: ModuleInfo[] = [];
   const diagnostics: Diagnostic[] = [];
+  const protectedBytecode = hasBytecodeEncryptionMetadata(archive);
   let entryCount = archive.entries.length;
   let totalUncompressedSize = archive.entries.reduce((total, entry) => total + entry.uncompressedSize, 0);
+
+  if (protectedBytecode) {
+    diagnostics.push({
+      code: "ARCHIVE_PROTECTED_BYTECODE",
+      severity: "error",
+      path: [...containerChain, BYTECODE_ENCRYPTION_METADATA_PATH].join("!/"),
+      message: "The package declares bytecode encryption. ABC contents were not inspected.",
+    });
+  }
 
   for (const entry of archive.entries) {
     if (entry.directory) continue;
@@ -136,7 +150,8 @@ function inspectArchiveBytes(
     const containerPath = containerChain.join("!/");
     const occurrencePath = [...containerChain, entry.safePath].join("!/");
     let content: Buffer | undefined;
-    const shouldRead = artifactKind === "abc" || artifactKind === "configuration" || artifactKind === "nested-package";
+    const shouldRead = (artifactKind === "abc" && !protectedBytecode) ||
+      artifactKind === "configuration" || artifactKind === "nested-package";
     if (entry.symbolicLink) {
       diagnostics.push({
         code: "ARCHIVE_SYMLINK_REJECTED",
@@ -229,6 +244,20 @@ function inspectArchiveBytes(
   }
 
   return { kind, entryCount, totalUncompressedSize, modules, artifacts, diagnostics };
+}
+
+function hasBytecodeEncryptionMetadata(archive: ZipArchive): boolean {
+  const metadata = archive.entries.find(entry => entry.safePath === BYTECODE_ENCRYPTION_METADATA_PATH &&
+    !entry.directory && !entry.symbolicLink && !entry.encrypted &&
+    entry.uncompressedSize >= 8 && entry.uncompressedSize <= MAX_ENCRYPTION_METADATA_BYTES);
+  if (metadata === undefined || !archive.entries.some(entry =>
+    !entry.directory && !entry.symbolicLink && classifyArtifact(entry.safePath) === "abc")) return false;
+  try {
+    return archive.read(metadata).subarray(0, BYTECODE_ENCRYPTION_MAGIC.length).equals(BYTECODE_ENCRYPTION_MAGIC);
+  } catch {
+    // Unreadable metadata is insufficient evidence. The ABC check still runs during import.
+    return false;
+  }
 }
 
 async function inspectDirectory(path: string, limits: ArchiveLimits): Promise<PackageInfo> {

@@ -47,15 +47,26 @@ test('official release/debug fixtures preserve captures, partial runtime access 
           assert.ok(origins.length > 0);
           const writer = readable.view.functions.find(fn => fn.displayName === 'writers')!;
           assert.ok(writer);
+          const declarationRanges = readable.result.readableSource?.operationRanges?.filter(range => range.declaration) ?? [];
+          assert.ok(declarationRanges.length > 0, 'absorbed initializer operations keep a declaration range');
           for (const origin of origins) if ('range' in origin) for (const location of origin.locations) {
             const owner = readable.view.functions.find(fn => fn.entityKey === location.functionEntityKey)!;
-            assert.ok(owner.bodyRange && origin.range.start >= owner.bodyRange.start && origin.range.end <= owner.bodyRange.end);
+            const declaration = declarationRanges.find(range => range.functionEntityKey === owner.entityKey &&
+              range.start === origin.range.start && range.end === origin.range.end);
+            assert.ok(declaration || owner.bodyRange && origin.range.start >= owner.bodyRange.start && origin.range.end <= owner.bodyRange.end);
             // Retain the old binding fixture's cross-view assertion on its merged
             // writer. Complex regions can include transfers with no low JS span.
             if (location.functionEntityKey === writer.entityKey) assert.ok(low.view.origins.some(item => 'range' in item && item.locations.some(raw =>
               raw.functionEntityKey === location.functionEntityKey && raw.startPc === location.startPc && raw.endPcExclusive === location.endPcExclusive)),
               JSON.stringify(location));
           }
+          const declarationOrigin = origins.find(origin => 'range' in origin && declarationRanges.some(range =>
+            range.start === origin.range.start && range.end === origin.range.end));
+          assert.ok(declarationOrigin && 'range' in declarationOrigin);
+          const location = declarationOrigin.locations[0]!;
+          const target = (await session.navigation.locate(location.functionEntityKey, 'readable-js', location.startPc))[0];
+          assert.equal(target?.precision, 'region');
+          assert.deepEqual(target?.range, declarationOrigin.range);
           const origin = origins.find(item => 'range' in item && item.locations.some(location => location.functionEntityKey === writer.entityKey))!;
           assert.ok(origin);
           if ('range' in origin) {

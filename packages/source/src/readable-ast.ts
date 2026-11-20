@@ -229,12 +229,13 @@ export function sameStableExpression(a: ts.Expression, b: ts.Expression): boolea
     return [ts.SyntaxKind.ThisKeyword, ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(a.kind);
 }
 /** New occurrences must not share parent/position identity with another insertion. */
-export function copyExpression(expression: ts.Expression, context: ts.TransformationContext): ts.Expression {
+export function copyExpression(expression: ts.Expression, context: ts.TransformationContext,
+    kind: 'copy-node' | 'relocate-across-block' = 'copy-node'): ts.Expression {
     const clone: ts.Visitor = node => {
         const copied = Object.assign(Object.create(Object.getPrototypeOf(node)), node, { parent: undefined, pos: -1, end: -1, flags: node.flags | ts.NodeFlags.Synthesized, emitNode: undefined }) as ts.Node;
         ts.setOriginalNode(copied, node);
         const result = ts.visitEachChild(copied, clone, context);
-        retainRewriteOrigins(node, result, 'copy-node');
+        retainRewriteOrigins(node, result, kind);
         return result;
     };
     return ts.visitNode(expression, clone) as ts.Expression;

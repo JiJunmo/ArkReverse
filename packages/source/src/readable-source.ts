@@ -1,5 +1,5 @@
 import * as ts from 'typescript';
-import { readableNodeEvidence, retainRewriteOrigins, type ReadableBindingIdentity, type ReadableNodeOrigins, type ReadableOperationRange } from './readable-origins.js';
+import { readableNodeEvidence, retainRewriteOrigins, type ReadableBindingIdentity, type ReadableNodeEvidenceEntry, type ReadableNodeOrigins, type ReadableOperationRange } from './readable-origins.js';
 import type { SourceClassNameEvidenceV1 } from '@arkreverse/protocol';
 import type { SourceFileSummary, SourceFunctionSummary } from './source-project.js';
 import { ReadableRuntimeAst, LexicalBindings, copyExpression, markReadableEntity, readableEntity, isReferenceIdentifier, type LexicalBinding } from './readable-ast.js';
@@ -28,11 +28,11 @@ export interface DirectReadableInput {
     readonly memberArities?: ReadonlyMap<string, number>;
     readonly derivedClasses?: ReadonlyMap<string, boolean>;
     readonly moduleDeclarationSlots?: ReadonlyMap<number, string>;
+    readonly initializedDeclarationSlots?: ReadonlySet<number>;
     readonly moduleValueSlots?: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>;
     readonly cellAliases?: ReadonlyMap<string, string>;
     readonly structuredStaticInitializerKeys?: ReadonlySet<string>;
     readonly nativeEnvironments?: boolean;
-    readonly structuredFinallyKeys?: ReadonlySet<string>;
     readonly headerStatements?: readonly ts.Statement[];
     readonly bodies: ReadonlyMap<string, ts.FunctionDeclaration>;
     readonly initializers: ReadonlySet<string>;
@@ -112,6 +112,23 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
     const note = <T extends ts.Node>(node: T, text: string): T => ts.addSyntheticLeadingComment(node, ts.SyntaxKind.SingleLineCommentTrivia, ' ' + cleanComment(text), true);
     const implementation = (fn: SourceFunctionSummary): ts.FunctionDeclaration | undefined => direct ? direct.bodies.get(fn.id) : fn.emittedName === null ? undefined : runtime.implementations.get(fn.emittedName);
     const async = (node: ts.FunctionDeclaration) => node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword) ? [f.createModifier(ts.SyntaxKind.AsyncKeyword)] : undefined;
+    const holeInitializedNames = new Set(
+        [...(direct?.classExpressions ?? [])].flatMap(key => {
+            const name = names.classNames.get(key);
+            return name ? [name] : [];
+        }),
+    );
+    const valueSlotNames = new Set(modulePlan.valueSlots?.values() ?? []);
+    const bindingIdentities = direct && new Map(direct.bindingIdentities);
+    if (bindingIdentities) for (const [slotIndex, name] of modulePlan.valueSlots ?? []) {
+        bindingIdentities.set(name, { name, kind: 'module-local-slot', liveBinding: true,
+            readonly: false, hasTdz: true, hoisted: false, slotIndex });
+    }
+    const nativeModuleBindings = [
+        ...modulePlan.externalSlots.values(),
+        ...modulePlan.namespaces.values(),
+        ...[...modulePlan.localSlots.values()].filter(name => !holeInitializedNames.has(name) && !valueSlotNames.has(name)),
+    ];
     const body = (fn: SourceFunctionSummary): {
         block: ts.Block;
         parameters: readonly ts.ParameterDeclaration[];
@@ -120,7 +137,10 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         if (!original?.body)
             return;
         let block = scopePlan.rewriteFunction(original.body, fn.id);
-        block = rewriteReadableModuleBlock(block, modulePlan, fn.id, original);
+        block = rewriteReadableModuleBlock(block, modulePlan, fn.id, original, {
+            holeInitializedNames,
+            ...(direct ? { initializedDeclarationSlots: direct.initializedDeclarationSlots ?? new Set<number>() } : {}),
+        });
         const rewritten = f.updateFunctionDeclaration(original, original.modifiers, original.asteriskToken, original.name, original.typeParameters, original.parameters, original.type, block);
         const cls = fn.memberKind === 'constructor' ? file.classes.find(value => value.constructor.id === fn.id) : undefined;
         const derived = direct?.derivedClasses?.get(fn.id) ?? (!!cls?.baseClass || !!cls && localBases.has(cls.constructor.id));
@@ -216,7 +236,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                 ], ts.NodeFlags.Let)), ...block.statements]);
             }
         }
-        block = simplifyReadableBlock(block, parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), [...modulePlan.externalSlots.values(), ...modulePlan.namespaces.values(), ...modulePlan.localSlots.values()], fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization, { recoverFinally: !direct?.structuredFinallyKeys?.has(fn.id), thisInitialized: ['method','static-method','getter','setter'].includes(fn.memberKind) || (fn.memberKind === 'constructor' && !derived), methodSelf: self });
+        block = simplifyReadableBlock(block, parameters.flatMap(parameter => ts.isIdentifier(parameter.name) ? [parameter.name.text] : []), nativeModuleBindings, fn.memberKind === 'method' || fn.memberKind === 'static-method' || fn.memberKind === 'getter' || fn.memberKind === 'setter' || fn.memberKind === 'constructor', optimization, { recoverFinally: !direct, thisInitialized: ['method','static-method','getter','setter'].includes(fn.memberKind) || (fn.memberKind === 'constructor' && !derived), methodSelf: self, ...(origins ? { origins } : {}), ...(bindingIdentities ? { bindingIdentities } : {}) });
         if (fn.memberKind === 'constructor') {
             const cls = file.classes.find(value => value.constructor.id === fn.id);
             const ctorSelf = names.referenceExpressions.get(fn.id) ?? self;
@@ -224,27 +244,6 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                 block = recoverReadableConstructor(block, parameters, ctorSelf);
         }
         if (derived) block = recoverDerivedSuperCalls(block, parameters, self);
-        if (direct && modulePlan.localSlots.size) {
-            const unwrapExpr = (e: ts.Expression): ts.Expression => ts.isParenthesizedExpression(e) ? unwrapExpr(e.expression) : e;
-            const filtered = block.statements.flatMap(stmt => {
-                if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression) ||
-                    !ts.isIdentifier(stmt.expression.expression) || stmt.expression.expression.text !== '__ark_storeLocalModule' ||
-                    stmt.expression.arguments.length !== 3) return [stmt];
-                const [ownerArg, slotArg, valueArg] = stmt.expression.arguments;
-                if (!ownerArg || !slotArg || !valueArg || !ts.isStringLiteral(ownerArg) || ownerArg.text !== modulePlan.owner ||
-                    !ts.isNumericLiteral(slotArg)) return [stmt];
-                const slot = Number(slotArg.text);
-                if (modulePlan.valueSlots?.has(slot)) return [stmt];
-                const targetName = modulePlan.localSlots.get(slot);
-                if (!targetName) return [stmt];
-                const rhs = unwrapExpr(valueArg);
-                if (ts.isIdentifier(rhs) && rhs.text === targetName) return [];
-                return [f.createExpressionStatement(valueArg)];
-            });
-            if (filtered.length !== block.statements.length || filtered.some((s, i) => s !== block.statements[i])) {
-                block = f.updateBlock(block, filtered);
-            }
-        }
         if (fn.memberKind === 'constructor' && block.statements.length === 1 && ts.isReturnStatement(block.statements[0]!) && block.statements[0].expression?.kind === ts.SyntaxKind.ThisKeyword)
             block = f.createBlock([], false);
         return { block, parameters };
@@ -448,6 +447,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
     let functionOrdinal = 0, classOrdinal = 0, statementOrdinal = 0;
     const operationLocators = new Map<number, { syntax: ts.SyntaxKind; owner: string; evidence: ReturnType<ReadableNodeOrigins['get']> }>();
     const operationRanges: ReadableOperationRange[] = [];
+    const declarationLocators = new Map<number, ReturnType<ReadableNodeOrigins['get']>>();
     const statementShape: { kind: ts.SyntaxKind; owner: string | null }[] = [];
     let shapeMatches = true;
     // isStatement(Block) depends on parent pointers, which factory trees do not retain after edits.
@@ -479,6 +479,10 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         }
         if (originAnchor(node)) {
             statementShape.push({ kind: node.kind, owner });
+            if (entity && (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node))) {
+                const evidence = origins?.declaration?.(entity.key);
+                if (evidence?.length) declarationLocators.set(statementOrdinal, evidence);
+            }
             if (origins && owner) {
                 const evidence = evidenceForStatement(node).filter(item => item.functionEntityKey === owner);
                 if (evidence.length) operationLocators.set(statementOrdinal, { syntax: node.kind, owner, evidence });
@@ -501,6 +505,18 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
     functionOrdinal = 0;
     classOrdinal = 0;
     statementOrdinal = 0;
+    const appendRange = (node: ts.Node, functionEntityKey: string,
+        evidence: ReturnType<ReadableNodeOrigins['get']>, declaration = false): void => {
+        operationRanges.push({
+            functionEntityKey,
+            operationIds: [...new Set(evidence.flatMap(item => item.operationIds))],
+            originSetIds: [...new Set(evidence.flatMap(item => item.originSetIds))],
+            bindingIds: [...new Set(evidence.flatMap(item => item.bindingIds))],
+            cellIds: [...new Set(evidence.flatMap(item => item.cellIds))],
+            start: node.getStart(parsed), end: node.end, precision: 'region',
+            ...(declaration ? { declaration: true } : {}),
+        });
+    };
     const locate = (node: ts.Node, owner: string | null): void => {
         if (ts.isFunctionLike(node)) {
             const locator = functionLocators.get(functionOrdinal++);
@@ -521,15 +537,21 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         if (originAnchor(node)) {
             const shape = statementShape[statementOrdinal];
             if (!shape || shape.kind !== node.kind || shape.owner !== owner) shapeMatches = false;
-            const locator = operationLocators.get(statementOrdinal++);
-            if (locator && locator.syntax === node.kind && locator.owner === owner) operationRanges.push({
-                functionEntityKey: locator.owner,
-                operationIds: [...new Set(locator.evidence.flatMap(item => item.operationIds))],
-                originSetIds: [...new Set(locator.evidence.flatMap(item => item.originSetIds))],
-                bindingIds: [...new Set(locator.evidence.flatMap(item => item.bindingIds))],
-                cellIds: [...new Set(locator.evidence.flatMap(item => item.cellIds))],
-                start: node.getStart(parsed), end: node.end, precision: 'region',
-            });
+            const locator = operationLocators.get(statementOrdinal);
+            if (locator && locator.syntax === node.kind && locator.owner === owner)
+                appendRange(node, locator.owner, locator.evidence);
+            const declarations = declarationLocators.get(statementOrdinal++);
+            if (declarations && shape?.kind === node.kind && shape.owner === owner &&
+                (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name) {
+                const byOwner = new Map<string, ReadableNodeEvidenceEntry[]>();
+                for (const item of declarations) {
+                    const entries = byOwner.get(item.functionEntityKey) ?? [];
+                    entries.push(item);
+                    byOwner.set(item.functionEntityKey, entries);
+                }
+                const name = node.name;
+                for (const [fn, entries] of byOwner) appendRange(name, fn, entries, true);
+            }
         }
         ts.forEachChild(node, child => locate(child, owner));
     };

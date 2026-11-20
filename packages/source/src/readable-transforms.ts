@@ -1,4 +1,4 @@
-import { retainRewriteOrigins } from './readable-origins.js';
+import { retainRewriteOrigins, type ReadableBindingIdentity, type ReadableNodeOrigins } from './readable-origins.js';
 import { createHash } from 'node:crypto';
 import * as ts from "typescript";
 import { recoverReadableConditional, recoverReadableNullish } from "./readable-conditions.js";
@@ -8,7 +8,7 @@ import { transformReadableTails } from './readable-tails.js';
 import { transformReadableValues } from './readable-values.js';
 import { simplifyReadableControl } from './readable-control.js';
 import { recoverReadableFinally } from './readable-finally.js';
-import { temporary, unwrap, helper, facts, isReadonlyAt, stable, type Bindings } from "./readable-analysis.js";
+import { temporary, unwrap, helper, facts, isReadonlyAt, isInitializationProvenAt, sameExceptionDomain, stable, type Bindings } from "./readable-analysis.js";
 /** Source positions from replaced nodes must not dictate new line breaks. */
 export function normalizeExpressionLayout(node: ts.Node): void {
     if (ts.isExpression(node)) {
@@ -41,7 +41,14 @@ export interface ReadableOptimizationMetrics {
     budgetHits?: number;
 }
 export interface ReadableOptimizationEvent { phase: string; revision: number; changed: boolean; reason?: 'budget' | 'cycle' }
-export interface ReadableOptimizationOptions { readonly recoverFinally?: boolean; readonly thisInitialized?:boolean; readonly methodSelf?: ts.Expression; readonly observe?: (event: ReadableOptimizationEvent) => void }
+export interface ReadableOptimizationOptions {
+    readonly recoverFinally?: boolean;
+    readonly thisInitialized?: boolean;
+    readonly methodSelf?: ts.Expression;
+    readonly origins?: ReadableNodeOrigins;
+    readonly bindingIdentities?: ReadonlyMap<string, ReadableBindingIdentity>;
+    readonly observe?: (event: ReadableOptimizationEvent) => void;
+}
 /** A revision work queue. Each phase rebuilds its own binding/effect facts. No
  * printer or parser participates in this fixed point; only syntax structure. */
 export function simplifyReadableBlock(body: ts.Block, parameters: readonly string[] = [], moduleBindings: readonly string[] = [], member = false, metrics?: ReadableOptimizationMetrics, options: ReadableOptimizationOptions = {}): ts.Block {
@@ -60,7 +67,7 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
       {name:'control',run:(root:ts.Block)=>simplifyReadableControl(root).body},
       {name:'tails',run:(root:ts.Block)=>transformReadableTails(root,parameters).body},
       {name:'values',run:(root:ts.Block)=>transformReadableValues(root,parameters,options).body},
-      {name:'conditions-calls',run:(root:ts.Block)=>normalizeReadableBlock(root,parameters,moduleBindings,member,options.methodSelf)},
+      {name:'conditions-calls',run:(root:ts.Block)=>normalizeReadableBlock(root,parameters,moduleBindings,member,options.methodSelf,false,options.origins,options.bindingIdentities)},
       ...(options.recoverFinally===false?[]:[{name:'finally-compat',run:(root:ts.Block)=>recoverReadableFinally(root,parameters)}]),
     ];
     const queue=[...phases],queued=new Set(phases),seen=new Set<string>();let root=body,revision=0,current=signature(root);
@@ -78,9 +85,9 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
     if(queue.length){if(metrics)metrics.budgetHits=(metrics.budgetHits??0)+1;options.observe?.({phase:'queue',revision,changed:false,reason:'budget'});}
     // Super writes are last: inlining a later effectful RHS into a native
     // assignment could move superclass lookup across that effect.
-    return normalizeReadableBlock(root, parameters, moduleBindings, member, options.methodSelf, true);
+    return normalizeReadableBlock(root, parameters, moduleBindings, member, options.methodSelf, true, options.origins, options.bindingIdentities);
 }
-function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],moduleBindings:readonly string[],member:boolean,methodSelf?:ts.Expression,finalWrites=false):ts.Block {
+function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],moduleBindings:readonly string[],member:boolean,methodSelf?:ts.Expression,finalWrites=false,origins?:ReadableNodeOrigins,bindingIdentities?:ReadonlyMap<string,ReadableBindingIdentity>):ts.Block {
     let root = body;
     {
         const bindings=facts(root,parameters),index=bindings.index;
@@ -149,13 +156,23 @@ function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],modul
           const flow=reaching??=readableReachingWrites(root,bindings),a=flow.reads.get(left),b=flow.reads.get(right);
           return !!a&&!!b&&!a.has(null)&&a.size===b.size&&[...a].every(value=>b.has(value));
         };
+        const provenInitializedGuard = (node: ts.CallExpression): boolean =>
+            isInitializationProvenAt(node, origins);
         const knownModuleValue = (input: ts.Expression, at: ts.Node, seen = new Set<string>()): boolean => {
             const node = unwrap(input);
             if (!ts.isIdentifier(node) || seen.has(node.text))
                 return false;
             const binding = bindings.at(node.text, node);
-            if (moduleBindings.includes(node.text) && (!binding || binding.declarations.length === 0 && !binding.parameter))
-                return true;
+            if (!binding || binding.declarations.length === 0 && !binding.parameter) {
+                const identity = bindingIdentities?.get(node.text);
+                if (identity) {
+                    if (identity.kind === 'hoisted-function') return !identity.hasTdz && identity.initializedBeforeEntry === true;
+                    if (identity.kind === 'external-import' || identity.kind === 'tdz-class') return moduleBindings.includes(node.text);
+                    return false;
+                }
+                if (moduleBindings.includes(node.text))
+                    return true;
+            }
             if (!binding || !isReadonlyAt(node.text, at, bindings) || binding.writes.length !== 1)
                 return false;
             const write = binding.writes[0]!, value = ts.isVariableDeclaration(write) ? write.initializer : ts.isBinaryExpression(write) ? write.right : undefined;
@@ -184,7 +201,7 @@ function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],modul
                     }
                     if (ts.isExpressionStatement(node) && helper(unwrap(node.expression), '__ark_definedLexical', bindings)) {
                         const call = unwrap(node.expression) as ts.CallExpression, arg = call.arguments[0];
-                        if (arg && knownModuleValue(arg, node) && ts.isIdentifier(unwrap(arg)) && isReadonlyAt((unwrap(arg) as ts.Identifier).text, node, bindings)) {
+                        if (arg && (provenInitializedGuard(call) || knownModuleValue(arg, node)) && ts.isIdentifier(unwrap(arg)) && isReadonlyAt((unwrap(arg) as ts.Identifier).text, node, bindings)) {
                             changed = true;
                             return undefined;
                         }
@@ -199,7 +216,7 @@ function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],modul
                                   [read.arguments[0]!,read.arguments[1]!,node.arguments[1]!]),visit,context);
                             }
                         }
-                        if (helper(node, '__ark_definedLexical', bindings) && node.arguments[0] && knownModuleValue(node.arguments[0], node)) {
+                        if (helper(node, '__ark_definedLexical', bindings) && node.arguments[0] && (provenInitializedGuard(node) || knownModuleValue(node.arguments[0], node))) {
                             changed = true;
                             return ts.visitNode(node.arguments[0], visit);
                         }
@@ -230,12 +247,17 @@ function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],modul
                                 changed = true;
                                 return ts.visitEachChild(f.createCallExpression(target, undefined, args.elements), visit, context);
                             }
-                            const sameReceiver = (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee) && stable(receiver, node, bindings)) &&
+                            const receiverIdentity = ts.isIdentifier(receiver) && !bindings.at(receiver.text, receiver)?.bound
+                                ? bindingIdentities?.get(receiver.text) : undefined;
+                            const mutableLiveReceiver = receiverIdentity?.liveBinding === true;
+                            const sameReceiver = !mutableLiveReceiver &&
+                                (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee) && stable(receiver, node, bindings)) &&
                                 (receiver.kind === ts.SyntaxKind.ThisKeyword && unwrap(callee.expression).kind === ts.SyntaxKind.ThisKeyword ||
                                     ts.isIdentifier(receiver) && ts.isIdentifier(unwrap(callee.expression)) && (unwrap(callee.expression) as ts.Identifier).text === receiver.text && (isReadonlyAt(receiver.text, node, bindings)||sameSnapshot(unwrap(callee.expression) as ts.Identifier,receiver)));
                             const standalone = (ts.isVoidExpression(receiver) && ts.isNumericLiteral(receiver.expression)) &&
                                 ts.isIdentifier(callee) && callee.text !== 'eval' && isReadonlyAt(callee.text, node, bindings);
-                            if ((sameReceiver || standalone) && ts.isArrayLiteralExpression(args) && !args.elements.some(element => ts.isSpreadElement(element) || ts.isOmittedExpression(element))) {
+                            if ((sameReceiver || standalone) && (!origins || sameExceptionDomain(callee, node, origins)) &&
+                                ts.isArrayLiteralExpression(args) && !args.elements.some(element => ts.isSpreadElement(element) || ts.isOmittedExpression(element))) {
                                 changed = true;
                                 return ts.visitEachChild(f.createCallExpression(callee, undefined, args.elements), visit, context);
                             }

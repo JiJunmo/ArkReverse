@@ -48,9 +48,14 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
       case "block": {
         const retained=callbacks.protectedFlow?.retained?.get(item.blockId);
         if(retained)return callbacks.retained(retained.entry,retained.exit,retained.blocks);
-        for(const [regionId, iterator] of callbacks.protectedFlow?.iterators ?? []) {
+        const completion = callbacks.protectedFlow?.exitCompletions?.get(item.blockId);
+        if (completion?.kind === "break") {
+          const regionId = completion.targetRegionId;
+          const iterator = callbacks.protectedFlow?.iterators?.get(regionId);
+          if (!iterator) throw new Error(`Missing iterator region for exit ${item.blockId}`);
           const transfer=iterator.transferBlocks?.get(item.blockId);
-          if(iterator.breakBlockId !== item.blockId&&!transfer)continue;
+          if (iterator.breakBlockId !== item.blockId && !transfer)
+            throw new Error(`Missing transfer route for iterator exit ${item.blockId}`);
           return [f.createExpressionStatement(f.createAssignment(state(regionId), iterator.transferBlocks?.size?
             f.createNumericLiteral(transfer?.code??1):f.createFalse())), f.createBreakStatement(label(regionId))];
         }
@@ -94,9 +99,9 @@ export function emitNormalControlFlow(plan: NormalRegionPlan, callbacks: {
             ], true)), undefined)];
         }
         if (callbacks.protectedFlow?.syntheticBlocks.has(item.blockId)) {
-          const completion = callbacks.protectedFlow.exitCompletions?.get(item.blockId);
-          if (completion && completion.kind !== "normal") {
-            throw new Error(`Unhandled non-normal synthetic exit block ${item.blockId} (${completion.kind})`);
+          if (callbacks.protectedFlow.iteratorExitTests?.has(item.blockId)) return [];
+          if (completion?.kind !== "normal") {
+            throw new Error(`Unhandled synthetic exit block ${item.blockId} (${completion?.kind ?? "missing completion"})`);
           }
           return [];
         }

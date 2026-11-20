@@ -1,6 +1,7 @@
 import * as ts from 'typescript';
 import { isReferenceIdentifier } from './readable-ast.js';
 import { unwrap, type Bindings } from './readable-analysis.js';
+import { readableNodeSemanticFacts, type ReadableNodeOrigins } from './readable-origins.js';
 
 /** Effects refer to one tree revision. Same-spelled shadows are excluded by Bindings. */
 export interface ReadableEffects {
@@ -20,7 +21,7 @@ export const observableEffects = (effect: ReadableEffects): boolean => effect.ma
 
 export class ReadableEffectAnalysis {
   private readonly cache = new Map<ts.Node, ReadableEffects>();
-  constructor(private readonly bindings: Bindings) {}
+  constructor(private readonly bindings: Bindings, private readonly origins?: ReadableNodeOrigins) {}
 
   key(node: ts.Identifier): string { return this.bindings.key(node.text, node); }
   of(node: ts.Node): ReadableEffects {
@@ -93,6 +94,14 @@ export class ReadableEffectAnalysis {
       if (ts.isIfStatement(node) || ts.isIterationStatement(node, false) || ts.isTryStatement(node) ||
           ts.isSwitchStatement(node) || ts.isReturnStatement(node) || ts.isThrowStatement(node) ||
           ts.isBreakStatement(node) || ts.isContinueStatement(node) || ts.isLabeledStatement(node)) result.control = true;
+    }
+    if (!ts.isFunctionLike(node) && (ts.isCallExpression(node) || ts.isNewExpression(node) ||
+        ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))) {
+      const evidence = readableNodeSemanticFacts(node, this.origins);
+      if (evidence) {
+        result.mayThrow ||= evidence.mayThrow;
+        result.invokes ||= evidence.mayInvokeUserCode;
+      }
     }
     this.cache.set(node, result);
     return result;

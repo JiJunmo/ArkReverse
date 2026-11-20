@@ -1,4 +1,4 @@
-import { retainRewriteOrigins } from './readable-origins.js';
+import { retainRewriteOrigins, type ReadableNodeOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { copyExpression, singleAssignment } from './readable-ast.js';
 import { facts, canRelocate, firstEvaluation, helper, stable, statementIn, temporary, unwrap, type Bindings } from './readable-analysis.js';
@@ -139,8 +139,9 @@ function literalPlan(statements: readonly ts.Statement[], start: number, block: 
   return { statement, prefix, end };
 }
 
-export function transformReadableValues(body: ts.Block, parameters: readonly string[], options:{readonly thisInitialized?:boolean}={}): { body: ts.Block; changed: boolean; bindings: Bindings } {
-  const bindings = facts(body, parameters), effects = new ReadableEffectAnalysis(bindings);
+export function transformReadableValues(body: ts.Block, parameters: readonly string[],
+    options: { readonly thisInitialized?: boolean; readonly origins?: ReadableNodeOrigins } = {}): { body: ts.Block; changed: boolean; bindings: Bindings } {
+  const bindings = facts(body, parameters), effects = new ReadableEffectAnalysis(bindings, options.origins);
   let reaching: ReturnType<typeof readableReachingWrites> | undefined;
   let liveness: ReturnType<typeof readableLiveness> | undefined;
   const live = () => liveness ??= readableLiveness(body, effects);

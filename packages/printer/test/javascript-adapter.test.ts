@@ -823,9 +823,20 @@ test("literal builder recovery stays conservative when the identity escapes twic
     .map((valueId) => ({ bindingId: `binding:${valueId}`, name: valueId, valueId,
       kind: "temporary" as const, declarationScopeId: "scope" }));
   const plan = planFixture(fn, [], bindings); const { program, ast } = sourceFixture(fn, plan);
-  const source = printJavaScriptSource(program, ast);
-  assert.match(source.text, /__ark_defineOwn\(sharedObject, "value", sharedValue\)/);
+  const low = printJavaScriptSource(program, ast);
+  assert.match(low.text, /__ark_defineOwn\(sharedObject/);
+  const context = buildRecoveryContextV1(artifactId, [], [{
+    rawEntityKey: fnId, entityId: "1", functionId: fnId, moduleName: fn.moduleName, name: fn.name,
+    role: "top-level", target: "dynamic", parameterCount: 4, definitionSites: [], lexicalAccesses: [], environmentEvents: [],
+  }]);
+  const bindingFacts = recoverBindingFacts([program], context);
+  const source = printJavaScriptApplication([{ program, ast }], context, { bindingFacts });
+  assert.match(source.text, /const sharedObject = \{ "value": sharedValue \};/);
   assert.match(source.text, /__ark_call\(sharedMethod, arg0, \[sharedObject, sharedObject\]\)/);
+  assert.doesNotMatch(source.text, /__ark_defineOwn/);
+  const invokeSharedLiteral = runInNewContext(`${source.text}\n${source.functions[0]?.emittedName}`, {});
+  assert.equal(invokeSharedLiteral(null, null, undefined, undefined,
+    { configure(a: { value: number }, b: { value: number }) { return a === b && a.value === 0; } }), true);
 });
 
 test("application recovery keeps helper loads for colliding global names", () => {

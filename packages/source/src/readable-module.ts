@@ -287,7 +287,8 @@ export function rewriteReadableModuleBody(body: string, plan: ReadableModulePlan
     const output = rewriteReadableModuleBlock(fn.body, plan, functionKey, fn);
     return ts.createPrinter().printNode(ts.EmitHint.Unspecified, output, source);
 }
-export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModulePlan, functionKey?: string, owner?: ts.FunctionDeclaration): ts.Block {
+export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModulePlan, functionKey?: string, owner?: ts.FunctionDeclaration,
+    options: { readonly holeInitializedNames?: ReadonlySet<string>; readonly initializedDeclarationSlots?: ReadonlySet<number> } = {}): ts.Block {
     const bindings = owner ? new LexicalBindings(ts.factory.updateFunctionDeclaration(owner, owner.modifiers, owner.asteriskToken, owner.name, owner.typeParameters, owner.parameters, owner.type, body)) : undefined;
     let allocation = false;
     const check = (node: ts.Node): void => {
@@ -303,8 +304,11 @@ export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModuleP
         if (!ts.isCallExpression(node) || ts.isIdentifier(node.expression) && bindings?.reference(node.expression))
             return;
         const name = callName(node);
-        if (name === '__ark_definedLexical' && node.arguments[0])
-            return moduleReference(node.arguments[0]);
+        if (name === '__ark_definedLexical' && node.arguments[0]) {
+            if (options.initializedDeclarationSlots) return;
+            const target = moduleReference(node.arguments[0]);
+            return target !== undefined && !options.holeInitializedNames?.has(target) ? target : undefined;
+        }
         if (name === '__ark_loadLexical' && functionKey !== undefined && plan.moduleEnvFunctions.has(functionKey) && !allocation &&
             node.arguments[0] && ts.isIdentifier(node.arguments[0]) && node.arguments[0].text === '__ark_env' && number(node.arguments[1]) === 0) {
             const slot = number(node.arguments[2]);
@@ -321,8 +325,10 @@ export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModuleP
             return;
         if (!plan.typedImports && name === '__ark_loadExternalModule' && node.arguments[2]?.kind !== ts.SyntaxKind.TrueKeyword)
             return plan.externalSlots.get(slot);
-        if (name === '__ark_loadLocalModule')
+        if (name === '__ark_loadLocalModule') {
+            if (options.initializedDeclarationSlots && !options.initializedDeclarationSlots.has(slot) && !plan.valueSlots?.has(slot)) return;
             return plan.localSlots.get(slot);
+        }
         return;
     };
     const result = ts.transform(body, [context => {

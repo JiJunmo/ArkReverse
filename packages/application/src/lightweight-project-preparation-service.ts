@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { link, mkdir, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, extname, join, resolve } from "node:path";
-import { assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile } from "@arkreverse/abckit";
+import { AbcHeaderError, assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile } from "@arkreverse/abckit";
 import { inspectPackage, readArtifact, type PackageKind } from "@arkreverse/ingest";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
@@ -209,7 +209,8 @@ export class LightweightProjectPreparationService {
         directoryReadyBeforeIndex: true, completedAt: new Date().toISOString() };
     } catch (error) {
       if (input.signal?.aborted === true) await this.project.cancelRun(run.runId);
-      else await this.project.failRun(run.runId, "LIGHTWEIGHT_PREPARATION_FAILED",
+      else await this.project.failRun(run.runId,
+        error instanceof AbcHeaderError && error.code === "ABC_ENCRYPTED" ? error.code : "LIGHTWEIGHT_PREPARATION_FAILED",
         error instanceof Error ? error.message : String(error));
       throw error;
     }
@@ -232,6 +233,16 @@ export class LightweightProjectPreparationService {
     const packageKind = inputPackageKind(extension);
     const inspection = await inspectPackage(immutablePath, { packageKind });
     const descriptors = inspection.package.artifacts.filter(item => item.kind === "abc");
+    const bytecodePaths = new Set(inspection.package.artifacts
+      .filter(item => item.kind === "abc" || item.kind === "nested-package").map(item => item.path));
+    const protectedEntry = inspection.package.diagnostics.find(item => item.code === "ARCHIVE_PROTECTED_BYTECODE" ||
+      (item.code === "ARCHIVE_ENCRYPTED_ENTRY" && item.path !== undefined && bytecodePaths.has(item.path)));
+    if (protectedEntry !== undefined) {
+      const reason = protectedEntry.code === "ARCHIVE_PROTECTED_BYTECODE"
+        ? `检测到应用字节码已加密（加密标记：${protectedEntry.path}）`
+        : `分析所需的条目已加密（${protectedEntry.path}）`;
+      throw new AbcHeaderError("ABC_ENCRYPTED", `${reason}，已停止逆向分析。请使用未加密的安装包。`);
+    }
     const root = await this.project.registerStoredArtifact(staged, sourcePath, { mediaKind: mediaKind(packageKind) });
     const output: AbcInput[] = [];
     for (let index = 0; index < descriptors.length; index += 1) {

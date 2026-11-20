@@ -306,7 +306,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
                 text: names.get(item.entityKey) ?? item.displayName ?? item.stringValue ?? item.entityKey,
                 sourcePath: item.sourcePath })), snapshotRevision: result.snapshotRevision,
               total: result.total, returned: result.returned, hasMore: result.hasMore, truncated: result.truncated,
-              scopeComplete: result.scopeComplete, nextCursor: result.nextCursor, enumerationComplete: result.scopeComplete });
+              scopeComplete: result.scopeComplete, nextCursor: result.nextCursor, enumerationComplete: result.scopeComplete,
+              coverage: result.coverage });
           }
           return json(response, 200, await queries.search({ text, mode, limit: queryLimit(url),
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(kind === undefined ? {} : { kind }),

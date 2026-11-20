@@ -47,11 +47,19 @@ export type RecoveredCreationExpression = Extract<RecoveredExpressionV1, {
 export interface CreationNodeFactory extends ts.NodeFactory {
   readonly recoveredCreation?: (expression: RecoveredCreationExpression, baseClass?: ts.Expression) => ts.Expression | undefined;
   readonly recoveredEnvironment?: ts.Expression;
+  readonly recordRecoveredExpression?: (expression: RecoveredExpressionV1, node: ts.Expression) => void;
 }
 
 export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV1,
                                                 requiredIntrinsics: Set<RecoveredIntrinsic>,
                                                 factory: ts.NodeFactory = ts.factory): ts.Expression {
+  const node = emitRecoveredExpression(expression, requiredIntrinsics, factory);
+  (factory as CreationNodeFactory).recordRecoveredExpression?.(expression, node);
+  return node;
+}
+
+function emitRecoveredExpression(expression: RecoveredExpressionV1,
+                                 requiredIntrinsics: Set<RecoveredIntrinsic>, factory: ts.NodeFactory): ts.Expression {
   if (expression.kind === "intrinsic-create-closure" || expression.kind === "intrinsic-create-method" || expression.kind === "intrinsic-create-class") {
     const direct = (factory as CreationNodeFactory).recoveredCreation?.(expression,
       expression.kind === 'intrinsic-create-class' ? recoveredExpressionToJavaScript(expression.baseClass, requiredIntrinsics, factory) : undefined);

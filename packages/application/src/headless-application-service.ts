@@ -127,6 +127,7 @@ export interface HeadlessReferenceResult {
 export interface HeadlessCallGraphResult {
   readonly snapshotRevision: string;
   readonly coverage: { readonly scanComplete: boolean; readonly current: boolean; readonly requiresReindex: boolean;
+    readonly indexedFunctions: number; readonly totalFunctions: number;
     readonly dynamicDispatchComplete: false; readonly referenceEngine: 'ssa-value-flow-v1' | 'raw-operands-v1' };
   readonly scopeComplete: boolean;
   readonly dynamicDispatchComplete: false;
@@ -346,7 +347,10 @@ export class HeadlessProjectSession {
     const scanComplete = values.every(value => value.baseline?.state === 'complete');
     const current = values.every(({ artifact, baseline }) => baseline?.catalogId === artifact.catalog.catalogId &&
       artifact.descriptor.baselinePolicyVersion === BASELINE_POLICY_VERSION);
-    return { scanComplete, current, requiresReindex: scanComplete && !current, dynamicDispatchComplete: false as const,
+    const indexedFunctions = values.reduce((sum, { baseline }) => sum + (baseline?.indexedFunctions ?? 0), 0);
+    const totalFunctions = values.reduce((sum, { artifact }) => sum + artifact.catalog.counts.functions, 0);
+    return { scanComplete, current, indexedFunctions, totalFunctions,
+      requiresReindex: scanComplete && !current, dynamicDispatchComplete: false as const,
       referenceEngine: this.artifacts.every(artifact => (artifact.descriptor.baselinePolicyVersion ?? 1) >= 3)
         ? 'ssa-value-flow-v1' as const : 'raw-operands-v1' as const };
   }
@@ -424,10 +428,10 @@ export class HeadlessProjectSession {
     while (artifact < this.artifacts.length && this.index.baselineSearch(
       this.artifacts[artifact]!.cacheIdentity.baselineKey, query, options.kind, 1, offset, options.mode).length === 0) { artifact++; offset = 0; }
     const hasMore = artifact < this.artifacts.length;
+    const coverage = this.indexCoverage();
     return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
       returned: items.length, total: null, hasMore, nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset) : null,
-      truncated: false, truncationReason: null, scopeComplete: this.indexCoverage().scanComplete && this.indexCoverage().current,
-      coverage: this.indexCoverage() };
+      truncated: false, truncationReason: null, scopeComplete: coverage.scanComplete && coverage.current, coverage };
     });
   }
 

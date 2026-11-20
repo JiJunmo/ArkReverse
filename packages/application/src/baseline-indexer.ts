@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { AbcRandomAccessSession, buildBytecodeCfg, createEntityKey, loadBytecodeSemanticsCatalogForVersion,
+import { AbcRandomAccessSession, createEntityKey, loadBytecodeSemanticsCatalogForVersion,
   readAbcHeader, toRawSnapshotFunction, type RawAbcInstruction, type RawAbcString, type RawFunctionResult } from "@arkreverse/abckit";
 import { INDEX_SCHEMA_VERSION, type BaselineEntityIndexRecord, type BaselineStringIndexRecord,
   type BaselineUsageIndexRecord, type IndexService, type ReferenceRelation } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
 import { createModuleExportResolver, createModuleRequestResolver } from '@arkreverse/source';
-import { buildSir, canonicalHash, importRawCfgFunction, lowerSir } from '@arkreverse/sir';
+import { buildRawCfgReferenceGraph } from '@arkreverse/sir';
 import { createSemanticReferenceAnalyzer } from './semantic-references.js';
 
 export const BASELINE_POLICY_VERSION = 3;
@@ -157,12 +157,10 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
       const read = loaded ?? await session!.readFunction(key, input.signal === undefined ? {} : { signal: input.signal });
       const parent = createEntityKey({ artifactId: catalog.artifactId, formatNamespace: session!.formatNamespace,
         entityKind: 'class', rawEntityId: owner.recordEntityId });
-      const raw = toRawSnapshotFunction(read.function, parent), cfg = buildBytecodeCfg(raw);
-      const imported = importRawCfgFunction(raw, cfg, semantics, { artifactId: catalog.artifactId,
-        rawSnapshotId: `baseline:${catalog.artifactId}`, bytecodeCfgSnapshotId: canonicalHash({ key, kind: 'xref-cfg-v1' }),
+      const raw = toRawSnapshotFunction(read.function, parent);
+      return buildRawCfgReferenceGraph(raw, semantics, { artifactId: catalog.artifactId,
         profileId: semantics.profileId, moduleName: unitByFunction.get(key)?.moduleName ?? '',
         stringsByEntityId: new Map(read.referencedStrings.map(value => [value.entityId, value])), functionNamesByEntityId: names });
-      return lowerSir(buildSir(imported), semantics);
     };
     const semanticReferences = createSemanticReferenceAnalyzer(catalog, key => programFor(key));
     let batchEntities: BaselineEntityIndexRecord[] = [];

@@ -14,17 +14,6 @@
         <img class="brand-mark" src="/brand-icon.png" alt="">
         <span class="brand-name">ArkReverse</span>
       </div>
-      <div class="project-controls" aria-label="当前分析目标">
-        <label class="sr-only" for="project-select">分析项目</label>
-        <select id="project-select" title="切换分析项目"></select>
-        <span class="project-control-separator" aria-hidden="true"></span>
-        <label class="sr-only" for="unit-select">分析单元</label>
-        <select id="unit-select" title="切换分析单元"></select>
-        <span id="desktop-delete-project-separator" class="project-control-separator desktop-only" aria-hidden="true" hidden></span>
-        <button id="desktop-delete-project-button" class="desktop-only project-delete-button" title="删除当前分析项目" aria-label="删除当前分析项目" hidden>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M6 2.5h4l.7 2H5.3zM5 6.5v6M8 6.5v6M11 6.5v6M4.5 4.5l.6 9h5.8l.6-9"/></svg>
-        </button>
-      </div>
       <div class="topbar-actions">
         <button id="desktop-import-application-button" class="desktop-only title-action primary-title-action" title="打开 HAP、APP、HSP 或 ABC" hidden>
           <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4l1.2 1.4h5.8v6.6h-11z"/><path d="M8 7.3v3.8M6.1 9.2H10"/></svg>
@@ -37,6 +26,9 @@
         <button id="desktop-open-project-button" class="desktop-only title-action secondary-title-action" title="打开已有分析项目" hidden>
           <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4l1.2 1.4h5.8v6.6h-11z"/></svg>
           <span class="action-label">打开项目</span>
+        </button>
+        <button id="desktop-delete-project-button" class="desktop-only icon-button project-delete-button" title="删除当前分析项目" aria-label="删除当前分析项目" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M6 2.5h4l.7 2H5.3zM5 6.5v6M8 6.5v6M11 6.5v6M4.5 4.5l.6 9h5.8l.6-9"/></svg>
         </button>
         <span class="topbar-divider" aria-hidden="true"></span>
         <button id="refresh-button" class="icon-button" title="重新扫描分析目录" aria-label="重新扫描分析目录">

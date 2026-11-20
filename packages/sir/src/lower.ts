@@ -1,7 +1,7 @@
 import { loadBytecodeSemanticsCatalogForProfile,
   type BytecodeSemantics, type BytecodeSemanticsCatalog } from "@arkreverse/abckit";
 import { canonicalHash } from "./canonical.js";
-import type { AbstractLocation, EffectSummary, SirOperation, SirProgramV1 } from "./model.js";
+import type { AbstractLocation, EffectSummary, SirFunction, SirOperation, SirProgramV1 } from "./model.js";
 import { computeSirCoverage, validateSirProgram } from "./validate.js";
 
 interface RuleResult {
@@ -40,14 +40,7 @@ export function lowerSir(program: SirProgramV1, catalog: BytecodeSemanticsCatalo
   if (catalog.profileId !== program.profileId) {
     throw new Error(`SIR profile ${program.profileId} does not match semantics catalog ${catalog.profileId}`);
   }
-  const entries = indexGraphSemantics(catalog);
-  const functions = program.functions.map((fn) => {
-    const operations = fn.operations.map((operation) => lowerOperation(operation,
-      entries.get(operation.opcode.name), program.sourceKind));
-    const semantics = fn.importStatus === "complete" && operations.every((item) => item.semanticStatus === "lowered")
-      ? "complete" as const : "partial" as const;
-    return { ...fn, graphRevision: fn.graphRevision + 1, semantics, operations };
-  });
+  const functions = lowerSirFunctions(program.functions, catalog, program.sourceKind);
   const semantics = functions.every((item) => item.semantics === "complete") ? "complete" as const : "partial" as const;
   const coverage = computeSirCoverage(functions, program.originSets);
   const { sirId: _oldId, ...oldUnsigned } = program;
@@ -56,6 +49,17 @@ export function lowerSir(program: SirProgramV1, catalog: BytecodeSemanticsCatalo
   const errors = validateSirProgram(result);
   if (errors.length > 0) throw new Error(`Lowered SIR invariant failure: ${errors.join("; ")}`);
   return result;
+}
+
+export function lowerSirFunctions(functions: readonly SirFunction[], catalog: BytecodeSemanticsCatalog,
+                                  sourceKind: SirProgramV1["sourceKind"]): SirFunction[] {
+  const entries = indexGraphSemantics(catalog);
+  return functions.map((fn) => {
+    const operations = fn.operations.map(operation => lowerOperation(operation, entries.get(operation.opcode.name), sourceKind));
+    const semantics = fn.importStatus === "complete" && operations.every(item => item.semanticStatus === "lowered")
+      ? "complete" as const : "partial" as const;
+    return { ...fn, graphRevision: fn.graphRevision + 1, semantics, operations };
+  });
 }
 
 export function listOpcodeLoweringCapabilities(catalog: BytecodeSemanticsCatalog): readonly OpcodeLoweringCapability[] {

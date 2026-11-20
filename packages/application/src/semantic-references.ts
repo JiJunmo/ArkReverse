@@ -1,4 +1,4 @@
-import { analyzeEnvironments, analyzeFunction, type SirFunction, type SirOperation, type SirProgramV1 } from '@arkreverse/sir';
+import { analyzeEnvironments, analyzeFunction, type SirFunction, type SirOperation, type SirReferenceGraph } from '@arkreverse/sir';
 import { valueSourceResolver } from '@arkreverse/recover';
 import { createModuleExportResolver, createModuleRequestResolver } from '@arkreverse/source';
 import type { ReferenceCertainty, ReferenceRelation } from '@arkreverse/index';
@@ -31,7 +31,7 @@ const merge = (states: readonly State[]): State => {
  * Function creation is not invocation. Unknown calls are retained as text-only sites.
  * Only compact namespace member summaries survive an individual function's analysis. */
 export function createSemanticReferenceAnalyzer(catalog: BaselineCatalogInput,
-  load: (key: string) => Promise<SirProgramV1>) {
+  load: (key: string) => Promise<SirReferenceGraph>) {
   const entries = catalog.units.flatMap(unit => [...unit.functions, ...unit.internalFunctions,
     ...unit.classes.flatMap(cls => [cls.constructor, ...cls.methods])].map(fn => ({ fn, unit })));
   const units = new Map(entries.map(({ fn, unit }) => [fn.entityKey, unit]));
@@ -178,7 +178,7 @@ export function createSemanticReferenceAnalyzer(catalog: BaselineCatalogInput,
     };
     return { value, keyOf };
   }
-  return async (program: SirProgramV1, unit: BaselineCatalogUnit): Promise<readonly SemanticReference[]> => {
+  return async (program: SirReferenceGraph, unit: BaselineCatalogUnit): Promise<readonly SemanticReference[]> => {
     const references: SemanticReference[] = [], origins = new Map(program.originSets.map(origin => [origin.originSetId, origin]));
     for (const fn of program.functions) {
       const resolver = createResolver(fn, unit);

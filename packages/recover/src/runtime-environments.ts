@@ -78,6 +78,7 @@ export function planRuntimeEnvironments(programs: readonly SirProgramV1[], conte
   const required = new Set<string>();
   const ownersByChild = new Map<string, Set<string>>();
   const retained = new Set(creations.events.filter(event => event.mode === 'retain').map(event => event.operationId));
+  const nativeModuleSlots = creations.initializedDeclarationSlots ?? new Set<number>();
   for (const fn of functions) {
     const plan = facts.functions.get(fn.functionId)!;
     const elidedStores = elidedStoresByFn.get(fn.functionId) ?? plan.elidedLexicalStores;
@@ -112,6 +113,15 @@ export function planRuntimeEnvironments(programs: readonly SirProgramV1[], conte
     if (!required.has(owner)) { required.add(owner); queue.push(owner); }
   return { ...facts, ...(aliasedCells.size ? { aliasedCells } : {}), functions: new Map(functions.map(fn => {
     const plan = facts.functions.get(fn.functionId)!;
+    const initializedGuards = new Set(extraInitializedGuardsByFn.get(fn.functionId) ?? plan.initializedGuards);
+    const elidedChecks = new Map(plan.elidedChecks);
+    if (nativeModuleSlots.size) for (const op of fn.operations) {
+      if (op.kind !== 'Guard.DefinedLexical' || initializedGuards.has(op.operationId)) continue;
+      const read = originFor(fn)(roleValue(op, 'value'));
+      if (read?.kind !== 'Binding.LocalModuleLoad' || !nativeModuleSlots.has(Number(read.immediates[0]?.value))) continue;
+      initializedGuards.add(op.operationId);
+      elidedChecks.set(read.operationId, [...elidedChecks.get(read.operationId) ?? [], op.operationId]);
+    }
     const needed = required.has(fn.functionId);
     const filteredDeclarations = aliasedCells.size ?
       new Map([...plan.declarations].flatMap(([id, cells]) => {
@@ -128,7 +138,7 @@ export function planRuntimeEnvironments(programs: readonly SirProgramV1[], conte
       declarations: filteredDeclarations,
       bridges: filteredBridges,
       ...(nextElidedStores ? { elidedLexicalStores: nextElidedStores } : {}),
-      initializedGuards: extraInitializedGuardsByFn.get(fn.functionId) ?? plan.initializedGuards,
+      initializedGuards, elidedChecks,
       elidedEnvironmentOperationIds: new Set(needed ? [] : fn.operations.filter(op =>
         op.kind === 'Environment.Push' || op.kind === 'Environment.Pop').map(op => op.operationId)),
     }];

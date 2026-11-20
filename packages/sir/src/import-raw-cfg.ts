@@ -20,16 +20,19 @@ import type {
 } from "./model.js";
 import { validateImportedGraph } from "./validate.js";
 
-export interface RawCfgImportContext {
+export interface RawCfgFunctionContext {
   readonly artifactId: string;
-  readonly rawSnapshotId: string;
-  readonly bytecodeCfgSnapshotId: string;
   readonly profileId: string;
   readonly moduleName: string;
   readonly role?: ImportedFunction["role"];
   readonly stringsByEntityId?: ReadonlyMap<string, { readonly entityKey?: string; readonly displayText: string }>;
   readonly functionNamesByEntityId?: ReadonlyMap<string, string>;
   readonly classNamesByEntityId?: ReadonlyMap<string, string>;
+}
+
+export interface RawCfgImportContext extends RawCfgFunctionContext {
+  readonly rawSnapshotId: string;
+  readonly bytecodeCfgSnapshotId: string;
 }
 
 const reviewedThrowingOpcodes = new WeakMap<BytecodeSemanticsCatalog, ReadonlySet<number>>();
@@ -56,6 +59,17 @@ export function importRawCfgFunction(
   catalog: BytecodeSemanticsCatalog,
   context: RawCfgImportContext,
 ): ImportedGraphV1 {
+  const graph = buildRawCfgGraphData(method, cfg, catalog, context, canonicalHash);
+  return finishGraph(graph, context);
+}
+
+export function buildRawCfgGraphData(
+  method: RawSnapshotFunction,
+  cfg: BytecodeCfgFunctionV1,
+  catalog: BytecodeSemanticsCatalog,
+  context: RawCfgFunctionContext,
+  identifyOrigin: (origin: Omit<SirOriginSet, "originSetId">, ordinal: number) => string,
+): Pick<ImportedGraphV1, "functions" | "originSets"> {
   if (method.entityKey === undefined || method.entityKey !== cfg.functionEntityKey || method.entityId !== cfg.functionEntityId) {
     throw new Error("Raw function and bytecode CFG identities differ");
   }
@@ -63,7 +77,7 @@ export function importRawCfgFunction(
 
   const originSets = new Map<string, SirOriginSet>();
   const addOrigin = (unsigned: Omit<SirOriginSet, "originSetId">): string => {
-    const originSetId = canonicalHash(unsigned);
+    const originSetId = identifyOrigin(unsigned, originSets.size);
     originSets.set(originSetId, { originSetId, ...unsigned });
     return originSetId;
   };
@@ -95,7 +109,7 @@ export function importRawCfgFunction(
       edges: [],
       nodes: [],
     };
-    return finishGraph([fn], [], context);
+    return { functions: [fn], originSets: [] };
   }
   if (cfg.status === "absent" || cfg.status === "failed") {
     throw new Error(`Cannot import ${cfg.status} CFG for function ${method.entityId} with a code body`);
@@ -470,12 +484,12 @@ export function importRawCfgFunction(
       .sort((a, b) => compareText(a.edgeId, b.edgeId)),
     nodes: [...nodes.values()].sort((a, b) => compareText(a.nodeId, b.nodeId)),
   };
-  return finishGraph([fn], [...originSets.values()], context);
+  return { functions: [fn], originSets: [...originSets.values()].sort((a, b) => compareText(a.originSetId, b.originSetId)) };
 }
 
-function finishGraph(functions: readonly ImportedFunction[], origins: readonly SirOriginSet[],
+function finishGraph(graph: Pick<ImportedGraphV1, "functions" | "originSets">,
                      context: RawCfgImportContext): ImportedGraphV1 {
-  const status = functions.every((item) => item.importStatus === "complete") ? "complete" as const : "partial" as const;
+  const status = graph.functions.every((item) => item.importStatus === "complete") ? "complete" as const : "partial" as const;
   const unsigned = {
     schemaVersion: 1 as const,
     kind: "imported-graph" as const,
@@ -487,8 +501,7 @@ function finishGraph(functions: readonly ImportedFunction[], origins: readonly S
     sourceRawSnapshotId: context.rawSnapshotId,
     profileId: context.profileId,
     status,
-    functions: [...functions].sort((a, b) => compareText(a.functionId, b.functionId)),
-    originSets: [...origins].sort((a, b) => compareText(a.originSetId, b.originSetId)),
+    ...graph,
   };
   const result: ImportedGraphV1 = { ...unsigned, importedGraphId: canonicalHash(unsigned) };
   const errors = validateImportedGraph(result);
@@ -641,7 +654,7 @@ function orderReadLocations(opcodeName: string, locations: readonly Location[]):
   return [...registers, "acc"];
 }
 
-function payloadFor(instruction: RawSnapshotInstruction, context: RawCfgImportContext): ImportedNode["payload"] {
+function payloadFor(instruction: RawSnapshotInstruction, context: RawCfgFunctionContext): ImportedNode["payload"] {
   const values: SirPayload[] = [];
   let incomplete = false;
   for (const operand of instruction.operands) {
