@@ -71,6 +71,22 @@ export interface NormalizeComponentInput {
   readonly policy: EntryNormalizationPolicy;
 }
 
+export interface EntrySkillUri {
+  readonly scheme?: string;
+  readonly host?: string;
+  readonly port?: string;
+  readonly path?: string;
+  readonly pathStartWith?: string;
+  readonly pathRegex?: string;
+  readonly type?: string;
+}
+
+export interface EntrySkill {
+  readonly actions: readonly string[];
+  readonly entities: readonly string[];
+  readonly uris: readonly EntrySkillUri[];
+}
+
 export interface NormalizedEntry {
   readonly componentId: string;
   readonly snapshotId: string;
@@ -85,6 +101,8 @@ export interface NormalizedEntry {
   readonly permissions: readonly string[] | null;
   readonly permissionState: EntryPermissionState;
   readonly permissionsBasis: string | null;
+  readonly skills: readonly EntrySkill[];
+  readonly attackVectors: readonly string[];
   readonly scopeComplete: boolean;
   readonly coverageGaps: readonly string[];
   readonly policyId: string;
@@ -138,6 +156,7 @@ export function normalizeComponentEntry(input: NormalizeComponentInput): Normali
 
   const exported = normalizeExported(record["exported"], input.policy, gaps);
   const permissions = normalizePermissions(record["permissions"], input.policy, gaps);
+  const skills = normalizeSkills(record["skills"]);
 
   let effectiveExposure: EffectiveExposure;
   if (exported.state === "unknown") effectiveExposure = "unknown";
@@ -145,6 +164,7 @@ export function normalizeComponentEntry(input: NormalizeComponentInput): Normali
   else if (permissions.state === "unknown") effectiveExposure = "unknown";
   else effectiveExposure = (permissions.value?.length ?? 0) === 0 ? "public" : "restricted";
 
+  const attackVectors = deriveAttackVectors(input.kind, effectiveExposure, skills);
   const scopeComplete = input.scopeComplete;
   const componentId = `component:${digestOf({
     kind: input.kind,
@@ -171,6 +191,8 @@ export function normalizeComponentEntry(input: NormalizeComponentInput): Normali
       permissions: permissions.value,
       permissionState: permissions.state,
       permissionsBasis: permissions.basis,
+      skills,
+      attackVectors,
       scopeComplete,
       coverageGaps: gaps,
       policyId: input.policy.id,
@@ -229,4 +251,59 @@ function normalizePermissions(
     state: "declared",
     basis: null,
   };
+}
+
+function normalizeSkills(raw: unknown): readonly EntrySkill[] {
+  if (!Array.isArray(raw)) return [];
+  const out: EntrySkill[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    const actions = Array.isArray(record["actions"])
+      ? record["actions"].filter((v): v is string => typeof v === "string" && v.trim() !== "").map(v => v.trim())
+      : [];
+    const entities = Array.isArray(record["entities"])
+      ? record["entities"].filter((v): v is string => typeof v === "string" && v.trim() !== "").map(v => v.trim())
+      : [];
+    const uris: EntrySkillUri[] = [];
+    if (Array.isArray(record["uris"])) {
+      for (const uriRaw of record["uris"]) {
+        if (typeof uriRaw !== "object" || uriRaw === null || Array.isArray(uriRaw)) continue;
+        const u = uriRaw as Record<string, unknown>;
+        const clean = (k: string): string | undefined => typeof u[k] === "string" && u[k].trim() !== "" ? u[k].trim() : undefined;
+        const entry: { -readonly [K in keyof EntrySkillUri]: EntrySkillUri[K] } = {};
+        const scheme = clean("scheme"); if (scheme !== undefined) entry.scheme = scheme;
+        const host = clean("host"); if (host !== undefined) entry.host = host;
+        const port = clean("port"); if (port !== undefined) entry.port = port;
+        const path = clean("path"); if (path !== undefined) entry.path = path;
+        const pathStartWith = clean("pathStartWith"); if (pathStartWith !== undefined) entry.pathStartWith = pathStartWith;
+        const pathRegex = clean("pathRegex"); if (pathRegex !== undefined) entry.pathRegex = pathRegex;
+        const type = clean("type"); if (type !== undefined) entry.type = type;
+        if (Object.keys(entry).length > 0) uris.push(entry);
+      }
+    }
+    if (actions.length > 0 || entities.length > 0 || uris.length > 0) {
+      out.push({ actions, entities, uris });
+    }
+  }
+  return out;
+}
+
+function deriveAttackVectors(
+  kind: EntryKind,
+  exposure: EffectiveExposure,
+  skills: readonly EntrySkill[],
+): readonly string[] {
+  if (exposure === "internal") return [];
+  const vectors = new Set<string>();
+  vectors.add("malicious-app-want");
+  if (kind === "extension") vectors.add("ipc-rpc-caller");
+  const hasWebLink = skills.some(
+    skill =>
+      skill.uris.some(uri => uri.scheme !== undefined || uri.host !== undefined) ||
+      skill.entities.some(entity => entity.includes("browsable")) ||
+      skill.actions.some(action => action.includes("viewData")),
+  );
+  if (hasWebLink) vectors.add("malicious-webpage-deeplink");
+  return [...vectors];
 }

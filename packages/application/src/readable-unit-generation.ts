@@ -344,9 +344,11 @@ function importRecoveryStats(facts: BindingFacts) {
 }
 
 function importHeaders(facts: BindingFacts): ts.Statement[] {
-  const f = ts.factory, deferred = facts.imports.bindings.filter(binding => !binding.native || binding.descriptorName);
+  const f = ts.factory;
+  const deferredIds = new Set(facts.imports.events.filter(e => e.representation === 'deferred').map(e => e.bindingId));
+  const deferred = facts.imports.bindings.filter(binding => deferredIds.has(binding.bindingId));
   if (!deferred.length) return [];
-  return [...(facts.imports.events.some(e => e.representation === 'deferred') ? [createImportReadRuntimeHelper()] : []), ...deferred.map(binding => f.createVariableStatement(undefined, f.createVariableDeclarationList([
+  return [createImportReadRuntimeHelper(), ...deferred.map(binding => f.createVariableStatement(undefined, f.createVariableDeclarationList([
     f.createVariableDeclaration(binding.descriptorName ?? binding.name, undefined, undefined, f.createObjectLiteralExpression([
       f.createPropertyAssignment('owner', f.createStringLiteral(binding.owner)), f.createPropertyAssignment('slot', f.createNumericLiteral(binding.slot)),
       f.createPropertyAssignment('request', f.createStringLiteral(binding.request)), f.createPropertyAssignment('export', f.createStringLiteral(binding.importedName)),

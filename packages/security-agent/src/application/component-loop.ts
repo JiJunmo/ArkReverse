@@ -39,6 +39,8 @@ export interface TraceBatchInput {
   readonly roundNo: number;
   readonly snapshotId: string;
   readonly riskIds: readonly string[];
+  readonly batchNo?: number;
+  readonly batchCount?: number;
   readonly pendingWork?: readonly string[];
   readonly signal?: AbortSignal;
 }
@@ -66,6 +68,7 @@ export interface ComponentLoopOptions {
   readonly runConfigHash: string;
   readonly agent: ComponentRoundAgent;
   readonly limits?: RoundLimits;
+  readonly traceBatchSize?: number;
   readonly hasOutstandingWork?: () => boolean;
   readonly signal?: AbortSignal;
 }
@@ -236,6 +239,47 @@ async function runTracePhase(
   roundNo: number,
   stepKeyValue: string,
 ): Promise<PhaseCoverage> {
+  const db = options.database;
+  const completeKey = stepKeyValue.replace(/:b1$/, ":complete");
+  assertIntentIdentity(options, completeKey);
+  const complete = db.getReceipt(completeKey);
+  if (complete) return coverageFromReceipt(complete.coverage);
+  const planKey = `${completeKey}:plan`;
+  let plan = db.getDocument<{ riskIds: string[]; pendingWork: string[]; batchSize: number; snapshotId: string; runConfigHash: string }>(planKey);
+  if (plan && (plan.snapshotId !== options.snapshotId || plan.runConfigHash !== options.runConfigHash)) {
+    throw new PluginError("SNAPSHOT_CHANGED", "Trace batch plan belongs to a different snapshot or run configuration");
+  }
+  // Old-format receipts described the entire phase, before batch plans existed.
+  if (!plan && db.getReceipt(stepKeyValue)) return coverageFromReceipt(db.getReceipt(stepKeyValue)!.coverage);
+  if (!plan) {
+    const batchSize = options.traceBatchSize ?? 6;
+    if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw new PluginError("INVALID_ARGUMENT", "traceBatchSize must be positive");
+    plan = { riskIds: db.getPendingTraceRiskIds(options.taskId, roundNo), snapshotId: options.snapshotId, runConfigHash: options.runConfigHash,
+      pendingWork: db.getPendingWork(options.taskId, "trace"), batchSize };
+    db.setDocument(planKey, plan);
+  }
+  db.recordIntent({ stepKey: completeKey, runId: options.runId, taskId: options.taskId, roundNo, phase: "trace",
+    snapshotId: options.snapshotId, runConfigHash: options.runConfigHash, startCheckpointRef: null });
+  const count = Math.max(1, Math.ceil(plan.riskIds.length / plan.batchSize));
+  const coverages: PhaseCoverage[] = [];
+  for (let index = 0; index < count; index++) {
+    throwIfCancelled(options);
+    const key = stepKeyValue.replace(/:b1$/, `:b${index + 1}`);
+    coverages.push(await runTraceBatch(options, roundNo, key,
+      plan.riskIds.slice(index * plan.batchSize, (index + 1) * plan.batchSize),
+      index === 0 ? plan.pendingWork : [], index + 1, count));
+  }
+  const coverage = { validSearch: coverages.every(item => item.validSearch),
+    pendingWork: [...new Set(coverages.flatMap(item => item.pendingWork))] };
+  db.completeReceipt({ stepKey: completeKey, outcome: "complete", outputRef: null, endCheckpointRef: null,
+    coverage, revision: roundNo, acceptedActionRefs: [] });
+  return coverage;
+}
+
+async function runTraceBatch(
+  options: ComponentLoopOptions, roundNo: number, stepKeyValue: string, riskIds: readonly string[],
+  pendingWork: readonly string[], batchNo: number, batchCount: number,
+): Promise<PhaseCoverage> {
   const receipt = options.database.getReceipt(stepKeyValue);
   assertIntentIdentity(options, stepKeyValue);
   if (receipt !== undefined) return coverageFromReceipt(receipt.coverage);
@@ -250,14 +294,14 @@ async function runTracePhase(
     startCheckpointRef: null,
   });
   throwIfCancelled(options);
-  const pendingWork = options.database.getPendingWork(options.taskId, "trace");
-  const riskIds = options.database.getPendingTraceRiskIds(options.taskId, roundNo);
   const result = await options.agent.trace({
     runId: options.runId,
     taskId: options.taskId,
     roundNo,
     snapshotId: options.snapshotId,
     riskIds,
+    batchNo,
+    batchCount,
     pendingWork,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });

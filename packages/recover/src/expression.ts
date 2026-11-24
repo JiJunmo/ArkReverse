@@ -59,10 +59,14 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
   if (operation.kind === "Dyn.CopyRestArgs") return { kind: "intrinsic-rest-arguments", intrinsic: "rest-arguments",
     start: unsignedImmediate(operation, 0, "rest argument index"), declaredValues: operation.operandValueIds.map(id => value(id)) };
   if (operation.kind === "Dyn.ArraySpread") {
-    if (!scope?.reviewedRestArrayCopies?.has(operation.operationId))
-      throw new Error(`Array spread ${operation.operationId} has no reviewed fresh-rest-array proof.`);
-    return { kind: "intrinsic-rest-array-copy", intrinsic: "rest-arguments",
-      source: value(roleValue(operation, "source")), destination: value(roleValue(operation, "destination")) };
+    if (scope?.reviewedRestArrayCopies?.has(operation.operationId)) {
+      return { kind: "intrinsic-rest-array-copy", intrinsic: "rest-arguments",
+        source: value(roleValue(operation, "source")), destination: value(roleValue(operation, "destination")) };
+    }
+    return { kind: "intrinsic-array-spread", intrinsic: "rest-arguments",
+      source: value(roleValue(operation, "source")),
+      destination: value(roleValue(operation, "destination")),
+      index: value(roleValue(operation, "index")) };
   }
   if (operation.kind === "Dyn.SuperCallSpread") return { kind: "intrinsic-super-spread", intrinsic: "class-runtime",
     functionObject: value(roleValue(operation, "functionObject")),

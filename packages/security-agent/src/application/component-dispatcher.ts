@@ -15,6 +15,8 @@ export interface DispatchComponentsOptions {
   readonly concurrency?: number;
   readonly agentFor: (task: RunComponentInput) => ComponentRoundAgent;
   readonly hasOutstandingWork?: () => boolean;
+  readonly hasPendingLeads?: (taskId: string) => boolean;
+  readonly onRequeueForLeads?: (taskId: string) => void;
   readonly signal?: AbortSignal;
 }
 
@@ -27,7 +29,7 @@ export interface DispatchResult {
 export async function dispatchComponents(options: DispatchComponentsOptions): Promise<DispatchResult> {
   const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, options.tasks.length));
   const queue = [...options.tasks];
-  const results: ComponentLoopResult[] = [];
+  const resultsByTaskId = new Map<string, ComponentLoopResult>();
   let cancelled = false;
   let stopped: DispatchResult["stopped"];
 
@@ -54,14 +56,14 @@ export async function dispatchComponents(options: DispatchComponentsOptions): Pr
             ? {}
             : { hasOutstandingWork: options.hasOutstandingWork }),
         });
-        results.push(result);
+        resultsByTaskId.set(task.taskId, result);
         if (result.stopReason === "cancelled") cancelled = true;
       } catch (error) {
         options.database.setComponentState(task.taskId, "partial");
         options.database.setDocument(`${task.taskId}:error`, error instanceof Error ? error.message : String(error));
         if (error instanceof PluginError && ["BUDGET_EXHAUSTED", "PROVIDER_AUTH"].includes(error.code)) stopped = { code: error.code, message: error.message };
         const component = options.database.getComponent(task.taskId);
-        results.push({
+        resultsByTaskId.set(task.taskId, {
           taskId: task.taskId,
           state: (component?.state ?? "failed") as ComponentTaskState,
           roundsCompleted: component?.roundsCompleted ?? 0,
@@ -74,7 +76,22 @@ export async function dispatchComponents(options: DispatchComponentsOptions): Pr
     }
   };
 
-  await Promise.all(Array.from({ length: concurrency }, async () => worker()));
+  for (;;) {
+    await Promise.all(Array.from({ length: concurrency }, async () => worker()));
+    if (stopped || cancelled || !options.hasPendingLeads) break;
+    const requeued: RunComponentInput[] = [];
+    for (const task of options.tasks) {
+      const last = resultsByTaskId.get(task.taskId);
+      if (last?.stopReason !== "converged") continue;
+      const rounds = options.database.getComponent(task.taskId)?.roundsCompleted ?? 0;
+      if (rounds >= options.limits.maxRounds || !options.hasPendingLeads(task.taskId)) continue;
+      options.onRequeueForLeads?.(task.taskId);
+      requeued.push(task);
+    }
+    if (!requeued.length) break;
+    queue.push(...requeued);
+  }
   if (stopped) for (const task of queue) options.database.setDocument(`${task.taskId}:error`, `组件尚未启动：${stopped.message}`);
+  const results = options.tasks.map(task => resultsByTaskId.get(task.taskId)).filter((r): r is ComponentLoopResult => r !== undefined);
   return { results, cancelled, ...(stopped === undefined ? {} : { stopped }) };
 }

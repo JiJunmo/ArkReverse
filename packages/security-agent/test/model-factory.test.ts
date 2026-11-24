@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PluginError } from "@arkreverse/plugin-sdk";
 import { assertAnalysisCapable, createChatModel, parseModelProfile } from "../src/index.js";
+import { startModelFixture } from "./fixtures/model-http-fixture.js";
 
 const profile = {
   id: "analysis-default",
@@ -82,4 +83,33 @@ test("anthropic profiles keep the configured endpoint", async () => {
   const model = await createChatModel(parsed, { resolve: async () => "test-key" });
   assert.equal(model.getName(), "ChatAnthropic");
   assert.equal((model as unknown as { apiUrl?: string }).apiUrl, "https://anthropic.example/v1");
+});
+
+test("output limits are optional and context capacity is independent of the request cap", async () => {
+  const { maxOutputTokens: _limit, ...defaults } = profile;
+  const parsed = parseModelProfile(defaults);
+  assert.equal(parsed.maxOutputTokens, undefined);
+  const model = await createChatModel(parsed, { resolve: async () => "test-key" });
+  assert.equal(model.profile.maxInputTokens, 128_000);
+  const capped = await createChatModel(parseModelProfile(profile), { resolve: async () => "test-key" });
+  assert.equal(capped.profile.maxInputTokens, 128_000);
+});
+
+test("OpenAI wire requests omit output caps by default and respect explicit overrides", async () => {
+  const fixture = await startModelFixture();
+  try {
+    const { maxOutputTokens: _limit, ...defaults } = profile;
+    for (const modelId of ["mock-agent", "gpt-5"]) {
+      for (const maxOutputTokens of [undefined, 32_768]) {
+        const parsed = parseModelProfile({ ...defaults, modelId, endpoint: fixture.url,
+          ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }) });
+        const model = await createChatModel(parsed, { resolve: async () => "test-key" });
+        await model.bindTools!([{ type: "function", function: { name: "connection_probe", description: "Probe", parameters: {
+          type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } } }]).invoke("Call connection_probe with ok=true.");
+        const request = fixture.requests.at(-1)!;
+        assert.equal(request[modelId === "gpt-5" ? "max_completion_tokens" : "max_tokens"], maxOutputTokens);
+        assert.equal(request[modelId === "gpt-5" ? "max_tokens" : "max_completion_tokens"], undefined);
+      }
+    }
+  } finally { await fixture.close(); }
 });

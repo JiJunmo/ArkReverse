@@ -649,6 +649,26 @@ function planNaturalLoopControlFlow(fn: SirFunction, plan: AstFunctionPlan,
   };
   for (const blockId of reachable) visit(blockId);
   if (cyclic) return null;
+  // Exception handlers emitted via emitOuterPath must not re-enter the loop (or create an exception cycle).
+  const activeExceptionEdges = fn.edges.filter((edge) => activeEdgeIds.has(edge.edgeId) && edge.kind === "exception");
+  if (activeExceptionEdges.length > 0) {
+    const excTargets = new Map<string, string[]>();
+    for (const edge of activeExceptionEdges) {
+      excTargets.set(edge.fromBlockId, [...(excTargets.get(edge.fromBlockId) ?? []), edge.toBlockId]);
+    }
+    for (const edge of activeExceptionEdges) {
+      const seen = new Set<string>();
+      const queue = [edge.toBlockId];
+      while (queue.length > 0) {
+        const current = queue.pop()!;
+        if (members.has(current)) return null;
+        if (seen.has(current)) continue;
+        seen.add(current);
+        for (const next of successors.get(current) ?? []) queue.push(next);
+        for (const next of excTargets.get(current) ?? []) queue.push(next);
+      }
+    }
+  }
   let virtualExit = "__ark_virtual_exit__"; while (blocks.has(virtualExit)) virtualExit += "_";
   const universe = new Set([...reachable, virtualExit]);
   const postDominators = new Map<string, Set<string>>([[virtualExit, new Set([virtualExit])]]);

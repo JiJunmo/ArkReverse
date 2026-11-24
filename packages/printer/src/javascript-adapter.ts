@@ -229,7 +229,7 @@ function buildJavaScriptApplication(units: readonly JavaScriptApplicationUnit[],
     CREATE_METHOD_INTRINSIC_HELPER, DEFINE_ACCESSOR_INTRINSIC_HELPER, SUPER_CALL_INTRINSIC_HELPER,
     SUPER_GET_INTRINSIC_HELPER, SUPER_SET_INTRINSIC_HELPER, SUPER_CORRECT_CALL_INTRINSIC_HELPER,
     "__ark_objectFromBuffer", "__ark_dynamicImport", "__ark_getModuleNamespace", "__ark_moduleNamespaces", "__ark_superSpread",
-    "__ark_restArgs", "__ark_copyRestArray", "__ark_registerNativeClass", "__ark_nativeMethods", "__ark_nativeMethod", "__ark_nativeDescriptor",
+    "__ark_restArgs", "__ark_copyRestArray", "__ark_arraySpread", "__ark_registerNativeClass", "__ark_nativeMethods", "__ark_nativeMethod", "__ark_nativeDescriptor",
     "__ark_nativeHomeSet", "__ark_nativeHomeGet", "__ark_nativeClassAdd", FORWARDED_ARGUMENTS]);
   const holeCheckedCells = new Set<string>();
   if (options.bindingFacts) {
@@ -466,26 +466,6 @@ function capabilityReasons(fn: SirFunction, plan: AstFunctionPlan, asyncProtocol
       reasons.push(`Hidden dynamic ABI parameter ${index === 0 ? "funcObj" : "newTarget"} is used.`);
   }
   const definitions = resultDefinitions(fn); const sentinels = new Set<string>();
-  const original = (id: string): SirOperation | undefined => {
-    const seen = new Set<string>(); let operation = definitions.get(id);
-    while (operation?.kind === "Core.Move" && !seen.has(operation.operationId)) {
-      seen.add(operation.operationId); operation = definitions.get(operation.operandValueIds[0]!);
-    }
-    return operation;
-  };
-  for (const operation of fn.operations.filter(item => item.kind === "Dyn.ArraySpread")) {
-    const source = original(roleValue(operation,"source")), destination = original(roleValue(operation,"destination"));
-    const index = original(roleValue(operation,"index"));
-    const block = fn.blocks.find(block => block.blockId === operation.blockId);
-    const start = block?.operationIds.indexOf(source?.operationId ?? "") ?? -1;
-    const end = block?.operationIds.indexOf(operation.operationId) ?? -1;
-    const intervening = start < 0 || end < start ? [] : block!.operationIds.slice(start + 1, end)
-      .map(id => fn.operations.find(item => item.operationId === id)!);
-    if (source?.kind !== "Dyn.CopyRestArgs" || destination?.kind !== "Definition.EmptyArray" ||
-        index?.kind !== "Literal.Integer" || index.immediates[0]?.value !== "0" || start < 0 || end < start ||
-        intervening.some(item => item.effects.mayInvokeUserCode || item.effects.writes.some(location => location === "heap" || location === "unknown")))
-      reasons.push(`Array spread ${operation.operationId} is outside the reviewed fresh-rest-array copy pattern.`);
-  }
   for (const operation of fn.operations.filter((item) => item.kind === "Control.If")) {
     const left = definitions.get(operation.operandValueIds[0]!);
     const right = operation.operandValueIds[1] === undefined ? undefined : definitions.get(operation.operandValueIds[1]);
@@ -529,9 +509,27 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
   const operationById = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
   if (bindings && (bindings.functionId !== fn.functionId || bindings.graphRevision !== fn.graphRevision))
     throw new Error("Binding facts belong to another function revision");
-  // buildFunction is reached only after capabilityReasons accepted every copy.
-  const reviewedRestArrayCopies = new Set(fn.operations.filter(operation => operation.kind === "Dyn.ArraySpread")
-    .map(operation => operation.operationId));
+  const definitionsForSpread = resultDefinitions(fn);
+  const originalForSpread = (id: string): SirOperation | undefined => {
+    const seen = new Set<string>(); let current = definitionsForSpread.get(id);
+    while (current?.kind === "Core.Move" && !seen.has(current.operationId)) {
+      seen.add(current.operationId); current = definitionsForSpread.get(current.operandValueIds[0]!);
+    }
+    return current;
+  };
+  const reviewedRestArrayCopies = new Set(fn.operations.filter(operation => {
+    if (operation.kind !== "Dyn.ArraySpread") return false;
+    const source = originalForSpread(roleValue(operation, "source"));
+    const destination = originalForSpread(roleValue(operation, "destination"));
+    const index = originalForSpread(roleValue(operation, "index"));
+    const block = fn.blocks.find(b => b.blockId === operation.blockId);
+    const start = block?.operationIds.indexOf(source?.operationId ?? "") ?? -1;
+    const end = block?.operationIds.indexOf(operation.operationId) ?? -1;
+    if (source?.kind !== "Dyn.CopyRestArgs" || destination?.kind !== "Definition.EmptyArray" ||
+        index?.kind !== "Literal.Integer" || index.immediates[0]?.value !== "0" || start < 0 || end < start) return false;
+    return !block!.operationIds.slice(start + 1, end).map(id => operationById.get(id)!)
+      .some(item => item.effects.mayInvokeUserCode || item.effects.writes.some(loc => loc === "heap" || loc === "unknown"));
+  }).map(operation => operation.operationId));
   let inlineOrigins: Set<string> | undefined;
   let emissionPlan: import("@arkreverse/recover").OperationEmissionPlan | undefined;
   const recover = (operation: SirOperation,
@@ -633,33 +631,78 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
       return expression;
     } finally { inlineOrigins = outer; }
   };
-  const recoveredValue = (valueId: string, ignoreBinding = false): RecoveredExpressionV1 => {
-    const constant=expressionPlan.immutableValueRoots.get(valueId);
-    if(constant){const op=definitions.get(valueId);if(op)inlineOrigins?.add(op.operationId);return recoveredValue(constant,true);}
-    if (iterationValues.has(valueId)) return { kind: "identifier", name: nameByValue.get(valueId)! };
-    const parameter = parameterIndex.get(valueId);
-    if (parameter === 2) return applicationRuntime ? { kind: "identifier", name: THIS_VALUE_PARAMETER } : { kind: "this" };
-    if (parameter !== undefined) {
-      if (parameter === 0 && applicationRuntime) return { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER };
-      if (parameter === 1 && applicationRuntime) return { kind: "identifier", name: NEW_TARGET_PARAMETER };
-      if (parameter < 3) throw new Error(`Hidden dynamic ABI parameter ${parameter} cannot be represented safely.`);
-      return { kind: "identifier", name: userNames.get(valueId)! };
+  const recoveredValue = (initialValueId: string, initialIgnoreBinding = false): RecoveredExpressionV1 => {
+    let valueId = initialValueId;
+    let ignoreBinding = initialIgnoreBinding;
+    const stepped: string[] = [];
+    try {
+      for (;;) {
+        if (resolving.has(valueId)) {
+          const fallbackBinding = nameByValue.get(valueId);
+          if (fallbackBinding !== undefined) return { kind: "identifier", name: fallbackBinding };
+          throw new Error(`Expression cycle reaches ${valueId}.`);
+        }
+        const constant = expressionPlan.immutableValueRoots.get(valueId);
+        if (constant && constant !== valueId && !resolving.has(constant)) {
+          resolving.add(valueId); stepped.push(valueId);
+          const op = definitions.get(valueId);
+          if (op) inlineOrigins?.add(op.operationId);
+          valueId = constant;
+          ignoreBinding = true;
+          continue;
+        }
+        if (iterationValues.has(valueId)) return { kind: "identifier", name: nameByValue.get(valueId)! };
+        const parameter = parameterIndex.get(valueId);
+        if (parameter === 2) return applicationRuntime ? { kind: "identifier", name: THIS_VALUE_PARAMETER } : { kind: "this" };
+        if (parameter !== undefined) {
+          if (parameter === 0 && applicationRuntime) return { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER };
+          if (parameter === 1 && applicationRuntime) return { kind: "identifier", name: NEW_TARGET_PARAMETER };
+          if (parameter < 3) throw new Error(`Hidden dynamic ABI parameter ${parameter} cannot be represented safely.`);
+          return { kind: "identifier", name: userNames.get(valueId)! };
+        }
+        const operation = definitions.get(valueId);
+        if (operation && emissionPlan.forwardedMoveOperationIds.has(operation.operationId)) {
+          const nextId = roleValue(operation, "source");
+          if (!resolving.has(nextId)) {
+            resolving.add(valueId); stepped.push(valueId);
+            inlineOrigins?.add(operation.operationId);
+            valueId = nextId;
+            continue;
+          }
+        }
+        const binding = nameByValue.get(valueId);
+        if (binding !== undefined && !ignoreBinding) {
+          if (origins && operation) inlineOrigins?.add(operation.operationId);
+          return { kind: "identifier", name: binding };
+        }
+        if (operation === undefined) throw new Error(`Value ${valueId} has no definition.`);
+        const subst = emissionPlan?.expressionSubstitutions.get(operation.operationId);
+        if (subst) {
+          if (subst.kind === "undefined") return { kind: "undefined" };
+          if (subst.targetValueId !== null && !resolving.has(subst.targetValueId)) {
+            resolving.add(valueId); stepped.push(valueId);
+            valueId = subst.targetValueId;
+            ignoreBinding = false;
+            continue;
+          }
+        }
+        if (operation.kind === "Core.Move" && !bindings?.reads.has(operation.operationId) && !bindings?.writes.has(operation.operationId)) {
+          const nextId = roleValue(operation, "source");
+          if (!resolving.has(nextId)) {
+            resolving.add(valueId); stepped.push(valueId);
+            inlineOrigins?.add(operation.operationId);
+            valueId = nextId;
+            ignoreBinding = false;
+            continue;
+          }
+        }
+        inlineOrigins?.add(operation.operationId);
+        resolving.add(valueId); stepped.push(valueId);
+        return recoverExpression(operation, recoveredValue);
+      }
+    } finally {
+      for (const id of stepped) resolving.delete(id);
     }
-    const elidedMove = definitions.get(valueId);
-    if (elidedMove && emissionPlan.forwardedMoveOperationIds.has(elidedMove.operationId)) {
-      inlineOrigins?.add(elidedMove.operationId);
-      return recoveredValue(roleValue(elidedMove, "source"), ignoreBinding);
-    }
-    const binding = nameByValue.get(valueId);
-    if (binding !== undefined && !ignoreBinding) {
-      const operation = definitions.get(valueId); if (origins && operation) inlineOrigins?.add(operation.operationId);
-      return { kind: "identifier", name: binding };
-    }
-    if (resolving.has(valueId)) throw new Error(`Expression cycle reaches ${valueId}.`);
-    const operation = definitions.get(valueId); if (operation === undefined) throw new Error(`Value ${valueId} has no definition.`);
-    inlineOrigins?.add(operation.operationId);
-    resolving.add(valueId); try { return recoverExpression(operation, recoveredValue); }
-    finally { resolving.delete(valueId); }
   };
   const expressionFor = (operation: SirOperation): ts.Expression => withInlineOrigins(() => {
     inlineOrigins?.add(operation.operationId);

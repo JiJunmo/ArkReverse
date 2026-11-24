@@ -67,3 +67,12 @@ test("oversized summaries and assertion failures are explicit", () => {
     (error: unknown) => error instanceof PluginError && error.code === "INVALID_ARGUMENT",
   );
 });
+
+test("copying retained IDs does not excuse dropping work, snapshot references or adding unknown identities", () => {
+  const strict = { ...expectations, requiredSourceRefs: new Set(["evidence:config"]), requiredWorkIds: new Set(["w-9"]),
+    allowedRetainedIds: new Set(["risk-1", "w-9"]) };
+  assert.equal(validateSummary(valid, strict).ok, true);
+  assert.ok(validateSummary({ ...valid, unresolved: [] }, strict).errors.includes("unresolved-work-missing:w-9"));
+  assert.ok(validateSummary({ ...valid, sourceRefs: ["msg:1-4"] }, strict).errors.includes("source-ref-required:evidence:config"));
+  assert.ok(validateSummary({ ...valid, retainedIds: [...valid.retainedIds, "other-component-risk"] }, strict).errors.includes("retained-id-unknown:other-component-risk"));
+});

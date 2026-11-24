@@ -15,7 +15,12 @@ export function planRuntimeEnvironments(programs: readonly SirProgramV1[], conte
   const targetsFor = createCreationTargetResolver(context);
   const literals = new Map(context.literalArrays.map(buffer => [buffer.rawEntityKey, buffer]));
   const aliasedCells = new Map<string, string>();
-  const declaredKeys = new Set(creations.declarations.map(d => d.targetKey));
+  const declaredKeys = new Set([
+    ...creations.declarations.map(d => d.targetKey),
+    ...creations.moduleDeclarationSlots.values(),
+  ]);
+  const topDeclaredKeys = new Set(creations.declarations.map(d => d.targetKey));
+  const staticInitKeys = creations.structuredStaticInitializerKeys ?? new Set<string>();
   const originsByFn = new Map<string, ReturnType<typeof valueOriginResolver>>();
   const originFor = (fn: SirFunction) => {
     let resolver = originsByFn.get(fn.functionId);
@@ -37,6 +42,12 @@ export function planRuntimeEnvironments(programs: readonly SirProgramV1[], conte
     const targetKey = sourceOp && ['Definition.Class', 'Definition.Function'].includes(sourceOp.kind) ?
       sourceOp.payload.values.find(v => v.kind === 'function')?.rawEntityKey : undefined;
     if (!targetKey || !declaredKeys.has(targetKey)) continue;
+    if (!topDeclaredKeys.has(targetKey)) {
+      const readInStaticInit = functions.some(fn =>
+        fn.rawFunctionEntityKey !== null && staticInitKeys.has(fn.rawFunctionEntityKey) &&
+        [...facts.functions.get(fn.functionId)!.reads.values()].some(read => read.kind === 'identifier' && read.cellId === cell.cellId));
+      if (readInStaticInit) continue;
+    }
     const cfg = analyzeFunction(writeFn);
     const domByBlock = new Map(cfg.blocks.map(b => [b.blockId, new Set(b.dominatorBlockIds)]));
     const writeBlock = writeFn.blocks.find(b => b.blockId === writeOp.blockId);

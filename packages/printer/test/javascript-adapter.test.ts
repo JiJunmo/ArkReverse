@@ -1392,7 +1392,7 @@ test("rest copies honor SSA frame overrides without padding missing actual argum
   assert.deepEqual(Array.from(restored(null,null,null,null,undefined)),[9]);
 });
 
-test("arbitrary array spread remains explicitly unsupported outside the fresh rest copy proof", () => {
+test("arbitrary array spread emits __ark_arraySpread with iterable semantics", () => {
   const id="m1-arbitrary-spread",block=`${id}:entry`;
   const parameters=Array.from({length:6},(_,i)=>operation(`spreadP${i}`,block,"Core.Parameter",[],[],i));
   const spread=operation("spread",block,"Dyn.ArraySpread",["spreadP3","spreadP4","spreadP5"],["source","destination","index"]);
@@ -1400,8 +1400,13 @@ test("arbitrary array spread remains explicitly unsupported outside the fresh re
   const fn=functionFixture(id,"spread",[block],[...parameters,spread,returned],[],parameters.map(p=>p.resultValueIds[0]!));
   const {program,ast}=sourceFixture(fn,planFixture(fn,[]));
   const context=buildRecoveryContextV1(artifactId,[],[{rawEntityKey:id,entityId:"1",functionId:id,moduleName:"entry",name:"spread",role:"method",target:"dynamic",parameterCount:6,definitionSites:[],lexicalAccesses:[],environmentEvents:[]}]);
-  const source=printJavaScriptApplication([{program,ast}],context);assert.equal(source.functions[0]?.status,"unsupported");
-  assert.match(source.functions[0]!.reasons.join(";"),/fresh-rest-array copy pattern/);
+  const source=printJavaScriptApplication([{program,ast}],context);
+  assert.equal(source.functions[0]?.status,"emitted");
+  assert.match(source.text,/__ark_arraySpread\(/);
+  const restored=runInNewContext(`${source.text}\n__ark_functionBodies[${JSON.stringify(id)}]`,{});
+  const dest=["a"];
+  assert.equal(restored(null,null,null,null,["b","c"],dest,1),3);
+  assert.deepEqual(dest,["a","b","c"]);
 });
 
 function operation(id: string, blockId: string, kind: string, operands: readonly string[],

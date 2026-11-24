@@ -149,3 +149,26 @@ test("format correction is bounded and preserves cancellation", async () => {
   await assert.rejects(agent(runner, outputs).discover({ runId: "run", taskId: "component", roundNo: 1, snapshotId: "snap-1", knownRiskIds: [], pendingWork: [] }), /after 2 correction turns/);
   assert.equal(runner.tasks.length, 3);
 });
+
+test("trace batches use distinct durable keys and namespace model-local IDs", async () => {
+  const outputs = new MemoryOutputStore(), runner = new ScriptedRunner(outputs), roundAgent = agent(runner, outputs);
+  const results = [];
+  for (const batchNo of [1, 2]) {
+    runner.response = output(JSON.stringify({ candidates: [], validSearch: true, pendingWork: [], completedRiskIds: ["risk-1"],
+      traces: [{ traceId: "trace-1", riskIds: ["risk-1"], steps: [{ ...candidate, description: "path" }], conclusion: "safe", evidence: [], counterEvidence: [] }], findings: [] }));
+    results.push(await roundAgent.trace({ runId: "run", taskId: "component", roundNo: 1, snapshotId: "snap-1", riskIds: ["risk-1"], batchNo, batchCount: 2 }));
+  }
+  assert.match(runner.tasks[0]!.stepKey, /:b1$/);
+  assert.match(runner.tasks[1]!.stepKey, /:b2$/);
+  assert.notEqual(results[0]!.traces![0]!.traceId, results[1]!.traces![0]!.traceId);
+  assert.equal(runner.threads[0], runner.threads[1]);
+});
+
+test("bounded pending-work projections cannot silently discard the unseen tail", async () => {
+  const outputs = new MemoryOutputStore(), runner = new ScriptedRunner(outputs);
+  runner.response = output(JSON.stringify({ candidates: [], validSearch: true, pendingWork: [] }));
+  const pendingWork = Array.from({ length: 20 }, (_, i) => `unread-page-${i}`);
+  const result = await agent(runner, outputs).discover({ runId: "run", taskId: "component", roundNo: 1, snapshotId: "snap-1", knownRiskIds: [], pendingWork });
+  assert.deepEqual(result.pendingWork, pendingWork.slice(12));
+  assert.equal(JSON.parse(runner.prompts[0]!).pendingWorkCount, 20);
+});

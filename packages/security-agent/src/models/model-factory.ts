@@ -29,7 +29,7 @@ export interface ModelProfile {
   readonly modelId: string;
   readonly credentialRef: string;
   readonly contextWindow: number;
-  readonly maxOutputTokens: number;
+  readonly maxOutputTokens?: number;
   readonly temperature?: number;
   readonly timeoutMs?: number;
   readonly capabilities: ModelCapabilities;
@@ -57,8 +57,8 @@ export function parseModelProfile(value: unknown): ModelProfile {
   const modelId = requireNonEmpty(record.modelId, "modelId");
   const credentialRef = requireNonEmpty(record.credentialRef, "credentialRef");
   const contextWindow = requirePositiveInteger(record.contextWindow, "contextWindow");
-  const maxOutputTokens = requirePositiveInteger(record.maxOutputTokens, "maxOutputTokens");
-  if (maxOutputTokens >= contextWindow) {
+  const maxOutputTokens = record.maxOutputTokens == null ? undefined : requirePositiveInteger(record.maxOutputTokens, "maxOutputTokens");
+  if (maxOutputTokens !== undefined && maxOutputTokens >= contextWindow) {
     throw new PluginError("INVALID_ARGUMENT", "maxOutputTokens must be smaller than contextWindow");
   }
   const endpoint = optionalString(record.endpoint, "endpoint");
@@ -102,7 +102,7 @@ export function parseModelProfile(value: unknown): ModelProfile {
     modelId,
     credentialRef,
     contextWindow,
-    maxOutputTokens,
+    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
     ...(temperature === undefined ? {} : { temperature }),
     ...(record.timeoutMs === undefined ? {} : { timeoutMs: requirePositiveInteger(record.timeoutMs, "timeoutMs") }),
     capabilities,
@@ -137,27 +137,29 @@ export async function createChatModel(
     const model = new ChatAnthropic({
       model: profile.modelId,
       apiKey: credential,
-      maxTokens: profile.maxOutputTokens,
-      clientOptions: { timeout: profile.timeoutMs ?? 60_000 },
-      maxRetries: 0,
+      streaming: profile.capabilities.streaming,
+      ...(profile.maxOutputTokens === undefined ? {} : { maxTokens: profile.maxOutputTokens }),
+      clientOptions: { timeout: profile.timeoutMs ?? 120_000 },
+      maxRetries: 2,
       ...(profile.endpoint === undefined ? {} : { anthropicApiUrl: profile.endpoint }),
       ...(profile.temperature === undefined ? {} : { temperature: profile.temperature }),
     });
     const nativeProfile = model.profile;
-    Object.defineProperty(model, "profile", { get: () => ({ ...nativeProfile, maxInputTokens: profile.contextWindow - profile.maxOutputTokens }) });
+    Object.defineProperty(model, "profile", { get: () => ({ ...nativeProfile, maxInputTokens: profile.contextWindow }) });
     return model;
   }
   const model = new ChatOpenAI({
     model: profile.modelId,
     apiKey: credential,
-    maxTokens: profile.maxOutputTokens,
-    timeout: profile.timeoutMs ?? 60_000,
-    maxRetries: 0,
+    streaming: profile.capabilities.streaming,
+    ...(profile.maxOutputTokens === undefined ? {} : { maxTokens: profile.maxOutputTokens }),
+    timeout: profile.timeoutMs ?? 120_000,
+    maxRetries: 2,
     ...(profile.endpoint === undefined ? {} : { configuration: { baseURL: profile.endpoint } }),
     ...(profile.temperature === undefined ? {} : { temperature: profile.temperature }),
   });
   const nativeProfile = model.profile;
-  Object.defineProperty(model, "profile", { get: () => ({ ...nativeProfile, maxInputTokens: profile.contextWindow - profile.maxOutputTokens }) });
+  Object.defineProperty(model, "profile", { get: () => ({ ...nativeProfile, maxInputTokens: profile.contextWindow }) });
   return model;
 }
 

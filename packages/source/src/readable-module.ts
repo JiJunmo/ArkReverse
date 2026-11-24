@@ -175,6 +175,11 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
         return name;
     };
     const add = (table: Map<string, string[]>, request: string, line: string, node: ts.Statement) => { statements.set(line, node); table.set(request, [...table.get(request) ?? [], line]); };
+    const indirectReexports = new Set(
+        file.exports
+            .filter(item => (item.kind ?? (item.localName !== null && item.moduleRequest === null ? 'local' : undefined)) === 'indirect' && item.moduleRequest !== null && item.importedName != null)
+            .map(item => `${item.moduleRequest}\0${item.importedName}`),
+    );
     for (const item of file.imports) {
         if (!identifier(item.localName) || !item.moduleRequest || item.localName.startsWith("__ark_")) {
             notes.push(`// 未还原导入 ${JSON.stringify(item.localName)}：缺少可表示的本地绑定。`);
@@ -186,6 +191,9 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
             continue;
         }
         if (typed && !typed.native) {
+            if (typed.declaration === 'unobserved' && indirectReexports.has(`${item.moduleRequest}\0${item.importedName}`)) {
+                continue;
+            }
             notes.push(typed.declaration === 'unobserved' ?
                 `// 未观测到导入 ${JSON.stringify(item.localName)} 的读取，声明加载方式待确认；描述符 ${typed.name} 不触发加载。` :
                 `// 逐次导入读取 ${JSON.stringify(item.localName)} from ${JSON.stringify(item.moduleRequest)}：描述符 ${typed.name} 不触发加载。`);

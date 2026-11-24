@@ -65,19 +65,39 @@ test("legacy keychain settings preserve model metadata, require re-entry, and ba
     const store = new ModelSettingsStore(path);
     const initial = await store.list();
     assert.equal(initial.providers[0]?.hasApiKey, false);
-    assert.equal(initial.models[0]?.revision, 3);
+    assert.equal(initial.models[0]?.revision, 4);
     assert.equal(JSON.stringify(initial).includes("legacy-os-ciphertext"), false);
     await assert.rejects(store.profile(input.model.id), /重新填写 API Key/);
     await assert.rejects(store.save({ ...input, provider }), /请填写 API Key/);
     assert.equal(await readFile(path, "utf8"), original);
     await store.save(input);
     assert.equal(await readFile(`${path}.v1.bak`, "utf8"), original);
-    assert.equal(JSON.parse(await readFile(path, "utf8")).version, 2);
-    assert.equal((await store.list()).models[0]?.revision, 4);
+    assert.equal(JSON.parse(await readFile(path, "utf8")).version, 3);
+    assert.equal((await store.list()).models[0]?.revision, 5);
     const ref = String((await store.profile(input.model.id)).credentialRef);
     assert.equal(await store.secret(ref), input.provider.apiKey);
     await store.save({ ...input, provider: { ...input.provider, apiKey: "replacement-key" } });
     assert.equal(await readFile(`${path}.v1.bak`, "utf8"), original);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("old mandatory output limits migrate to provider defaults and new overrides are optional", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ark-model-output-policy-"));
+  try {
+    const path = join(dir, "models.json");
+    const original = JSON.stringify({ version: 2, providers: [input.provider], models: [{ ...input.model, revision: 1 }], defaultModelId: input.model.id });
+    await writeFile(path, original);
+    const store = new ModelSettingsStore(path);
+    assert.equal((await store.profile(input.model.id)).maxOutputTokens, undefined);
+    assert.equal((await store.list()).models[0]?.revision, 2);
+    assert.equal(await readFile(path, "utf8"), original, "Reading should not rewrite credentials");
+    const { maxOutputTokens: _oldLimit, ...model } = input.model;
+    await store.save({ ...input, model });
+    assert.equal((await store.profile(input.model.id)).maxOutputTokens, undefined);
+    await store.save(input);
+    assert.equal((await new ModelSettingsStore(path).profile(input.model.id)).maxOutputTokens, 8192, "New manual overrides should survive reopening");
+    await store.save({ ...input, model });
+    assert.equal((await new ModelSettingsStore(path).profile(input.model.id)).maxOutputTokens, undefined);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 

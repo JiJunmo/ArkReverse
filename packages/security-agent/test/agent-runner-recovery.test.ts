@@ -30,7 +30,7 @@ function reached(process: ChildProcess, boundary: string): Promise<void> {
   });
 }
 
-for (const boundary of ["sdk-ended", "sdk-pending", "output-store", "discover-receipt", "round-commit"]) {
+for (const boundary of ["sdk-ended", "sdk-pending", "output-store", "discover-receipt", "round-commit", "trace-batch-receipt"]) {
   test(`SIGKILL at ${boundary} resumes the same step using reopened SQLite stores`, { timeout: 15_000 }, async t => {
     const directory = mkdtempSync(join(tmpdir(), "ark-agent-recovery-"));
     const children: ChildProcess[] = [];
@@ -46,14 +46,15 @@ for (const boundary of ["sdk-ended", "sdk-pending", "output-store", "discover-re
       rounds: number; risks: number; events: number; traces: number };
     assert.equal(result.state, "converged");
     assert.equal(result.rounds, 3);
-    assert.equal(result.risks, 1);
+    const multi = boundary === "trace-batch-receipt";
+    assert.equal(result.risks, multi ? 7 : 1);
     assert.equal(result.events, 3);
-    assert.equal(result.traces, 1);
-    assert.equal(result.humanMessages, 6);
+    assert.equal(result.traces, multi ? 2 : 1);
+    assert.equal(result.humanMessages, multi ? 7 : 6);
     assert.ok(result.checkpointRef);
     assert.ok(result.outputRef);
     const calls = readFileSync(join(directory, "model-calls.txt"), "utf8").trim().split("\n");
-    assert.equal(calls.length, boundary === "sdk-pending" ? 7 : 6);
+    assert.equal(calls.length, multi ? 7 : boundary === "sdk-pending" ? 7 : 6);
     assert.equal(calls.filter(call => call === "discover:1").length, boundary === "sdk-pending" ? 2 : 1);
   });
 }

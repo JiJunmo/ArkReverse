@@ -84,6 +84,13 @@ function emitRecoveredExpression(expression: RecoveredExpressionV1,
       [recoveredExpressionToJavaScript(expression.source, requiredIntrinsics, factory),
         recoveredExpressionToJavaScript(expression.destination, requiredIntrinsics, factory)]);
   }
+  if (expression.kind === "intrinsic-array-spread") {
+    requiredIntrinsics.add("rest-arguments");
+    return factory.createCallExpression(factory.createIdentifier("__ark_arraySpread"), undefined,
+      [recoveredExpressionToJavaScript(expression.destination, requiredIntrinsics, factory),
+        recoveredExpressionToJavaScript(expression.index, requiredIntrinsics, factory),
+        recoveredExpressionToJavaScript(expression.source, requiredIntrinsics, factory)]);
+  }
   if (expression.kind === "intrinsic-dynamic-import") {
     requiredIntrinsics.add("module-runtime");
     return factory.createCallExpression(factory.createIdentifier("__ark_dynamicImport"), undefined, [
@@ -601,6 +608,13 @@ const __ark_copyRestArray = (source, destination) => {
     value: source[i], writable: true, enumerable: true, configurable: true
   });
   return source.length;
+};
+const __ark_arraySpread = (destination, index, source) => {
+  let i = index;
+  for (const item of source) Object.defineProperty(destination, i++, {
+    value: item, writable: true, enumerable: true, configurable: true
+  });
+  return i;
 };`;
   return ts.createSourceFile("rest-arguments.js", source, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
 }

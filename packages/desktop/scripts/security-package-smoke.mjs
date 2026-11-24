@@ -43,7 +43,7 @@ const service = new SecurityAnalysisService({ storageRoot: directory, host: { re
 } } });
 try {
   const profile = { id: "model", revision: 1, provider: "openai-compatible", endpoint: model.url, modelId: "mock-agent", credentialRef: "fixture",
-    contextWindow: 128_000, maxOutputTokens: 4096, capabilities: { tools: true, streaming: true }, limits: { concurrency: 1 } };
+    contextWindow: 128_000, capabilities: { tools: true, streaming: true }, limits: { concurrency: 1 } };
   const entries = await service.request("entries.list", {}, context);
   const { runId } = await service.request("runs.start", { profile, componentIds: entries.components.map(item => item.componentId), maxRounds: 6 }, context);
   let result;
@@ -56,6 +56,7 @@ try {
   assert.equal(result.risks.length, 1);
   assert.equal(result.components[0].roundsCompleted, 3);
   assert.equal(result.verification[0].status, "supported-static");
+  assert.ok(model.requests.every(request => request.max_tokens === undefined && request.max_completion_tokens === undefined));
   console.log(JSON.stringify({ ok: true, electron: process.versions.electron, node: process.versions.node, abi: process.versions.modules,
     runtime, nativeHap: !!nativeSession, rounds: result.components[0].roundsCompleted, risks: result.risks.length, verified: result.verification[0].status }));
 } finally { await service.close(); await model.close(); await nativeSession?.close(); await rm(directory, { recursive: true, force: true }); }

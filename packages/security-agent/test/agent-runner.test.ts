@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { PhaseTask } from "@arkreverse/plugin-sdk";
+import { PluginError, type PhaseTask } from "@arkreverse/plugin-sdk";
 import type { AgentExecutionOptions } from "@arkreverse/plugin-sdk/node";
 import {
   AgentRunner,
@@ -201,4 +201,45 @@ test("a session that lost its SDK checkpoints cannot silently start the next pha
   await assert.rejects(agentRunner.execute({ ...task, stepKey: "run-1:task-1:r1:trace:b1", phase: "trace" }, options), /checkpoints are missing/);
   assert.equal(recording.requests.length, 1);
   database.close();
+});
+
+for (const finishReason of ["length", "max_tokens"]) {
+  test(`truncated output (${finishReason}) is persisted as incomplete and cannot be replayed as success`, async () => {
+    const database = StateDatabase.open(":memory:");
+    try {
+      const invoker = new RecordingInvoker();
+      invoker.response = { messages: [{ content: "", response_metadata: finishReason === "length"
+        ? { finish_reason: finishReason } : { stop_reason: finishReason },
+        usage_metadata: { input_tokens: 79_275, output_tokens: 8192, output_token_details: { reasoning: 8192 } } }] };
+      const outputs = new MemoryOutputStore();
+      const agentRunner = new AgentRunner({ database, invoker, outputs, payloadLoader: async () => "same input" });
+      const check = (error: unknown) => {
+        assert.ok(error instanceof PluginError);
+        assert.equal(error.code, "PROVIDER_OUTPUT_TRUNCATED");
+        assert.equal(error.retryable, false);
+        assert.equal(error.details?.reasoningTokens, 8192);
+        assert.match(error.message, /截断.*8192/);
+        return true;
+      };
+      await assert.rejects(agentRunner.execute(task, options), check);
+      await assert.rejects(agentRunner.execute(task, options), check);
+      assert.equal(invoker.requests.length, 1);
+      const stored = JSON.parse(database.getExecution(task.stepKey)!.resultJson!);
+      assert.equal(stored.finishReason, finishReason);
+      assert.equal(stored.text, "");
+    } finally { database.close(); }
+  });
+}
+
+test("complete output preserves finish and reasoning metadata", async () => {
+  const invoker = new RecordingInvoker();
+  invoker.response = { messages: [{ content: "{}", response_metadata: { finish_reason: "stop",
+    usage: { completion_tokens_details: { reasoning_tokens: 7216 } } },
+    usage_metadata: { input_tokens: 68_428, output_tokens: 8192 } }] };
+  const { runner: agentRunner, outputs } = runner(invoker);
+  const result = await agentRunner.execute(task, options);
+  const stored = JSON.parse((await outputs.get(result.outputRef!))!);
+  assert.equal(stored.finishReason, "stop");
+  assert.equal(stored.reasoningTokens, 7216);
+  assert.equal(stored.text, "{}");
 });

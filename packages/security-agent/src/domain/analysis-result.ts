@@ -21,6 +21,11 @@ export interface AnalysisFinding {
   readonly findingId: string;
   readonly title: string;
   readonly status: "candidate";
+  readonly attackerVector?: string;
+  readonly taintedSource?: string;
+  readonly sinkOperation?: string;
+  readonly securityEffect?: string;
+  readonly exploitScenario?: string;
   readonly rootCauseLocation: string;
   readonly missingControl: string;
   readonly impactBoundary: string;

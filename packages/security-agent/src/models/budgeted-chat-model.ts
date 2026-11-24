@@ -29,14 +29,14 @@ export class BudgetedChatModel extends BaseChatModel {
   override bindTools(tools: Parameters<NonNullable<BaseChatModel["bindTools"]>>[0], kwargs?: Parameters<NonNullable<BaseChatModel["bindTools"]>>[1]): this {
     if (!this.source.bindTools) throw new PluginError("CAPABILITY_DENIED", "Model does not support tool binding");
     return new BudgetedChatModel(this.source, this.ledger, this.budgetOptions, this.source.bindTools(tools, kwargs),
-      Math.ceil(countTokensApproximately([], tools as Record<string, unknown>[]) * 1.4)) as this;
+      Math.ceil(countTokensApproximately([], tools as Record<string, unknown>[]) * 1.15)) as this;
   }
 
   override async _generate(messages: BaseMessage[], options: this["ParsedCallOptions"], runManager?: CallbackManagerForLLMRun): Promise<ChatResult> {
     // Count message content and tool schemas, not serialized LangChain objects or usage metadata.
     // Retain headroom for JSON/BPE and non-ASCII text; settle to provider usage after the call.
     const nonAscii = messages.reduce((sum, message) => sum + (JSON.stringify(message.content).match(/[^\x00-\x7f]/gu)?.length ?? 0), 0);
-    const estimatedInputTokens = Math.ceil(countTokensApproximately(messages) * 1.4 + nonAscii * 1.5) + this.toolSchemaTokens + messages.length * 12 + 128;
+    const estimatedInputTokens = Math.ceil(countTokensApproximately(messages) * 1.15 + nonAscii * 0.6) + this.toolSchemaTokens + messages.length * 8 + 128;
     const reservation = this.ledger.reserve({ estimatedInputTokens,
       reservedOutputTokens: this.budgetOptions.maxOutputTokens,
       ...(this.budgetOptions.estimatedCost === undefined ? {} : { estimatedCost: this.budgetOptions.estimatedCost }) });

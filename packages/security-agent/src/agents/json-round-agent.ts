@@ -37,19 +37,24 @@ export class JsonRoundAgent implements ComponentRoundAgent {
   async discover(input: DiscoverBatchInput): Promise<DiscoverBatchResult> {
     const result = await this.#run(input, "discover", {
       instruction: DISCOVER_INSTRUCTIONS,
-      knownRiskIds: input.knownRiskIds,
-      pendingWork: input.pendingWork,
+      knownRiskIds: input.knownRiskIds.slice(0, 12),
+      knownRiskCount: input.knownRiskIds.length,
+      pendingWork: input.pendingWork.slice(0, 12),
+      pendingWorkCount: input.pendingWork.length,
     });
-    return result;
+    return { ...result, pendingWork: [...new Set([...result.pendingWork, ...input.pendingWork.slice(12)])] };
   }
 
   async trace(input: TraceBatchInput): Promise<TraceBatchResult> {
     const result = await this.#run(input, "trace", {
       instruction: TRACE_INSTRUCTIONS,
       riskIds: input.riskIds,
-      pendingWork: input.pendingWork ?? [],
+      batchNo: input.batchNo ?? 1,
+      batchCount: input.batchCount ?? 1,
+      pendingWork: (input.pendingWork ?? []).slice(0, 12),
+      pendingWorkCount: input.pendingWork?.length ?? 0,
     });
-    return result;
+    return { ...result, pendingWork: [...new Set([...result.pendingWork, ...(input.pendingWork ?? []).slice(12)])] };
   }
 
   async #run(
@@ -73,15 +78,18 @@ export class JsonRoundAgent implements ComponentRoundAgent {
     });
     let payload = await this.#options.outputs.put(prompt, {
       kind: "phase-task",
+      runId: input.runId,
       taskId: input.taskId,
       roundNo: input.roundNo,
       phase,
     });
-    const baseStep = `${input.runId}:${input.taskId}:r${input.roundNo}:${phase}:b1`;
+    const batchNo = "batchNo" in input ? input.batchNo ?? 1 : 1;
+    const baseStep = `${input.runId}:${input.taskId}:r${input.roundNo}:${phase}:b${batchNo}`;
     let repairError: string | undefined;
     for (let repair = 0; repair <= 2; repair++) {
       if (repair > 0) payload = await this.#options.outputs.put(JSON.stringify({ ...JSON.parse(prompt),
-        correction: `The previous response failed validation: ${repairError}. Correct its JSON using the supplied schema and exact allowed enums. Keep evidence-backed locations and pending work. Return JSON only.` }), { kind: "phase-correction", repair });
+        correction: `The previous response failed validation: ${repairError}. Correct its JSON using the supplied schema and exact allowed enums. Keep evidence-backed locations and pending work. Return JSON only.` }),
+        { kind: "phase-correction", runId: input.runId, taskId: input.taskId, repair });
       const phaseTask: PhaseTask = {
         stepKey: repair === 0 ? baseStep : `${baseStep}:repair:${repair}`,
         componentTaskId: input.taskId,
@@ -117,7 +125,7 @@ export class JsonRoundAgent implements ComponentRoundAgent {
         throw new PluginError("INVALID_ARGUMENT", `Agent JSON remains invalid after 2 correction turns: ${repairError}`, { retryable: false });
       }
       // Model-local IDs can collide across parallel component agents and rounds.
-      const prefix = `${input.runId}:${input.taskId}:r${input.roundNo}:`;
+      const prefix = `${input.runId}:${input.taskId}:r${input.roundNo}:b${batchNo}:`;
       return { ...parsed,
         ...(parsed.traces === undefined ? {} : { traces: parsed.traces.map(trace => ({ ...trace, traceId: prefix + trace.traceId })) }),
         ...(parsed.findings === undefined ? {} : { findings: parsed.findings.map(finding => ({ ...finding,
@@ -150,7 +158,10 @@ export function parseModelOutput(stored: string, snapshotId: string, phase: "dis
   try {
     parsed = JSON.parse(json);
   } catch (error) {
-    throw new PluginError("INVALID_ARGUMENT", "Agent response is not JSON", { cause: error });
+    const extracted = extractOutermostJsonObject(json);
+    if (extracted === undefined) throw new PluginError("INVALID_ARGUMENT", "Agent response is not JSON", { cause: error });
+    try { parsed = JSON.parse(extracted); }
+    catch { throw new PluginError("INVALID_ARGUMENT", "Agent response is not JSON", { cause: error }); }
   }
   if (typeof parsed !== "object" || parsed === null) {
     throw new PluginError("INVALID_ARGUMENT", "Agent response must be an object");
@@ -164,17 +175,20 @@ export function parseModelOutput(stored: string, snapshotId: string, phase: "dis
   if (phase === "trace") {
     const traces = requiredArray(record.traces, "traces").map(parseTrace);
     const findings = requiredArray(record.findings, "findings").map(parseFinding);
-    const completedRiskIds = stringArray(record.completedRiskIds, "completedRiskIds");
+    const rawCompleted = stringArray(record.completedRiskIds, "completedRiskIds");
     const traceIds = new Set(traces.map(trace => trace.traceId));
     if (traceIds.size !== traces.length || new Set(findings.map(finding => finding.findingId)).size !== findings.length) {
       throw new PluginError("INVALID_ARGUMENT", "Duplicate trace or finding IDs in one batch");
     }
-    if (traces.some(trace => trace.steps.length === 0 || trace.riskIds.length === 0)
-      || completedRiskIds.some(id => !traces.some(trace => trace.riskIds.includes(id)))
-      || findings.some(finding => finding.traceIds.length === 0 || finding.traceIds.some(id => !traceIds.has(id)))) {
+    const validTraces = traces.filter(trace => trace.steps.length > 0 && trace.riskIds.length > 0);
+    const validTraceIds = new Set(validTraces.map(trace => trace.traceId));
+    const completedRiskIds = rawCompleted.filter(id => validTraces.some(trace => trace.riskIds.includes(id)));
+    if ((traces.length > 0 && validTraces.length === 0)
+      || (rawCompleted.length > 0 && validTraces.length === 0)
+      || findings.some(finding => finding.traceIds.length === 0 || finding.traceIds.some(id => !validTraceIds.has(id)))) {
       throw new PluginError("INVALID_ARGUMENT", "Trace output has missing chains or unresolved references");
     }
-    return { candidates, validSearch: record.validSearch, pendingWork, traces, findings, completedRiskIds };
+    return { candidates, validSearch: record.validSearch, pendingWork, traces: validTraces, findings, completedRiskIds };
   }
   return {
     candidates,
@@ -225,10 +239,25 @@ function parseTrace(value: unknown): AnalysisTrace {
   };
 }
 
+function optionalNonEmptyString(entry: Record<string, unknown>, field: string): string | undefined {
+  const value = entry[field];
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+}
+
 function parseFinding(value: unknown): AnalysisFinding {
   const entry = object(value);
+  const attackerVector = optionalNonEmptyString(entry, "attackerVector");
+  const taintedSource = optionalNonEmptyString(entry, "taintedSource");
+  const sinkOperation = optionalNonEmptyString(entry, "sinkOperation");
+  const securityEffect = optionalNonEmptyString(entry, "securityEffect");
+  const exploitScenario = optionalNonEmptyString(entry, "exploitScenario");
   return {
     findingId: requireString(entry, "findingId", 0), title: requireString(entry, "title", 0), status: "candidate",
+    ...(attackerVector ? { attackerVector } : {}),
+    ...(taintedSource ? { taintedSource } : {}),
+    ...(sinkOperation ? { sinkOperation } : {}),
+    ...(securityEffect ? { securityEffect } : {}),
+    ...(exploitScenario ? { exploitScenario } : {}),
     rootCauseLocation: requireString(entry, "rootCauseLocation", 0), missingControl: requireString(entry, "missingControl", 0),
     impactBoundary: requireString(entry, "impactBoundary", 0), rootCause: requireString(entry, "rootCause", 0),
     impact: requireString(entry, "impact", 0), preconditions: stringArray(entry.preconditions, "preconditions"),
@@ -275,4 +304,29 @@ function requireString(record: Record<string, unknown>, field: string, index: nu
     throw new PluginError("INVALID_ARGUMENT", `Candidate ${index} is missing ${field}`);
   }
   return value;
+}
+
+function extractOutermostJsonObject(text: string): string | undefined {
+  let start = -1;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === "\\") { escaped = true; continue; }
+      if (ch === "\"") inString = false;
+      continue;
+    }
+    if (ch === "\"") { inString = true; continue; }
+    if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}" && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) return text.slice(start, i + 1);
+    }
+  }
+  return undefined;
 }

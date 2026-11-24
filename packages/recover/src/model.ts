@@ -23,6 +23,9 @@ export type RecoveredExpressionV1 =
       readonly declaredValues: readonly RecoveredExpressionV1[] }
   | { readonly kind: "intrinsic-rest-array-copy"; readonly intrinsic: "rest-arguments";
       readonly source: RecoveredExpressionV1; readonly destination: RecoveredExpressionV1 }
+  | { readonly kind: "intrinsic-array-spread"; readonly intrinsic: "rest-arguments";
+      readonly source: RecoveredExpressionV1; readonly destination: RecoveredExpressionV1;
+      readonly index: RecoveredExpressionV1 }
   | { readonly kind: "intrinsic-dynamic-import"; readonly intrinsic: "module-runtime";
       readonly moduleName: string; readonly specifier: RecoveredExpressionV1 }
   | { readonly kind: "intrinsic-module-namespace"; readonly intrinsic: "module-runtime";

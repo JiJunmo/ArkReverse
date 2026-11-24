@@ -155,9 +155,12 @@ class DesktopApplication {
       return this.#models.secret(ref);
     }
     if (request.method === "project.check") {
-      const current = await this.#service.refreshPluginAttachment();
       const expected = request.payload as { snapshotId?: unknown; attachmentEpoch?: unknown };
-      if (!current || current.attachmentEpoch !== expected?.attachmentEpoch) throw new PluginError("PROJECT_DETACHED", "项目已切换，安全分析已停止");
+      let current = this.#service.pluginAttachment;
+      if (current === null && this.#service.url !== null) {
+        current = await this.#service.refreshPluginAttachment().catch(() => null);
+      }
+      if (!current || this.#service.url === null || current.attachmentEpoch !== expected?.attachmentEpoch) throw new PluginError("PROJECT_DETACHED", "项目已切换，安全分析已停止");
       if (current.snapshotId !== expected.snapshotId) throw new PluginError("SNAPSHOT_CHANGED", "项目快照已变化，请新建安全分析");
       return current;
     }
@@ -201,7 +204,10 @@ class DesktopApplication {
     if (!(SECURITY_PLUGIN_METHODS as readonly string[]).includes(method)) throw new PluginError("INVALID_ARGUMENT", "不支持的安全分析操作");
     const peer = this.#securityPlugin.peer();
     if (!peer || peer.disposed || this.#securityPlugin.status().state !== "ready") throw new PluginError("NOT_READY", this.#securityPlugin.status().lastError ?? "安全分析插件正在启动或恢复，请稍后刷新");
-    const attachment = await this.#service.refreshPluginAttachment();
+    const needsFreshAttachment = method === "runtime.status" || method === "entries.list" || method === "runs.start";
+    const attachment = needsFreshAttachment || this.#service.pluginAttachment === null
+      ? await this.#service.refreshPluginAttachment().catch(() => this.#service.pluginAttachment)
+      : this.#service.pluginAttachment;
     const context = attachment === null ? undefined : { ...attachment, storageRoot: join(app.getPath("userData"), "security-agent") };
     const forwarded = { ...input, ...(method === "models.test" || method === "runs.start"
       ? { profile: await this.#models.profile(String(input.modelId ?? "")) } : {}) };

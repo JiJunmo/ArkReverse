@@ -273,3 +273,43 @@ test("persisted trace evidence and candidate findings reach verification and the
   assert.deepEqual(db.listAnalysis("task-1").findings[0]?.evidence, evidence);
   db.close();
 });
+
+test("dispatcher re-queues converged components when cross-component leads arrive within maxRounds", async () => {
+  const { db, tasks } = database();
+  const pendingLeads = new Map<string, boolean>([["task-1", false], ["task-2", false]]);
+  let leadDelivered = false;
+  const result = await dispatchComponents({
+    database: db,
+    runId: "run-1",
+    snapshotId: "snap-1",
+    runConfigHash: "config-1",
+    tasks,
+    limits: { maxRounds: 6, emptyRoundsToStop: 2, maxAttemptsPerRound: 2 },
+    concurrency: 2,
+    hasPendingLeads: taskId => pendingLeads.get(taskId) === true,
+    onRequeueForLeads: taskId => db.requeueComponentForLeads(taskId),
+    agentFor: task => ({
+      discover: async input => {
+        if (task.taskId === "task-2" && input.roundNo === 1 && !leadDelivered) {
+          leadDelivered = true;
+          pendingLeads.set("task-1", true);
+        }
+        if (task.taskId === "task-1" && pendingLeads.get("task-1")) {
+          pendingLeads.set("task-1", false);
+          return {
+            candidates: [{ snapshotId: "snap-1", artifactId: "art-1", functionEntityKey: "fn-lead", pc: 24, operationKind: "file-read", dataRole: "read" }],
+            validSearch: true,
+            pendingWork: [],
+          };
+        }
+        return { candidates: [], validSearch: true, pendingWork: [] };
+      },
+      trace: async input => ({ candidates: [], validSearch: true, pendingWork: [], completedRiskIds: input.riskIds }),
+    }),
+  });
+  const task1 = result.results.find(item => item.taskId === "task-1")!;
+  assert.equal(task1.stopReason, "converged");
+  assert.ok(task1.roundsCompleted >= 4, "task-1 should run additional rounds after re-queueing for lead");
+  assert.equal(db.listRisks("run-1").length, 1);
+  db.close();
+});

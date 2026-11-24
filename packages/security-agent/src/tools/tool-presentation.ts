@@ -21,9 +21,14 @@ export function presentToolData(tool: string, value: unknown, args: Record<strin
   if (tool === "arkreverse_get_disassembly") return { ...pick(data, ["artifactId", "sourceUnitKey", "logicalPath", "functionEntityKey", "displayName", "page"]),
     instructions: array(data.instructions).map(value => {
       const instruction = record(value), opcode = record(instruction.opcode);
+      const operands = array(instruction.operands)
+        .filter(v => record(v).reference !== undefined)
+        .map(v => pick(record(v), ["kind", "value", "signedValue", "reference"]));
       return { pc: instruction.pc, opcode: opcode.name ?? instruction.opcode, text: instruction.text,
-        operands: array(instruction.operands).map(value => pick(record(value), ["kind", "value", "signedValue", "reference"])),
-        targets: instruction.targets, canThrow: instruction.canThrow, terminator: instruction.terminator };
+        ...(operands.length ? { operands } : {}),
+        ...(array(instruction.targets).length ? { targets: instruction.targets } : {}),
+        ...(instruction.canThrow ? { canThrow: true } : {}),
+        ...(instruction.terminator ? { terminator: true } : {}) };
     }) };
   if (tool === "arkreverse_get_app_info") return { scopeComplete: data.scopeComplete, diagnostics: data.diagnostics,
     modules: array(data.modules).map(value => {

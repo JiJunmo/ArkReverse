@@ -96,6 +96,13 @@ interface EventRow {
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS runtime_documents (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS agent_activity (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
+  run_id TEXT NOT NULL, task_id TEXT NOT NULL, component_task_id TEXT NOT NULL,
+  message_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
+  details_json TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS agent_activity_run_seq ON agent_activity(run_id, seq);
 CREATE TABLE IF NOT EXISTS tool_evidence (
   evidence_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task_id TEXT NOT NULL, phase TEXT NOT NULL,
   tool TEXT NOT NULL, args_json TEXT NOT NULL, hash TEXT NOT NULL, content TEXT NOT NULL, coverage_json TEXT NOT NULL
@@ -273,13 +280,138 @@ export class StateDatabase {
     return rows.map(row => this.getRun(row.run_id)!);
   }
 
+  appendActivity(input: { eventId: string; runId: string; taskId: string; componentTaskId: string;
+    messageId: string; kind: string; text: string; details?: Record<string, unknown> }): void {
+    this.#db.prepare(`INSERT OR IGNORE INTO agent_activity
+      (event_id,run_id,task_id,component_task_id,message_id,kind,text,details_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)`)
+      .run(input.eventId, input.runId, input.taskId, input.componentTaskId, input.messageId, input.kind, input.text,
+        JSON.stringify(input.details ?? {}), new Date().toISOString());
+  }
+
+  activityPage(runId: string, after: number, limit = 200) {
+    const rows = this.#db.prepare(`SELECT seq,task_id,component_task_id,message_id,kind,text,details_json,created_at
+      FROM agent_activity WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?`).all(runId, after, limit + 1) as
+      { seq: number; task_id: string; component_task_id: string; message_id: string; kind: string; text: string; details_json: string; created_at: string }[];
+    const events = [];
+    let bytes = 0;
+    for (const row of rows.slice(0, limit)) {
+      const event = { seq: row.seq, taskId: row.task_id, componentTaskId: row.component_task_id, messageId: row.message_id,
+        kind: row.kind, text: row.text, details: JSON.parse(row.details_json) as Record<string, unknown>, createdAt: row.created_at };
+      const size = Buffer.byteLength(JSON.stringify(event));
+      if (events.length > 0 && bytes + size > 192 * 1024) break;
+      events.push(event); bytes += size;
+    }
+    return { events, nextCursor: events.at(-1)?.seq ?? after, hasMore: rows.length > events.length };
+  }
+
+  responseAudits(runId: string): Array<{ ref: string; content: string; taskId: string; stepKey: string }> {
+    const prefix = `${runId}:`;
+    return (this.#db.prepare(`SELECT ref,content,metadata_json FROM agent_outputs WHERE ref LIKE 'response:request:%'
+      AND (json_extract(metadata_json,'$.taskId') IN (SELECT task_id FROM components WHERE run_id = ?)
+        OR substr(json_extract(metadata_json,'$.taskId'),1,?) = ?) ORDER BY rowid`)
+      .all(runId, prefix.length, prefix) as { ref: string; content: string; metadata_json: string }[]).map(row => {
+      const metadata = JSON.parse(row.metadata_json) as { taskId: string; stepKey?: string };
+      return { ref: row.ref, content: row.content, taskId: metadata.taskId, stepKey: metadata.stepKey ?? "" };
+    });
+  }
+
+  #runScope(runId: string) {
+    const tasks = new Set((this.#db.prepare(`SELECT task_id FROM components WHERE run_id = ?
+      UNION SELECT task_id FROM phase_intents WHERE run_id = ? UNION SELECT task_id FROM tool_evidence WHERE run_id = ?`)
+      .all(runId, runId, runId) as { task_id: string }[]).map(row => row.task_id));
+    const ownsId = (value: unknown): boolean => typeof value === "string" &&
+      (value === runId || value.startsWith(`${runId}:`) || [...tasks].some(task => value === task || value.startsWith(`${task}:`)));
+    const steps = new Set((this.#db.prepare("SELECT step_key FROM phase_intents WHERE run_id = ?").all(runId) as { step_key: string }[]).map(row => row.step_key));
+    const threads = new Set<string>();
+    for (const row of this.#db.prepare("SELECT step_key, thread_id FROM agent_executions").all() as { step_key: string; thread_id: string }[]) {
+      if (steps.has(row.step_key) || ownsId(row.step_key) || row.thread_id.startsWith(`thread:${runId}:`)) {
+        steps.add(row.step_key); threads.add(row.thread_id);
+      }
+    }
+    return { tasks, steps, threads, ownsId };
+  }
+
+  runThreadIds(runId: string): string[] { return [...this.#runScope(runId).threads]; }
+
+  /** Deletes only this run. The service first stops its writers and removes SDK threads. */
+  deleteRun(runId: string): boolean {
+    return this.#transaction(() => {
+      if (!this.getRun(runId)) return false;
+      const { tasks, steps, ownsId } = this.#runScope(runId);
+      const ownsMetadata = (value: unknown): boolean => {
+        if (!value || typeof value !== "object") return false;
+        const record = value as Record<string, unknown>;
+        if (typeof record.runId === "string") return record.runId === runId;
+        return ownsId(record.taskId) || ownsId(record.componentTaskId) || ownsId(record.stepKey);
+      };
+      const outputs = new Set<string>(), documents = new Set<string>(), histories = new Set<string>();
+      const receipt = this.#db.prepare("SELECT output_ref FROM phase_receipts WHERE step_key = ?");
+      for (const step of steps) {
+        const row = receipt.get(step) as { output_ref: string | null } | undefined;
+        if (row?.output_ref) outputs.add(row.output_ref);
+      }
+      for (const row of this.#db.prepare("SELECT ref, metadata_json FROM agent_outputs").all() as { ref: string; metadata_json: string }[]) {
+        const metadata = JSON.parse(row.metadata_json) as Record<string, unknown>;
+        if (ownsMetadata(metadata)) outputs.add(row.ref);
+        else if (metadata.kind === "phase-correction" || Object.keys(metadata).length === 0) {
+          // Older correction/verifier payloads omitted ownership in metadata.
+          try {
+            const payload = JSON.parse(this.getOutput(row.ref)!) as Record<string, unknown>;
+            if (ownsMetadata(payload) || ownsId((payload.finding as { findingId?: unknown } | undefined)?.findingId)) outputs.add(row.ref);
+          } catch { /* Unattributed material must not be guessed from its text. */ }
+        }
+      }
+      for (const { key } of this.#db.prepare("SELECT key FROM runtime_documents").all() as { key: string }[]) {
+        if (ownsId(key) || ((key.startsWith("context:") || key.startsWith("summary:") || key.startsWith("history:owner:"))
+          && ownsMetadata(this.getDocument(key)))) {
+          documents.add(key);
+          const value = this.getDocument<{ historyPath?: unknown }>(key);
+          if (typeof value?.historyPath === "string") histories.add(value.historyPath);
+        }
+      }
+      for (const path of histories) {
+        const owner = this.getDocument<{ runId?: string }>(`history:owner:${path}`);
+        if (owner?.runId && owner.runId !== runId) { histories.delete(path); continue; }
+        documents.add(`history:${path}`); documents.add(`history:owner:${path}`);
+      }
+      if (histories.size) {
+        const index = this.getDocument<string[]>("history:__index__") ?? [];
+        this.setDocument("history:__index__", index.filter(path => !histories.has(path)));
+      }
+      for (const step of steps) {
+        for (const table of ["domain_actions", "phase_receipts", "phase_analysis", "agent_executions", "phase_intents"]) {
+          this.#db.prepare(`DELETE FROM ${table} WHERE step_key = ?`).run(step);
+        }
+      }
+      for (const task of tasks) for (const table of ["traced_risks", "round_staged_risks", "round_attempts", "rounds", "phase_analysis", "component_risks"]) {
+        this.#db.prepare(`DELETE FROM ${table} WHERE task_id = ?`).run(task);
+      }
+      for (const table of ["tool_evidence", "component_risks", "risk_sites", "components", "events", "agent_activity"]) {
+        this.#db.prepare(`DELETE FROM ${table} WHERE run_id = ?`).run(runId);
+      }
+      const referenced = this.#db.prepare("SELECT 1 FROM phase_receipts WHERE output_ref = ? LIMIT 1");
+      const removeOutput = this.#db.prepare("DELETE FROM agent_outputs WHERE ref = ?");
+      for (const ref of outputs) if (!referenced.get(ref)) removeOutput.run(ref);
+      const removeDocument = this.#db.prepare("DELETE FROM runtime_documents WHERE key = ?");
+      for (const key of documents) removeDocument.run(key);
+      this.#db.prepare("DELETE FROM runs WHERE run_id = ?").run(runId);
+      return true;
+    });
+  }
+
   listRisks(runId: string): Array<{ riskId: string; artifactId: string; functionEntityKey: string; pc: number;
     operationKind: string; dataRole: string; taskIds: string[] }> {
     const rows = this.#db.prepare(`SELECT risk_id, artifact_id, function_entity_key, pc, operation_kind, data_role FROM risk_sites
       WHERE run_id = ? ORDER BY risk_id`).all(runId) as Array<Record<string, string | number>>;
     return rows.map(row => ({ riskId: String(row.risk_id), artifactId: String(row.artifact_id), functionEntityKey: String(row.function_entity_key),
       pc: Number(row.pc), operationKind: String(row.operation_kind), dataRole: String(row.data_role),
-      taskIds: (this.#db.prepare("SELECT task_id FROM component_risks WHERE run_id = ? AND risk_id = ?").all(runId, row.risk_id!) as { task_id: string }[]).map(link => link.task_id) }));
+      taskIds: (this.#db.prepare(
+        `SELECT task_id FROM component_risks WHERE run_id = ? AND risk_id = ?
+         UNION
+         SELECT rsr.task_id FROM round_staged_risks rsr
+           JOIN components c ON c.task_id = rsr.task_id
+           WHERE c.run_id = ? AND rsr.risk_id = ?`
+      ).all(runId, row.risk_id!, runId, row.risk_id!) as { task_id: string }[]).map(link => link.task_id) }));
   }
 
   recordEvidence(input: { evidenceId: string; runId: string; taskId: string; phase: string; tool: string;
@@ -353,6 +485,13 @@ export class StateDatabase {
     return (this.#db.prepare("SELECT content FROM agent_outputs WHERE ref = ?").get(ref) as { content: string } | undefined)?.content;
   }
 
+  latestResponseRequestRef(taskId: string): string | undefined {
+    const row = this.#db.prepare(`SELECT ref FROM agent_outputs
+      WHERE ref LIKE 'response:request:%' AND json_extract(metadata_json, '$.taskId') = ? ORDER BY rowid DESC LIMIT 1`)
+      .get(taskId) as { ref: string } | undefined;
+    return row?.ref.slice("response:".length);
+  }
+
   beginExecution(input: Omit<AgentExecutionRecord, "resultJson" | "checkpointRef">): void {
     const existing = this.getExecution(input.stepKey);
     if (existing !== undefined) {
@@ -378,7 +517,8 @@ export class StateDatabase {
 
   getPendingWork(taskId: string, phase: string): string[] {
     const row = this.#db.prepare(`SELECT r.coverage_json FROM phase_receipts r JOIN phase_intents i ON i.step_key = r.step_key
-      WHERE i.task_id = ? AND i.phase = ? ORDER BY i.round_no DESC LIMIT 1`).get(taskId, phase) as
+      WHERE i.task_id = ? AND i.phase = ? ORDER BY i.round_no DESC,
+        CASE WHEN i.step_key LIKE '%:trace:complete' THEN 0 ELSE 1 END, r.created_at DESC, i.step_key DESC LIMIT 1`).get(taskId, phase) as
       { coverage_json: string } | undefined;
     if (row === undefined) return [];
     const coverage = JSON.parse(row.coverage_json) as { pendingWork?: unknown };
@@ -394,19 +534,74 @@ export class StateDatabase {
     return rows.map(row => row.risk_id);
   }
 
+  recordLiveTrace(input: { readonly stepKey: string; readonly taskId: string; readonly trace: AnalysisTrace;
+    readonly completedRiskIds?: readonly string[] }): { readonly traceCount: number } {
+    let traceCount = 0;
+    this.#transaction(() => {
+      const existing = this.getStepAnalysis(input.stepKey);
+      const traces = [...existing.traces.filter(item => item.traceId !== input.trace.traceId), input.trace];
+      traceCount = traces.length;
+      this.#db.prepare(`INSERT INTO phase_analysis (step_key, task_id, traces_json, findings_json)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (step_key) DO UPDATE SET traces_json = excluded.traces_json`)
+        .run(input.stepKey, input.taskId, JSON.stringify(traces), JSON.stringify(existing.findings));
+      for (const riskId of input.completedRiskIds ?? []) {
+        this.#db.prepare("INSERT OR IGNORE INTO traced_risks (task_id, risk_id, step_key) VALUES (?, ?, ?)")
+          .run(input.taskId, riskId, input.stepKey);
+      }
+    });
+    return { traceCount };
+  }
+
+  recordLiveFinding(input: { readonly stepKey: string; readonly taskId: string; readonly finding: AnalysisFinding }): { readonly findingCount: number } {
+    let findingCount = 0;
+    this.#transaction(() => {
+      const existing = this.getStepAnalysis(input.stepKey);
+      const findings = [...existing.findings.filter(item => item.findingId !== input.finding.findingId), input.finding];
+      findingCount = findings.length;
+      this.#db.prepare(`INSERT INTO phase_analysis (step_key, task_id, traces_json, findings_json)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (step_key) DO UPDATE SET findings_json = excluded.findings_json`)
+        .run(input.stepKey, input.taskId, JSON.stringify(existing.traces), JSON.stringify(findings));
+    });
+    return { findingCount };
+  }
+
+  getStepAnalysis(stepKey: string): { traces: AnalysisTrace[]; findings: AnalysisFinding[]; tracedRiskIds: string[] } {
+    const row = this.#db.prepare("SELECT traces_json, findings_json FROM phase_analysis WHERE step_key = ?")
+      .get(stepKey) as { traces_json: string; findings_json: string } | undefined;
+    const traced = this.#db.prepare("SELECT risk_id FROM traced_risks WHERE step_key = ? ORDER BY risk_id")
+      .all(stepKey) as { risk_id: string }[];
+    return {
+      traces: row ? JSON.parse(row.traces_json) as AnalysisTrace[] : [],
+      findings: row ? JSON.parse(row.findings_json) as AnalysisFinding[] : [],
+      tracedRiskIds: traced.map(item => item.risk_id),
+    };
+  }
+
   commitPhase(input: { readonly taskId: string; readonly candidates: readonly StageRiskInput[];
     readonly receipt: Omit<PhaseReceiptInput, "acceptedActionRefs">; readonly completedRiskIds?: readonly string[];
     readonly startCheckpointRef?: string;
     readonly traces?: readonly AnalysisTrace[]; readonly findings?: readonly AnalysisFinding[] }): void {
     this.#transaction(() => {
+      const existing = this.getStepAnalysis(input.receipt.stepKey);
+      const mergedTraces = new Map<string, AnalysisTrace>();
+      for (const trace of existing.traces) mergedTraces.set(trace.traceId, trace);
+      for (const trace of input.traces ?? []) mergedTraces.set(trace.traceId, trace);
+      const mergedFindings = new Map<string, AnalysisFinding>();
+      for (const finding of existing.findings) mergedFindings.set(finding.findingId, finding);
+      for (const finding of input.findings ?? []) mergedFindings.set(finding.findingId, finding);
+      const finalTraces = [...mergedTraces.values()];
+      const finalFindings = [...mergedFindings.values()];
       const action = this.recordAction({ actionId: `action:${digestOf(input.receipt.stepKey)}`, stepKey: input.receipt.stepKey,
         commandFingerprint: "accept-phase:v1", payloadHash: digestOf(input),
         result: { riskIds: input.candidates.map(candidate => candidate.riskId),
-          traceIds: input.traces?.map(trace => trace.traceId) ?? [], findingIds: input.findings?.map(finding => finding.findingId) ?? [] } });
+          traceIds: finalTraces.map(trace => trace.traceId), findingIds: finalFindings.map(finding => finding.findingId) } });
       for (const candidate of input.candidates) this.stageRisk(candidate);
       this.#db.prepare(`INSERT INTO phase_analysis (step_key, task_id, traces_json, findings_json)
-        VALUES (?, ?, ?, ?) ON CONFLICT (step_key) DO NOTHING`)
-        .run(input.receipt.stepKey, input.taskId, JSON.stringify(input.traces ?? []), JSON.stringify(input.findings ?? []));
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (step_key) DO UPDATE SET traces_json = excluded.traces_json, findings_json = excluded.findings_json`)
+        .run(input.receipt.stepKey, input.taskId, JSON.stringify(finalTraces), JSON.stringify(finalFindings));
       for (const riskId of input.completedRiskIds ?? []) {
         this.#db.prepare("INSERT OR IGNORE INTO traced_risks (task_id, risk_id, step_key) VALUES (?, ?, ?)")
           .run(input.taskId, riskId, input.receipt.stepKey);
@@ -420,8 +615,13 @@ export class StateDatabase {
   listAnalysis(taskId: string): { traces: AnalysisTrace[]; findings: AnalysisFinding[] } {
     const rows = this.#db.prepare(`SELECT traces_json, findings_json FROM phase_analysis
       WHERE task_id = ? ORDER BY step_key`).all(taskId) as { traces_json: string; findings_json: string }[];
-    return { traces: rows.flatMap(row => JSON.parse(row.traces_json) as AnalysisTrace[]),
-      findings: rows.flatMap(row => JSON.parse(row.findings_json) as AnalysisFinding[]) };
+    const traces = new Map<string, AnalysisTrace>();
+    const findings = new Map<string, AnalysisFinding>();
+    for (const row of rows) {
+      for (const trace of JSON.parse(row.traces_json) as AnalysisTrace[]) traces.set(trace.traceId, trace);
+      for (const finding of JSON.parse(row.findings_json) as AnalysisFinding[]) findings.set(finding.findingId, finding);
+    }
+    return { traces: [...traces.values()], findings: [...findings.values()] };
   }
 
   createRun(record: RunRecord): void {
@@ -508,6 +708,12 @@ export class StateDatabase {
       .prepare("SELECT risk_id FROM round_staged_risks WHERE task_id = ? AND round_no = ? ORDER BY risk_id")
       .all(taskId, roundNo) as Array<{ readonly risk_id: string }>;
     return rows.map(row => row.risk_id);
+  }
+
+  requeueComponentForLeads(taskId: string): void {
+    this.#db
+      .prepare("UPDATE components SET empty_streak = 0, state = 'analyzing' WHERE task_id = ?")
+      .run(taskId);
   }
 
   getRound(taskId: string, roundNo: number): RoundRecord | undefined {

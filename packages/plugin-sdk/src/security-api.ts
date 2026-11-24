@@ -16,7 +16,8 @@ export interface SecurityModel {
   readonly modelId: string;
   readonly revision: number;
   readonly contextWindow: number;
-  readonly maxOutputTokens: number;
+  /** Omitted by default: use the provider's output policy. */
+  readonly maxOutputTokens?: number;
   readonly temperature: number;
   readonly concurrency: number;
 }
@@ -35,7 +36,7 @@ export interface SecurityModelSave {
 }
 
 export const SECURITY_PLUGIN_METHODS = [
-  "models.test", "entries.list", "runs.list", "runs.start", "runs.get", "runs.cancel", "runs.resume", "runs.report", "runs.evidence",
+  "models.test", "entries.list", "runs.list", "runs.start", "runs.get", "runs.cancel", "runs.resume", "runs.delete", "runs.report", "runs.evidence", "runs.context", "runs.activity",
 ] as const;
 
 export interface SecurityProjectContext {

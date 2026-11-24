@@ -56,6 +56,12 @@ function visit(expression: RecoveredExpressionV1, errors: string[], path: string
     visit(expression.source, errors, `${path}.source`); visit(expression.destination, errors, `${path}.destination`);
     return;
   }
+  if (expression.kind === "intrinsic-array-spread") {
+    visit(expression.source, errors, `${path}.source`);
+    visit(expression.destination, errors, `${path}.destination`);
+    visit(expression.index, errors, `${path}.index`);
+    return;
+  }
   if (expression.kind === "intrinsic-dynamic-import") {
     if (expression.moduleName.length === 0) errors.push(`${path} has no importing module identity`);
     visit(expression.specifier, errors, `${path}.specifier`); return;

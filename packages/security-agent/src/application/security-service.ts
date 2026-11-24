@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { access, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { HumanMessage } from "@langchain/core/messages";
 import { tool } from "@langchain/core/tools";
@@ -11,7 +11,7 @@ import { createEntryNormalizationPolicy, normalizeComponentEntry, type Normalize
 import { digest, digestOf, sha256Hex } from "../domain/identity.js";
 import { createChatModel, parseModelProfile, type ModelProfile } from "../models/model-factory.js";
 import { createSecurityAgent } from "../agents/deep-agent-factory.js";
-import { openCheckpointStore } from "../agents/checkpoint-factory.js";
+import { deleteRunCheckpoints, openCheckpointStore } from "../agents/checkpoint-factory.js";
 import { JsonRoundAgent } from "../agents/json-round-agent.js";
 import { AgentRunner, createDeepAgentInvoker } from "../runtime/agent-runner.js";
 import { DatabaseOutputStore } from "../runtime/output-store.js";
@@ -19,11 +19,16 @@ import { UsageAccounting, type RunUsage } from "../runtime/usage-accounting.js";
 import { SessionRegistry } from "../runtime/session-registry.js";
 import { PROMPT_VERSION, promptText } from "../runtime/prompts.js";
 import { createRun } from "./create-run.js";
+import { LeadInbox, type Lead } from "../domain/lead-inbox.js";
 import { coordinateRun, type RunAnalysis } from "./run-coordinator.js";
+import { buildComponentAttackDossier, type ComponentAttackDossier } from "./attack-surface.js";
 import { mergeFindings } from "./merge-service.js";
 import { renderReport, type ReportFinding, type ReportInput, type RenderedReport } from "./report-service.js";
 import type { ComponentRoundAgent } from "./component-loop.js";
 import type { AnalysisFinding, AnalysisTrace } from "../domain/analysis-result.js";
+import { AnalysisMemory } from "../context/analysis-memory.js";
+import { PHASE_ANALYSIS_TOOLS } from "../runtime/phase-tool-policy.js";
+import { visibleModelText } from "../runtime/agent-activity.js";
 
 export interface ExposedComponent extends NormalizedEntry { readonly moduleName: string; readonly source: unknown }
 interface EntryList { readonly components: ExposedComponent[]; readonly scopeComplete: boolean; readonly gaps: string[] }
@@ -36,6 +41,7 @@ interface ActiveRun { readonly context: SecurityProjectContext; readonly control
 export class SecurityAnalysisService {
   readonly #databases = new Map<string, Promise<StateDatabase>>();
   readonly #active = new Map<string, ActiveRun>();
+  readonly #deleting = new Map<string, Promise<{ runId: string; deleted: boolean }>>();
   readonly #secrets = new Set<string>();
   readonly #port: HostGatewayPort;
   constructor(readonly options: { storageRoot: string; host: HostToolCaller;
@@ -55,10 +61,19 @@ export class SecurityAnalysisService {
     if (!context) throw new PluginError("PROJECT_DETACHED", "请先打开并完成 HAP 导入与字节码分析");
     if (method === "entries.list") return this.entries(context);
     const db = await this.#database(context);
+    if (method === "runs.list") {
+      for (const run of db.listRuns()) if (db.getDocument(`${run.runId}:deletion`) && !this.#active.has(run.runId)
+        && !this.#deleting.has(`${context.projectHandle}\0${run.runId}`)) {
+        try { await this.#deleteRun(db, context, run.runId); }
+        catch (error) { db.setDocument(`${run.runId}:error`, `删除尚未完成，请重试删除：${this.#error(error)}`); }
+      }
+    }
     if (method === "runs.list") return { runs: db.listRuns().map(run => ({ ...run,
       state: this.#state(run.runId, run.state), model: db.getDocument<RunMetadata>(run.runId)?.profile.modelId,
       error: db.getDocument<string>(`${run.runId}:error`) ?? null,
-      canResume: run.snapshotId === context.snapshotId && !this.#active.has(run.runId) && run.state !== "completed" })) };
+      deletionPending: db.getDocument(`${run.runId}:deletion`) !== undefined,
+      canResume: run.snapshotId === context.snapshotId && db.getDocument<RunMetadata>(run.runId)?.promptVersion === PROMPT_VERSION
+        && !db.getDocument(`${run.runId}:deletion`) && !this.#active.has(run.runId) && run.state !== "completed" })) };
     if (method === "runs.start") {
       const profile = parseModelProfile(input.profile);
       const listing = await this.entries(context);
@@ -80,8 +95,17 @@ export class SecurityAnalysisService {
       return { runId };
     }
     const runId = typeof input.runId === "string" ? input.runId : "";
+    if (method === "runs.delete") {
+      if (!runId) throw new PluginError("INVALID_ARGUMENT", "请选择要删除的分析记录");
+      return this.#deleteRun(db, context, runId);
+    }
     const run = db.getRun(runId), metadata = db.getDocument<RunMetadata>(runId);
     if (!run || !metadata) throw new PluginError("INVALID_ARGUMENT", "分析记录不存在于当前项目");
+    if (method === "runs.activity") {
+      this.#backfillActivity(db, runId);
+      const page = db.activityPage(runId, integer(input.after ?? 0, 0, Number.MAX_SAFE_INTEGER, "对话游标"), integer(input.limit ?? 200, 1, 200, "对话页大小"));
+      return { ...page, state: this.#state(runId, run.state) };
+    }
     if (method === "runs.cancel") {
       const active = this.#active.get(runId);
       active?.controller.abort();
@@ -89,6 +113,7 @@ export class SecurityAnalysisService {
       return { cancelled: true };
     }
     if (method === "runs.resume") {
+      if (db.getDocument(`${runId}:deletion`) || this.#deleting.has(`${context.projectHandle}\0${runId}`)) throw new PluginError("PROJECT_BUSY", "该记录正在删除，请刷新分析列表");
       if (metadata.promptVersion !== PROMPT_VERSION) throw new PluginError("REVISION_CONFLICT", "分析规则版本已更新，请新建分析；旧报告仍可查看");
       if (run.snapshotId !== context.snapshotId) throw new PluginError("SNAPSHOT_CHANGED", "项目快照已变化，请新建分析，原报告仍可查看");
       if (this.#active.has(runId)) throw new PluginError("PROJECT_BUSY", "任务仍在运行或停止中");
@@ -99,9 +124,14 @@ export class SecurityAnalysisService {
       return { runId };
     }
     if (method === "runs.get") return { ...run, state: this.#state(runId, run.state), metadata,
+      deletionPending: db.getDocument(`${runId}:deletion`) !== undefined,
+      canResume: run.snapshotId === context.snapshotId && metadata.promptVersion === PROMPT_VERSION && !db.getDocument(`${runId}:deletion`) && !this.#active.has(runId) && run.state !== "completed",
+      resumeBlockedReason: metadata.promptVersion !== PROMPT_VERSION ? "分析规则已更新，请新建分析；旧报告仍可查看。"
+        : run.snapshotId !== context.snapshotId ? "项目快照已变化，请新建分析。" : null,
       components: db.listComponents(runId).map(component => ({ ...component, name: metadata.components.find(item => item.componentId === component.componentId)?.name,
         error: db.getDocument<string>(`${component.taskId}:error`) ?? (["partial", "failed"].includes(component.state) ? db.latestAttemptError(component.taskId) : null),
         progress: db.getDocument(`${component.taskId}:progress`) ?? null,
+        context: this.#contextStatus(db, component.taskId, runId),
         rounds: Array.from({ length: component.roundsCompleted }, (_, i) => db.getRound(component.taskId, i + 1)),
         pendingWork: [...db.getPendingWork(component.taskId, "discover"), ...db.getPendingWork(component.taskId, "trace")],
         ...db.listAnalysis(component.taskId) })),
@@ -111,6 +141,39 @@ export class SecurityAnalysisService {
       reportReady: db.getDocument(`${runId}:report`) !== undefined,
       groups: db.getDocument(`${runId}:groups`) ?? [], verification: db.getDocument(`${runId}:verification`) ?? [],
       evidence: db.evidenceSummary(runId).map(({ args, ...item }) => ({ ...item, args })) };
+    if (method === "runs.context") {
+      const taskId = String(input.taskId), component = db.getComponent(taskId);
+      // Verifiers are independent sessions rather than component rows. Their
+      // execution and the selected audit must both belong to this run.
+      const verifier = taskId.startsWith(`${runId}:verify:`) && db.getExecution(taskId) !== undefined;
+      if (component?.runId !== runId && !verifier) throw new PluginError("INVALID_ARGUMENT", "上下文不属于当前分析组件");
+      const status = this.#contextStatus(db, taskId, runId);
+      const kind = input.kind === "summary" ? "summary" : input.kind === "response" ? "response" : "request";
+      const ref = typeof input.ref === "string" ? input.ref : kind === "summary" ? status?.activeSummaryId
+        : kind === "response" ? status?.lastResponseRef ?? status?.contextId : status?.contextId;
+      const record = ref ? db.getDocument<Record<string, unknown>>(`context:${ref}`) : undefined;
+      const summary = ref ? db.getDocument<Record<string, unknown>>(ref) : undefined;
+      if (kind === "summary" ? summary?.taskId !== taskId || summary?.runId !== runId : record?.taskId !== taskId || record?.runId !== runId) {
+        throw new PluginError("NOT_READY", "尚无可读取的上下文或摘要");
+      }
+      const content = kind === "summary" ? JSON.stringify(summary, null, 2) : db.getOutput(`${kind === "response" ? "response:" : ""}${ref}`);
+      if (content === undefined && kind === "response") {
+        let state = record?.requestState ?? (ref === status?.contextId ? status?.requestState : "interrupted");
+        if (!this.#active.has(runId) && (state === "pending" || state === "prepared")) state = "interrupted";
+        const message = state === "failed" ? "该模型请求失败，没有完整响应。请查看组件错误信息。"
+          : state === "cancelled" ? "该模型请求已取消，没有完整响应。"
+          : state === "skipped" ? "该输入未发送给模型，已转入上下文压缩或重建。"
+          : state === "interrupted" ? "该请求没有保存完整响应，可能在完成前已中断。"
+          : "模型正在处理该请求，完整响应尚未返回。";
+        return { ref, ready: false, state, tool: "模型响应状态", content: message, total: message.length, nextOffset: null };
+      }
+      if (content === undefined) throw new PluginError("STORAGE_UNAVAILABLE", "模型请求审计内容缺失");
+      const offset = integer(input.offset ?? 0, 0, 100_000_000, "上下文偏移");
+      return { ref, ready: true, isLatestRequest: ref === status?.contextId,
+        tool: kind === "summary" ? "结构化摘要" : kind === "response" ? "模型原始响应" : "模型输入与工具定义",
+        hash: digest(content), content: content.slice(offset, offset + 48_000), total: content.length,
+        nextOffset: offset + 48_000 < content.length ? offset + 48_000 : null };
+    }
     if (method === "runs.evidence") {
       const record = db.evidence(runId, String(input.evidenceId));
       if (!record) throw new PluginError("INVALID_ARGUMENT", "证据不存在");
@@ -128,7 +191,7 @@ export class SecurityAnalysisService {
 
   async testModel(profile: ModelProfile): Promise<unknown> {
     const start = Date.now();
-    const model = await this.#model({ ...profile, maxOutputTokens: Math.min(profile.maxOutputTokens, 128) });
+    const model = await this.#model(profile);
     const probe = tool(async () => "ok", { name: "connection_probe", description: "Confirm the model tool-calling connection.",
       schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false } });
     if (!model.bindTools) throw new PluginError("CAPABILITY_DENIED", "该模型适配器不支持工具调用");
@@ -174,6 +237,71 @@ export class SecurityAnalysisService {
     return open;
   }
   #root(context: SecurityProjectContext): string { return join(this.options.storageRoot, "projects", sha256Hex(context.projectHandle)); }
+
+  #backfillActivity(db: StateDatabase, runId: string): void {
+    if (db.getDocument(`${runId}:activity-imported`)) return;
+    const components = db.listComponents(runId);
+    const owners = new Map(components.map(c => [c.taskId, c.taskId]));
+    for (const component of components) for (const finding of db.listAnalysis(component.taskId).findings) {
+      owners.set(`${runId}:verify:${sha256Hex(finding.findingId).slice(0, 20)}`, component.taskId);
+    }
+    for (const audit of db.responseAudits(runId)) {
+      const messageId = audit.ref.slice("response:".length);
+      if (db.getDocument<{ activityRecorded?: boolean }>(`context:${messageId}`)?.activityRecorded) continue;
+      try {
+        const serialized = JSON.parse(audit.content) as { data?: unknown };
+        const text = visibleModelText(serialized.data ?? serialized);
+        const componentTaskId = owners.get(audit.taskId) ?? audit.taskId;
+        const details = { phase: audit.stepKey.includes(":verify:") ? "verify" : audit.stepKey.includes(":trace:") ? "trace" : "discover", legacy: true };
+        for (const kind of ["reasoning", "assistant"] as const) {
+          const parts = text[kind].match(/[\s\S]{1,4000}/gu) ?? [];
+          parts.forEach((part, index) => db.appendActivity({ eventId: `legacy:${audit.ref}:${kind}:${index}`, runId, taskId: audit.taskId,
+            componentTaskId, messageId, kind, text: part, details }));
+        }
+        db.appendActivity({ eventId: `legacy:${audit.ref}:end`, runId, taskId: audit.taskId, componentTaskId, messageId,
+          kind: "model-end", text: "已保存的模型响应", details });
+      } catch { /* Preserve malformed legacy audits for the raw inspector. */ }
+    }
+    db.setDocument(`${runId}:activity-imported`, true);
+  }
+
+  #deleteRun(db: StateDatabase, context: SecurityProjectContext, runId: string): Promise<{ runId: string; deleted: boolean }> {
+    const key = `${context.projectHandle}\0${runId}`;
+    const pending = this.#deleting.get(key);
+    if (pending) return pending;
+    if (!db.getRun(runId)) return Promise.resolve({ runId, deleted: false });
+    const operation = Promise.resolve().then(async () => {
+      // Durable intent makes cleanup retryable after interruption between stores.
+      db.setDocument(`${runId}:deletion`, { runId });
+      const candidate = this.#active.get(runId);
+      const active = candidate?.context.projectHandle === context.projectHandle ? candidate : undefined;
+      active?.controller.abort();
+      if (active) await active.done;
+      const checkpointPath = join(this.#root(context), "sdk.sqlite");
+      let checkpointsExist = true;
+      try { await access(checkpointPath); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") checkpointsExist = false; else throw error; }
+      if (checkpointsExist) await deleteRunCheckpoints(checkpointPath, runId, db.runThreadIds(runId));
+      return { runId, deleted: db.deleteRun(runId) };
+    }).finally(() => { this.#deleting.delete(key); });
+    this.#deleting.set(key, operation);
+    return operation;
+  }
+
+  #contextStatus(db: StateDatabase, taskId: string, runId: string) {
+    const status = db.getDocument<Record<string, unknown>>(`${taskId}:context-status`);
+    if (!status) return null;
+    const current = typeof status.contextId === "string" ? status.contextId : undefined;
+    const record = current ? db.getDocument<Record<string, unknown>>(`context:${current}`) : undefined;
+    const currentComplete = current !== undefined && db.getOutput(`response:${current}`) !== undefined;
+    const last = typeof status.lastResponseRef === "string" ? status.lastResponseRef : db.latestResponseRequestRef(taskId);
+    let requestState = currentComplete ? "complete" : record?.requestState ?? status.requestState ?? "pending";
+    if (!this.#active.has(runId) && (requestState === "pending" || requestState === "prepared")) {
+      requestState = db.getRun(runId)?.state === "cancelled" ? "cancelled" : "interrupted";
+    }
+    return { ...status, contextId: current, activeSummaryId: typeof status.activeSummaryId === "string" ? status.activeSummaryId : undefined,
+      lastResponseRef: last, responseReady: last !== undefined, requestState };
+  }
   #state(runId: string, state: string): string {
     if (this.#active.has(runId) && state === "completed") return "reporting";
     return !this.#active.has(runId) && ["preparing", "analyzing", "correlating", "verifying", "reporting"].includes(state) ? "interrupted" : state;
@@ -187,6 +315,7 @@ export class SecurityAnalysisService {
   }
 
   #launch(context: SecurityProjectContext, db: StateDatabase, metadata: RunMetadata): void {
+    this.#backfillActivity(db, metadata.runId);
     const active: ActiveRun = { context, controller: new AbortController(), done: Promise.resolve() };
     this.#active.set(metadata.runId, active);
     // Publish the resumed lifecycle before async credential/model initialization.
@@ -207,17 +336,66 @@ export class SecurityAnalysisService {
     const accounting = new UsageAccounting(db, runId);
     const checkpoints = openCheckpointStore(join(this.#root(context), "sdk.sqlite"));
     const outputs = new DatabaseOutputStore(db), registry = new SessionRegistry();
+    const inbox = new LeadInbox();
+    for (const saved of db.getDocument<Lead[]>(`${runId}:pending-leads`) ?? []) inbox.enqueue(saved);
+    const savePendingLeads = () => {
+      const allPending = db.listComponents(runId).flatMap(c => inbox.pending(c.taskId));
+      db.setDocument(`${runId}:pending-leads`, allPending);
+    };
+    const dossiers = new Map<string, ComponentAttackDossier>();
+    const ensureDossier = async (taskId: string, entry: ExposedComponent): Promise<ComponentAttackDossier> => {
+      const cached = dossiers.get(taskId) ?? db.getDocument<ComponentAttackDossier>(`${taskId}:attack-dossier`);
+      if (cached) { dossiers.set(taskId, cached); return cached; }
+      const dossier = await buildComponentAttackDossier({ port: this.#port, scope: context, entry, signal });
+      dossiers.set(taskId, dossier);
+      db.setDocument(`${taskId}:attack-dossier`, dossier);
+      return dossier;
+    };
     const model = await this.#model(profile).catch(error => { checkpoints.close(); throw error; });
-    const makeAgent = (taskId: string, entry?: ExposedComponent, componentTaskId = taskId) => {
+    const makeAgent = (
+      taskId: string,
+      entry?: ExposedComponent,
+      componentTaskId = taskId,
+      onVerificationVerdict?: NonNullable<ConstructorParameters<typeof AnalysisTools>[0]["onVerificationVerdict"]>,
+    ) => {
       const usage = accounting.forAgent(taskId, entry ? "component" : "verifier", componentTaskId);
-      const tools = new AnalysisTools({ port: this.#port, database: db, context, runId, taskId, signal, ...(entry ? { componentName: entry.name } : {}) });
-      const sdk = createSecurityAgent({ model, tools: tools.tools(), checkpointer: checkpoints.saver, budget: usage, maxOutputTokens: profile.maxOutputTokens,
+      const memory = new AnalysisMemory({ database: db, runId, taskId, componentTaskId, snapshotId: metadata.snapshotId,
+        runConfigHash: metadata.configHash, profile, promptVersion: PROMPT_VERSION, formatError: error => this.#error(error), ...(entry ? { entry } : {}) });
+      const tools = new AnalysisTools({ port: this.#port, database: db, context, runId, taskId, signal,
+        memory, ...(entry ? { componentName: entry.name } : {}),
+        ...(onVerificationVerdict ? { onVerificationVerdict } : {}),
+        ...(entry ? { onCrossComponentLead: lead => {
+          const allComponents = db.listComponents(runId);
+          const targets = lead.targetComponentName
+            ? allComponents.filter(c => metadata.components.find(e => e.componentId === c.componentId)?.name === lead.targetComponentName)
+            : allComponents.filter(c => c.taskId !== taskId);
+          let queued = false, eventId = "";
+          const targetTaskIds: string[] = [];
+          for (const target of targets) {
+            const res = inbox.enqueue({ sourceTaskId: taskId, targetTaskId: target.taskId, resourceKey: lead.resourceKey,
+              readWrite: lead.readWrite, conditions: lead.conditions, evidenceIds: lead.evidenceIds });
+            eventId = res.eventId;
+            if (res.queued) queued = true;
+            targetTaskIds.push(target.taskId);
+          }
+          if (queued) savePendingLeads();
+          return { eventId, queued, targetTaskIds };
+        } } : {}) });
+      const verifierAllowed = new Set<string>([
+        ...PHASE_ANALYSIS_TOOLS.verify,
+        "security_read_analysis_memory",
+        "security_read_evidence",
+        "security_record_verification",
+      ]);
+      const agentTools = entry ? tools.tools() : tools.tools().filter(item => verifierAllowed.has(item.name));
+      const sdk = createSecurityAgent({ model, tools: agentTools, filesystemTools: ["read_file", "ls"], checkpointer: checkpoints.saver, budget: usage, memory,
+        ...(profile.maxOutputTokens === undefined ? {} : { maxOutputTokens: profile.maxOutputTokens }),
         systemPrompt: promptText("system") + "\n\n"
-          + (entry ? `Your assigned component and source candidates: ${JSON.stringify(entry)}` : "Independently review the supplied findings.") });
+          + (entry ? `Your assigned component: ${entry.name} (${entry.kind}). Full component metadata is in the analysis memory snapshot.` : "Independently review the supplied findings.") });
       const runner = new AgentRunner({ database: db, invoker: createDeepAgentInvoker(sdk), outputs, payloadLoader: async ref => {
         const value = await outputs.get(ref); if (value === undefined) throw new PluginError("STORAGE_UNAVAILABLE", "Phase payload is missing"); return value;
-      }, recursionLimit: 80 });
-      return { tools, runner };
+      }, prepareTask: (task, payload, options) => memory.begin(task, payload, options) });
+      return { tools, runner, memory };
     };
     try {
       const result = await coordinateRun({ database: db, runId, snapshotId: metadata.snapshotId, runConfigHash: metadata.configHash,
@@ -225,19 +403,27 @@ export class SecurityAnalysisService {
         limits: { maxRounds: metadata.maxRounds, emptyRoundsToStop: 2, maxAttemptsPerRound: 3 }, concurrency: metadata.concurrency, signal,
         agentFor: task => {
           const entry = metadata.components.find(component => component.componentId === task.componentId)!;
-          const { tools, runner } = makeAgent(task.taskId, entry);
+          const { tools, runner, memory } = makeAgent(task.taskId, entry);
           const roundAgent = new JsonRoundAgent({ runner, outputs, registry,
             phaseContext: input => {
-              const ids = new Set("riskIds" in input ? input.riskIds : input.knownRiskIds);
-              return { entry, risks: db.listRisks(runId).filter(risk => ids.has(risk.riskId)).map(({ taskIds: _links, ...risk }) => risk) };
+              const ids = new Set("riskIds" in input ? input.riskIds : input.knownRiskIds.slice(0, 12));
+              const pendingLeads = inbox.pending(task.taskId);
+              const dossier = dossiers.get(task.taskId);
+              return { ...(dossier ? { attackDossier: dossier } : {}),
+                risks: db.listRisks(runId).filter(risk => ids.has(risk.riskId)).map(({ taskIds: _links, ...risk }) => risk),
+                ...(pendingLeads.length > 0 ? { pendingLeads } : {}),
+                lookup: "Use security_read_analysis_memory for full component risks, traces, counter-evidence, pending work and coverage." };
             },
             identity: { snapshotId: metadata.snapshotId, modelProfileRevision: `${profile.id}:${profile.revision}`, promptVersion: PROMPT_VERSION } });
           const agent: ComponentRoundAgent = {
             discover: async input => {
               await this.#assertAttached(context, runId, signal);
+              const dossier = await ensureDossier(task.taskId, entry);
               const stepKey = `${runId}:${task.taskId}:r${input.roundNo}:discover:b1`;
-              db.setComponentState(task.taskId, "discovering"); tools.begin("discover", stepKey);
+              db.setComponentState(task.taskId, "discovering"); tools.begin("discover", stepKey, input.roundNo);
               const batch = await roundAgent.discover(input).catch(error => { throw this.#safeError(error); });
+              inbox.consume(task.taskId);
+              savePendingLeads();
               await this.#assertAttached(context, runId, signal);
               const hadSearch = db.getDocument<boolean>(`${stepKey}:searched`) === true;
               const candidates = [];
@@ -246,29 +432,74 @@ export class SecurityAnalysisService {
                 catch (error) { if (signal.aborted) throw error; tools.observedGaps.add("risk-location-not-verified"); }
               }
               const rejected = batch.candidates.length !== candidates.length;
-              return { ...batch, candidates, validSearch: batch.validSearch && hadSearch && !rejected,
+              const seenCandidates = new Set(candidates.map(c => `${c.artifactId}:${c.functionEntityKey}:${c.pc}:${c.operationKind}:${c.dataRole}`));
+              for (const staged of memory.stagedCandidates()) {
+                const key = `${staged.artifactId}:${staged.functionEntityKey}:${staged.pc}:${staged.operationKind}:${staged.dataRole}`;
+                if (!seenCandidates.has(key)) {
+                  seenCandidates.add(key);
+                  candidates.push(staged as (typeof candidates)[number]);
+                }
+              }
+              memory.clearStagedCandidates();
+              const needEntryProbe = input.roundNo === 1 && candidates.length === 0 && (batch.pendingWork?.length ?? 0) === 0
+                && dossier.entryFunctions.length > 0 && !hadSearch;
+              return { ...batch, candidates, validSearch: batch.validSearch && (hadSearch || candidates.length > 0),
                 pendingWork: [...new Set([...(batch.pendingWork ?? []), ...tools.pendingWork(),
+                  ...(needEntryProbe ? dossier.entryFunctions.map(fn => `Inspect entry function ${fn.name} (${fn.functionEntityKey}) for external input handling`) : []),
                   ...(rejected ? ["Revisit risk candidates whose artifact/function/PC could not be verified"] : []),
-                  ...(!hadSearch ? ["No tool search was performed; inspect the assigned component"] : [])])] };
+                  ...(!hadSearch && candidates.length === 0 ? ["No tool search was performed; inspect the assigned component"] : [])])] };
             },
             trace: async input => {
               await this.#assertAttached(context, runId, signal);
-              const stepKey = `${runId}:${task.taskId}:r${input.roundNo}:trace:b1`;
-              db.setComponentState(task.taskId, "tracing"); tools.begin("trace", stepKey);
+              await ensureDossier(task.taskId, entry);
+              const stepKey = `${runId}:${task.taskId}:r${input.roundNo}:trace:b${input.batchNo ?? 1}`;
+              db.setComponentState(task.taskId, "tracing"); tools.begin("trace", stepKey, input.roundNo, input.riskIds);
               if (!input.riskIds.length && !input.pendingWork?.length) return { candidates: [], completedRiskIds: [], traces: [], findings: [], validSearch: true, pendingWork: [] };
               const batch = await roundAgent.trace(input).catch(error => { throw this.#safeError(error); });
               await this.#assertAttached(context, runId, signal);
               const candidates = [];
-              for (const candidate of batch.candidates) if (await tools.validateLocation(candidate)) candidates.push(candidate);
-              const hadSearch = db.getDocument<boolean>(`${stepKey}:searched`) === true;
+              for (const candidate of batch.candidates) {
+                try { if (await tools.validateLocation(candidate)) candidates.push(candidate); else tools.observedGaps.add("invalid-risk-location"); }
+                catch (error) { if (signal.aborted) throw error; tools.observedGaps.add("risk-location-not-verified"); }
+              }
               const rejected = candidates.length !== batch.candidates.length;
-              return { ...batch, candidates, validSearch: batch.validSearch && hadSearch && !rejected,
+              const seenCandidates = new Set(candidates.map(c => `${c.artifactId}:${c.functionEntityKey}:${c.pc}:${c.operationKind}:${c.dataRole}`));
+              for (const staged of memory.stagedCandidates()) {
+                const key = `${staged.artifactId}:${staged.functionEntityKey}:${staged.pc}:${staged.operationKind}:${staged.dataRole}`;
+                if (!seenCandidates.has(key)) {
+                  seenCandidates.add(key);
+                  candidates.push(staged as (typeof candidates)[number]);
+                }
+              }
+              memory.clearStagedCandidates();
+              const live = db.getStepAnalysis(stepKey);
+              const traceMap = new Map<string, AnalysisTrace>();
+              for (const trace of live.traces) traceMap.set(trace.traceId, trace);
+              for (const trace of batch.traces ?? []) traceMap.set(trace.traceId, trace);
+              const findingMap = new Map<string, AnalysisFinding>();
+              for (const finding of live.findings) findingMap.set(finding.findingId, finding);
+              for (const finding of batch.findings ?? []) findingMap.set(finding.findingId, finding);
+              const traces = [...traceMap.values()];
+              const findings = [...findingMap.values()];
+              const assignedRiskSet = new Set(input.riskIds);
+              const completedRiskIds = [...new Set([
+                ...live.tracedRiskIds.filter(id => assignedRiskSet.has(id)),
+                ...(batch.completedRiskIds ?? []).filter(id => assignedRiskSet.has(id)),
+              ])];
+              const hadSearch = db.getDocument<boolean>(`${stepKey}:searched`) === true;
+              const producedWork = traces.length > 0 || findings.length > 0 || completedRiskIds.length > 0 || candidates.length > 0;
+              return { ...batch, candidates, traces, findings, completedRiskIds,
+                validSearch: batch.validSearch && (hadSearch || producedWork),
                 pendingWork: [...new Set([...(batch.pendingWork ?? []), ...tools.pendingWork(),
                   ...(rejected ? ["Revisit unverified risk locations found during tracing"] : []),
-                  ...(!hadSearch ? ["Trace requires reading original evidence"] : [])])] };
+                  ...(!hadSearch && !producedWork ? ["Trace requires reading original evidence"] : [])])] };
             },
           };
           return agent;
+        },
+        hasPendingLeads: taskId => inbox.pending(taskId).length > 0,
+        onRequeueForLeads: taskId => {
+          db.requeueComponentForLeads(taskId);
         },
         hooks: {
           correlate: analysis => {
@@ -277,22 +508,19 @@ export class SecurityAnalysisService {
           },
           verify: async analysis => {
             const verified: ReportFinding[] = db.getDocument<ReportFinding[]>(`${runId}:verification`) ?? [];
+            const upsertVerified = (entry: ReportFinding) => {
+              const index = verified.findIndex(item => item.findingId === entry.findingId);
+              if (index >= 0) verified[index] = entry;
+              else verified.push(entry);
+              db.setDocument(`${runId}:verification`, verified);
+            };
             for (const component of analysis.components) for (const finding of component.findings) {
               if (verified.some(item => item.findingId === finding.findingId)) continue;
               signal.throwIfAborted();
               await this.#assertAttached(context, runId, signal);
-              const { tools, runner } = makeAgent(`${runId}:verify:${sha256Hex(finding.findingId).slice(0, 20)}`, undefined, component.taskId);
               const traces = component.traces.filter(trace => finding.traceIds.includes(trace.traceId));
               const taskId = `${runId}:verify:${sha256Hex(finding.findingId).slice(0, 20)}`;
-              tools.begin("verify", taskId);
-              const session = registry.ensure({ sessionKey: taskId, taskId, role: "verifier", snapshotId: metadata.snapshotId,
-                modelProfileRevision: `${profile.id}:${profile.revision}`, promptVersion: PROMPT_VERSION });
-              const payload = await outputs.put(JSON.stringify({ finding, traces,
-                instruction: promptText("verifier") }), {});
-              try {
-                const result = await runner.execute({ stepKey: taskId, componentTaskId: taskId, snapshotId: metadata.snapshotId,
-                  role: "verifier", phase: "verify", payloadRef: payload.ref }, { sessionId: session.sessionId, threadId: session.threadId, signal });
-                const review = parseAgentJson(await outputs.get(result.outputRef ?? ""));
+              const evaluateVerdict = (review: { status?: unknown; reason?: unknown; evidence?: unknown }): ReportFinding => {
                 const refs = Array.isArray(review.evidence) ? review.evidence : [];
                 const realEvidence = refs.length > 0 && refs.every(value => {
                   const ref = object(value); return typeof ref.evidenceId === "string" && typeof ref.hash === "string" && db.evidence(runId, ref.evidenceId)?.hash === ref.hash;
@@ -302,13 +530,43 @@ export class SecurityAnalysisService {
                 const hasReason = typeof review.reason === "string" && review.reason.trim() !== "";
                 const status = reread && realEvidence && hasReason && review.status === "rejected" ? "rejected"
                   : reread && hasReason && review.status === "supported" && realEvidence && completeProof ? "supported-static" : "needs-evidence";
-                verified.push({ ...finding, status, counterEvidence: [...finding.counterEvidence,
-                  ...(!reread ? ["验证阶段未重新读取原始证据"] : []), String(review.reason ?? "验证未返回理由")] });
+                return { ...finding, status, counterEvidence: [...finding.counterEvidence,
+                  ...(!reread ? ["验证阶段未重新读取原始证据"] : []), String(review.reason ?? "验证未返回理由")] };
+              };
+              let liveVerdict: ReportFinding | undefined;
+              const { tools, runner } = makeAgent(taskId, undefined, component.taskId, input => {
+                liveVerdict = evaluateVerdict(input);
+                upsertVerified(liveVerdict);
+                db.setDocument(`${taskId}:live-verdict`, liveVerdict);
+                return { persisted: true, status: liveVerdict.status };
+              });
+              tools.begin("verify", taskId);
+              const session = registry.ensure({ sessionKey: taskId, taskId, role: "verifier", snapshotId: metadata.snapshotId,
+                modelProfileRevision: `${profile.id}:${profile.revision}`, promptVersion: PROMPT_VERSION });
+              const payload = await outputs.put(JSON.stringify({ finding, traces,
+                instruction: promptText("verifier") }), { kind: "phase-task", runId, taskId });
+              try {
+                const result = await runner.execute({ stepKey: taskId, componentTaskId: taskId, snapshotId: metadata.snapshotId,
+                  role: "verifier", phase: "verify", payloadRef: payload.ref }, { sessionId: session.sessionId, threadId: session.threadId, signal });
+                const rawOutput = await outputs.get(result.outputRef ?? "");
+                if (liveVerdict) {
+                  try {
+                    const finalVerdict = evaluateVerdict(parseAgentJson(rawOutput));
+                    if (liveVerdict.status === "needs-evidence" && finalVerdict.status !== "needs-evidence") {
+                      upsertVerified(finalVerdict);
+                    }
+                  } catch {
+                    // Keep the live verdict already persisted via security_record_verification.
+                  }
+                } else {
+                  upsertVerified(evaluateVerdict(parseAgentJson(rawOutput)));
+                }
               } catch (error) {
                 if (signal.aborted) throw error;
-                verified.push({ ...finding, status: "needs-evidence", counterEvidence: [...finding.counterEvidence, this.#error(error)] });
+                if (!liveVerdict) {
+                  upsertVerified({ ...finding, status: "needs-evidence", counterEvidence: [...finding.counterEvidence, this.#error(error)] });
+                }
               }
-              db.setDocument(`${runId}:verification`, verified);
             }
           },
         },
@@ -336,7 +594,7 @@ export class SecurityAnalysisService {
     signal.throwIfAborted();
     try {
       const current = object(await this.options.host.requestHost("project.check", context,
-        { attachmentEpoch: context.attachmentEpoch, signal, timeoutMs: 15_000 }));
+        { attachmentEpoch: context.attachmentEpoch, signal, timeoutMs: 60_000 }));
       if (current.attachmentEpoch !== context.attachmentEpoch || current.snapshotId !== context.snapshotId) {
         throw new PluginError("SNAPSHOT_CHANGED", "项目快照已变化，请新建安全分析");
       }
@@ -386,6 +644,7 @@ export class SecurityAnalysisService {
   async close(): Promise<void> {
     for (const active of this.#active.values()) active.controller.abort();
     await Promise.allSettled([...this.#active.values()].map(active => active.done));
+    await Promise.allSettled([...this.#deleting.values()]);
     for (const db of this.#databases.values()) (await db).close();
     this.#databases.clear();
   }

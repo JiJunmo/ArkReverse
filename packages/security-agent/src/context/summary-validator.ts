@@ -31,6 +31,9 @@ export interface SummaryExpectations {
   readonly availableSourceRefs: ReadonlySet<string>;
   readonly knownEvidenceIds: ReadonlySet<string>;
   readonly requiredRetainedIds: ReadonlySet<string>;
+  readonly requiredSourceRefs?: ReadonlySet<string>;
+  readonly requiredWorkIds?: ReadonlySet<string>;
+  readonly allowedRetainedIds?: ReadonlySet<string>;
   readonly maxBytes?: number;
 }
 
@@ -48,6 +51,9 @@ export function validateSummary(value: unknown, expectations: SummaryExpectation
   for (const ref of summary.sourceRefs) {
     if (!expectations.availableSourceRefs.has(ref)) errors.push(`source-ref-missing:${ref}`);
   }
+  for (const ref of expectations.requiredSourceRefs ?? []) {
+    if (!summary.sourceRefs.includes(ref)) errors.push(`source-ref-required:${ref}`);
+  }
   for (const fact of [...summary.facts, ...summary.counterEvidence]) {
     if (fact.evidenceIds.length === 0) errors.push(`fact-evidence-empty:${fact.claim}`);
     for (const id of fact.evidenceIds) {
@@ -55,8 +61,15 @@ export function validateSummary(value: unknown, expectations: SummaryExpectation
     }
   }
   const retained = new Set(summary.retainedIds);
+  for (const id of retained) {
+    if (expectations.allowedRetainedIds && !expectations.allowedRetainedIds.has(id)) errors.push(`retained-id-unknown:${id}`);
+  }
   for (const id of expectations.requiredRetainedIds) {
     if (!retained.has(id)) errors.push(`retained-id-missing:${id}`);
+  }
+  const unresolved = new Set(summary.unresolved.map(work => work.workId));
+  for (const id of expectations.requiredWorkIds ?? []) {
+    if (!unresolved.has(id)) errors.push(`unresolved-work-missing:${id}`);
   }
   if (expectations.maxBytes !== undefined) {
     const bytes = new TextEncoder().encode(JSON.stringify(summary)).byteLength;

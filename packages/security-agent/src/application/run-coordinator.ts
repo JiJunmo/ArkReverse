@@ -34,6 +34,8 @@ export interface CoordinateRunOptions {
   readonly limits: RoundLimits;
   readonly concurrency?: number;
   readonly agentFor: (task: RunComponentInput) => ComponentRoundAgent;
+  readonly hasPendingLeads?: (taskId: string) => boolean;
+  readonly onRequeueForLeads?: (taskId: string) => void;
   readonly hooks?: RunCoordinatorHooks;
   readonly buildReport: (dispatch: DispatchResult, analysis: RunAnalysis) => Promise<ReportInput> | ReportInput;
   readonly signal?: AbortSignal;
@@ -58,6 +60,8 @@ export async function coordinateRun(options: CoordinateRunOptions): Promise<Coor
     limits: options.limits,
     ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
     agentFor: options.agentFor,
+    ...(options.hasPendingLeads === undefined ? {} : { hasPendingLeads: options.hasPendingLeads }),
+    ...(options.onRequeueForLeads === undefined ? {} : { onRequeueForLeads: options.onRequeueForLeads }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 

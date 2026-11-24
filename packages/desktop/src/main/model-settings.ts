@@ -6,7 +6,7 @@ import { PluginError, type SecurityModel, type SecurityModelSave, type SecurityM
 type StoredProvider = Omit<SecurityProvider, "hasApiKey"> & { apiKey: string };
 
 interface SettingsFile {
-  version: 2;
+  version: 3;
   providers: StoredProvider[];
   models: SecurityModel[];
   defaultModelId: string | null;
@@ -20,16 +20,24 @@ export class ModelSettingsStore {
     try {
       const raw = await readFile(this.path, "utf8");
       const value = JSON.parse(raw) as Omit<SettingsFile, "version"> & { version: number };
-      if (![1, 2].includes(value.version) || !Array.isArray(value.providers) || !Array.isArray(value.models)) throw new Error("unsupported settings");
+      if (![1, 2, 3].includes(value.version) || !Array.isArray(value.providers) || !Array.isArray(value.models)) throw new Error("unsupported settings");
       const legacy = value.version === 1;
       const providers = value.providers.map(provider => {
         if (typeof provider.id !== "string" || typeof provider.baseUrl !== "string" || !legacy && typeof provider.apiKey !== "string") throw new Error("invalid provider");
         return { ...providerMetadata(provider), apiKey: legacy ? "" : provider.apiKey };
       });
-      return { data: { version: 2, providers, models: value.models.map(modelMetadata), defaultModelId: value.defaultModelId },
+      // Older forms required an output limit and prefilled 8192. They offered no
+      // provider-default mode, so migrate those limits out rather than retaining
+      // the old mandatory cap. New explicit overrides use schema version 3.
+      const models = value.models.map(model => {
+        if (value.version === 3) return modelMetadata(model);
+        const { maxOutputTokens: _oldLimit, ...metadata } = model;
+        return modelMetadata({ ...metadata, revision: model.revision + 1 });
+      });
+      return { data: { version: 3, providers, models, defaultModelId: value.defaultModelId },
         ...(legacy ? { legacyRaw: raw } : {}) };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { data: { version: 2, providers: [], models: [], defaultModelId: null } };
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { data: { version: 3, providers: [], models: [], defaultModelId: null } };
       throw new PluginError("STORAGE_UNAVAILABLE", "模型配置文件无法读取，请保留文件后检查其格式");
     }
   }
@@ -109,7 +117,7 @@ export class ModelSettingsStore {
     return { id: model.id, revision: model.revision, providerId: provider.id, provider: provider.type,
       endpoint: provider.baseUrl || (provider.type === "anthropic" ? "https://api.anthropic.com" : "https://api.openai.com/v1"),
       modelId: model.modelId, credentialRef: credentialRef(provider),
-      contextWindow: model.contextWindow, maxOutputTokens: model.maxOutputTokens, temperature: model.temperature, timeoutMs: provider.timeoutMs,
+      contextWindow: model.contextWindow, ...(model.maxOutputTokens === undefined ? {} : { maxOutputTokens: model.maxOutputTokens }), temperature: model.temperature, timeoutMs: provider.timeoutMs,
       capabilities: { tools: true, structuredOutput: false, streaming: true, usage: true, tokenCounting: false },
       limits: { concurrency: model.concurrency } };
   }
@@ -130,7 +138,7 @@ function providerMetadata(provider: Omit<SecurityProvider, "hasApiKey">): Omit<S
 
 function modelMetadata(model: SecurityModel): SecurityModel {
   return { id: model.id, providerId: model.providerId, name: model.name, modelId: model.modelId, revision: model.revision,
-    contextWindow: model.contextWindow, maxOutputTokens: model.maxOutputTokens, temperature: model.temperature, concurrency: model.concurrency };
+    contextWindow: model.contextWindow, ...(model.maxOutputTokens === undefined ? {} : { maxOutputTokens: model.maxOutputTokens }), temperature: model.temperature, concurrency: model.concurrency };
 }
 
 function credentialRef(provider: Omit<SecurityProvider, "hasApiKey">): string {
@@ -151,7 +159,10 @@ function validate(input: SecurityModelSave): void {
     try { url = new URL(p.baseUrl.trim()); } catch { throw new PluginError("INVALID_ARGUMENT", "Base URL 必须是完整的 HTTP/HTTPS 地址"); }
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new PluginError("INVALID_ARGUMENT", "Base URL 不能包含凭据、查询参数或片段");
   }
-  for (const [name, value, min, max] of [["上下文长度", m.contextWindow, 1024, 4_000_000], ["最大输出", m.maxOutputTokens, 128, m.contextWindow - 1],
+  if (m.maxOutputTokens !== undefined && (!Number.isSafeInteger(m.maxOutputTokens) || m.maxOutputTokens < 1 || m.maxOutputTokens >= m.contextWindow)) {
+    throw new PluginError("INVALID_ARGUMENT", "最大输出应为小于上下文长度的正整数，或留空使用模型服务默认值");
+  }
+  for (const [name, value, min, max] of [["上下文长度", m.contextWindow, 1024, 4_000_000],
     ["并行数", m.concurrency, 1, 8], ["超时", p.timeoutMs, 5_000, 300_000]] as const) {
     if (!Number.isSafeInteger(value) || value < min || value > max) throw new PluginError("INVALID_ARGUMENT", `${name}应为 ${min}–${max} 的整数`);
   }

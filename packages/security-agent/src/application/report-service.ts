@@ -33,6 +33,11 @@ export interface ReportFinding {
   readonly findingId: string;
   readonly title: string;
   readonly status: ReportFindingStatus;
+  readonly attackerVector?: string;
+  readonly taintedSource?: string;
+  readonly sinkOperation?: string;
+  readonly securityEffect?: string;
+  readonly exploitScenario?: string;
   readonly rootCause: string;
   readonly impact: string;
   readonly preconditions: readonly string[];
@@ -155,8 +160,13 @@ export function renderReport(input: ReportInput): RenderedReport {
     for (const finding of input.findings) {
       lines.push(`### ${escapeInline(finding.title)} (${finding.status})`, "");
       lines.push(`- 标识：${escapeInline(finding.findingId)}`);
+      if (finding.attackerVector) lines.push(`- 攻击载体：${escapeInline(finding.attackerVector)}`);
+      if (finding.taintedSource) lines.push(`- 可控输入：${escapeInline(finding.taintedSource)}`);
+      if (finding.sinkOperation) lines.push(`- 危险落点：${escapeInline(finding.sinkOperation)}`);
+      if (finding.securityEffect) lines.push(`- 恶意后果：${escapeInline(finding.securityEffect)}`);
       lines.push(`- 根因：${escapeInline(finding.rootCause)}`);
       lines.push(`- 影响：${escapeInline(finding.impact)}`);
+      if (finding.exploitScenario) lines.push(`- 利用场景：${escapeInline(finding.exploitScenario)}`);
       lines.push(`- 前提：${finding.preconditions.length === 0 ? "无" : finding.preconditions.map(escapeInline).join("；")}`);
       lines.push(`- 链路：${finding.traceIds.length === 0 ? "无" : finding.traceIds.map(escapeInline).join(", ")}`);
       lines.push(`- 反证：${finding.counterEvidence.length === 0 ? "无" : finding.counterEvidence.map(escapeInline).join("；")}`);

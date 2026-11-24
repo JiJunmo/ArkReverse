@@ -42,6 +42,7 @@ export interface AgentRunnerOptions {
   readonly database: StateDatabase;
   readonly outputs: OutputStore;
   readonly payloadLoader: (payloadRef: string) => Promise<string>;
+  readonly prepareTask?: (task: PhaseTask, payload: string, options: AgentExecutionOptions) => void;
   readonly recursionLimit?: number;
   readonly budget?: BudgetLedger;
   readonly maxOutputTokens?: number;
@@ -59,6 +60,7 @@ export class AgentRunner implements AgentPort {
   async execute(task: PhaseTask, options: AgentExecutionOptions): Promise<AgentExecutionResult> {
     if (options.signal.aborted) return { status: "interrupted" };
     const payload = await this.#options.payloadLoader(task.payloadRef);
+    this.#options.prepareTask?.(task, payload, options);
     const prompt = `${promptForRole(task.role as PromptRole)}\n\n${payload}`;
     const request: AgentInvocationRequest = {
       messages: [{ role: "user", content: prompt }], threadId: options.threadId, signal: options.signal,
@@ -112,13 +114,17 @@ export class AgentRunner implements AgentPort {
             reservation = undefined;
           }
         }
-        resultJson = JSON.stringify({ stepKey: task.stepKey, phase: task.phase, role: task.role, text: extractOutputText(result) });
+        resultJson = JSON.stringify({ stepKey: task.stepKey, phase: task.phase, role: task.role, text: extractOutputText(result),
+          ...extractCompletionMetadata(result) });
         // Preserve completed output before any secondary output-store operation can fail.
         db.completeExecution(task.stepKey, resultJson, checkpointRef ?? null);
         const after = await this.#options.invoker.inspect?.(request);
         checkpointRef = after?.checkpointRef ?? checkpointRef;
         db.completeExecution(task.stepKey, resultJson, checkpointRef ?? null);
       }
+      // Check durable results too: a retry must not accept or try to repair the
+      // same truncated generation as if it were a complete JSON response.
+      assertCompleteGeneration(JSON.parse(resultJson) as CompletionMetadata);
       const stored = await this.#options.outputs.put(
         resultJson,
         { stepKey: task.stepKey, taskId: task.componentTaskId, phase: task.phase, role: task.role },
@@ -135,6 +141,45 @@ export class AgentRunner implements AgentPort {
       throw error;
     }
   }
+}
+
+interface CompletionMetadata {
+  readonly finishReason?: string;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
+}
+
+function extractCompletionMetadata(result: unknown): CompletionMetadata {
+  if (typeof result !== "object" || result === null) return {};
+  const messages = (result as { messages?: unknown }).messages;
+  const last = Array.isArray(messages) ? messages.at(-1) : result;
+  if (typeof last !== "object" || last === null) return {};
+  const message = last as {
+    response_metadata?: { finish_reason?: string; stop_reason?: string;
+      usage?: { completion_tokens_details?: { reasoning_tokens?: number } } };
+    usage_metadata?: { input_tokens?: number; output_tokens?: number; output_token_details?: { reasoning?: number } };
+  };
+  const finishReason = message.response_metadata?.finish_reason ?? message.response_metadata?.stop_reason;
+  const inputTokens = message.usage_metadata?.input_tokens;
+  const outputTokens = message.usage_metadata?.output_tokens;
+  const reasoningTokens = message.usage_metadata?.output_token_details?.reasoning
+    ?? message.response_metadata?.usage?.completion_tokens_details?.reasoning_tokens;
+  return {
+    ...(finishReason === undefined ? {} : { finishReason }),
+    ...(inputTokens === undefined ? {} : { inputTokens }),
+    ...(outputTokens === undefined ? {} : { outputTokens }),
+    ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+  };
+}
+
+function assertCompleteGeneration(metadata: CompletionMetadata): void {
+  if (metadata.finishReason !== "length" && metadata.finishReason !== "max_tokens") return;
+  const usage = metadata.outputTokens === undefined ? "" : `（输出 ${metadata.outputTokens} Token${
+    metadata.reasoningTokens === undefined ? "" : `，其中推理 ${metadata.reasoningTokens} Token`}）`;
+  throw new PluginError("PROVIDER_OUTPUT_TRUNCATED", `模型输出被服务端截断${usage}，无法作为完整分析结果。请检查模型服务的输出限制；如任务使用旧版配置，请新建分析。`, {
+    retryable: false, details: { ...metadata },
+  });
 }
 
 export function createDeepAgentInvoker(agent: DeepAgentLike): AgentInvoker {

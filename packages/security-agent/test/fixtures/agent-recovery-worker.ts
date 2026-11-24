@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
@@ -7,6 +7,9 @@ import { AgentRunner, DatabaseOutputStore, JsonRoundAgent, SessionRegistry, Stat
 
 const [directory, boundary] = process.argv.slice(2);
 if (directory === undefined) throw new Error("Missing recovery test directory");
+const batchMarker = join(directory, "multi-batch");
+if (boundary === "trace-batch-receipt") writeFileSync(batchMarker, "7");
+const riskCount = existsSync(batchMarker) ? 7 : 1;
 async function stopAt(name: string): Promise<void> {
   if (boundary !== name) return;
   process.send?.({ boundary: name });
@@ -21,12 +24,12 @@ class RecoveryModel extends BaseChatModel {
   override bindTools(): this { return this; }
   override async _generate(messages: Parameters<BaseChatModel["_generate"]>[0]) {
     const prompt = String(messages.filter(message => message instanceof HumanMessage).at(-1)?.content);
-    const input = JSON.parse(prompt.slice(prompt.indexOf('{"phase":'))) as { phase: string; roundNo: number; riskIds?: string[] };
+    const input = JSON.parse(prompt.slice(prompt.indexOf('{"phase":'))) as { phase: string; roundNo: number; riskIds?: string[]; batchNo?: number };
     appendFileSync(join(directory!, "model-calls.txt"), `${input.phase}:${input.roundNo}\n`);
     if (input.phase === "discover" && input.roundNo === 1) await stopAt("sdk-pending");
-    const content = JSON.stringify({ candidates: input.phase === "discover" && input.roundNo === 1 ? [{
-      artifactId: "artifact", functionEntityKey: "EntryAbility:onCreate", pc: 16, operationKind: "file-read", dataRole: "read",
-    }] : [], validSearch: true, pendingWork: [], ...(input.phase === "trace" ? {
+    const content = JSON.stringify({ candidates: input.phase === "discover" && input.roundNo === 1 ? Array.from({ length: riskCount }, (_, index) => ({
+      artifactId: "artifact", functionEntityKey: "EntryAbility:onCreate", pc: 16 + index, operationKind: "file-read", dataRole: "read",
+    })) : [], validSearch: true, pendingWork: [], ...(input.phase === "trace" ? {
       completedRiskIds: input.riskIds ?? [], findings: [],
       traces: input.riskIds?.length ? [{ traceId: "trace-1", riskIds: input.riskIds, steps: [{ artifactId: "artifact",
         functionEntityKey: "EntryAbility:onCreate", pc: 16, description: "file read" }], conclusion: "No untrusted path demonstrated",
@@ -65,7 +68,11 @@ try {
   const result = await runComponentLoop({ database, runId: "run", taskId: "task", snapshotId: "snap", runConfigHash: "config",
     agent: {
       discover: async input => { if (input.roundNo === 2) await stopAt("round-commit"); return roundAgent.discover(input); },
-      trace: async input => { if (input.roundNo === 1) await stopAt("discover-receipt"); return roundAgent.trace(input); },
+      trace: async input => {
+        if (input.roundNo === 1) await stopAt("discover-receipt");
+        if (input.roundNo === 1 && input.batchNo === 2) await stopAt("trace-batch-receipt");
+        return roundAgent.trace(input);
+      },
     },
   });
   const state = await agent.getState({ configurable: { thread_id: registry.get("task:component")!.threadId } });

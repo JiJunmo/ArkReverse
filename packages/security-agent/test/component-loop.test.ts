@@ -285,3 +285,32 @@ test("cancellation preserves the interrupted round for resuming without a failed
   assert.equal(db.getComponent(taskId)?.state, "queued");
   db.close();
 });
+
+test("trace batches commit independently and a failed later batch cannot replay a completed one", async () => {
+  const db = setup();
+  try {
+    const calls: Array<{ round: number; batch: number; risks: readonly string[] }> = [];
+    let failSecond = true;
+    const agent: ComponentRoundAgent = {
+      discover: async input => ({ candidates: input.roundNo === 1 ? [0, 1, 2, 3, 4].map(i => loc(1, i)) : [], validSearch: true, pendingWork: [] }),
+      trace: async input => {
+        calls.push({ round: input.roundNo, batch: input.batchNo!, risks: input.riskIds });
+        if (input.roundNo === 1 && input.batchNo === 2 && failSecond) {
+          failSecond = false;
+          assert.equal(db.listAnalysis(taskId).traces.length, 1, "Earlier batch must already be durable");
+          throw new Error("connection interrupted after first batch");
+        }
+        return { candidates: [], validSearch: true, pendingWork: [], completedRiskIds: input.riskIds,
+          traces: input.riskIds.length ? [{ traceId: `r${input.roundNo}:b${input.batchNo}`, riskIds: input.riskIds,
+            steps: [{ ...loc(1, 0), description: "safe chain" }], conclusion: "Safe", evidence: [], counterEvidence: [] }] : [] };
+      },
+    };
+    const result = await runComponentLoop({ ...baseOptions, database: db, traceBatchSize: 2, agent });
+    assert.equal(result.state, "converged");
+    assert.deepEqual(calls.filter(call => call.round === 1).map(call => [call.batch, call.risks.length]), [[1, 2], [2, 2], [2, 2], [3, 1]]);
+    assert.equal(db.listAnalysis(taskId).traces.length, 3);
+    assert.equal(db.getRound(taskId, 1)?.newRiskCount, 5);
+    assert.equal(db.getComponent(taskId)?.roundsCompleted, 3);
+    assert.ok(db.getReceipt(`${runId}:${taskId}:r1:trace:complete`));
+  } finally { db.close(); }
+});

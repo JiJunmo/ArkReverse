@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { RISK_OPERATION_KINDS } from "../domain/risk.js";
 
-export const PROMPT_VERSION = "2026-11-17.4";
-export function promptText(name: "system" | "component" | "discover" | "trace" | "verifier"): string {
+export const PROMPT_VERSION = "2026-11-23.1";
+export function promptText(name: "system" | "component" | "discover" | "trace" | "verifier" | "summary"): string {
   return readFileSync(new URL(`../../../prompts/${name}.md`, import.meta.url), "utf8")
     .replaceAll("{{OPERATION_KINDS}}", JSON.stringify(RISK_OPERATION_KINDS)).trim();
 }

@@ -64,6 +64,8 @@ stateDiagram-v2
 
 每组件使用独立 Deep Agents thread 与持久 checkpointer。Agent 内部执行、工具循环与会话由 SDK 管理；领域 work_items 保存业务待查目标、阶段和 stepKey。外层按领域 receipt 决定恢复哪一批，不尝试重建 SDK 内部图步骤。网络调用在数据库事务外。
 
+当前追踪实现先持久化本轮批次计划（风险 ID、历史待办、批大小、snapshot/config 身份），默认每批两个风险。各批使用 `:trace:b1`、`:trace:b2` 等独立执行键和领域 receipt，模型本地 trace/finding ID 也加入批次命名空间。完成所有批次后写入 `:trace:complete` 汇总回执，再提交整轮新增计数。后续批次失败或进程被杀时，恢复必须复用冻结计划并跳过已提交批次，不能把已完成批次作为新请求重放。追踪中新出现的风险进入后续轮次，未完成风险和任意批次待办都会阻止错误收敛。组件不使用 `task` 工具递归分派；并行由组件队列承担。
+
 首版单插件写进程，由 ComponentDispatcher 保证一个 thread 不被并发调用；attachmentEpoch 与领域 revision 拒绝旧响应。步骤恢复先读取稳定 stepKey 收据，完成则复用 outputRef，再检查 SDK checkpoint 与请求账本。通用租约引擎不自研；未来多宿主分布式执行才需要额外 owner/lease 协议。
 
 ## 5. 资源层次与公平性
