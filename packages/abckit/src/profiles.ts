@@ -65,6 +65,7 @@ export interface BackendProfile {
   readonly buildId: string;
   readonly host: { readonly os: "darwin"; readonly arch: "arm64"; readonly abi: string;
     readonly minimumVersion: string | null };
+  readonly additionalRawHosts?: readonly { readonly os: "linux"; readonly arch: "x64" | "arm64" }[];
   readonly upstream: Readonly<Record<string, string>>;
   readonly targets: readonly ("dynamic-js" | "dynamic-arkts" | "static-arkts")[];
   readonly versionPolicy: {
@@ -186,9 +187,10 @@ export async function resolveBackendProfile(header: AbcHeaderProbe,
   if (candidates.length > 1) return resolution("ambiguous", null,
     [`ABC ${header.versionText} matches multiple profiles; automatic selection is disabled.`], candidates, header, runtimeCompatibility);
   const selected = candidates[0]!;
-  if (options.ignoreHost !== true && (process.platform !== selected.manifest.host.os || process.arch !== selected.manifest.host.arch)) {
+  if (options.ignoreHost !== true && profileBackendsForHost(selected.manifest).length === 0) {
+    const hosts = [selected.manifest.host, ...(selected.manifest.additionalRawHosts ?? [])];
     return resolution("host_unsupported", null,
-      [`Profile ${selected.manifest.id} requires ${selected.manifest.host.os}/${selected.manifest.host.arch}; current host is ${process.platform}/${process.arch}.`],
+      [`Profile ${selected.manifest.id} supports ${hosts.map(host => `${host.os}/${host.arch}`).join(", ")}; current host is ${process.platform}/${process.arch}.`],
       candidates, header, runtimeCompatibility);
   }
   diagnostics.push({ code: "PROFILE_EXACT_EPOCH", severity: "info",
@@ -196,6 +198,14 @@ export async function resolveBackendProfile(header: AbcHeaderProbe,
   return { decision: "selected", abcVersion: header.versionText, runtimeCompatibility,
     selectedProfileId: selected.manifest.id, candidateProfileIds: candidates.map((item) => item.manifest.id),
     diagnostics, profile: selected };
+}
+
+export function profileBackendsForHost(profile: BackendProfile, platform = process.platform,
+                                       arch = process.arch): readonly BackendRequirement["backend"][] {
+  if (platform === profile.host.os && arch === profile.host.arch) {
+    return profile.backendRequirements.map(requirement => requirement.backend);
+  }
+  return profile.additionalRawHosts?.some(host => host.os === platform && host.arch === arch) ? ["raw"] : [];
 }
 
 export async function doctorAbcProfile(path: string, options: { readonly profileId?: string;
@@ -209,7 +219,7 @@ export async function doctorAbcProfile(path: string, options: { readonly profile
   const backends: BackendHandshake[] = [];
   if (selected.profile !== null) {
     for (const declaration of Object.values(selected.profile.capabilities.capabilities)) counts[declaration.status] += 1;
-    const requiredBackends = new Set(options.requiredBackends ?? ["raw", "graph"]);
+    const requiredBackends = new Set(options.requiredBackends ?? profileBackendsForHost(selected.profile.manifest));
     for (const requirement of selected.profile.manifest.backendRequirements) {
       if (!requiredBackends.has(requirement.backend)) continue;
       const backendPath = requirement.backend === "raw"
@@ -272,6 +282,9 @@ function validateManifest(value: BackendProfile, path: string): void {
       typeof value.id !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value.buildId) ||
       !isRecord(value.host) || !isRecord(value.versionPolicy) || !Array.isArray(value.versionPolicy.analysisEpochs) ||
       !isRecord(value.components) || !Array.isArray(value.backendRequirements)) throw new Error(`Invalid backend profile: ${path}`);
+  if (value.additionalRawHosts !== undefined && (!Array.isArray(value.additionalRawHosts) ||
+      value.additionalRawHosts.some(host => !isRecord(host) || host.os !== "linux" ||
+        (host.arch !== "x64" && host.arch !== "arm64")))) throw new Error(`Invalid Raw backend hosts: ${path}`);
   for (const component of [value.components.semantics, value.components.capabilities, value.components.compatibility]) {
     if (!isRecord(component) || typeof component.path !== "string" || typeof component.sha256 !== "string" ||
         !SHA256.test(component.sha256)) throw new Error(`Invalid component in backend profile: ${path}`);

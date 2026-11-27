@@ -1,0 +1,43 @@
+name: Linux headless
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/linux]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: node:24.22.3-bookworm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - name: Install build tools
+        run: apt-get update && apt-get install -y --no-install-recommends clang cmake ruby
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --filter '@arkreverse/cli...' --filter '@arkreverse/mcp-server...' build
+      - run: node scripts/prepare-linux-raw.mjs
+      - run: CC=clang CXX=clang++ cmake --preset release
+      - run: cmake --build --preset release
+      - run: node scripts/package-linux.mjs
+      - run: node scripts/smoke-linux-package.mjs artifacts/releases/ArkReverse-*-linux-${{ matrix.arch }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArkReverse-linux-${{ matrix.arch }}
+          path: artifacts/releases/ArkReverse-*-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error

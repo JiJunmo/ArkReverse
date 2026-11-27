@@ -8,6 +8,7 @@ import {
   AbcHeaderError,
   doctorAbcProfile,
   loadBackendProfiles,
+  resolveRuntimeRoot,
   type AbcAnalysis,
   type AbcArtifactAnalysis,
   type AbcFunction,
@@ -35,10 +36,9 @@ import { printJavaScriptSource, printLowLevelSource, type JavaScriptSourceV1,
 import { analyzeSir, buildSirAst, graphSnapshotToSir, lowerSirWithDefaultCatalog, scheduleSir, structureSir,
   type SirAnalysisV1, type SirAstV1, type SirProgramV1, type SirScheduleV1, type SirStructureV1 } from "@arkreverse/sir";
 import { access } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join, resolve } from "node:path";
 
-const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const workspaceRoot = resolveRuntimeRoot(import.meta.url);
 
 export interface VersionInfo {
   readonly name: "ArkReverse";

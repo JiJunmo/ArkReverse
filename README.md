@@ -8,6 +8,7 @@
 
 - 理解当前代码：[架构与代码导览](docs/ARCHITECTURE.zh-CN.md)。这是当前实现的主干说明。
 - 开发：[开发入口](DEVELOPMENT.md)、[测试约定](docs/TESTING.zh-CN.md)。
+- Linux x64 / ARM64：[CLI、MCP 与服务端部署](docs/LINUX-HEADLESS.zh-CN.md)。
 - 使用与管理项目：[项目管理](PROJECT-MANAGEMENT.zh-CN.md)。
 - 查旧变更：[历史归档](archive/README.md)。日常开发不需要读取旧阶段记录。
 
@@ -75,6 +76,6 @@ pnpm cli export --project /absolute/path/entry.arkr --out /absolute/path/export 
   --access analysis-write
 ```
 
-客户端连接 `http://127.0.0.1:7789/mcp`。源码工作区可以通过 `pnpm mcp` 使用相同选项。共享服务共用项目和任务，没有用户身份隔离与逐用户配额；服务端共享机制已经存在，Linux 原生运行时交付仍待实现。
+客户端连接 `http://127.0.0.1:7789/mcp`。Linux 运行包与源码工作区的 `pnpm mcp` 支持相同选项。共享服务共用项目和任务，没有用户身份隔离与逐用户配额。
 
 MCP 能力以 `packages/mcp-server/src/tools.ts`、`investigation-tools.ts` 和服务返回的 tools/list 为准，包含源码、指令、CFG、搜索、引用、资源、批注、导出和后台任务。具体内部关系见[架构文档](docs/ARCHITECTURE.zh-CN.md)。

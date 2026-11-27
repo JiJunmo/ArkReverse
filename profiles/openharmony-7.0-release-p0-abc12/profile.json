@@ -9,6 +9,10 @@
     "abi": "darwin-arm64",
     "minimumVersion": null
   },
+  "additionalRawHosts": [
+    { "os": "linux", "arch": "x64" },
+    { "os": "linux", "arch": "arm64" }
+  ],
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
     "runtimeCoreCommit": "3e147bb76e0b622cc2e4399ef954b030c0639691",

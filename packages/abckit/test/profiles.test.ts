@@ -3,7 +3,7 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { backendProfileForVersion, doctorAbcProfile, loadBackendProfiles, probeAbcHeader,
+import { backendProfileForVersion, doctorAbcProfile, loadBackendProfiles, probeAbcHeader, profileBackendsForHost,
   registeredBackendEpochs, resolveBackendProfile } from "../src/index.js";
 
 function header(version: readonly number[]): Buffer {
@@ -24,7 +24,12 @@ test("formal profiles have verified component digests and distinct exact epochs"
   // Loading verifies source/component digests and recomputes each build ID.
   // Pin epoch separation, not a recovery-rule hash changed by every core edit.
   assert.equal(new Set(profiles.map(profile => profile.manifest.buildId)).size, 3);
-  for (const profile of profiles) assert.match(profile.manifest.buildId, /^sha256:[0-9a-f]{64}$/);
+  for (const { manifest } of profiles) {
+    assert.match(manifest.buildId, /^sha256:[0-9a-f]{64}$/);
+    assert.deepEqual(profileBackendsForHost(manifest, "linux", "x64"), ["raw"]);
+    assert.deepEqual(profileBackendsForHost(manifest, "linux", "arm64"), ["raw"]);
+    assert.deepEqual(profileBackendsForHost(manifest, "linux", "arm"), []);
+  }
   assert.equal(new Set(profiles.map(profile => profile.manifest.components.recoveryRules.sha256)).size, 1);
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc24?.manifest.components.semantics.sha256);
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc13?.manifest.components.semantics.sha256);
@@ -58,14 +63,14 @@ test("doctor accepts matching capability handshakes and reports missing backends
     const graph = await worker(root, "graph", ["graph.ssa", "mapping.instruction"]);
     const ready = await doctorAbcProfile(abc, { rawBackendPath: raw, graphBackendPath: graph });
     assert.equal(ready.status, "ready", JSON.stringify(ready.backends));
-    assert.deepEqual(ready.backends.map((backend) => backend.status), ["ready", "ready"]);
+    assert.deepEqual(ready.backends.map((backend) => backend.backend), process.platform === "linux" ? ["raw"] : ["raw", "graph"]);
     assert.deepEqual(ready.capabilityCounts, { unsupported: 2, experimental: 4, verified: 8 });
     const rawOnly = await doctorAbcProfile(abc, { rawBackendPath: raw,
       graphBackendPath: join(root, "missing-graph"), requiredBackends: ["raw"] });
     assert.equal(rawOnly.status, "ready");
     assert.deepEqual(rawOnly.backends.map((backend) => backend.status), ["ready"]);
     const missing = await doctorAbcProfile(abc, { rawBackendPath: join(root, "missing-raw"),
-      graphBackendPath: join(root, "missing-graph") });
+      graphBackendPath: join(root, "missing-graph"), requiredBackends: ["raw", "graph"] });
     assert.equal(missing.status, "backend_unavailable");
     assert.deepEqual(missing.backends.map((backend) => backend.status), ["missing", "missing"]);
   } finally { await rm(root, { recursive: true, force: true }); }
