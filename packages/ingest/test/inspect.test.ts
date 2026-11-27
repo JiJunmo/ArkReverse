@@ -68,6 +68,32 @@ test("recursively inventories HAP files inside an APP", async () => {
   }
 });
 
+test("reports bytecode encryption only in the HAP with a recognized marker", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arkreverse-protected-package-"));
+  try {
+    const makeHap = (metadata: Buffer) => createZip([
+      { name: "ets/modules.abc", content: "abc" },
+      { name: "encrypt/metadata.info", content: metadata },
+    ]);
+    const app = join(root, "bundle.app");
+    await writeFile(app, createZip([
+      { name: "protected.hap", content: makeHap(Buffer.from("HCIF\x01\x00\x00\x00")) },
+      { name: "plain.hap", content: makeHap(Buffer.from("textfile")) },
+    ]));
+    const { package: inventory } = await inspectPackage(app);
+    assert.deepEqual(inventory.diagnostics.map(({ code, path }) => ({ code, path })), [
+      { code: "ARCHIVE_PROTECTED_BYTECODE", path: "protected.hap!/encrypt/metadata.info" },
+    ]);
+    const abcs = inventory.artifacts.filter(item => item.kind === "abc");
+    assert.equal(abcs.length, 2);
+    assert.equal(abcs[0]?.sha256, undefined);
+    assert.equal((await readArtifact(app, abcs[1]!)).toString(), "abc");
+    assert.match(abcs[1]?.sha256 ?? "", /^[0-9a-f]{64}$/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("inspects directories without following symbolic links", async (context) => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-directory-"));
   try {

@@ -1,6 +1,12 @@
-import { basename } from "node:path";
+import { basename, join } from "node:path";
+import { PluginError, pluginErrorBody } from "@arkreverse/plugin-sdk";
 import type { RunningWorkbench } from "@arkreverse/workbench";
-import type { UtilityCommand, UtilityMessage, WorkbenchServiceOptions } from "../shared/protocol.js";
+import type {
+  PluginToolRequestCommand,
+  UtilityCommand,
+  UtilityMessage,
+  WorkbenchServiceOptions,
+} from "../shared/protocol.js";
 import { configureAnalysisRuntime } from "../shared/runtime-paths.js";
 
 const parentPort = process.parentPort;
@@ -12,6 +18,7 @@ let closing: Promise<void> | null = null;
 parentPort.on("message", (event) => {
   const command = event.data as Partial<UtilityCommand>;
   if (command.type === "shutdown") void closeService();
+  else if (command.type === "plugin-tool-request") void handlePluginTool(command as PluginToolRequestCommand);
 });
 
 void start().catch((error: unknown) => {
@@ -49,8 +56,56 @@ async function start(): Promise<void> {
     host: "127.0.0.1",
     port: 0,
     webRoot: options.webRoot,
+    ...(options.apiAssetsStateRoot === undefined ? {} : { apiAssetsStateRoot: options.apiAssetsStateRoot }),
+    ...(options.analysisRuntime === undefined ? {} : {
+      apiAssetsWebRoot: join(options.analysisRuntime.rootPath, "packages", "api-assets", "web"),
+      apiAssetsWorker: join(options.analysisRuntime.rootPath, "node_modules", "@arkreverse", "api-assets", "dist", "src", "worker.js"),
+    }),
+    ...(options.analysisRuntime === undefined ? {} : { pluginWebRoot: join(options.analysisRuntime.rootPath, "packages", "security-agent", "web") }),
   });
-  post({ type: "ready", url: running.url });
+  const pluginHost = running.pluginHost;
+  post({
+    type: "ready",
+    url: running.url,
+    ...(pluginHost === null ? {} : { pluginAttachment: pluginHost.attachment }),
+  });
+}
+
+async function handlePluginTool(command: PluginToolRequestCommand): Promise<void> {
+  const pluginHost = running?.pluginHost ?? null;
+  if (pluginHost === null) {
+    post({
+      type: "plugin-tool-response",
+      requestId: command.requestId,
+      ok: false,
+      error: pluginErrorBody(new PluginError("PROJECT_DETACHED", "No project is open for plugin tools")),
+    });
+    return;
+  }
+  try {
+    if (command.tool === "__host_attachment") {
+      const attachment = pluginHost.attachment;
+      post({ type: "plugin-tool-response", requestId: command.requestId, ok: true,
+        envelope: { schemaVersion: 1, snapshotId: attachment.snapshotId, queryKey: "host-attachment", data: attachment,
+          evidence: [], coverage: { complete: true, nextCursor: null, truncated: false, gaps: [] } } });
+      return;
+    }
+    const envelope = await pluginHost.invoke({
+      tool: command.tool,
+      args: command.args,
+      capabilities: command.capabilities,
+      requestId: command.requestId,
+      identity: command.identity,
+    });
+    post({ type: "plugin-tool-response", requestId: command.requestId, ok: true, envelope });
+  } catch (error) {
+    post({
+      type: "plugin-tool-response",
+      requestId: command.requestId,
+      ok: false,
+      error: pluginErrorBody(error, command.requestId),
+    });
+  }
 }
 
 async function closeService(): Promise<void> {

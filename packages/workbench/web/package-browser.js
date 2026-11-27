@@ -18,7 +18,7 @@ export function createPackageBrowser({ api, panel, sidebar, count, enter, resetS
     }, "选择原包");
   }
   async function open(mode = "files") {
-    state.query = ""; resetSearch();
+    resetSearch(state.query);
     activate(mode); resetPanel(); const request = ++state.request;
     try {
       const result = await api("/api/package/roots"); if (!state.active || request !== state.request) return;
@@ -242,7 +242,11 @@ export function createPackageBrowser({ api, panel, sidebar, count, enter, resetS
     for (const target of resolution.targets) row.append(button(`${target.type}.${target.name}`, () => resourceDetail(target.resourceKey)));
   }
   function suspend() { state.active = false; state.request++; state.fileRequest++; }
-  return { open, suspend, async search(query) { state.query = query; if (state.root) await files(false); } };
+  return { open, reopen: () => open(state.mode), suspend,
+    async openEvidence(fileId, pointer) {
+      await open("files");
+      if (state.active) await preview(fileId, pointer);
+    }, async search(query) { state.query = query; if (state.root) await files(false); } };
 }
 
 function node(tag, className = "", text) { const value = document.createElement(tag); value.className = className;

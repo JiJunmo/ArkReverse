@@ -3,7 +3,7 @@ import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
   BaselineSearchResult, EntityQueryResult } from "@arkreverse/index";
-import type { RecoveryContextV1 } from "@arkreverse/recover";
+import { restoreRecoveryContextOrderV1, type RecoveryContextV1 } from "@arkreverse/recover";
 import { refreshCatalogMemberEvidence, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
 import { DecompilerCodeCacheService,
@@ -24,6 +24,7 @@ import { DiagnosticService, type DiagnosticQuery } from "./diagnostic-service.js
 import { canonicalHash } from "@arkreverse/sir";
 import type { SourceOutputMode } from "@arkreverse/protocol";
 import { queryIdentity, readQueryCursor, writeQueryCursor } from "./query-cursor.js";
+import { BASELINE_POLICY_VERSION } from './baseline-indexer.js';
 import { StreamingSourceExportService, type StreamingSourceExportInput,
   type StreamingSourceExportProgress, type StreamingSourceExportResult,
   type StreamingExportArtifactInput } from "./streaming-source-export-service.js";
@@ -31,6 +32,7 @@ import { StreamingSourceExportService, type StreamingSourceExportInput,
 const CONTEXT_PATH = ".arkreverse/headless-context.json";
 
 export interface HeadlessProjectArtifactV1 {
+  readonly baselinePolicyVersion?: number;
   readonly recoveryEvidence?: import("./lightweight-catalog-service.js").RecoveryEvidenceSummary;
   readonly abcArtifactId: Sha256Hash;
   readonly catalogArtifactId: Sha256Hash;
@@ -123,6 +125,12 @@ export interface HeadlessReferenceResult {
 }
 
 export interface HeadlessCallGraphResult {
+  readonly snapshotRevision: string;
+  readonly coverage: { readonly scanComplete: boolean; readonly current: boolean; readonly requiresReindex: boolean;
+    readonly indexedFunctions: number; readonly totalFunctions: number;
+    readonly dynamicDispatchComplete: false; readonly referenceEngine: 'ssa-value-flow-v1' | 'raw-operands-v1' };
+  readonly scopeComplete: boolean;
+  readonly dynamicDispatchComplete: false;
   readonly schemaVersion: 1;
   readonly kind: "headless-call-graph";
   readonly projectId: string;
@@ -330,7 +338,21 @@ export class HeadlessProjectSession {
       states.every(state => state === undefined) ? "not-built" :
       states.some(state => state === "complete") ? "partial" :
       states.some(state => state === "indexing") ? "building" : "failed";
-    return { directory: "ready" as const, index, source: await this.sourceCoverage() };
+    const coverage = this.indexCoverage();
+    return { directory: "ready" as const, index: index === 'ready' && !coverage.current ? 'partial' as const : index,
+      indexCoverage: coverage, source: await this.sourceCoverage() };
+  }
+  private indexCoverage() {
+    const values = this.artifacts.map(artifact => ({ artifact, baseline: this.index.baseline(artifact.cacheIdentity.baselineKey) }));
+    const scanComplete = values.every(value => value.baseline?.state === 'complete');
+    const current = values.every(({ artifact, baseline }) => baseline?.catalogId === artifact.catalog.catalogId &&
+      artifact.descriptor.baselinePolicyVersion === BASELINE_POLICY_VERSION);
+    const indexedFunctions = values.reduce((sum, { baseline }) => sum + (baseline?.indexedFunctions ?? 0), 0);
+    const totalFunctions = values.reduce((sum, { artifact }) => sum + artifact.catalog.counts.functions, 0);
+    return { scanComplete, current, indexedFunctions, totalFunctions,
+      requiresReindex: scanComplete && !current, dynamicDispatchComplete: false as const,
+      referenceEngine: this.artifacts.every(artifact => (artifact.descriptor.baselinePolicyVersion ?? 1) >= 3)
+        ? 'ssa-value-flow-v1' as const : 'raw-operands-v1' as const };
   }
   recoveryEvidence() {
     return this.artifacts.map(artifact => ({ artifactId: artifact.catalog.artifactId,
@@ -406,10 +428,140 @@ export class HeadlessProjectSession {
     while (artifact < this.artifacts.length && this.index.baselineSearch(
       this.artifacts[artifact]!.cacheIdentity.baselineKey, query, options.kind, 1, offset, options.mode).length === 0) { artifact++; offset = 0; }
     const hasMore = artifact < this.artifacts.length;
+    const total = this.artifacts.reduce((sum, item) =>
+      sum + this.index.baselineSearchCount(item.cacheIdentity.baselineKey, query, options.kind, options.mode), 0);
+    let emptyFilterHint: { readonly matchedWithoutFilter: number; readonly suggestedKinds: readonly string[] } | undefined;
+    if (items.length === 0 && options.kind !== undefined) {
+      const breakdown = new Map<string, number>();
+      for (const item of this.artifacts) {
+        for (const [k, count] of Object.entries(this.index.baselineSearchKindBreakdown(item.cacheIdentity.baselineKey, query, options.mode))) {
+          breakdown.set(k, (breakdown.get(k) ?? 0) + count);
+        }
+      }
+      const matchedWithoutFilter = [...breakdown.values()].reduce((sum, count) => sum + count, 0);
+      const suggestedKinds = [...breakdown.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+      emptyFilterHint = { matchedWithoutFilter, suggestedKinds };
+    }
+    const coverage = this.indexCoverage();
     return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
-      returned: items.length, total: null, hasMore, nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset) : null,
-      truncated: false, truncationReason: null, scopeComplete: this.summary.baselines.every(key => this.index.baseline(key)?.state === "complete") };
+      returned: items.length, total, hasMore, nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset) : null,
+      truncated: false, truncationReason: null, scopeComplete: coverage.scanComplete && coverage.current, coverage,
+      ...(emptyFilterHint === undefined ? {} : emptyFilterHint) };
     });
+  }
+
+  resolveSymbolByName(query: string, options: { readonly sourcePath?: string; readonly kind?: string; readonly limit?: number } = {}) {
+    const trimmed = query.trim();
+    const limit = bounded(options.limit, 1, 100, 20, "limit");
+    const pathFilter = options.sourcePath?.trim().toLowerCase();
+    const kindFilter = options.kind?.trim();
+    const matchesPath = (logicalPath: string | null | undefined): boolean => {
+      if (!pathFilter) return true;
+      if (!logicalPath) return false;
+      const lower = logicalPath.toLowerCase();
+      return lower === pathFilter || lower.endsWith(`/${pathFilter}`) || lower.includes(pathFilter);
+    };
+    const dotIndex = Math.max(trimmed.lastIndexOf("."), trimmed.lastIndexOf("#"));
+    const ownerHint = dotIndex > 0 ? trimmed.slice(0, dotIndex).toLowerCase() : null;
+    const memberHint = dotIndex > 0 ? trimmed.slice(dotIndex + 1).toLowerCase() : null;
+    const lowerQuery = trimmed.toLowerCase();
+
+    type Candidate = {
+      readonly entityKey: string;
+      readonly kind: string;
+      readonly displayName: string;
+      readonly className: string | null;
+      readonly qualifiedName: string;
+      readonly sourceUnitKey: string | null;
+      readonly logicalPath: string | null;
+      readonly artifactId: string;
+      readonly score: number;
+    };
+    const seen = new Map<string, Candidate>();
+    const addCandidate = (candidate: Candidate) => {
+      const existing = seen.get(candidate.entityKey);
+      if (!existing || candidate.score > existing.score) seen.set(candidate.entityKey, candidate);
+    };
+    const scoreMatch = (displayName: string, className: string | null): number => {
+      const qualified = className ? `${className}.${displayName}` : displayName;
+      const lDisplay = displayName.toLowerCase();
+      const lClass = className?.toLowerCase() ?? null;
+      const lQual = qualified.toLowerCase();
+      if (qualified === trimmed) return 100;
+      if (lQual === lowerQuery) return 95;
+      if (displayName === trimmed && !ownerHint) return 90;
+      if (lDisplay === lowerQuery && !ownerHint) return 85;
+      if (ownerHint && memberHint && lClass && lClass.includes(ownerHint) && lDisplay === memberHint) return 80;
+      if (ownerHint && memberHint && lClass && lClass.includes(ownerHint) && lDisplay.includes(memberHint)) return 65;
+      if (lQual.includes(lowerQuery) || lDisplay.includes(lowerQuery)) return 50;
+      if (lClass && lClass.includes(lowerQuery)) return 40;
+      return 0;
+    };
+
+    for (const { artifactId, unit } of this.sourceDirectory()) {
+      if (!matchesPath(unit.logicalPath)) continue;
+      if (!kindFilter || kindFilter === "class") {
+        for (const cls of unit.classes) {
+          const score = scoreMatch(cls.displayName, null);
+          if (score > 0) addCandidate({
+            entityKey: cls.classUnitKey, kind: "class", displayName: cls.displayName, className: null,
+            qualifiedName: cls.displayName, sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, artifactId, score,
+          });
+        }
+      }
+      if (!kindFilter || kindFilter === "function") {
+        for (const cls of unit.classes) {
+          for (const fn of [cls.constructor, ...cls.methods]) {
+            const score = scoreMatch(fn.displayName, cls.displayName);
+            if (score > 0) addCandidate({
+              entityKey: fn.entityKey, kind: "function", displayName: fn.displayName, className: cls.displayName,
+              qualifiedName: `${cls.displayName}.${fn.displayName}`, sourceUnitKey: unit.sourceUnitKey,
+              logicalPath: unit.logicalPath, artifactId, score,
+            });
+          }
+        }
+        for (const fn of [...unit.functions, ...unit.internalFunctions]) {
+          const score = scoreMatch(fn.displayName, null);
+          if (score > 0) addCandidate({
+            entityKey: fn.entityKey, kind: "function", displayName: fn.displayName, className: null,
+            qualifiedName: fn.displayName, sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, artifactId, score,
+          });
+        }
+      }
+    }
+
+    // Also include indexed entities (e.g. fields, module-records, bindings, renamed symbols) when baseline index is available.
+    for (const artifact of this.artifacts) {
+      for (const row of this.index.baselineSearch(artifact.cacheIdentity.baselineKey, trimmed, kindFilter, limit, 0, "substring")) {
+        if (row.kind === "string" && kindFilter !== "string") continue;
+        if (!matchesPath(row.sourcePath) || seen.has(row.entityKey)) continue;
+        const displayName = row.displayName ?? row.stringValue ?? row.entityKey;
+        const className = row.parentName ?? null;
+        const rawScore = scoreMatch(displayName, className);
+        if (rawScore === 0 && kindFilter !== "string") continue;
+        // Prefer concrete function/class declarations over synthetic export bindings when kind is unspecified.
+        const adjustedScore = (row.kind === "binding" || row.kind === "module" || row.kind === "record")
+          ? Math.max(1, rawScore - 15)
+          : Math.max(30, rawScore);
+        addCandidate({
+          entityKey: row.entityKey, kind: row.kind, displayName, className,
+          qualifiedName: className ? `${className}.${displayName}` : displayName,
+          sourceUnitKey: null, logicalPath: row.sourcePath, artifactId: artifact.catalog.artifactId, score: adjustedScore,
+        });
+      }
+    }
+
+    const sorted = [...seen.values()].sort((a, b) =>
+      b.score - a.score || (a.logicalPath ?? "").localeCompare(b.logicalPath ?? "") || a.qualifiedName.localeCompare(b.qualifiedName));
+    const topScore = sorted[0]?.score ?? 0;
+    const exactTier = sorted.filter(item => item.score >= 80 && item.score === topScore);
+    const stripScore = ({ score: _score, ...rest }: Candidate) => rest;
+    return {
+      query: trimmed,
+      total: sorted.length,
+      exactMatches: exactTier.slice(0, limit).map(stripScore),
+      items: sorted.slice(0, limit).map(stripScore),
+    };
   }
 
   /** Limit is a budget of individual usage locations, not groups. A large group resumes at site offset. */
@@ -444,10 +596,16 @@ export class HeadlessProjectSession {
       row = next();
     }
     const hasMore = row !== null;
+    const total = this.artifacts.reduce((sum, item) =>
+      sum + this.index.baselineReferenceSiteCount(item.cacheIdentity.baselineKey, entityKey, direction, {
+        ...(options.relation === undefined ? {} : { relation: options.relation }),
+        ...(options.certainty === undefined ? {} : { certainty: options.certainty }),
+      }), 0);
     return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
-      returned: items.length, returnedSites, total: null, hasMore,
+      returned: items.length, returnedSites, total, hasMore,
       nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset, site) : null,
-      truncated: false, truncationReason: null, scopeComplete: this.summary.baselines.every(key => this.index.baseline(key)?.state === "complete") };
+      truncated: false, truncationReason: null, scopeComplete: this.indexCoverage().scanComplete && this.indexCoverage().current,
+      coverage: this.indexCoverage() };
     });
   }
 
@@ -479,7 +637,8 @@ export class HeadlessProjectSession {
   }
 
   callGraph(rootEntityKey: string, options: { readonly direction?: "incoming" | "outgoing" | "both";
-    readonly depth?: number; readonly maxNodes?: number } = {}): HeadlessCallGraphResult {
+    readonly depth?: number; readonly maxNodes?: number; readonly certainty?: 'exact' | 'candidate' | 'unresolved' } = {}): HeadlessCallGraphResult {
+    return this.index.readSnapshot(() => {
     const direction = options.direction ?? "both";
     const depth = bounded(options.depth, 1, 3, 2, "depth");
     const maxNodes = bounded(options.maxNodes, 2, 200, 60, "maxNodes");
@@ -495,28 +654,32 @@ export class HeadlessProjectSession {
     for (let index = 0; index < queue.length; index += 1) {
       const current = queue[index]!;
       if (current.distance >= depth) continue;
-      const references = this.index.baselineReferences(root.baselineKey, current.key, direction, 501)
-        .filter(item => item.targetKey !== null && ["call", "function", "construct"].includes(item.relation));
+      const references = this.artifacts.flatMap(artifact => this.index.baselineReferences(
+        artifact.cacheIdentity.baselineKey, current.key, direction, 501, { relations: ['call', 'construct'], resolvedOnly: true,
+          ...(options.certainty === undefined ? {} : { certainty: options.certainty }) }));
       if (references.length > 500) truncated = true;
       for (const reference of references.slice(0, 500)) {
         const targetKey = reference.targetKey!;
+        const neighbor = reference.sourceKey === current.key ? targetKey : reference.sourceKey;
+        if (!nodes.has(neighbor) && nodes.size >= maxNodes) { truncated = true; continue; }
         const edgeKey = `${reference.sourceKey}\u0000${targetKey}\u0000${reference.relation}\u0000${reference.certainty}`;
         const priorEdge = edges.get(edgeKey);
         if (priorEdge === undefined && edges.size >= 2_000) { truncated = true; continue; }
-        edges.set(edgeKey, priorEdge === undefined ? { sourceKey: reference.sourceKey, targetKey,
-          relation: reference.relation, certainty: reference.certainty, sites: reference.sites.length }
-          : { ...priorEdge, sites: priorEdge.sites + reference.sites.length });
-        const neighbor = reference.sourceKey === current.key ? targetKey : reference.sourceKey;
+        if (priorEdge === undefined) edges.set(edgeKey, { sourceKey: reference.sourceKey, targetKey,
+          relation: reference.relation, certainty: reference.certainty, sites: reference.sites.length });
         if (nodes.has(neighbor)) continue;
         if (nodes.size >= maxNodes) { truncated = true; continue; }
-        const entity = this.index.baselineEntity(root.baselineKey, neighbor);
+        const entity = this.findBaselineEntity(neighbor)?.entity;
         nodes.set(neighbor, { entityKey: neighbor, displayName: entity?.displayName ?? neighbor,
           distance: current.distance + 1, root: false });
         queue.push({ key: neighbor, distance: current.distance + 1 });
       }
     }
     return { schemaVersion: 1, kind: "headless-call-graph", projectId: this.project.manifest.projectId,
-      rootEntityKey, direction, depth, nodes: [...nodes.values()], edges: [...edges.values()], truncated };
+      rootEntityKey, direction, depth, nodes: [...nodes.values()], edges: [...edges.values()], truncated,
+      scopeComplete: this.indexCoverage().scanComplete && this.indexCoverage().current, dynamicDispatchComplete: false,
+      snapshotRevision: this.index.baselineQueryRevision(this.summary.baselines), coverage: this.indexCoverage() };
+    });
   }
 
   async searchSource(options: SourceTextSearchOptions & { readonly fullApplication?: boolean;
@@ -599,9 +762,17 @@ async function loadArtifacts(project: ProjectService, workerPath?: string): Prom
     const recoveryContextPath = descriptor.recoveryContextArtifactId === undefined ? undefined :
       project.artifacts.objectPath(descriptor.recoveryContextArtifactId);
     const persistedCatalog = validateCatalog(JSON.parse(await readFile(catalogPath, "utf8")), descriptor.abcArtifactId);
-    const recoveryContext = descriptor.recoveryContextArtifactId === undefined ? undefined
+    const persistedRecoveryContext = descriptor.recoveryContextArtifactId === undefined ? undefined
       : JSON.parse(await readFile(recoveryContextPath!, "utf8")) as RecoveryContextV1;
-    const catalog = recoveryContext ? refreshCatalogMemberEvidence(persistedCatalog, recoveryContext) : persistedCatalog;
+    const recoveryContext = persistedRecoveryContext && restoreRecoveryContextOrderV1(persistedRecoveryContext);
+    let compatibleCatalog = persistedCatalog;
+    if (recoveryContext && recoveryContext !== persistedRecoveryContext && persistedCatalog.recoveryContextId !== null) {
+      if (persistedCatalog.recoveryContextId !== persistedRecoveryContext!.contextId)
+        throw new Error("Source-unit catalog and recovery context identities differ");
+      const { catalogId: _old, ...unsigned } = { ...persistedCatalog, recoveryContextId: recoveryContext.contextId };
+      compatibleCatalog = { ...unsigned, catalogId: canonicalHash(unsigned) };
+    }
+    const catalog = recoveryContext ? refreshCatalogMemberEvidence(compatibleCatalog, recoveryContext) : compatibleCatalog;
     return { descriptor, abcPath: project.artifacts.objectPath(descriptor.abcArtifactId), catalog,
       catalogPath, cacheIdentity: catalog === persistedCatalog ? descriptor.cacheIdentity : { ...descriptor.cacheIdentity,
         packageContextHash: canonicalHash({ previous: descriptor.cacheIdentity.packageContextHash,

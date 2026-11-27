@@ -1,12 +1,30 @@
 import { canonicalHash, compareText } from "./canonical.js";
-import type { ImportedGraphV1, SirFunction, SirOperation, SirProgramV1, SirValue } from "./model.js";
+import type { ImportedFunction, ImportedGraphV1, SirFunction, SirOperation, SirProgramV1, SirValue } from "./model.js";
 import { computeSirCoverage, validateImportedGraph, validateSirProgram } from "./validate.js";
 
 export function buildSir(imported: ImportedGraphV1): SirProgramV1 {
   const importedErrors = validateImportedGraph(imported);
   if (importedErrors.length > 0) throw new Error(`Cannot build SIR from invalid imported graph: ${importedErrors.join("; ")}`);
 
-  const functions = imported.functions.map((source): SirFunction => {
+  const functions = buildSirFunctions(imported.functions);
+  const coverage = computeSirCoverage(functions, imported.originSets);
+  const unsigned = {
+    schemaVersion: 1 as const, kind: "sir-program" as const, canonicalization: "canonical-json-v1" as const,
+    artifactId: imported.artifactId, sourceKind: imported.sourceKind,
+    sourceGraphSnapshotId: imported.sourceGraphSnapshotId,
+    sourceBytecodeCfgSnapshotId: imported.sourceBytecodeCfgSnapshotId,
+    sourceRawSnapshotId: imported.sourceRawSnapshotId, importedGraphId: imported.importedGraphId,
+    profileId: imported.profileId, status: imported.status, semantics: "unlowered" as const, functions,
+    originSets: imported.originSets, coverage,
+  };
+  const result: SirProgramV1 = { ...unsigned, sirId: canonicalHash(unsigned) };
+  const errors = validateSirProgram(result);
+  if (errors.length > 0) throw new Error(`SIR invariant failure: ${errors.join("; ")}`);
+  return result;
+}
+
+export function buildSirFunctions(functions: readonly ImportedFunction[]): SirFunction[] {
+  return functions.map((source): SirFunction => {
     const valueId = (nodeId: string) => `${nodeId}:value`;
     const operationId = (nodeId: string) => `${nodeId}:op`;
     const nodeById = new Map(source.nodes.map((node) => [node.nodeId, node]));
@@ -59,20 +77,6 @@ export function buildSir(imported: ImportedGraphV1): SirProgramV1 {
       values,
     };
   });
-  const coverage = computeSirCoverage(functions, imported.originSets);
-  const unsigned = {
-    schemaVersion: 1 as const, kind: "sir-program" as const, canonicalization: "canonical-json-v1" as const,
-    artifactId: imported.artifactId, sourceKind: imported.sourceKind,
-    sourceGraphSnapshotId: imported.sourceGraphSnapshotId,
-    sourceBytecodeCfgSnapshotId: imported.sourceBytecodeCfgSnapshotId,
-    sourceRawSnapshotId: imported.sourceRawSnapshotId, importedGraphId: imported.importedGraphId,
-    profileId: imported.profileId, status: imported.status, semantics: "unlowered" as const, functions,
-    originSets: imported.originSets, coverage,
-  };
-  const result: SirProgramV1 = { ...unsigned, sirId: canonicalHash(unsigned) };
-  const errors = validateSirProgram(result);
-  if (errors.length > 0) throw new Error(`SIR invariant failure: ${errors.join("; ")}`);
-  return result;
 }
 
 export function graphSnapshotToSir(snapshot: import("@arkreverse/abckit").GraphSnapshotV1): SirProgramV1 {

@@ -2,9 +2,9 @@ import { access, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } 
 import { constants } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 import { packager } from "@electron/packager";
 import { buildWindowsIcon } from "./build-windows-icon.mjs";
+import { copyExternalProductionDependencies } from "./production-dependencies.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -98,9 +98,9 @@ async function prepareAnalysisRuntime(target) {
   for (const name of scriptNames) await cp(join(workspaceRoot, "scripts", name), join(target, "scripts", name));
 
   const runtimeRoots = [
-    "@arkreverse/abckit", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
+    "@arkreverse/abckit", "@arkreverse/api-assets", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
     "@arkreverse/printer", "@arkreverse/recover", "@arkreverse/result", "@arkreverse/sir", "@arkreverse/storage",
-    "@arkreverse/mcp-server",
+    "@arkreverse/mcp-server", "@arkreverse/plugin-sdk", "@arkreverse/security-agent",
   ];
   const packages = await collectWorkspaceDependencyClosure(runtimeRoots);
   for (const entry of packages) {
@@ -124,6 +124,15 @@ async function prepareAnalysisRuntime(target) {
     await cp(join(workspaceRoot, relative), destination);
   }
   await cp(join(workspaceRoot, "profiles"), join(target, "profiles"), { recursive: true });
+  for (const [plugin, assets] of [
+    ["security-agent", ["plugin.json", "rules", "web"]],
+    ["api-assets", ["plugin.json", "web"]],
+  ]) {
+    for (const asset of assets) {
+      await cp(join(workspaceRoot, "packages", plugin, asset),
+        join(target, "packages", plugin, asset), { recursive: true });
+    }
+  }
   await mkdir(join(target, "toolchains"), { recursive: true });
   await cp(join(workspaceRoot, "toolchains", "manifest.lock.xml"), join(target, "toolchains", "manifest.lock.xml"));
 
@@ -165,6 +174,8 @@ async function copyRuntimePackage(source, destination) {
   await mkdir(destination, { recursive: true });
   await cp(join(source, "package.json"), join(destination, "package.json"));
   await copyRuntimeDist(source, destination);
+  try { await cp(join(source, "prompts"), join(destination, "prompts"), { recursive: true }); }
+  catch (error) { if (error?.code !== "ENOENT") throw error; }
 }
 
 async function copyRuntimeDist(source, destination) {
@@ -217,33 +228,4 @@ async function validateWorkspaceDependencyClosure(nodeModulesRoot, packages) {
       await access(join(nodeModulesRoot, ...dependency.split("/"), "package.json"));
     }
   }
-}
-
-async function copyExternalProductionDependencies(packages, nodeModulesRoot) {
-  const versions = new Map();
-  const visit = async (manifest, source) => {
-    const require = createRequire(join(source, "package.json"));
-    for (const name of Object.keys(manifest.dependencies ?? {})) {
-      if (name.startsWith("@arkreverse/")) continue;
-      let manifestPath;
-      for (const directory of require.resolve.paths(name) ?? []) {
-        const candidate = join(directory, ...name.split("/"), "package.json");
-        try { await access(candidate); manifestPath = candidate; break; }
-        catch (error) { if (error?.code !== "ENOENT") throw error; }
-      }
-      if (manifestPath === undefined) throw new Error(`Cannot locate production dependency manifest: ${name}`);
-      const dependency = JSON.parse(await readFile(manifestPath, "utf8"));
-      const prior = versions.get(name);
-      if (prior !== undefined) {
-        if (prior !== dependency.version) throw new Error(`Conflicting packaged dependency versions: ${name}`);
-        continue;
-      }
-      versions.set(name, dependency.version);
-      const destination = join(nodeModulesRoot, ...name.split("/"));
-      await cp(dirname(manifestPath), destination, { recursive: true, dereference: true,
-        filter: path => path === dirname(manifestPath) || !path.slice(dirname(manifestPath).length + 1).split(/[\\/]/).includes("node_modules") });
-      await visit(dependency, dirname(manifestPath));
-    }
-  };
-  for (const entry of packages) await visit(entry.manifest, entry.source);
 }

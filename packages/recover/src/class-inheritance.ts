@@ -45,7 +45,7 @@ export function resolveClassBaseEvidenceV1(evidence: PendingClassBaseEvidenceV1,
   const importedName = imported?.localName ?? imported?.importedName;
   const name = importedName === undefined ? undefined : [importedName, ...(externalMemberPath ?? [])].join(".");
   return typeof name === "string" && name.length > 0 ?
-    { ...resolved, kind: "named", name, certainty: "candidate" } : resolved;
+    { ...resolved, kind: "named", name, certainty: "candidate", ...(!externalMemberPath?.length ? { importSlot: externalModuleSlot } : {}) } : resolved;
 }
 
 function describeBaseValue(valueId: string, definitions: ReadonlyMap<string, SirOperation>,
@@ -75,6 +75,7 @@ function describeBaseValue(valueId: string, definitions: ReadonlyMap<string, Sir
     const guarded = roleValue(operation, "value");
     const nested = guarded === null ? null : describeBaseValue(guarded, definitions, nextVisiting);
     const name = operation.payload.values.find((item) => item.kind === "string")?.displayText;
+    if (nested?.externalModuleSlot !== undefined) return { ...nested, valueId, operationId: operation.operationId };
     if (nested?.rawFunctionEntityKey !== null && nested?.rawFunctionEntityKey !== undefined)
       return { ...nested, name: typeof name === "string" && name.length > 0 ? name : nested.name,
         valueId, operationId: operation.operationId };

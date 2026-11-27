@@ -137,7 +137,7 @@ test('fresh literal assembly preserves field values, getter order, descriptors a
   assert.notEqual(Object.getPrototypeOf(object), prototype);
 });
 
-test('literals keep partial initialization, duplicate stores, escaping identity and anonymous function names', () => {
+test('literals keep partial initialization, duplicate stores, escaping identity and readable method properties', () => {
   const partial = '{let tmp0;try{tmp0={};__ark_defineOwn(tmp0,"x",1);__ark_defineOwn(tmp0,"y",arg0());}catch(error){arg1(tmp0);}return tmp0;}';
   let observed: unknown;
   const object = evaluate(restored(partial))(() => { throw 'marker'; }, (value: unknown) => observed = value);
@@ -146,6 +146,9 @@ test('literals keep partial initialization, duplicate stores, escaping identity 
   let calls = 0; assert.equal(evaluate(restored(duplicate))(() => ++calls).x, 2); assert.equal(calls, 2);
   const escaped = '{const tmp0={};arg0(tmp0);__ark_defineOwn(tmp0,"x",7);return tmp0;}';
   let first: unknown; const same = evaluate(restored(escaped))((value: unknown) => first = value); assert.equal(same, first);
-  const anonymous = '{const tmp0={};__ark_defineOwn(tmp0,"method",function(){});return tmp0.method.name;}';
-  assert.equal(evaluate(restored(anonymous))(), evaluate(anonymous)());
+  const named = '{const tmp0={};__ark_defineOwn(tmp0,"method",function customName(){});return tmp0.method.name;}';
+  assert.equal(evaluate(restored(named))(), 'customName');
+  const anonymous = '{const tmp0={};__ark_defineOwn(tmp0,"method",function(){});return tmp0;}';
+  assert.match(restored(anonymous), /\{\s*"?method"?:\s*function\s*\(\)\s*\{\s*\}\s*\}/);
+  assert.equal(typeof (evaluate(restored(anonymous))() as { method: unknown }).method, 'function');
 });

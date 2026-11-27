@@ -10,6 +10,11 @@ const allowedPackageImports = new Map([
   ["protocol", new Set()],
   ["storage", new Set()],
   ["indexer", new Set()],
+  ["plugin-sdk", new Set()],
+  ["plugin-host", new Set(["plugin-sdk"])],
+  ["security-agent", new Set(["plugin-sdk"])],
+  ["api-assets", new Set(["abckit", "application", "sir", "source"])],
+  ["analysis-gateway", new Set(["plugin-sdk", "application"])],
   ["source", new Set(["protocol"])],
   ["application", new Set(["abckit", "index", "ingest", "printer", "protocol", "recover", "sir", "source", "storage"])],
   ["ingest", new Set(["protocol"])],
@@ -21,8 +26,8 @@ const allowedPackageImports = new Map([
   ["corpus", new Set(["abckit", "printer", "recover", "result", "sir"])],
   ["cli", new Set(["abckit", "application", "corpus", "ingest", "mcp-server", "printer", "protocol", "result", "sir"])],
   ["mcp-server", new Set(["application"])],
-  ["workbench", new Set(["application", "index", "printer", "protocol", "sir", "source"])],
-  ["desktop", new Set(["abckit", "application", "mcp-server", "workbench"])],
+  ["workbench", new Set(["analysis-gateway", "api-assets", "application", "index", "plugin-sdk", "printer", "protocol", "sir", "source"])],
+  ["desktop", new Set(["abckit", "application", "mcp-server", "plugin-host", "plugin-sdk", "workbench"])],
 ]);
 
 for (const [packageName, allowed] of allowedPackageImports) {

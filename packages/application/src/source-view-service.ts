@@ -1,14 +1,14 @@
 import { assertSourceResult, createSourceViewCacheKey, createSourceViewId, classifySourceViewCache,
   type SourceOutputMode, type SourceResultV1, type SourceViewIdentityV1, type SourceDiagnosticV1,
   type SourceFunctionResultV1, type SourceOriginV1 } from "@arkreverse/protocol";
-import { inspectJavaScriptSyntax, inspectSourceSymbols, type SourceSpan, type SourceSymbolSeed } from "@arkreverse/printer";
-import { renderReadableSource, restoreReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { inspectJavaScriptSyntax, inspectSourceSymbols, type SourceImportTarget, type SourceSpan, type SourceSymbolSeed } from "@arkreverse/printer";
+import { createModuleExportResolver, renderReadableSource, restoreReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { CodeCacheStore } from "@arkreverse/storage";
 import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@native-bindings-v2";
+export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v3";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
@@ -105,7 +105,7 @@ export function sourceViewIdentity(input: Pick<SourceViewInput, "catalog" | "cac
 }
 
 export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUnit, identity: SourceViewIdentityV1,
-  overlays?: Readonly<Record<string, string>>, imports: ReadonlyMap<string, readonly string[]> = new Map()): SourceResultV1 {
+  overlays?: Readonly<Record<string, string>>, imports: ReadonlyMap<string, SourceImportTarget> = new Map()): SourceResultV1 {
   const ranges = new Map<string, { start: number; end: number }>();
   const classes: SourceSymbolSeed[] = [];
   const moduleWarnings: string[] = [];
@@ -115,7 +115,7 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   const file = raw.result.moduleBindings === undefined ? baseFile : { ...baseFile,
     imports: raw.result.moduleBindings.imports, exports: raw.result.moduleBindings.exports,
     ...(raw.result.moduleBindings.moduleRequests === undefined ? {} : { moduleRequests: raw.result.moduleBindings.moduleRequests }) };
-  const bindings = identity.sourceMode === "readable-js" ? new Map<string,readonly string[]>() : new Map(imports);
+  const bindings = identity.sourceMode === "readable-js" ? new Map<string,SourceImportTarget>() : new Map(imports);
   const all=[...unit.classes.flatMap(value=>[value.constructor,...value.methods]),...unit.functions,...unit.internalFunctions];
   const coreFunctions=new Map(raw.result.functions.map(fn=>[fn.rawFunctionEntityKey,fn]));
   const failures=new Map(raw.result.failures.map(fn=>[fn.rawFunctionEntityKey,fn]));
@@ -130,12 +130,20 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   if(rendered){
     for(const [key,range]of rendered.functionRanges)ranges.set(key,range);
     for(const [entityKey,range]of rendered.classRanges)classes.push({entityKey,...range,kind:'class'});
+    for (const [entityKey, range] of rendered.classRanges) {
+      const name = raw.result.text.slice(range.start, range.end);
+      if (/^[$_\p{ID_Start}][$\u200c\u200d_\p{ID_Continue}]*$/u.test(name))
+        bindings.set(name, { entityKeys: [entityKey], exact: true, localDeclaration: true });
+    }
     moduleWarnings.push(...rendered.warnings);classNames=rendered.classNames;
     for(const fact of rendered.scopes)scopes.set(fact.entityKey,fact);
     for(const [original,alias]of rendered.importNames){const keys=imports.get(original);if(keys)bindings.set(alias,keys);}
     for (const binding of raw.result.readableSource?.importBindings ?? []) {
       const keys = imports.get(binding.localName);
-      if (keys) bindings.set(binding.descriptorName ?? binding.name, keys);
+      if (keys) {
+        const fact = Array.isArray(keys) ? { entityKeys: keys, exact: true } : keys as Exclude<SourceImportTarget, readonly string[]>;
+        bindings.set(binding.descriptorName ?? binding.name, { ...fact, localDeclaration: true });
+      }
     }
   }
   const text=rendered?.text??(comments.length
@@ -148,8 +156,10 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   const functions: SourceFunctionResultV1[] = all.map(fn => {
     const core = coreFunctions.get(fn.entityKey);
     const failure = failures.get(fn.entityKey);
+    const isOmitted = Boolean(rendered?.omittedEntityKeys?.has(fn.entityKey));
+    const hasRange = ranges.has(fn.entityKey);
     const state = !fn.hasBody ? "no-body" : failure !== undefined || syntaxErrors.length > 0 ? "failed" :
-      core?.status === "emitted" && ranges.has(fn.entityKey) ? "generated" : "unsupported";
+      core?.status === "emitted" && (hasRange || isOmitted) ? "generated" : "unsupported";
     const reasons = state === "failed" ? syntaxErrors.length > 0 ? syntaxErrors : [failure!.message] :
       state === "unsupported" ? core?.reasons.length ? core.reasons : ["No verified function body is available"] : [];
     const scope=scopes.get(fn.entityKey);
@@ -161,7 +171,8 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
           `控制流包含 ${flow.localDispatchers} 个局部调度区域`, functionEntityKey: fn.entityKey, location: null }] : [];
     return { entityKey: fn.entityKey, displayName: overlays?.[fn.entityKey] ?? fn.displayName, state,
       ...(scope?{scope}:{}),
-      bodyRange: state === "generated" ? { sourceId, ...ranges.get(fn.entityKey)! } : null,
+      ...(state === "generated" && isOmitted ? { inlined: true } : {}),
+      bodyRange: state === "generated" && hasRange ? { sourceId, ...ranges.get(fn.entityKey)! } : null,
       diagnostics: [...reasons.map(message => diagnostic(fn.entityKey, message, failure?.stage ?? (syntaxErrors.length ? "syntax" : "recovery"))),
         ...fallback,
         ...(scope?.reasons??[]).map((message):SourceDiagnosticV1=>({code:"SOURCE_CAPTURE_PARTIAL",category:"context",stage:"readable-scopes",severity:"warning",message,functionEntityKey:fn.entityKey,location:null}))] };
@@ -188,9 +199,16 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
       code: item.code, category: "context", stage: "semantic-bindings", severity: "info",
       message: bindingDiagnosticMessage(item.code), functionEntityKey: item.functionEntityKey, location: null,
     })) : [];
+  const creationDiagnostics: SourceDiagnosticV1[] = identity.sourceMode === 'readable-js' ?
+    (raw.result.readableSource?.organization?.reasons ?? []).map(code => ({ code, category: 'context',
+      stage: 'creation-recovery', severity: 'warning', functionEntityKey: null, location: null,
+      message: `部分创建关系保留运行时形式：${code}；函数已生成不代表类与成员关系已完整恢复。` })) : [];
+  if (identity.sourceMode === 'readable-js' && raw.result.readableSource?.metrics.runtimeHomeRegistrations)
+    creationDiagnostics.push({ code: 'SOURCE_RUNTIME_HOME_BINDING', category: 'context', stage: 'creation-recovery', severity: 'info',
+      functionEntityKey: null, location: null, message: '动态 super、访问器或原始方法身份仍使用辅助运行时绑定，原生类已保存对应 home object。' });
   const view: SourceResultV1 = { schemaVersion: 1, kind: "source-view-result", identity, sourceId: finalId,
     logicalPath: unit.logicalPath, language: "javascript", text, syntax: syntaxErrors.length ? "invalid" : "valid",
-    functions: finalFunctions, ...(identity.sourceMode==='readable-js'?{classNames}:{}),coverage: { totalFunctions: all.length, counts }, diagnostics: [...functions.flatMap(fn => fn.diagnostics), ...bindingDiagnostics,
+    functions: finalFunctions, ...(identity.sourceMode==='readable-js'?{classNames}:{}),coverage: { totalFunctions: all.length, counts }, diagnostics: [...functions.flatMap(fn => fn.diagnostics), ...bindingDiagnostics, ...creationDiagnostics,
       ...moduleWarnings.map((message): SourceDiagnosticV1 => ({ code: "SOURCE_MODULE_BINDING_PARTIAL", category: "context",
         stage: "readable-module", severity: "warning", message, functionEntityKey: null, location: null }))],
     symbols: inspectSourceSymbols(text, [...classes, ...[...ranges].map(([entityKey, range]) => ({ entityKey,
@@ -220,22 +238,16 @@ function bindingDiagnosticMessage(code: string): string {
   return messages[code] ?? code;
 }
 
-const moduleIndexes = new WeakMap<SourceUnitCatalogV1, Map<string, readonly SourceUnit[]>>();
+const moduleIndexes = new WeakMap<SourceUnitCatalogV1, ReturnType<typeof createModuleExportResolver>>();
 function moduleSymbols(catalog: SourceUnitCatalogV1, unit: SourceUnit) {
-  let modules = moduleIndexes.get(catalog);
-  if (!modules) { modules = new Map(); for (const item of catalog.units) modules.set(item.moduleName, [...modules.get(item.moduleName) ?? [], item]);
-    moduleIndexes.set(catalog, modules); }
-  const result = new Map<string, readonly string[]>();
+  let resolve = moduleIndexes.get(catalog);
+  if (!resolve) { resolve = createModuleExportResolver(catalog.units); moduleIndexes.set(catalog, resolve); }
+  const result = new Map<string, SourceImportTarget>();
   for (const binding of unit.imports) {
     if (binding.resolvedModuleName === null) continue;
-    const targets = modules.get(binding.resolvedModuleName) ?? [];
-    const keys = targets.flatMap(target => target.exports.filter(item => item.exportedName === binding.importedName && item.localName !== null)
-      .flatMap(item => [...target.classes.filter(cls => cls.displayName === item.localName).map(cls => cls.constructor.entityKey),
-        // Named module declarations can be catalogued as internal because their owner is the initializer.
-        // Nested functions with the same display name are not evidence for an exported binding.
-        ...[...target.functions, ...target.internalFunctions.filter(fn => fn.originalName.startsWith("#*#"))]
-          .filter(fn => fn.displayName === item.localName).map(fn => fn.entityKey)]));
-    if (keys.length) result.set(binding.localName, [...new Set(keys)]);
+    const targets = resolve(binding.resolvedModuleName, binding.importedName);
+    if (targets.length) result.set(binding.localName, { entityKeys: targets.map(target => target.entityKey),
+      exact: targets.length === 1 && targets[0]!.certainty === 'exact' });
   }
   return result;
 }

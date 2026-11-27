@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rm } from "node:fs/promises";
+import { homedir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
-import { archiveSourceExport, LightweightProjectPreparationService, ProjectService, TaskScheduler, type WorkSchedule } from "@arkreverse/application";
+import { archiveSourceExport, type HeadlessProjectSession, LightweightProjectPreparationService, ProjectService, TaskScheduler, type WorkSchedule } from "@arkreverse/application";
 import { ProjectRootAuthorizer, type McpPermissionMode } from "./authorization.js";
 import { McpArtifactStore } from "./artifact-store.js";
 import { McpAdapterError } from "./errors.js";
@@ -31,7 +32,10 @@ export class McpServiceRuntime {
   private closePromise: Promise<void> | undefined;
   private constructor(readonly authorizer: ProjectRootAuthorizer, readonly options: ServiceRuntimeOptions) {
     this.scheduler = new TaskScheduler(options.concurrency, options.maximumQueued);
-    this.projects = new McpProjectRegistry(authorizer, options.workerPath);
+    const stateFile = options.dataDirectory !== undefined
+      ? join(options.dataDirectory, "open-projects.json")
+      : (process.env.ARKREVERSE_MCP_STATE_FILE ?? (authorizer.explicitLocalPaths ? join(homedir(), ".arkreverse", "mcp-recent-projects.json") : undefined));
+    this.projects = new McpProjectRegistry(authorizer, options.workerPath, stateFile);
     this.jobs = new McpJobRegistry({ scheduler: this.scheduler, maximumRunningJobs: options.concurrency ?? 2,
       maximumQueuedJobs: options.maximumQueued ?? 64,
       ...(options.dataDirectory === undefined ? {} : { directory: join(options.dataDirectory, "jobs") }) });
@@ -61,6 +65,7 @@ export class McpServiceRuntime {
         ...dataDirectory === undefined ? [] : [dataDirectory]], permission: options.permission ?? "read-only",
         explicitLocalPaths: options.transport === "stdio" && dataDirectory === undefined });
       runtime = new McpServiceRuntime(authorizer, { ...options, ...(dataDirectory === undefined ? {} : { dataDirectory }) });
+      await runtime.projects.initialize();
       await runtime.artifacts?.initialize(); await runtime.jobs.initialize(); return runtime;
     } catch (error) {
       if (dataDirectory !== undefined) await rm(join(dataDirectory, ".service.lock"), { force: true });
@@ -79,14 +84,67 @@ export class McpServiceRuntime {
       throw new McpAdapterError("CONFLICT", "Project has active or cancelling work; finish or cancel it first");
   }
   async closeProject(projectId: string): Promise<void> {
-    this.assertIdle(projectId); await this.projects.closeProject(projectId); this.resources.clear();
+    this.assertIdle(projectId); await this.projects.closeProject(projectId, true); this.resources.clear();
+  }
+  async ensureProject(projectId: string, projectPath?: string): Promise<HeadlessProjectSession> {
+    this.assertRunning();
+    if (projectPath !== undefined) {
+      const summary = await this.projects.open(projectPath);
+      if (summary.projectId !== projectId) {
+        throw new McpAdapterError("INVALID_ARGUMENT", `Provided projectPath belongs to projectId ${summary.projectId}, not ${projectId}`, {
+          details: { expectedProjectId: projectId, actualProjectId: summary.projectId },
+        });
+      }
+      return this.projects.require(projectId);
+    }
+    if (this.projects.has(projectId)) return this.projects.require(projectId);
+    if (!this.projects.isExplicitlyClosed(projectId)) {
+      const remembered = this.projects.rememberedPath(projectId);
+      let candidatePath = remembered;
+      if (candidatePath === undefined) {
+        try { candidatePath = await this.projectPath(projectId); } catch { /* Project not found in configured roots. */ }
+      }
+      if (candidatePath !== undefined) {
+        try {
+          const summary = await this.projects.open(candidatePath);
+          if (summary.projectId === projectId) return this.projects.require(projectId);
+        } catch { /* Fall through to structured PROJECT_CLOSED error below. */ }
+      }
+    }
+    return this.projects.require(projectId);
+  }
+  resolveEntityKey(session: HeadlessProjectSession, input: {
+    readonly entityKey?: string;
+    readonly symbol?: string;
+    readonly sourcePath?: string;
+    readonly kind?: string;
+  }): string {
+    if (input.entityKey !== undefined) return input.entityKey;
+    if (input.symbol === undefined) {
+      throw new McpAdapterError("INVALID_ARGUMENT", "Provide either entityKey (or functionEntityKey) or symbol");
+    }
+    const resolved = session.resolveSymbolByName(input.symbol, {
+      ...(input.sourcePath === undefined ? {} : { sourcePath: input.sourcePath }),
+      ...(input.kind === undefined ? {} : { kind: input.kind }),
+      limit: 10,
+    });
+    if (resolved.exactMatches.length === 1) return resolved.exactMatches[0]!.entityKey;
+    if (resolved.items.length === 1) return resolved.items[0]!.entityKey;
+    if (resolved.items.length === 0) {
+      throw new McpAdapterError("NOT_FOUND", `No symbol matched "${input.symbol}"`, {
+        details: { symbol: input.symbol, ...(input.sourcePath === undefined ? {} : { sourcePath: input.sourcePath }) },
+      });
+    }
+    throw new McpAdapterError("INVALID_ARGUMENT", `Symbol "${input.symbol}" matched multiple candidates; pass an exact entityKey or narrow with ClassName.methodName / sourcePath`, {
+      details: { candidates: resolved.items.slice(0, 10) },
+    });
   }
   bulkSchedule(projectId: string, taskSignal: AbortSignal): WorkSchedule {
     return (key, action) => this.scheduler.run(`bulk:${projectId}:${randomUUID()}:${key}`, projectId, 2,
       async signal => { signal.throwIfAborted(); return action(); }, taskSignal);
   }
-  async exportSources(input: { projectId: string; destination?: string | undefined; mode: "readable-js" | "low-level-js";
-    concurrency?: number | undefined; resume?: boolean | undefined }) {
+  async exportSources(input: { projectId: string; projectPath?: string | undefined; destination?: string | undefined; mode: "readable-js" | "low-level-js";
+    concurrency?: number | undefined; resume?: boolean | undefined }, onProgress?: (progress: unknown) => void) {
     this.assertRunning();
     this.authorizer.assertPermission("manage");
     const exportId = randomUUID(); const managed = input.destination === undefined;
@@ -95,7 +153,7 @@ export class McpServiceRuntime {
     const destination = managed ? join(this.options.dataDirectory!, "exports", exportId) :
       (await this.authorizer.authorizeExistingProject(input.destination!, "manage")).realPath;
     if (managed) await mkdir(destination);
-    const session = this.projects.require(input.projectId);
+    const session = await this.ensureProject(input.projectId, input.projectPath);
     const job = this.jobs.start(input.projectId, "source-export", async (signal, progress) => {
       const result = await session.exportSources({ destination, signal, mode: input.mode,
         schedule: this.bulkSchedule(input.projectId, signal), concurrency: Math.min(input.concurrency ?? 1, this.options.concurrency ?? 2),
@@ -104,11 +162,11 @@ export class McpServiceRuntime {
       const archive = join(this.options.dataDirectory!, "exports", `${exportId}.tar.gz`);
       await archiveSourceExport(destination, archive, signal);
       return { ...result, downloadPath: `/exports/${exportId}`, archivePath: archive, format: "tar.gz" };
-    });
+    }, onProgress);
     await this.jobs.flush(); return job;
   }
   async importArtifact(input: { inputPath?: string; artifactId?: string; projectPath?: string;
-    projectName?: string; buildIndex?: boolean }) {
+    projectName?: string; buildIndex?: boolean }, onProgress?: (progress: unknown) => void) {
     this.assertRunning();
     this.authorizer.assertPermission("analysis-write");
     const workerPath = this.projects.rawWorkerPath;
@@ -138,8 +196,33 @@ export class McpServiceRuntime {
         await writer.close(); const summary = await this.projects.open(destination.realPath);
         return { ...result, summary, projectPath: destination.realPath };
       } finally { await writer.close(); }
-    });
+    }, onProgress);
     await this.jobs.flush(); return { ...job, projectPath: destination.realPath };
+  }
+  async reindexProject(projectId: string, projectPath?: string, onProgress?: (progress: unknown) => void) {
+    this.assertRunning();
+    this.authorizer.assertPermission("analysis-write");
+    this.assertIdle(projectId);
+    const workerPath = this.projects.rawWorkerPath;
+    if (workerPath === undefined) throw new McpAdapterError("INVALID_ARGUMENT", "Reindexing requires a configured native worker");
+    const root = projectPath !== undefined
+      ? (await this.authorizer.authorizeExistingProject(projectPath, "analysis-write")).realPath
+      : (this.projects.rememberedPath(projectId) ?? await this.projectPath(projectId));
+    if (this.projects.has(projectId)) await this.projects.closeProject(projectId, false);
+    const job = this.jobs.start(projectId, "project-reindex", async (signal, progress) => {
+      const writer = await ProjectService.open(root);
+      try {
+        const result = await new LightweightProjectPreparationService(writer).reindex({ workerPath, signal }, progress);
+        await writer.close();
+        const summary = await this.projects.open(root);
+        return { ...result, summary, projectPath: root };
+      } finally {
+        await writer.close();
+        await this.projects.open(root).catch(() => undefined);
+      }
+    }, onProgress);
+    await this.jobs.flush();
+    return { ...job, projectPath: root };
   }
   async retryPreparation(projectId: string, runId: string) {
     this.assertRunning();

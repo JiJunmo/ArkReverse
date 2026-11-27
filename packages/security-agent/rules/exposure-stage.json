@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-11-16.1",
+  "configModel": "stage",
+  "platform": "openharmony",
+  "apiVersion": "api-12",
+  "exportedDefault": { "value": false, "basis": "module-config exported defaults to false" },
+  "permissionsDefault": null
+}

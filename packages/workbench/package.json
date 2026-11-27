@@ -15,11 +15,14 @@
     "test": "node --test dist/test/*.test.js web/*.test.js"
   },
   "dependencies": {
+    "@arkreverse/api-assets": "workspace:*",
     "@arkreverse/application": "workspace:*",
     "@arkreverse/index": "workspace:*",
     "@arkreverse/printer": "workspace:*",
     "@arkreverse/protocol": "workspace:*",
     "@arkreverse/sir": "workspace:*",
-    "@arkreverse/source": "workspace:*"
+    "@arkreverse/source": "workspace:*",
+    "@arkreverse/analysis-gateway": "workspace:*",
+    "@arkreverse/plugin-sdk": "workspace:*"
   }
 }

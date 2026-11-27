@@ -62,6 +62,7 @@ export interface ClassMemberEvidenceV1 {
 }
 
 export interface ClassBaseEvidenceV1 {
+  readonly importSlot?: number;
   /** `none` is the bytecode hole value: the source class has no extends clause. */
   readonly kind: "none" | "null" | "class" | "named" | "unknown";
   /** Exact compiler-emitted symbol/expression text when it can be recovered without guessing. */
@@ -125,6 +126,7 @@ export interface RecoveryModuleExportV1 {
 }
 
 export interface RecoveryModuleInputV1 {
+  readonly declarations?: readonly { readonly slot: number; readonly rawFunctionEntityKey: string }[];
   /** Ordered requested-module table. Absent in legacy contexts; never infer it from import slots. */
   readonly moduleRequests?: readonly string[];
   readonly moduleName: string;
@@ -253,6 +255,9 @@ export function validateRecoveryContextV1(context: RecoveryContextV1): readonly 
       errors.push(`Recovery function ${fn.rawEntityKey} details are not in canonical order`);
   }
   for (const module of context.modules) {
+    if (module.declarations && (new Set(module.declarations.map(item => item.slot)).size !== module.declarations.length ||
+      module.declarations.some(item => !nonnegative(item.slot) || !item.rawFunctionEntityKey)))
+      errors.push(`Recovery module ${module.moduleName} has invalid declaration identities`);
     if (module.moduleRequests !== undefined && (!Array.isArray(module.moduleRequests) ||
         module.moduleRequests.some(request => typeof request !== "string" || request.length === 0)))
       errors.push(`Recovery module ${module.moduleName} has an invalid requested-module table`);
@@ -277,8 +282,35 @@ export function validateRecoveryContextV1(context: RecoveryContextV1): readonly 
   return [...new Set(errors)];
 }
 
+/** Compatibility for contexts written with locale-sensitive outer-array sorting.
+ * Verify the original hash and all other invariants before changing only order.
+ * The caller must also update any catalog identity that names the old context. */
+export function restoreRecoveryContextOrderV1(context: RecoveryContextV1): RecoveryContextV1 {
+  const errors = validateRecoveryContextV1(context);
+  if (!errors.length) return context;
+  const orderErrors = new Set([
+    "Recovery context literal arrays are not in canonical order",
+    "Recovery context class buffers are not in canonical order",
+    "Recovery context functions are not in canonical entity order",
+    "Recovery context modules are not in canonical order",
+  ]);
+  if (errors.some(error => !orderErrors.has(error)))
+    throw new Error(`Invalid recovery context: ${errors.join("; ")}`);
+  const { contextId: _old, ...unsigned } = { ...context,
+    literalArrays: [...context.literalArrays].sort((a, b) => compareText(a.rawEntityKey, b.rawEntityKey)),
+    classBuffers: [...context.classBuffers].sort((a, b) => compareText(a.rawEntityKey, b.rawEntityKey)),
+    functions: [...context.functions].sort((a, b) => compareDecimal(a.entityId, b.entityId)),
+    modules: [...context.modules].sort((a, b) => compareText(a.moduleName, b.moduleName)),
+  };
+  const restored = { ...unsigned, contextId: canonicalHash(unsigned) };
+  const remaining = validateRecoveryContextV1(restored);
+  if (remaining.length) throw new Error(`Invalid recovery context: ${remaining.join("; ")}`);
+  return restored;
+}
+
 function canonicalModuleSummary(input: RecoveryModuleInputV1): RecoveryModuleSummaryV1 {
   return { ...input,
+    ...(input.declarations ? { declarations: [...input.declarations].sort((a,b) => a.slot-b.slot) } : {}),
     imports: [...input.imports].sort((left, right) => compareText(moduleImportKey(left), moduleImportKey(right))),
     exports: [...input.exports].sort((left, right) => compareText(moduleExportKey(left), moduleExportKey(right))),
   };

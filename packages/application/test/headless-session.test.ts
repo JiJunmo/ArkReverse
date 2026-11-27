@@ -94,3 +94,40 @@ test("search and xref cursors preserve filters, all 120 sites and snapshot ident
     assert.equal(new Set(keys).size, 8); assert.equal(keys.length, 8);
   } finally { index.close(); await project.close(); await rm(temporary, { recursive: true, force: true }); }
 });
+
+test('call graphs filter before limits, exclude definitions, count both-direction sites once and keep all endpoints', async context => {
+  try { await access(input); await access(native); } catch { context.skip('Pinned fixture/native worker unavailable'); return; }
+  const temporary = await mkdtemp(join(tmpdir(), 'arkreverse-call-graph-'));
+  const project = await ProjectService.create(join(temporary, 'fixture.arkr'));
+  const index = await project.openIndex();
+  try {
+    await new LightweightProjectPreparationService(project).prepare({ inputPath: input, workerPath: native });
+    const session = await HeadlessProjectSession.attach(project, index, { workerPath: native });
+    const baselineKey = session.summary.baselines[0]!;
+    const first = Math.max(...index.baselineEntities(baselineKey).map(value => value.localId)) + 1;
+    index.upsertBaselineEntities(Array.from({ length: 605 }, (_, i) => ({ baselineKey, localId: first+i,
+      entityKey: `graph:${i}`, kind: i < 4 ? 'function' as const : 'string' as const, rawEntityId: null,
+      parentId: null, displayName: `graph-${i}`, sourcePath: 'fixture.ts', flags: 0 })));
+    index.upsertBaselineUsages([
+      ...Array.from({ length: 601 }, (_, i) => ({ baselineKey, sourceId: first, targetId: first+4+i,
+        targetText: '', relation: 'string' as const, certainty: 'exact' as const, sites: [{ pc:i, operandIndex:0 }] })),
+      ...Array.from({ length: 601 }, (_, i) => ({ baselineKey, sourceId: first, targetId: 0,
+        targetText: `unresolved:${i}`, relation: 'call' as const, certainty: 'unresolved' as const, sites: [{ pc:i, operandIndex:-1 }] })),
+      { baselineKey, sourceId:first, targetId:first+1, targetText:'', relation:'call', certainty:'candidate', sites:[{pc:1,operandIndex:0}] },
+      { baselineKey, sourceId:first, targetId:first+2, targetText:'', relation:'call', certainty:'exact', sites:[{pc:2,operandIndex:0},{pc:3,operandIndex:0}] },
+      { baselineKey, sourceId:first, targetId:first+3, targetText:'', relation:'function', certainty:'exact', sites:[{pc:4,operandIndex:0}] },
+      { baselineKey, sourceId:first, targetId:0, targetText:'unknown callee', relation:'call', certainty:'unresolved', sites:[{pc:5,operandIndex:-1}] },
+    ]);
+    const graph = session.callGraph('graph:0', { direction:'both', depth:2 });
+    assert.equal(graph.edges.find(edge => edge.targetKey === 'graph:2')?.sites, 2);
+    assert.ok(!graph.edges.some(edge => edge.relation === 'function'));
+    const limited = session.callGraph('graph:0', { certainty:'exact', maxNodes:2 });
+    assert.deepEqual(limited.nodes.map(node => node.entityKey), ['graph:0','graph:2']);
+    const nodes = new Set(limited.nodes.map(node => node.entityKey));
+    assert.ok(limited.edges.every(edge => nodes.has(edge.sourceKey) && nodes.has(edge.targetKey)));
+    const references = session.referencePage('graph:0', { direction:'outgoing', relation:'call' });
+    assert.ok(references.items.some(item => item.targetKey === null && item.certainty === 'unresolved'));
+    const unit = session.sourceUnits()[0]!;
+    assert.equal((await session.navigation.locate(unit.sourceUnitKey))[0]!.range?.start, 0);
+  } finally { index.close(); await project.close(); await rm(temporary, { recursive:true,force:true }); }
+});

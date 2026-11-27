@@ -349,29 +349,84 @@ export class IndexService {
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid search offset");
     const baselineId = this.baselineId(baselineKey);
     if (baselineId === null) return [];
-    const terms = mode === "fulltext" ? text.trim().split(/\s+/).filter(Boolean) : [text];
-    const patterns = terms.map(term => mode === "exact" ? escapeLike(term) : mode === "prefix" ? `${escapeLike(term)}%` : `%${escapeLike(term)}%`);
+    const { predicate, patternParams } = buildBaselineSearchPredicate(text, mode);
     const kindClause = kind === undefined ? "" : " AND e.kind=?";
-    const predicate = patterns.map(() => `(coalesce(a.value,e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
-        coalesce(s.display_text,'') LIKE ? ESCAPE '\\' COLLATE NOCASE)`).join(" AND ") || "0";
-    const parameters: (string | number)[] = [baselineId, ...patterns.flatMap(pattern => [pattern, pattern])];
+    const parameters: (string | number)[] = [baselineId, ...patternParams];
     if (kind !== undefined) parameters.push(kind);
     parameters.push(boundedLimit(limit), offset);
     return (this.database.prepare(`SELECT e.local_id AS localId,e.entity_key AS entityKey,e.kind,
-      coalesce(a.value,e.display_name) AS displayName,coalesce(e.source_path,p.source_path,g.source_path) AS sourcePath,
+      coalesce(a.value,e.display_name) AS displayName,
+      CASE WHEN p.kind='class' THEN coalesce(pa.value,p.display_name) ELSE NULL END AS parentName,
+      coalesce(e.source_path,p.source_path,g.source_path) AS sourcePath,
       s.display_text AS stringValue
       FROM baseline_entities e LEFT JOIN baseline_strings s
         ON s.baseline_id=e.baseline_id AND s.entity_id=e.local_id
       LEFT JOIN annotation_state a ON a.entity_key=e.entity_key AND a.kind='rename'
       LEFT JOIN baseline_entities p ON p.baseline_id=e.baseline_id AND p.local_id=e.parent_id
+      LEFT JOIN annotation_state pa ON pa.entity_key=p.entity_key AND pa.kind='rename'
       LEFT JOIN baseline_entities g ON g.baseline_id=e.baseline_id AND g.local_id=p.parent_id
       WHERE e.baseline_id=? AND ${predicate}${kindClause}
       ORDER BY e.local_id LIMIT ? OFFSET ?`).all(...parameters) as Record<string, unknown>[]).map(mapBaselineSearch);
   }
 
+  baselineSearchCount(baselineKey: string, text: string, kind?: string,
+    mode: "exact" | "prefix" | "substring" | "fulltext" = "substring"): number {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return 0;
+    const { predicate, patternParams } = buildBaselineSearchPredicate(text, mode);
+    const kindClause = kind === undefined ? "" : " AND e.kind=?";
+    const parameters: (string | number)[] = [baselineId, ...patternParams];
+    if (kind !== undefined) parameters.push(kind);
+    const row = this.database.prepare(`SELECT COUNT(*) AS count
+      FROM baseline_entities e LEFT JOIN baseline_strings s
+        ON s.baseline_id=e.baseline_id AND s.entity_id=e.local_id
+      LEFT JOIN annotation_state a ON a.entity_key=e.entity_key AND a.kind='rename'
+      LEFT JOIN baseline_entities p ON p.baseline_id=e.baseline_id AND p.local_id=e.parent_id
+      LEFT JOIN annotation_state pa ON pa.entity_key=p.entity_key AND pa.kind='rename'
+      WHERE e.baseline_id=? AND ${predicate}${kindClause}`).get(...parameters) as { count?: number } | undefined;
+    return Number(row?.count ?? 0);
+  }
+
+  baselineSearchKindBreakdown(baselineKey: string, text: string,
+    mode: "exact" | "prefix" | "substring" | "fulltext" = "substring"): Record<string, number> {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return {};
+    const { predicate, patternParams } = buildBaselineSearchPredicate(text, mode);
+    const rows = this.database.prepare(`SELECT e.kind AS kind, COUNT(*) AS count
+      FROM baseline_entities e LEFT JOIN baseline_strings s
+        ON s.baseline_id=e.baseline_id AND s.entity_id=e.local_id
+      LEFT JOIN annotation_state a ON a.entity_key=e.entity_key AND a.kind='rename'
+      LEFT JOIN baseline_entities p ON p.baseline_id=e.baseline_id AND p.local_id=e.parent_id
+      LEFT JOIN annotation_state pa ON pa.entity_key=p.entity_key AND pa.kind='rename'
+      WHERE e.baseline_id=? AND ${predicate}
+      GROUP BY e.kind ORDER BY count DESC, e.kind ASC`).all(baselineId, ...patternParams) as { kind: string; count: number }[];
+    return Object.fromEntries(rows.map(row => [String(row.kind), Number(row.count)]));
+  }
+
+  baselineReferenceSiteCount(baselineKey: string, entityKey: string,
+                             direction: "incoming" | "outgoing" | "both" = "both",
+                             options: { readonly relation?: string; readonly certainty?: string } = {}): number {
+    const baselineId = this.baselineId(baselineKey);
+    if (baselineId === null) return 0;
+    const entity = this.database.prepare(`SELECT local_id AS localId FROM baseline_entities
+      WHERE baseline_id=? AND entity_key=?`).get(baselineId, entityKey) as { localId: number } | undefined;
+    if (entity === undefined) return 0;
+    const predicate = direction === "incoming" ? "u.target_id=?" : direction === "outgoing" ? "u.source_id=?" :
+      "(u.source_id=? OR u.target_id=?)";
+    const ids = direction === "both" ? [entity.localId, entity.localId] : [entity.localId];
+    const filters: string[] = []; const filterParameters: string[] = [];
+    if (options.relation !== undefined) { filters.push("u.relation=?"); filterParameters.push(options.relation); }
+    if (options.certainty !== undefined) { filters.push("u.certainty=?"); filterParameters.push(options.certainty); }
+    const row = this.database.prepare(`SELECT COALESCE(SUM(u.site_count), 0) AS totalSites FROM baseline_usages u
+      WHERE u.baseline_id=? AND ${predicate}${filters.length ? ` AND ${filters.join(" AND ")}` : ""}`)
+      .get(baselineId, ...ids, ...filterParameters) as { totalSites?: number } | undefined;
+    return Number(row?.totalSites ?? 0);
+  }
+
   baselineReferences(baselineKey: string, entityKey: string,
                      direction: "incoming" | "outgoing" | "both" = "both", limit = 200,
-                     options: { readonly offset?: number; readonly relation?: string; readonly certainty?: string } = {}): readonly BaselineReferenceResult[] {
+                     options: { readonly offset?: number; readonly relation?: string; readonly relations?: readonly string[];
+                       readonly certainty?: string; readonly resolvedOnly?: boolean } = {}): readonly BaselineReferenceResult[] {
     const offset = options.offset ?? 0;
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid reference offset");
     const baselineId = this.baselineId(baselineKey);
@@ -384,7 +439,13 @@ export class IndexService {
     const ids = direction === "both" ? [entity.localId, entity.localId] : [entity.localId];
     const filters: string[] = []; const filterParameters: string[] = [];
     if (options.relation !== undefined) { filters.push("u.relation=?"); filterParameters.push(options.relation); }
+    if (options.relations !== undefined) {
+      if (!options.relations.length) return [];
+      filters.push(`u.relation IN (${options.relations.map(() => '?').join(',')})`);
+      filterParameters.push(...options.relations);
+    }
     if (options.certainty !== undefined) { filters.push("u.certainty=?"); filterParameters.push(options.certainty); }
+    if (options.resolvedOnly) filters.push("te.entity_key IS NOT NULL");
     const rows = this.database.prepare(`SELECT u.source_id AS sourceId,se.entity_key AS sourceKey,
       se.display_name AS sourceName,u.target_id AS targetId,te.entity_key AS targetKey,
       te.display_name AS targetName,u.target_text AS targetText,u.relation,u.certainty,u.site_count AS siteCount,
@@ -1471,10 +1532,23 @@ function mapBaselineEntity(row: Record<string, unknown>): BaselineEntityIndexRec
     sourcePath: row.sourcePath === null ? null : String(row.sourcePath), flags: Number(row.flags) };
 }
 
+function buildBaselineSearchPredicate(text: string, mode: "exact" | "prefix" | "substring" | "fulltext") {
+  const terms = mode === "fulltext" ? text.trim().split(/\s+/).filter(Boolean) : [text];
+  const patterns = terms.map(term => mode === "exact" ? escapeLike(term) : mode === "prefix" ? `${escapeLike(term)}%` : `%${escapeLike(term)}%`);
+  const predicate = patterns.map(() => `(coalesce(a.value,e.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
+      coalesce(s.display_text,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
+      (p.local_id IS NOT NULL AND p.kind='class' AND (
+        coalesce(pa.value,p.display_name,'') LIKE ? ESCAPE '\\' COLLATE NOCASE OR
+        (coalesce(pa.value,p.display_name,'') || '.' || coalesce(a.value,e.display_name,'')) LIKE ? ESCAPE '\\' COLLATE NOCASE
+      )))`).join(" AND ") || "0";
+  return { predicate, patternParams: patterns.flatMap(pattern => [pattern, pattern, pattern, pattern]) };
+}
+
 function mapBaselineSearch(row: Record<string, unknown>): BaselineSearchResult {
   return { localId: Number(row.localId), entityKey: String(row.entityKey),
     kind: row.kind as BaselineSearchResult["kind"],
     displayName: row.displayName === null ? null : String(row.displayName),
+    ...(row.parentName !== undefined && row.parentName !== null ? { parentName: String(row.parentName) } : {}),
     sourcePath: row.sourcePath === null ? null : String(row.sourcePath),
     stringValue: row.stringValue === null ? null : String(row.stringValue) };
 }

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildSourceProjectTree, renderReadableSourceFile, type FunctionSummary,
+import * as ts from 'typescript';
+import { runInNewContext } from 'node:vm';
+import { buildSourceProjectTree, renderReadableSource, renderReadableSourceFile, type FunctionSummary,
   type RecoveryContextInput } from "../src/index.js";
 
 test("carries exact class inheritance from recovery evidence into the source tree and readable source", () => {
@@ -50,6 +52,30 @@ test("prints a compiler-recorded external base name without inventing an entity 
   const source = renderReadableSourceFile(file, runtime);
   assert.match(source, /父类名来自字节码/);
   assert.match(source, /class Ability extends UIAbility \{/);
+});
+
+test('typed creation facts restore inheritance and uninitialized this when legacy summaries omit the base', () => {
+  const base=sourceFunction('base','11','Base'),child=sourceFunction('child','12','Child');
+  const file={id:'file',path:'demo.js',name:'demo.js',moduleName:'demo',pathEvidence:'module' as const,
+    imports:[],exports:[],functions:[],internalFunctions:[],functionCount:2,
+    classes:[base,child].map(constructor=>({id:constructor.id,name:constructor.className!,constructorFunctionId:constructor.id,
+      constructor,methods:[],confidence:'exact' as const,baseClass:null}))};
+  const runtime=ts.createSourceFile('runtime.js',`
+    function __ark_impl_11(__ark_env,__ark_funcObj,__ark_newTarget,__ark_thisValue,arg0){__ark_thisValue.value=arg0;return __ark_thisValue;}
+    function __ark_impl_12(__ark_env,__ark_funcObj,__ark_newTarget,__ark_thisValue,arg0){
+      const value=__ark_superCall(__ark_funcObj,__ark_newTarget,[arg0]);__ark_superCorrectCall(__ark_thisValue,1);return value;}
+  `,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS);
+  const result=renderReadableSource(file,runtime,new Map(),[],undefined,{
+    bodies:new Map([['base',runtime.statements[0] as ts.FunctionDeclaration],['child',runtime.statements[1] as ts.FunctionDeclaration]]),
+    localClassBases:new Map([['child','base']]),derivedClasses:new Map([['base',false],['child',true]]),
+    initializers:new Set(),declarationOrder:['base','child'],scopes:new Map(),nestedKeys:new Set(),moduleClasses:new Set(['base','child']),
+    creation:()=>undefined,
+  });
+  assert.match(result.text,/class Child extends Base/);assert.doesNotMatch(result.text,/__ark_superCall/);
+  const api=runInNewContext(result.text+'\n({Base,Child})',{
+    __ark_superCorrectCall:(value:unknown,mode:number)=>{if(mode===1&&value!==undefined)throw new ReferenceError('initialized');},
+  });
+  const instance=new api.Child(9);assert.equal(instance.value,9);assert.ok(instance instanceof api.Base);
 });
 
 function summary(id: string, entityId: string, displayName: string): FunctionSummary {

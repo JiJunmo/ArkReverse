@@ -16,6 +16,7 @@ interface ActiveTask {
   stage: LightweightPreparationStage;
   progress: number;
   artifacts: number;
+  sourceReady: boolean;
   cancelling: boolean;
   completion: Promise<void>;
 }
@@ -49,7 +50,7 @@ export class LightweightWorkbenchTaskManager {
       overallProgress: completed ? 1 : 0, currentStage: null, completedStages: completed ? STAGES.length : 0,
       totalStages: STAGES.length, abcFiles: (run.resultArtifactIds?.length ?? 0) / 2,
       createdAt: run.createdAt, updatedAt: run.updatedAt,
-      failure: failure === undefined ? null : { stage: "preparation", ...failure },
+      failure: failure === undefined ? null : { stage: failure.code === "ABC_ENCRYPTED" ? "inspect" : "preparation", ...failure },
       canResume: !completed && !this.project.readOnly, canCancel: false,
       stages: STAGES.map(name => ({ name, state: completed ? "completed" : failure !== undefined && name === "inspect" ? "failed" : "pending", progress: completed ? 1 : 0,
         startedAt: run.createdAt, completedAt: run.completedAt ?? null, error: failure !== undefined && name === "inspect" ? failure : null })) };
@@ -102,15 +103,22 @@ export class LightweightWorkbenchTaskManager {
 
   private start(inputPath: string, retryOf?: string, inputArtifactId?: `sha256:${string}`): WorkbenchTaskSummary {
     const active: ActiveTask = { taskId: randomUUID(), inputPath, createdAt: new Date().toISOString(), abort: new AbortController(),
-      stage: "inspect", progress: 0, artifacts: 0, cancelling: false, completion: Promise.resolve() };
+      stage: "inspect", progress: 0, artifacts: 0, sourceReady: false, cancelling: false, completion: Promise.resolve() };
+    let sourceRefresh: Promise<void> | undefined;
     active.completion = new LightweightProjectPreparationService(this.project).prepare({ inputPath,
       workerPath: this.workerPath, buildIndex: true, signal: active.abort.signal, taskId: active.taskId,
       ...(retryOf === undefined ? {} : { retryOf }), ...(inputArtifactId === undefined ? {} : { inputArtifactId }) }, progress => {
         this.update(active, progress);
-        if (progress.stage === "ready" && !this.closing) void this.refreshCatalog();
+        if (progress.stage === "ready" && !this.closing) {
+          sourceRefresh = this.refreshCatalog().then(() => { active.sourceReady = true; }, () => undefined);
+        }
       }).then(() => undefined, () => undefined).finally(async () => {
-        if (this.active === active) this.active = null;
-        if (!this.closing) await this.refreshCatalog();
+        try {
+          await sourceRefresh;
+          if (!active.sourceReady && !this.closing) await this.refreshCatalog();
+        } finally {
+          if (this.active === active) this.active = null;
+        }
       }).then(() => undefined, () => undefined);
     this.active = active;
     return this.activeSummary(active);
@@ -128,6 +136,7 @@ export class LightweightWorkbenchTaskManager {
       progress: index < currentIndex ? 1 : index === currentIndex ? active.progress : 0,
       startedAt: index <= currentIndex ? active.createdAt : null, completedAt: null, error: null }));
     return { pipelineId: active.taskId, resultProjectId: this.project.manifest.projectId,
+      sourceReady: active.sourceReady,
       retryKind: "restart-preparation-with-index-checkpoints", inputName: basename(active.inputPath),
       inputPath: active.inputPath, inputKind: inputKind(active.inputPath),
       state: active.cancelling ? "cancelling" : "running", active: true,

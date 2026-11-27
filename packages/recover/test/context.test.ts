@@ -1,14 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { EffectSummary, SirOperation } from "@arkreverse/sir";
-import { buildRecoveryContextV1, recoverClassBaseEvidenceV1, recoverOperationExpressionV1,
-  resolveClassBaseEvidenceV1, validateRecoveryContextV1,
+import { canonicalHash, type EffectSummary, type SirFunction, type SirOperation, type SirProgramV1 } from "@arkreverse/sir";
+import { buildRecoveryContextV1, planUnitCreations, recoverBindingFacts, recoverClassBaseEvidenceV1, recoverOperationExpressionV1,
+  resolveClassBaseEvidenceV1, restoreRecoveryContextOrderV1, validateRecoveryContextV1,
   type RecoveredExpressionV1 } from "../src/index.js";
 
 const key = `sha256:${"a".repeat(64)}`;
 const effects: EffectSummary = { reads: ["heap"], writes: [], mayInvokeUserCode: false, mayThrow: true,
   maySuspend: false, allocatesIdentity: true, orderBarrier: true };
 const reference = (id: string): RecoveredExpressionV1 => ({ kind: "identifier", name: id });
+
+test("restores legacy locale ordering without accepting corrupt hashes or duplicate modules", () => {
+  const canonical = buildRecoveryContextV1(key, [], [], ["L_a;", "La;", "LA;"].map((moduleName, index) =>
+    ({ moduleName, moduleRecordEntityId: String(index), imports: [], exports: [] })));
+  assert.equal(restoreRecoveryContextOrderV1(canonical), canonical);
+  const { contextId: _old, ...unsigned } = { ...canonical, modules: [...canonical.modules].reverse() };
+  const legacy = { ...unsigned, contextId: canonicalHash(unsigned) };
+  assert.deepEqual(validateRecoveryContextV1(legacy), ["Recovery context modules are not in canonical order"]);
+  assert.deepEqual(restoreRecoveryContextOrderV1(legacy), canonical);
+  assert.equal(legacy.modules[0], unsigned.modules[0], "the persisted input is never mutated");
+  assert.throws(() => restoreRecoveryContextOrderV1({ ...legacy, contextId: key }), /ID does not match/);
+  const duplicate = { ...unsigned, modules: [unsigned.modules[0]!, unsigned.modules[0]!] };
+  assert.throws(() => restoreRecoveryContextOrderV1({ ...duplicate, contextId: canonicalHash(duplicate) }), /not unique/);
+});
 
 test("builds a canonical primitive literal context and reports unsupported literal tags", () => {
   const context = buildRecoveryContextV1(`sha256:${"b".repeat(64)}`, [
@@ -142,7 +156,7 @@ test("recovers class inheritance from SIR definitions without guessing names", (
     imports: [{ kind: "regular", recordIndex: 2, localName: "UIAbility", importedName: "default",
       moduleRequest: "@ohos.app.ability.UIAbility", resolvedModuleName: null }], exports: [] });
   assert.deepEqual(resolved, { kind: "named", name: "UIAbility", rawFunctionEntityKey: null,
-    valueId: "external-value", operationId: "load-op", certainty: "candidate" });
+    valueId: "external-value", operationId: "load-op", certainty: "candidate", importSlot: 2 });
 });
 
 function operation(kind: string): SirOperation {
@@ -181,4 +195,111 @@ test('object buffers require resolved methods, preserve accessor slots and canno
  assert.equal(build(values,[]).literalArrays[0]!.status,'unsupported');
  assert.equal(build(values.filter(value=>value.tag!=='METHODAFFILIATE')).literalArrays[0]!.status,'unsupported');
  assert.equal(build(values.map(value=>value.tag==='METHOD'?{...value,tag:'GENERATORMETHOD'}:value)).literalArrays[0]!.status,'unsupported');
+});
+
+test('module init cleanup requires single-write declarations and preserves early reads, calls and cycles', () => {
+  const artifactId = `sha256:${'f'.repeat(64)}`;
+  const mainKey = `sha256:${'1'.repeat(64)}`;
+  const fnKey = `sha256:${'2'.repeat(64)}`;
+  const pure: EffectSummary = { reads: [], writes: [], mayInvokeUserCode: false, mayThrow: false,
+    maySuspend: false, allocatesIdentity: false, orderBarrier: false };
+  const userCallEff: EffectSummary = { reads: ['unknown'], writes: ['unknown'], mayInvokeUserCode: true, mayThrow: true,
+    maySuspend: false, allocatesIdentity: false, orderBarrier: true };
+
+  const runPlan = (variant: 'clean' | 'duplicate-write' | 'reentrant-read' | 'user-call-before-store' | 'cyclic-import') => {
+    const defFnOp: SirOperation = {
+      ...operation('Definition.Function'), operationId: 'op_def', sourceNodeId: 'op_def', blockId: 'b0', order: 0,
+      operandValueIds: [], operandRoles: [], resultValueIds: ['v_fn'], effects: pure,
+      payload: { status: 'complete', values: [{ kind: 'function', rawEntityKey: fnKey, backendRawName: 'helper', evidence: 'raw-operand' }], unavailableReason: null },
+    };
+    const storeOp1: SirOperation = {
+      ...operation('Binding.ModuleStore'), operationId: 'op_store1', sourceNodeId: 'op_store1', blockId: 'b0', order: 2,
+      operandValueIds: ['v_fn'], operandRoles: ['value'], resultValueIds: [], effects: pure,
+      immediates: [{ index: 0, value: '0', bitWidth: 16 }],
+    };
+    const extraOps: SirOperation[] = [];
+    if (variant === 'duplicate-write') {
+      extraOps.push({
+        ...storeOp1, operationId: 'op_store2', sourceNodeId: 'op_store2', order: 3,
+      });
+    } else if (variant === 'reentrant-read') {
+      extraOps.push({
+        ...operation('Binding.LocalModuleLoad'), operationId: 'op_read_early', sourceNodeId: 'op_read_early', blockId: 'b0', order: 1,
+        operandValueIds: [], operandRoles: [], resultValueIds: ['v_early'], effects: pure,
+        immediates: [{ index: 0, value: '0', bitWidth: 16 }],
+      });
+    } else if (variant === 'user-call-before-store') {
+      extraOps.push({
+        ...operation('Dyn.Callarg0'), operationId: 'op_call', sourceNodeId: 'op_call', blockId: 'b0', order: 1,
+        operandValueIds: ['v_fn'], operandRoles: ['callee'], resultValueIds: ['v_call'], effects: userCallEff,
+      });
+    }
+    const retOp: SirOperation = {
+      ...operation('Control.ReturnUndefined'), operationId: 'op_ret', sourceNodeId: 'op_ret', blockId: 'b0', order: 4,
+      operandValueIds: [], operandRoles: [], resultValueIds: [], effects: pure,
+    };
+    const ops = [defFnOp, ...extraOps, storeOp1, retOp].sort((a, b) => a.order - b.order);
+    const fnUsers = ops.filter(o => o.operandValueIds.includes('v_fn')).map(o => o.operationId);
+    const mainFn: SirFunction = {
+      functionId: 'fn_main', graphRevision: 1, rawFunctionEntityKey: mainKey, moduleName: 'L_entry;', name: 'func_main_0',
+      role: 'top-level', target: 'dynamic', importStatus: 'complete', semantics: 'complete',
+      entryBlockId: 'b0', endBlockId: 'b0', parameterValueIds: [],
+      operations: ops,
+      values: [
+        { valueId: 'v_fn', sourceNodeId: 'v_fn', typeId: 0, definingOperationId: 'op_def', userOperationIds: fnUsers },
+        ...(variant === 'reentrant-read' ? [{ valueId: 'v_early', sourceNodeId: 'v_early', typeId: 0, definingOperationId: 'op_read_early', userOperationIds: [] }] : []),
+        ...(variant === 'user-call-before-store' ? [{ valueId: 'v_call', sourceNodeId: 'v_call', typeId: 0, definingOperationId: 'op_call', userOperationIds: [] }] : []),
+      ],
+      edges: [],
+      blocks: [{
+        blockId: 'b0', rpoIndex: 0, immediateDominatorBlockId: null,
+        flags: { start: true, end: true, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: false, catchBody: false },
+        predecessorEdgeIds: [], successorEdgeIds: [], operationIds: ops.map(o => o.operationId),
+      }],
+    };
+    const helperFn: SirFunction = {
+      functionId: 'fn_helper', graphRevision: 1, rawFunctionEntityKey: fnKey, moduleName: 'L_entry;', name: 'helper',
+      role: 'top-level', target: 'dynamic', importStatus: 'complete', semantics: 'complete',
+      entryBlockId: 'hb0', endBlockId: 'hb0', parameterValueIds: [],
+      operations: [{ ...retOp, operationId: 'op_hret', sourceNodeId: 'op_hret', blockId: 'hb0', order: 0 }],
+      values: [], edges: [],
+      blocks: [{
+        blockId: 'hb0', rpoIndex: 0, immediateDominatorBlockId: null,
+        flags: { start: true, end: true, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: false, catchBody: false },
+        predecessorEdgeIds: [], successorEdgeIds: [], operationIds: ['op_hret'],
+      }],
+    };
+    const program: SirProgramV1 = {
+      schemaVersion: 1, kind: 'sir-program', canonicalization: 'canonical-json-v1',
+      sirId: 'sir:1', artifactId, sourceKind: 'raw-bytecode-cfg', sourceGraphSnapshotId: null,
+      sourceBytecodeCfgSnapshotId: 'cfg:1', sourceRawSnapshotId: 'raw:1', importedGraphId: 'ig:1',
+      profileId: 'openharmony-7.0-release-p0', status: 'complete', semantics: 'complete',
+      functions: [mainFn, helperFn], originSets: [],
+      coverage: { functions: 2, completeFunctions: 2, partialFunctions: 0, blocks: 2, edges: 0, operations: ops.length + 1, values: 1, exactOrigins: 0, boundPhiOperands: 0, totalPhiOperands: 0, loweredOperations: ops.length + 1, opaqueOperations: 0, unloweredOperations: 0 },
+    };
+    const imported = (request: string, target: string) => ({
+      kind: 'regular' as const, recordIndex: 0, localName: 'other', importedName: 'other',
+      moduleRequest: request, resolvedModuleName: target,
+    });
+    const context = buildRecoveryContextV1(artifactId, [], [
+      { rawEntityKey: mainKey, entityId: '1', functionId: 'fn_main', moduleName: 'L_entry;', name: 'func_main_0',
+        role: 'top-level', target: 'dynamic', parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
+      { rawEntityKey: fnKey, entityId: '2', functionId: 'fn_helper', moduleName: 'L_entry;', name: 'helper',
+        role: 'top-level', target: 'dynamic', parameterCount: 3, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
+    ], [{ moduleName: 'L_entry;', moduleRecordEntityId: '1',
+      imports: variant === 'cyclic-import' ? [imported('./dep', 'L_dep;')] : [], exports: [
+      { kind: 'local', recordIndex: 0, localName: 'helper', exportedName: 'helper', importedName: null, moduleRequest: null, localCellIndex: 0, resolvedModuleName: 'L_entry;' },
+    ] }, ...(variant === 'cyclic-import' ? [{
+      moduleName: 'L_dep;', moduleRecordEntityId: '2', imports: [imported('./entry', 'L_entry;')], exports: [],
+    }] : [])]);
+    const bindingFacts = recoverBindingFacts([program], context, new Set(), undefined, { readable: true });
+    return planUnitCreations([program], context, bindingFacts);
+  };
+
+  const clean = runPlan('clean');
+  assert.deepEqual(new Set(clean.elidedModuleInitByTargetKey?.get(fnKey) ?? []), new Set(['op_store1', 'op_def']));
+  assert.equal(runPlan('duplicate-write').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
+  assert.equal(runPlan('reentrant-read').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
+  assert.equal(runPlan('user-call-before-store').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
+  assert.equal(runPlan('cyclic-import').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
 });

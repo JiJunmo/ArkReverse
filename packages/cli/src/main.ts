@@ -22,7 +22,7 @@ import {
 import { runCorpusFixture, type CorpusReportV1 } from "@arkreverse/corpus";
 import { formatBytes, HeadlessProjectSession, LegacyProjectMigrationService, LightweightProjectPreparationService,
   ProjectAnalysisPipeline, ProjectExportService, ProjectQueryError, ProjectQueryService, ProjectService,
-  verifyProjectExport,
+  verifyProjectExport, rebuildProjectReferenceIndex,
   type LegacyMigrationPlanV1, type LightweightProjectPreparationResult, type PandaInstructionPageV1,
   type StreamingSourceExportResult,
   type ProjectAnalysisManifest, type ProjectAnalysisStageName, type ProjectFunctionResult,
@@ -94,6 +94,23 @@ export async function runCli(args: readonly string[]): Promise<number> {
     } catch (error) {
       process.stderr.write(`arkreverse project create: ${error instanceof Error ? error.message : String(error)}\n`);
       return error instanceof CliUsageError ? 2 : 3;
+    }
+  }
+
+  if (commandArgs[0] === "reindex") {
+    try {
+      const options = parseHeadlessProjectArgs(commandArgs.slice(1), false);
+      const project = await ProjectService.openForAnalysis(options.project);
+      const abort = new AbortController(), interrupt = () => abort.abort(new Error('Interrupted'));
+      process.once('SIGINT', interrupt);
+      try {
+        const result = await rebuildProjectReferenceIndex(project, { workerPath: options.workerPath, signal: abort.signal });
+        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : formatLightweightPreparation(result));
+      } finally { process.off('SIGINT', interrupt); await project.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse reindex: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
     }
   }
 

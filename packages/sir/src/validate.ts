@@ -129,11 +129,20 @@ export function validateImportedGraph(graph: ImportedGraphV1): readonly string[]
       (graph.sourceGraphSnapshotId === null && graph.sourceBytecodeCfgSnapshotId !== null)) {
     errors.push("imported graph source identity is inconsistent");
   }
+  for (const origin of graph.originSets) validateOriginHash(origin, errors);
+  const expectedStatus = graph.functions.every((item) => item.importStatus === "complete") ? "complete" : "partial";
+  if (graph.status !== expectedStatus) errors.push("imported graph status differs from function statuses");
+  return unique([...errors, ...validateImportedGraphStructure(graph, graph.artifactId)]);
+}
+
+export function validateImportedGraphStructure(graph: Pick<ImportedGraphV1, "functions" | "originSets">,
+                                               artifactId: string): readonly string[] {
+  const errors: string[] = [];
   if (!sorted(graph.functions.map((item) => item.functionId)) || !sorted(graph.originSets.map((item) => item.originSetId))) {
     errors.push("imported graph collections are not stably sorted");
   }
   const origins = new Map(graph.originSets.map((origin) => [origin.originSetId, origin]));
-  for (const origin of graph.originSets) validateOrigin(origin, graph.artifactId, errors);
+  for (const origin of graph.originSets) validateOriginStructure(origin, artifactId, errors);
   const globalIds: string[] = [];
   for (const fn of graph.functions) {
     globalIds.push(fn.functionId);
@@ -204,8 +213,6 @@ export function validateImportedGraph(graph: ImportedGraphV1): readonly string[]
     if (fn.parameterNodeIds.some((id) => !nodes.has(id))) errors.push(`function ${fn.functionId} has a dangling parameter`);
   }
   if (new Set(globalIds).size !== globalIds.length) errors.push("imported graph IDs are not globally unique");
-  const expectedStatus = graph.functions.every((item) => item.importStatus === "complete") ? "complete" : "partial";
-  if (graph.status !== expectedStatus) errors.push("imported graph status differs from function statuses");
   return unique(errors);
 }
 
@@ -225,9 +232,21 @@ export function validateSirProgram(program: SirProgramV1): readonly string[] {
   if (canonicalJson(program.coverage) !== canonicalJson(computeSirCoverage(program.functions, program.originSets))) {
     errors.push("SIR coverage differs from its contents");
   }
+  for (const origin of program.originSets) validateOriginHash(origin, errors);
+  const expectedStatus = program.functions.every((item) => item.importStatus === "complete") ? "complete" : "partial";
+  if (program.status !== expectedStatus) errors.push("SIR status differs from function statuses");
+  const expectedSemantics = program.functions.some((item) => item.semantics === "unlowered") ? "unlowered" :
+    program.functions.every((item) => item.semantics === "complete") ? "complete" : "partial";
+  if (program.semantics !== expectedSemantics) errors.push("SIR semantic status differs from function statuses");
+  return unique([...errors, ...validateSirStructure(program, program.artifactId)]);
+}
+
+export function validateSirStructure(program: Pick<SirProgramV1, "functions" | "originSets">,
+                                     artifactId: string): readonly string[] {
+  const errors: string[] = [];
   const origins = new Set(program.originSets.map((item) => item.originSetId));
   if (origins.size !== program.originSets.length) errors.push("SIR origin IDs are not unique");
-  for (const origin of program.originSets) validateOrigin(origin, program.artifactId, errors);
+  for (const origin of program.originSets) validateOriginStructure(origin, artifactId, errors);
   for (const origin of program.originSets) {
     if (origin.parentOriginSetIds.some((id) => !origins.has(id))) errors.push(`origin ${origin.originSetId} has a dangling parent`);
   }
@@ -235,11 +254,6 @@ export function validateSirProgram(program: SirProgramV1): readonly string[] {
     errors.push("SIR function IDs are not unique");
   }
   for (const fn of program.functions) validateSirFunction(fn, origins, errors);
-  const expectedStatus = program.functions.every((item) => item.importStatus === "complete") ? "complete" : "partial";
-  if (program.status !== expectedStatus) errors.push("SIR status differs from function statuses");
-  const expectedSemantics = program.functions.some((item) => item.semantics === "unlowered") ? "unlowered" :
-    program.functions.every((item) => item.semantics === "complete") ? "complete" : "partial";
-  if (program.semantics !== expectedSemantics) errors.push("SIR semantic status differs from function statuses");
   return unique(errors);
 }
 
@@ -589,9 +603,12 @@ function validateExceptionRegions(fn:Pick<SirFunction,"functionId"|"exceptionReg
   }
 }
 
-function validateOrigin(origin: SirOriginSet, artifactId: string, errors: string[]): void {
+function validateOriginHash(origin: SirOriginSet, errors: string[]): void {
   const { originSetId: _id, ...unsigned } = origin;
   if (origin.originSetId !== canonicalHash(unsigned)) errors.push(`origin ${origin.originSetId} hash differs from content`);
+}
+
+function validateOriginStructure(origin: SirOriginSet, artifactId: string, errors: string[]): void {
   if (origin.artifactId !== artifactId) errors.push(`origin ${origin.originSetId} belongs to another artifact`);
   if (origin.precision === "instruction_exact" &&
       (origin.instructionEntityKeys.length === 0 || origin.pcRanges.length === 0)) {

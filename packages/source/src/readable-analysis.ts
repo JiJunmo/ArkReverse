@@ -1,5 +1,6 @@
 import * as ts from "typescript";
 import { AstIndex, LexicalBindings, isReferenceIdentifier, type LexicalBinding } from "./readable-ast.js";
+import { readableNodeSemanticFacts, type ReadableBindingIdentity, type ReadableNodeOrigins } from "./readable-origins.js";
 export const temporary = (name: string) => /^(?:tmp|phi)\d+$/.test(name);
 export const unwrap = (expression: ts.Expression): ts.Expression => ts.isParenthesizedExpression(expression) ? unwrap(expression.expression) : expression;
 export const helper = (node: ts.Node, name: string, bindings?: Bindings): node is ts.CallExpression => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name &&
@@ -23,6 +24,7 @@ export const writeIdentifier = (node: ts.Identifier, index: AstIndex) => {
             (p.operator === ts.SyntaxKind.PlusPlusToken || p.operator === ts.SyntaxKind.MinusMinusToken);
 };
 export interface Binding {
+    opaqueWrites?: boolean;
     declarations: ts.Identifier[];
     writes: ts.Node[];
     reads: ts.Identifier[];
@@ -90,7 +92,7 @@ export function facts(root: ts.Block, parameters: readonly string[]): Bindings {
         ts.forEachChild(node, child => walk(child, nested));
     };
     walk(root);
-    for(const node of opaqueWrites){const binding=byId.get(key(node.text,node));if(binding)binding.nested=true;}
+    for(const node of opaqueWrites){const binding=byId.get(key(node.text,node));if(binding){binding.nested=true;binding.opaqueWrites=true;}}
     if (argumentsAlias) for (const binding of byId.values()) if (binding.parameter) binding.nested = true;
     // Compatibility index for rules that require an unambiguous spelling. These
     // summaries never drive occurrence substitution, effects or local scheduling.
@@ -237,4 +239,39 @@ export function firstEvaluation(expression: ts.Expression, use: ts.Identifier, r
     if (ts.isConditionalExpression(node))
         return firstEvaluation(node.condition, use, replacement, at, bindings);
     return false;
+}
+
+/** Explicit preconditions for syntax-sugar transforms retained in @arkreverse/source. */
+export const READABLE_TRANSFORM_PRECONDITIONS = {
+    super: ["home-object-match", "no-pre-super-this-capture", "known-new-target"] as const,
+    numericUpdate: ["local-writable-binding", "single-to-numeric", "no-intervening-observation"] as const,
+    spread: ["exact-iterator-call-order", "no-holes"] as const,
+    localMethodCallFallback: ["same-receiver-evaluation", "no-intervening-write", "same-exception-domain"] as const,
+    optionalAndNullish: ["repeatable-receiver", "no-repeated-getter"] as const,
+    logicalAndTernary: ["no-else-or-isomorphic-arms", "exact-short-circuit-count"] as const,
+} as const;
+
+/** Conservatively checks whether two AST nodes belong to the same proven exception domain. */
+export function sameExceptionDomain(left: ts.Node, right: ts.Node, origins: ReadableNodeOrigins | undefined): boolean {
+    const a = readableNodeSemanticFacts(left, origins);
+    const b = readableNodeSemanticFacts(right, origins);
+    return a !== undefined && b !== undefined && a.exceptionDomain !== null && a.exceptionDomain === b.exceptionDomain;
+}
+
+/** Conservatively checks whether SIR/Recover proved initialization at this node and no rewrite invalidated it. */
+export function isInitializationProvenAt(node: ts.Node, origins: ReadableNodeOrigins | undefined,
+    bindingIdentities?: ReadonlyMap<string, ReadableBindingIdentity>): boolean {
+    const facts = readableNodeSemanticFacts(node, origins);
+    if (facts?.initializedProven) return true;
+    if (ts.isIdentifier(node) && bindingIdentities) {
+        const identity = bindingIdentities.get(node.text);
+        if (identity && !identity.hasTdz && (identity.hoisted || identity.initializedBeforeEntry === true)) return true;
+    }
+    return false;
+}
+
+/** Conservatively checks whether SIR/Recover proved a node cannot throw. */
+export function isSemanticallyNonThrowing(node: ts.Node, origins: ReadableNodeOrigins | undefined): boolean {
+    const facts = readableNodeSemanticFacts(node, origins);
+    return facts !== undefined && !facts.mayThrow;
 }

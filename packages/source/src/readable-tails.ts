@@ -1,7 +1,7 @@
 import * as ts from 'typescript';
-import { isReferenceIdentifier, readableEntity } from './readable-ast.js';
+import { copyExpression, isReferenceIdentifier, readableEntity } from './readable-ast.js';
 import { canRelocate, facts } from './readable-analysis.js';
-import { retainRewriteOrigins } from './readable-origins.js';
+import { invalidateReadablePlacement, retainRewriteOrigins } from './readable-origins.js';
 
 /** Factor mutually exclusive tails at their common continuation. Effects are
  * allowed; both old paths execute that exact tail once in the same try scope. */
@@ -34,7 +34,15 @@ export function transformReadableTails(body:ts.Block,parameters:readonly string[
      ts.isBlock(node.thenStatement)&&node.elseStatement&&ts.isBlock(node.elseStatement)){
     const yes=[...node.thenStatement.statements],no=[...node.elseStatement.statements],tail:ts.Statement[]=[];
     while(yes.length&&no.length&&transferable(yes.at(-1)!,node)&&transferable(no.at(-1)!,node)&&equal(yes.at(-1)!,no.at(-1)!)){
-     const a=yes.pop()!,b=no.pop()!;retainRewriteOrigins(b,a);tail.unshift(a);
+     const a = yes.pop()! as ts.ExpressionStatement | ts.ReturnStatement | ts.ThrowStatement;
+     const b = no.pop()!;
+     // Clone the surviving tail so the original occurrence retains its own facts.
+     const expression = a.expression && copyExpression(a.expression, context, 'relocate-across-block');
+     const moved = ts.isReturnStatement(a) ? f.createReturnStatement(expression) :
+      ts.isThrowStatement(a) ? f.createThrowStatement(expression!) : f.createExpressionStatement(expression!);
+     retainRewriteOrigins(a, moved, 'relocate-across-block');
+     retainRewriteOrigins(b, moved, 'relocate-across-block');
+     tail.unshift(moved);
     }
     if(tail.length){changed=true;return [yes.length||no.length?f.updateIfStatement(node,node.expression,
      f.updateBlock(node.thenStatement,yes),no.length?f.updateBlock(node.elseStatement,no):undefined):f.createExpressionStatement(node.expression),...tail];}
@@ -50,6 +58,7 @@ export function transformReadableTails(body:ts.Block,parameters:readonly string[
        transferable(prefix[index]!,first)&&equal(statement,prefix[index]!))||!canRelocate(second.expression,first,bindings))continue;
      changed=true;prefix.forEach((statement,index)=>retainRewriteOrigins(statement,tail[index]!));
      const test=f.createBinaryExpression(not(first.expression),ts.SyntaxKind.AmpersandAmpersandToken,second.expression);
+     invalidateReadablePlacement(second.expression, 'relocate-in-domain');
      const combined=f.updateIfStatement(second,test,second.thenStatement,undefined);retainRewriteOrigins(first,combined);
      return f.updateBlock(node,[...statements.slice(0,i),combined,...tail]);
     }

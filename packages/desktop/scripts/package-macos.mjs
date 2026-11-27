@@ -4,9 +4,9 @@ import { constants } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createRequire } from "node:module";
 import { packager } from "@electron/packager";
 import { buildMacOSIcon } from "./build-macos-icon.mjs";
+import { copyExternalProductionDependencies } from "./production-dependencies.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -38,11 +38,13 @@ try {
     prune: false,
     ...(process.env.ARKREVERSE_ELECTRON_ZIP_DIR === undefined ? {}
       : { electronZipDir: process.env.ARKREVERSE_ELECTRON_ZIP_DIR }),
-    extraResource: [webStage, runtimeStage],
+    extraResource: [webStage],
   });
 
   if (outputPaths.length !== 1) throw new Error(`Expected one macOS package, received ${outputPaths.length}`);
   const appPath = join(outputPaths[0], "ArkReverse.app");
+  // Preserve relocatable dependency links; generic resource copying can turn them into absolute build-directory links.
+  await cp(runtimeStage, join(appPath, "Contents", "Resources", "analysis-runtime"), { recursive: true, verbatimSymlinks: true });
   const launcher = join(appPath, "Contents", "MacOS", "arkreverse-mcp");
   await writeFile(launcher, '#!/bin/sh\nset -eu\nARKREVERSE_BIN_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexport ELECTRON_RUN_AS_NODE=1\nexec "$ARKREVERSE_BIN_DIR/ArkReverse" "$ARKREVERSE_BIN_DIR/../Resources/analysis-runtime/desktop/headless/main.js" "$@"\n', { mode: 0o755 });
   await access(join(appPath, "Contents", "MacOS", "ArkReverse"));
@@ -54,7 +56,7 @@ try {
   await access(join(appPath, "Contents", "Resources", "analysis-runtime", "native", "bin",
     "arkr-raw-inspect"), constants.X_OK);
   await promisify(execFile)("codesign", ["--force", "--deep", "--sign", "-", appPath]);
-  await promisify(execFile)("codesign", ["--verify", "--deep", "--strict", appPath]);
+  await promisify(execFile)("codesign", ["--verify", "--deep", "--strict", "--verbose=4", appPath]);
   const destination = join(outputRoot, "ArkReverse-darwin-arm64");
   const backup = join(temporaryRoot, "previous-package"); let hadPrevious = false;
   try { await rename(destination, backup); hadPrevious = true; }
@@ -100,9 +102,9 @@ async function prepareAnalysisRuntime(target) {
   for (const name of scriptNames) await cp(join(workspaceRoot, "scripts", name), join(target, "scripts", name));
 
   const runtimeRoots = [
-    "@arkreverse/abckit", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
+    "@arkreverse/abckit", "@arkreverse/api-assets", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
     "@arkreverse/printer", "@arkreverse/recover", "@arkreverse/result", "@arkreverse/sir", "@arkreverse/storage",
-    "@arkreverse/mcp-server",
+    "@arkreverse/mcp-server", "@arkreverse/plugin-sdk", "@arkreverse/security-agent",
   ];
   const packages = await collectWorkspaceDependencyClosure(runtimeRoots);
   for (const entry of packages) {
@@ -127,17 +129,27 @@ async function prepareAnalysisRuntime(target) {
     await cp(join(workspaceRoot, relative), destination);
   }
   await cp(join(workspaceRoot, "profiles"), join(target, "profiles"), { recursive: true });
+  await cp(join(workspaceRoot, "packages", "security-agent", "rules"),
+    join(target, "packages", "security-agent", "rules"), { recursive: true });
+  await cp(join(workspaceRoot, "packages", "security-agent", "plugin.json"),
+    join(target, "packages", "security-agent", "plugin.json"));
+  await cp(join(workspaceRoot, "packages", "security-agent", "web"),
+    join(target, "packages", "security-agent", "web"), { recursive: true });
+  await cp(join(workspaceRoot, "packages", "api-assets", "web"),
+    join(target, "packages", "api-assets", "web"), { recursive: true });
+  await cp(join(workspaceRoot, "packages", "api-assets", "plugin.json"),
+    join(target, "packages", "api-assets", "plugin.json"));
   await mkdir(join(target, "toolchains"), { recursive: true });
   await cp(join(workspaceRoot, "toolchains", "manifest.lock.xml"), join(target, "toolchains", "manifest.lock.xml"));
 
   const bin = join(target, "native", "bin");
   const lib = join(target, "native", "lib");
   await mkdir(bin, { recursive: true });
-  await cp(await findNativeBackend("arkr-raw-inspect"), join(bin, "arkr-raw-inspect"));
-  await cp(await findNativeBackend("arkr-abckit-inspect"), join(bin, "arkr-abckit-inspect"));
+  await cp(await findNativeBackend("arkr-raw-inspect"), join(bin, "arkr-raw-inspect"), { dereference: true });
+  await cp(await findNativeBackend("arkr-abckit-inspect"), join(bin, "arkr-abckit-inspect"), { dereference: true });
   await cp(join(workspaceRoot, "artifacts", "sdk", "openharmony-7.0-release-p0", "darwin-arm64", "lib"),
-    lib, { recursive: true });
-  await cp(await findDisassembler(), join(bin, "ark_disasm"));
+    lib, { recursive: true, dereference: true });
+  await cp(await findDisassembler(), join(bin, "ark_disasm"), { dereference: true });
 }
 
 async function findNativeBackend(name) {
@@ -157,6 +169,8 @@ async function copyRuntimePackage(source, destination) {
   await mkdir(destination, { recursive: true });
   await cp(join(source, "package.json"), join(destination, "package.json"));
   await copyRuntimeDist(source, destination);
+  try { await cp(join(source, "prompts"), join(destination, "prompts"), { recursive: true }); }
+  catch (error) { if (error?.code !== "ENOENT") throw error; }
 }
 
 async function copyRuntimeDist(source, destination) {
@@ -209,38 +223,6 @@ async function validateWorkspaceDependencyClosure(nodeModulesRoot, packages) {
       await access(join(nodeModulesRoot, ...dependency.split("/"), "package.json"));
     }
   }
-}
-
-/** Collect production dependencies from their installed manifests, without development-directory symlinks. */
-async function copyExternalProductionDependencies(packages, nodeModulesRoot) {
-  const versions = new Map();
-  const visit = async (manifest, source) => {
-    const require = createRequire(join(source, "package.json"));
-    for (const name of Object.keys(manifest.dependencies ?? {})) {
-      if (name.startsWith("@arkreverse/")) continue;
-      // SDK packages may deliberately hide package.json behind exports. Packaging needs the
-      // installed manifest, not a public JS subpath; follow Node's dependency search directories.
-      let manifestPath;
-      for (const directory of require.resolve.paths(name) ?? []) {
-        const candidate = join(directory, ...name.split("/"), "package.json");
-        try { await access(candidate); manifestPath = candidate; break; }
-        catch (error) { if (error?.code !== "ENOENT") throw error; }
-      }
-      if (manifestPath === undefined) throw new Error(`Cannot locate production dependency manifest: ${name}`);
-      const dependency = JSON.parse(await readFile(manifestPath, "utf8"));
-      const prior = versions.get(name);
-      if (prior !== undefined) {
-        if (prior !== dependency.version) throw new Error(`Conflicting packaged dependency versions: ${name}`);
-        continue;
-      }
-      versions.set(name, dependency.version);
-      const destination = join(nodeModulesRoot, ...name.split("/"));
-      await cp(dirname(manifestPath), destination, { recursive: true, dereference: true,
-        filter: path => path === dirname(manifestPath) || !path.slice(dirname(manifestPath).length + 1).split("/").includes("node_modules") });
-      await visit(dependency, dirname(manifestPath));
-    }
-  };
-  for (const entry of packages) await visit(entry.manifest, entry.source);
 }
 
 async function findDisassembler() {

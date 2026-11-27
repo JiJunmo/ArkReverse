@@ -67,6 +67,14 @@ test("workbench HTTP API serves a lightweight project and streaming export end t
     const xref = await get<{ resolution: string }>(running.url,
       `api/query/xref/${encodeURIComponent(functionKey)}?pipeline=${projectId}`);
     assert.equal(xref.resolution, "found");
+    const graph = await get<{ scopeComplete: boolean; dynamicDispatchComplete: boolean;
+      coverage: { referenceEngine: string }; snapshotRevision: string; edges: { relation: string; certainty: string }[] }>(running.url,
+      `api/query/call-graph/${encodeURIComponent(functionKey)}?pipeline=${projectId}&certainty=exact`);
+    assert.equal(graph.scopeComplete, true);
+    assert.equal(graph.dynamicDispatchComplete, false);
+    assert.equal(graph.coverage.referenceEngine, 'ssa-value-flow-v1');
+    assert.ok(graph.snapshotRevision.startsWith('sha256:'));
+    assert.ok(graph.edges.every(edge => ['call', 'construct'].includes(edge.relation) && edge.certainty === 'exact'));
     const outputPath = join(temporary, "export");
     const exported = await post<{ verification: { valid: boolean }; contents: string }>(running.url, "api/exports",
       capabilities.mutationToken, { pipelineId: projectId, contents: "source", outputPath });

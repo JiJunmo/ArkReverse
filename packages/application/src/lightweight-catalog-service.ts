@@ -2,7 +2,7 @@ import { AbcRandomAccessSession, type RawCatalogFunction, type RawCatalogRecord 
 import { buildRecoveryContextV1, type FunctionDefinitionSiteInputV1,
   type RecoveryContextV1, type RecoveryFunctionInputV1, type RecoveryModuleInputV1 } from "@arkreverse/recover";
 import { canonicalHash } from "@arkreverse/sir";
-import { buildSourceUnitCatalog, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { buildSourceUnitCatalog, createModuleRequestResolver, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { recoverCatalogContext } from "./decompiler-session-service.js";
 
 export interface LightweightCatalogOptions {
@@ -148,21 +148,7 @@ function buildNameEvidenceContext(artifactId: string,
         target: "dynamic", parameterCount: 0, definitionSites, lexicalAccesses: [], environmentEvents: [] });
     }
   }
-  const moduleNames = new Set(records.map(record => record.name));
-  const resolveRequest = (owner: string, request: string): string | null => {
-    if (moduleNames.has(request)) return request;
-    const normalized = request.startsWith("@normalized:N&&&") ? `L&${request.slice("@normalized:N&&&".length)};` : request;
-    if (moduleNames.has(normalized)) return normalized;
-    if (request.startsWith("./") || request.startsWith("../")) {
-      const body = owner.startsWith("L") && owner.endsWith(";") ? owner.slice(1, -1) : owner;
-      const base = body.slice(0, body.lastIndexOf("/") + 1); const parts: string[] = [];
-      for (const part of `${base}${request}`.split("/")) {
-        if (part === "..") parts.pop(); else if (part !== "" && part !== ".") parts.push(part);
-      }
-      const candidate = `L${parts.join("/")};`; if (moduleNames.has(candidate)) return candidate;
-    }
-    return null;
-  };
+  const resolveRequest = createModuleRequestResolver(records.map(record => record.name));
   const modules: RecoveryModuleInputV1[] = records.filter(record => record.moduleBindings != null).map(record => ({
     ...(record.moduleBindings?.moduleRequests === undefined ? {} : { moduleRequests: record.moduleBindings.moduleRequests }),
     moduleName: record.name, moduleRecordEntityId: record.moduleBindings?.moduleRecordEntityId ?? record.entityId,

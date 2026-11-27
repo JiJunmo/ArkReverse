@@ -2,8 +2,13 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0",
-  "buildId": "sha256:f26f9703e3b368be1a1b3ed192e58ec014e674b5f12f87df521d538fbb8a4eac",
-  "host": { "os": "darwin", "arch": "arm64", "abi": "darwin-arm64", "minimumVersion": null },
+  "buildId": "sha256:73f5c18d84078875dd651e8fed852319826abce9a1ec8e172bfa7f1127dd0af8",
+  "host": {
+    "os": "darwin",
+    "arch": "arm64",
+    "abi": "darwin-arm64",
+    "minimumVersion": null
+  },
   "upstream": {
     "manifestSha256": "ddedfb19e7b58b05fc5a311e521cd5f2f08e49f981a946e4e1d726399e343a0b",
     "runtimeCoreCommit": "3e147bb76e0b622cc2e4399ef954b030c0639691",
@@ -11,9 +16,19 @@
     "abckitApiVersion": "ABCKIT_VERSION_RELEASE_1_0_0",
     "patchsetSha256": "e6b8c0ed4a6bce6bf2e0a095c862b946ecf6adc51a4b83ba63d751230296310f"
   },
-  "targets": ["dynamic-js", "dynamic-arkts"],
+  "targets": [
+    "dynamic-js",
+    "dynamic-arkts"
+  ],
   "versionPolicy": {
-    "runtimeRange": { "minimum": "0.0.0.2", "maximum": "24.0.0.0", "excluded": ["11.0.0.0", "11.0.1.0"] },
+    "runtimeRange": {
+      "minimum": "0.0.0.2",
+      "maximum": "24.0.0.0",
+      "excluded": [
+        "11.0.0.0",
+        "11.0.1.0"
+      ]
+    },
     "analysisEpochs": [
       {
         "abcVersion": "24.0.0.0",
@@ -25,16 +40,38 @@
     ]
   },
   "formatRules": [
-    { "probeId": "panda-magic-v1", "offset": 0, "encoding": "bytes", "expectedHex": "50414e4441000000" },
-    { "probeId": "panda-version-v1", "offset": 12, "encoding": "u8x4", "accepted": ["24.0.0.0"] }
+    {
+      "probeId": "panda-magic-v1",
+      "offset": 0,
+      "encoding": "bytes",
+      "expectedHex": "50414e4441000000"
+    },
+    {
+      "probeId": "panda-version-v1",
+      "offset": 12,
+      "encoding": "u8x4",
+      "accepted": [
+        "24.0.0.0"
+      ]
+    }
   ],
   "components": {
-    "semantics": { "path": "dynamic-bytecode-semantics.json", "sha256": "60a4308891f68ae384218b9cbb6ca78f913a088445163f6a090a627b99336e31" },
-    "capabilities": { "path": "capabilities.json", "sha256": "b376a3bd869ccf1ec2fa7df3476f6377e04893d673c6f060f78c0e0a0458495e" },
-    "compatibility": { "path": "compatibility.json", "sha256": "3e852fe23f8b7f782103b81c33592ce9d1719efdc213ec8a582a7fc908c7cf64" },
+    "semantics": {
+      "path": "dynamic-bytecode-semantics.json",
+      "sha256": "60a4308891f68ae384218b9cbb6ca78f913a088445163f6a090a627b99336e31"
+    },
+    "capabilities": {
+      "path": "capabilities.json",
+      "sha256": "b376a3bd869ccf1ec2fa7df3476f6377e04893d673c6f060f78c0e0a0458495e"
+    },
+    "compatibility": {
+      "path": "compatibility.json",
+      "sha256": "3e852fe23f8b7f782103b81c33592ce9d1719efdc213ec8a582a7fc908c7cf64"
+    },
     "recoveryRules": {
       "paths": [
         "packages/sir/src/import-raw-cfg.ts",
+        "packages/sir/src/reference-graph.ts",
         "packages/sir/src/lower.ts",
         "packages/sir/src/analyze-cfg.ts",
         "packages/sir/src/schedule.ts",
@@ -96,14 +133,35 @@
         "packages/source/src/readable-flow.ts",
         "packages/source/src/readable-copies.ts",
         "packages/source/src/readable-tails.ts",
-        "packages/recover/src/runtime-environments.ts"
+        "packages/recover/src/runtime-environments.ts",
+        "packages/recover/src/value-origin.ts",
+        "packages/source/src/module-bindings.ts",
+        "packages/recover/src/class-inheritance.ts",
+        "packages/application/src/baseline-indexer.ts",
+        "packages/application/src/semantic-references.ts"
       ],
-      "sha256": "d96e245fe284947980a180c7df2d67c449620a58332e6cb9e8bc05173fe26dc8"
+      "sha256": "6b84a53681334bc84519a1f0bfe58a4b02f1b7225bc489c79b8f8c1a4a586594"
     }
   },
   "backendRequirements": [
-    { "backend": "raw", "protocolVersion": 1, "requiredCapabilities": ["raw.metadata", "raw.instructions", "raw.exceptions"] },
-    { "backend": "graph", "protocolVersion": 1, "apiVersion": 0, "requiredCapabilities": ["graph.ssa", "mapping.instruction"] }
+    {
+      "backend": "raw",
+      "protocolVersion": 1,
+      "requiredCapabilities": [
+        "raw.metadata",
+        "raw.instructions",
+        "raw.exceptions"
+      ]
+    },
+    {
+      "backend": "graph",
+      "protocolVersion": 1,
+      "apiVersion": 0,
+      "requiredCapabilities": [
+        "graph.ssa",
+        "mapping.instruction"
+      ]
+    }
   ],
   "testedConfigurations": [
     {
@@ -112,12 +170,18 @@
       "compilerSha256": "ba369cc439fca0647f11d4bd3e9e48f519999e49d5b78369a027273d23763a8f",
       "abcVersion": "24.0.0.0",
       "target": "dynamic-js",
-      "compilerOptions": ["--merge-abc", "--module"],
+      "compilerOptions": [
+        "--merge-abc",
+        "--module"
+      ],
       "arkuiTransformRevision": null,
       "runtime": "locked Ark runtime and Node trace oracle",
       "sampleSetSha256": "sha256:a6da18ae3b8742480d1e0c5fc4f49863f8f386a726bc80b2a196375717fa2f3f",
       "evidence": "reports/p0/t04-controlled-corpus.md"
     }
   ],
-  "toolchainRefs": ["toolchains/manifest.lock.xml", "toolchains/dependencies.lock.json"]
+  "toolchainRefs": [
+    "toolchains/manifest.lock.xml",
+    "toolchains/dependencies.lock.json"
+  ]
 }

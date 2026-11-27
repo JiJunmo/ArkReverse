@@ -2,8 +2,8 @@ import * as ts from 'typescript';
 import { copyExpression, sameStableExpression, singleAssignment } from './readable-ast.js';
 import { temporary, unwrap, stable, statementIn, type Bindings } from './readable-analysis.js';
 function statements(node: ts.Statement): readonly ts.Statement[] { return ts.isBlock(node) ? node.statements : [node]; }
-function checkedNullish(expression:ts.Expression,kind:'null'|'undefined'):ts.Identifier|undefined {
- const test=unwrap(expression);if(!ts.isBinaryExpression(test)||test.operatorToken.kind!==ts.SyntaxKind.ExclamationEqualsEqualsToken)return;
+function checkedNullish(expression:ts.Expression,kind:'null'|'undefined',operator:ts.SyntaxKind=ts.SyntaxKind.ExclamationEqualsEqualsToken):ts.Identifier|undefined {
+ const test=unwrap(expression);if(!ts.isBinaryExpression(test)||test.operatorToken.kind!==operator)return;
  const matches=(value:ts.Expression)=>kind==='null'?value.kind===ts.SyntaxKind.NullKeyword:ts.isVoidExpression(value)&&ts.isNumericLiteral(value.expression);
  const a=unwrap(test.left),b=unwrap(test.right);return matches(a)&&ts.isIdentifier(b)?b:matches(b)&&ts.isIdentifier(a)?a:undefined;
 }
@@ -128,27 +128,63 @@ function optionalRegion(node: ts.IfStatement, bindings: Bindings, context: ts.Tr
 }
 /** Fold the two strict nullish tests only after branch copies expose the values. */
 export function recoverReadableNullish(node:ts.ConditionalExpression,bindings:Bindings):ts.Expression|undefined {
- const base=checkedNullish(node.condition,'null'),inner=unwrap(node.whenTrue);
- if(!base||!repeatable(base,bindings)||!ts.isConditionalExpression(inner))return;
- const defined=checkedNullish(inner.condition,'undefined'),value=unwrap(inner.whenTrue);
- if(!defined||bindings.key(defined.text,defined)!==bindings.key(base.text,base))return;
  const equal=(a:ts.Node,b:ts.Node):boolean=>{
-  if(a.kind!==b.kind||ts.isFunctionLike(a)||ts.isClassLike(a))return false;
+  if(a.kind!==b.kind)return false;
+  if(ts.isClassLike(a))return false;
+  if(ts.isFunctionLike(a)&&ts.isFunctionLike(b)){
+   if(!(ts.isFunctionExpression(a)&&ts.isFunctionExpression(b)||ts.isArrowFunction(a)&&ts.isArrowFunction(b)))return false;
+   if(a.parameters.length!==0||b.parameters.length!==0)return false;
+   if((a.modifiers?.length??0)!==0||(b.modifiers?.length??0)!==0)return false;
+   if(ts.isFunctionExpression(a)&&ts.isFunctionExpression(b)&&(a.name?.text??'')!==(b.name?.text??''))return false;
+   return !!a.body&&!!b.body&&ts.isBlock(a.body)&&ts.isBlock(b.body)&&a.body.statements.length===0&&b.body.statements.length===0;
+  }
   if(ts.isIdentifier(a)&&ts.isIdentifier(b))return a.text===b.text&&bindings.key(a.text,a)===bindings.key(b.text,b);
   if(ts.isLiteralExpression(a)&&ts.isLiteralExpression(b))return a.text===b.text;
   const left:ts.Node[]=[],right:ts.Node[]=[];ts.forEachChild(a,n=>{left.push(n);});ts.forEachChild(b,n=>{right.push(n);});
   return left.length===right.length&&left.every((child,i)=>equal(child,right[i]!));
  };
- if(!equal(inner.whenFalse,node.whenFalse))return;
- if(ts.isIdentifier(value)&&bindings.key(value.text,value)===bindings.key(base.text,base))
-  return ts.factory.createBinaryExpression(base,ts.SyntaxKind.QuestionQuestionToken,node.whenFalse);
- const fallback=unwrap(node.whenFalse);
- if(!ts.isVoidExpression(fallback)||!ts.isNumericLiteral(fallback.expression))return;
- if((ts.isPropertyAccessExpression(value)||ts.isElementAccessExpression(value))&&ts.isIdentifier(unwrap(value.expression))){
-  const receiver=unwrap(value.expression)as ts.Identifier;
-  if(bindings.key(receiver.text,receiver)!==bindings.key(base.text,base))return;
-  return ts.isPropertyAccessExpression(value)?ts.factory.createPropertyAccessChain(base,ts.factory.createToken(ts.SyntaxKind.QuestionDotToken),value.name):
-   ts.factory.createElementAccessChain(base,ts.factory.createToken(ts.SyntaxKind.QuestionDotToken),value.argumentExpression);
+ const fold=(base:ts.Identifier,value:ts.Expression,fallback:ts.Expression):ts.Expression|undefined=>{
+  if(ts.isIdentifier(value)&&bindings.key(value.text,value)===bindings.key(base.text,base)){
+   const unwrappedFb=unwrap(fallback);
+   const rhs=ts.isBinaryExpression(unwrappedFb)&&
+    (unwrappedFb.operatorToken.kind===ts.SyntaxKind.AmpersandAmpersandToken||
+     unwrappedFb.operatorToken.kind===ts.SyntaxKind.BarBarToken)
+    ? ts.factory.createParenthesizedExpression(unwrappedFb) : fallback;
+   return ts.factory.createBinaryExpression(base,ts.SyntaxKind.QuestionQuestionToken,rhs);
+  }
+  const unwrappedFallback=unwrap(fallback);
+  if(!ts.isVoidExpression(unwrappedFallback)||!ts.isNumericLiteral(unwrappedFallback.expression))return;
+  if((ts.isPropertyAccessExpression(value)||ts.isElementAccessExpression(value))&&ts.isIdentifier(unwrap(value.expression))){
+   const receiver=unwrap(value.expression)as ts.Identifier;
+   if(bindings.key(receiver.text,receiver)!==bindings.key(base.text,base))return;
+   return ts.isPropertyAccessExpression(value)?ts.factory.createPropertyAccessChain(base,ts.factory.createToken(ts.SyntaxKind.QuestionDotToken),value.name):
+    ts.factory.createElementAccessChain(base,ts.factory.createToken(ts.SyntaxKind.QuestionDotToken),value.argumentExpression);
+  }
+  return;
+ };
+ // Pattern 1: x !== null ? (x !== void 0 ? value : fallback) : fallback
+ const neqNull=checkedNullish(node.condition,'null',ts.SyntaxKind.ExclamationEqualsEqualsToken);
+ const neqUndef=neqNull?undefined:checkedNullish(node.condition,'undefined',ts.SyntaxKind.ExclamationEqualsEqualsToken);
+ const neqBase=neqNull??neqUndef;
+ if(neqBase&&repeatable(neqBase,bindings)){
+  const inner=unwrap(node.whenTrue);
+  if(ts.isConditionalExpression(inner)){
+   const second=checkedNullish(inner.condition,neqNull?'undefined':'null',ts.SyntaxKind.ExclamationEqualsEqualsToken);
+   if(second&&bindings.key(second.text,second)===bindings.key(neqBase.text,neqBase)&&equal(inner.whenFalse,node.whenFalse))
+    return fold(neqBase,unwrap(inner.whenTrue),node.whenFalse);
+  }
+ }
+ // Pattern 2: null === x ? fallback : (void 0 === x ? fallback : value)
+ const eqNull=checkedNullish(node.condition,'null',ts.SyntaxKind.EqualsEqualsEqualsToken);
+ const eqUndef=eqNull?undefined:checkedNullish(node.condition,'undefined',ts.SyntaxKind.EqualsEqualsEqualsToken);
+ const eqBase=eqNull??eqUndef;
+ if(eqBase&&repeatable(eqBase,bindings)){
+  const inner=unwrap(node.whenFalse);
+  if(ts.isConditionalExpression(inner)){
+   const second=checkedNullish(inner.condition,eqNull?'undefined':'null',ts.SyntaxKind.EqualsEqualsEqualsToken);
+   if(second&&bindings.key(second.text,second)===bindings.key(eqBase.text,eqBase)&&equal(inner.whenTrue,node.whenTrue))
+    return fold(eqBase,unwrap(inner.whenFalse),node.whenTrue);
+  }
  }
  return;
 }
@@ -158,6 +194,43 @@ export function recoverReadableConditional(node: ts.IfStatement, bindings: Bindi
     if (optional)
         return optional;
     const f = context.factory, index = bindings.index, parent = index.parent(node);
+    const emptyBranch = (statement: ts.Statement | undefined): boolean =>
+        !statement || (ts.isBlock(statement) && !statement.statements.length);
+    const outerThen = statements(node.thenStatement);
+    if (emptyBranch(node.elseStatement) && outerThen.length === 1 && ts.isIfStatement(outerThen[0]!) &&
+        emptyBranch(outerThen[0].elseStatement)) {
+        const inner = outerThen[0];
+        const outerNull = checkedNullish(node.expression, 'null'), innerUndef = checkedNullish(inner.expression, 'undefined');
+        const keepForOptionalSelf = !!outerNull && !!innerUndef &&
+            bindings.key(outerNull.text, outerNull) === bindings.key(innerUndef.text, innerUndef);
+        const innerThen = statements(inner.thenStatement);
+        const innerNull = checkedNullish(inner.expression, 'null');
+        const innerChildUndef = innerThen.length === 1 && ts.isIfStatement(innerThen[0]!) ?
+            checkedNullish(innerThen[0].expression, 'undefined') : undefined;
+        const keepForOptionalInner = !!innerNull && !!innerChildUndef &&
+            bindings.key(innerNull.text, innerNull) === bindings.key(innerChildUndef.text, innerChildUndef);
+        if (!keepForOptionalSelf && !keepForOptionalInner) {
+            const wrapForAnd = (expr: ts.Expression): ts.Expression => {
+                if (ts.isParenthesizedExpression(expr)) return expr;
+                if (ts.isConditionalExpression(expr) || ts.isArrowFunction(expr) || ts.isYieldExpression(expr) || ts.isSpreadElement(expr))
+                    return f.createParenthesizedExpression(expr);
+                if (ts.isBinaryExpression(expr)) {
+                    const op = expr.operatorToken.kind;
+                    if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken ||
+                        op === ts.SyntaxKind.CommaToken ||
+                        (op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment))
+                        return f.createParenthesizedExpression(expr);
+                }
+                return expr;
+            };
+            return f.updateIfStatement(
+                node,
+                f.createBinaryExpression(wrapForAnd(node.expression), ts.SyntaxKind.AmpersandAmpersandToken, wrapForAnd(inner.expression)),
+                inner.thenStatement,
+                undefined,
+            );
+        }
+    }
     if (parent && (ts.isBlock(parent) || ts.isCaseClause(parent) || ts.isDefaultClause(parent)) && ts.isBlock(node.thenStatement) && node.elseStatement && ts.isBlock(node.elseStatement)) {
         const yes = [...node.thenStatement.statements], no = [...node.elseStatement.statements], common: ts.Statement[] = [];
         while (yes.length && no.length) {

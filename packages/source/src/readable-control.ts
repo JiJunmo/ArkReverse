@@ -1,4 +1,4 @@
-import { retainRewriteOrigins } from './readable-origins.js';
+import { invalidateReadablePlacement, retainRewriteOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { bindingIdentifiers } from './readable-ast.js';
 
@@ -51,11 +51,22 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
             ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken].includes(comparison) ||
             !isCounter(node.expression.left) && !isCounter(node.expression.right)) return;
         const update = node.statement.statements.at(-1);
-        if (!update || !ts.isExpressionStatement(update) || !ts.isBinaryExpression(update.expression) ||
-            update.expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !isCounter(update.expression.left)) return;
-        const increment = update.expression.right;
-        if (!ts.isBinaryExpression(increment) || !isCounter(increment.left) || !ts.isNumericLiteral(increment.right) ||
-            ![ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(increment.operatorToken.kind)) return;
+        if (!update || !ts.isExpressionStatement(update)) return;
+        const isCounterUpdate = (() => {
+            if (ts.isBinaryExpression(update.expression) && update.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+                isCounter(update.expression.left)) {
+                const increment = update.expression.right;
+                return ts.isBinaryExpression(increment) && isCounter(increment.left) && ts.isNumericLiteral(increment.right) &&
+                    [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(increment.operatorToken.kind);
+            }
+            if ((ts.isPrefixUnaryExpression(update.expression) || ts.isPostfixUnaryExpression(update.expression)) &&
+                [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(update.expression.operator) &&
+                isCounter(update.expression.operand)) {
+                return true;
+            }
+            return false;
+        })();
+        if (!isCounterUpdate) return;
         const hasContinue = (child: ts.Node): boolean => !ts.isFunctionLike(child) &&
             (ts.isContinueStatement(child) || !!ts.forEachChild(child, hasContinue));
         if (node.statement.statements.some(child => lexicalNames(child).includes(name)) || hasContinue(node.statement)) return;
@@ -65,9 +76,50 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
     const matches = (node: ts.Statement, kind: 'break' | 'continue', label?: string) =>
         (kind === 'break' ? ts.isBreakStatement(node) : ts.isContinueStatement(node)) &&
         (!(node as ts.BreakOrContinueStatement).label || (node as ts.BreakOrContinueStatement).label!.text === label);
+    const hasBreakToThisLoop = (root: ts.Node, label?: string): boolean => {
+        let found = false;
+        const walk = (child: ts.Node, inLoop: boolean, inSwitch: boolean): void => {
+            if (found || ts.isFunctionLike(child)) return;
+            if (ts.isBreakStatement(child)) {
+                if (!child.label && !inLoop && !inSwitch) { found = true; return; }
+                if (child.label && label && child.label.text === label) { found = true; return; }
+                return;
+            }
+            const nextLoop = inLoop || ts.isWhileStatement(child) || ts.isDoStatement(child) || ts.isForStatement(child) || ts.isForInStatement(child) || ts.isForOfStatement(child);
+            const nextSwitch = inSwitch || ts.isSwitchStatement(child);
+            ts.forEachChild(child, c => walk(c, nextLoop, nextSwitch));
+        };
+        walk(root, false, false);
+        return found;
+    };
+    const unlabelDirect = (block: ts.Block, label: string): ts.Block => {
+        const res = ts.transform(block, [ctx => {
+            const visitInner = (inLoop: boolean, inSwitch: boolean): ts.Visitor => node => {
+                if (ts.isFunctionLike(node) || ts.isClassLike(node)) return node;
+                if (ts.isContinueStatement(node) && node.label?.text === label && !inLoop) {
+                    changed = true;
+                    return retainRewriteOrigins(node, f.updateContinueStatement(node, undefined));
+                }
+                if (ts.isBreakStatement(node) && node.label?.text === label && !inLoop && !inSwitch) {
+                    changed = true;
+                    return retainRewriteOrigins(node, f.updateBreakStatement(node, undefined));
+                }
+                const nextLoop = inLoop || ts.isWhileStatement(node) || ts.isDoStatement(node) || ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node);
+                const nextSwitch = inSwitch || ts.isSwitchStatement(node);
+                return ts.visitEachChild(node, visitInner(nextLoop, nextSwitch), ctx);
+            };
+            return root => ts.visitNode(root, visitInner(false, false)) as ts.Block;
+        }]);
+        const out = res.transformed[0]!;
+        res.dispose();
+        return out;
+    };
     const loop = (node: ts.WhileStatement, label?: string): ts.Statement => {
-        if (node.expression.kind !== ts.SyntaxKind.TrueKeyword || !ts.isBlock(node.statement)) return node;
-        const statements = [...node.statement.statements], tail = statements.at(-1);
+        if (!ts.isBlock(node.statement)) return node;
+        const bodyBlock = label ? unlabelDirect(node.statement, label) : node.statement;
+        const baseNode = bodyBlock === node.statement ? node : f.updateWhileStatement(node, node.expression, bodyBlock);
+        if (baseNode.expression.kind !== ts.SyntaxKind.TrueKeyword) return baseNode;
+        const statements = [...bodyBlock.statements], tail = statements.at(-1);
         if (tail && matches(tail, 'continue', label)) { statements.pop(); changed = true; }
         const first = statements[0];
         if (first && ts.isIfStatement(first)) {
@@ -76,12 +128,22 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                 changed = true;
                 const breaksOnTrue = matches(yes, 'break', label);
                 const remainder = breaksOnTrue ? first.elseStatement : first.thenStatement;
-                return f.updateWhileStatement(node, breaksOnTrue ? negate(first.expression) : first.expression,
-                    f.updateBlock(node.statement, [...remainder ? [remainder] : [], ...statements.slice(1)]));
+                return f.updateWhileStatement(baseNode, breaksOnTrue ? negate(first.expression) : first.expression,
+                    f.updateBlock(bodyBlock, [...remainder ? [remainder] : [], ...statements.slice(1)]));
+            }
+            if (statements.length === 2 && !first.elseStatement && matches(statements[1]!, 'break', label) &&
+                !refersToBodyBinding(first.expression, statements)) {
+                const thenStmts = ts.isBlock(first.thenStatement) ? [...first.thenStatement.statements] : [first.thenStatement];
+                const endsWithContinue = thenStmts.length > 0 && matches(thenStmts.at(-1)!, 'continue', label);
+                if (endsWithContinue || abrupt(first.thenStatement)) {
+                    changed = true;
+                    if (endsWithContinue) thenStmts.pop();
+                    return f.updateWhileStatement(baseNode, first.expression, f.updateBlock(bodyBlock, thenStmts));
+                }
             }
         }
-        return statements.length === node.statement.statements.length ? node : f.updateWhileStatement(node, node.expression,
-            f.updateBlock(node.statement, statements));
+        return statements.length === bodyBlock.statements.length ? baseNode : f.updateWhileStatement(baseNode, baseNode.expression,
+            f.updateBlock(bodyBlock, statements));
     };
     const transformed = ts.transform(body, [context => {
         const visit: ts.Visitor = node => retainRewriteOrigins(node, rewrite(node));
@@ -115,6 +177,20 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                 return f.updateDoStatement(next, next.statement, normalizeTruthTest(next.expression));
             if (ts.isForStatement(next) && next.condition)
                 return f.updateForStatement(next, next.initializer, normalizeTruthTest(next.condition), next.incrementor, next.statement);
+            if (ts.isTryStatement(next) && !next.finallyBlock) {
+                const bodyStmts = next.tryBlock.statements.filter(stmt => !ts.isEmptyStatement(stmt));
+                if (!bodyStmts.length) { changed = true; return f.createEmptyStatement(); }
+                if (next.catchClause?.variableDeclaration && ts.isIdentifier(next.catchClause.variableDeclaration.name)) {
+                    const errName = next.catchClause.variableDeclaration.name.text;
+                    const catchStmts = next.catchClause.block.statements.filter(stmt => !ts.isEmptyStatement(stmt));
+                    if (catchStmts.length === 1 && ts.isThrowStatement(catchStmts[0]!) && catchStmts[0].expression &&
+                        ts.isIdentifier(catchStmts[0].expression) && catchStmts[0].expression.text === errName) {
+                        changed = true;
+                        bodyStmts.forEach(statement => invalidateReadablePlacement(statement, 'relocate-in-domain'));
+                        return f.updateBlock(next.tryBlock, bodyStmts);
+                    }
+                }
+            }
             if (ts.isBlock(next)) {
                 const statements: ts.Statement[] = []; let edited = false;
                 const append = (statement: ts.Statement): void => {
@@ -127,7 +203,23 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                         edited = true;
                         append(f.updateIfStatement(statement, statement.expression, statement.thenStatement, undefined));
                         // Retain the old else block when its declarations need that scope.
+                        // The else arm leaves the conditional without leaving its enclosing try.
+                        invalidateReadablePlacement(statement.elseStatement, 'relocate-in-domain');
                         append(ts.isBlock(statement.elseStatement) ? statement.elseStatement : f.createBlock([statement.elseStatement], true));
+                    } else if (ts.isWhileStatement(statement) && statement.expression.kind === ts.SyntaxKind.TrueKeyword &&
+                        ts.isBlock(statement.statement) && statement.statement.statements.length === 2 &&
+                        ts.isIfStatement(statement.statement.statements[0]!) && !statement.statement.statements[0].elseStatement &&
+                        (ts.isReturnStatement(statement.statement.statements[1]!) || ts.isThrowStatement(statement.statement.statements[1]!)) &&
+                        abrupt(statement.statement.statements[0].thenStatement) &&
+                        !hasBreakToThisLoop(statement.statement.statements[0].thenStatement) &&
+                        !refersToBodyBinding(statement.statement.statements[0].expression, statement.statement.statements)) {
+                        edited = true;
+                        const guardIf = statement.statement.statements[0];
+                        const exitStmt = statement.statement.statements[1]!;
+                        const thenStmts = ts.isBlock(guardIf.thenStatement) ? [...guardIf.thenStatement.statements] : [guardIf.thenStatement];
+                        if (thenStmts.length > 0 && matches(thenStmts.at(-1)!, 'continue')) thenStmts.pop();
+                        append(f.updateWhileStatement(statement, guardIf.expression, f.updateBlock(statement.statement, thenStmts)));
+                        append(exitStmt);
                     } else append(statement);
                 }
                 for (let index = 1; index < statements.length; index++) {

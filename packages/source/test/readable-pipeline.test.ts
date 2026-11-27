@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
-import {renderReadableSourceFile,renderReadableSource,renderReadableFunction,extractFunctionSource} from '../src/index.js';
+import {renderReadableSourceFile,renderReadableSource,renderReadableFunction,extractFunctionSource,readableSourceMetadata,restoreReadableSource} from '../src/index.js';
 import type {SourceFileSummary,SourceFunctionSummary} from '../src/source-project.js';
 
 const fn:SourceFunctionSummary={id:'probe',entityId:'1',displayName:'probe',emittedName:'__ark_impl_1',status:'catalogued',reasons:[],blocks:null,operations:null,instructions:1,opaqueOperations:null,sourceFileId:'file',sourcePath:'file.js',symbolName:'probe',qualifiedName:'probe',memberKind:'top-level',sourceLine:null,className:null};
@@ -111,4 +111,17 @@ test('optional-chain recovery preserves guarded temporaries observed outside the
   return {events,first:result[0],same:result[1]===nested};
  };
  assert.deepEqual(run(readable),run((value:unknown)=>original(null,original,null,null,value)),text);
+});
+
+test('readableSourceMetadata preserves omittedEntityKeys and formats multiline strings with exact semantics',()=>{
+ const payload='(function() {\n  const x = `hello ${name}\\n`;\n  return window.fetch(x);\n})();\n';
+ const input=raw(`{return ${JSON.stringify(payload)};}`);
+ const rendered=renderReadableSource(file,input);
+ assert.ok(rendered.text.includes('`(function() {\n'),rendered.text);
+ assert.equal(evaluate(rendered.text,'probe')(),payload);
+ const withOmitted={...rendered,omittedEntityKeys:new Set([fn.id])};
+ const meta=readableSourceMetadata(withOmitted);
+ assert.deepEqual(meta.omittedEntityKeys,[fn.id]);
+ const restored=restoreReadableSource(rendered.text,meta);
+ assert.equal(restored.omittedEntityKeys?.has(fn.id),true);
 });

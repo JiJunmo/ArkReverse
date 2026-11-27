@@ -1,4 +1,4 @@
-import { retainRewriteOrigins } from './readable-origins.js';
+import { retainRewriteOrigins, type ReadableNodeOrigins } from './readable-origins.js';
 import * as ts from 'typescript';
 import { copyExpression, singleAssignment } from './readable-ast.js';
 import { facts, canRelocate, firstEvaluation, helper, stable, statementIn, temporary, unwrap, type Bindings } from './readable-analysis.js';
@@ -60,7 +60,6 @@ function literalPlan(statements: readonly ts.Statement[], start: number, block: 
   if (!array && !object) return;
   const binding = bindings.at(item.name, initial);
   if (!binding || binding.nested || binding.declarations.length !== 1 || binding.writes.length !== 1 || !binding.reads.length) return;
-  if (array && literal.elements.some(element => !primitive(element))) return;
   if (object && literal.properties.some(property => !ts.isPropertyAssignment(property) ||
       !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) || ts.isNumericLiteral(property.name)))) return;
   const stores: { key: string; value: ts.Expression }[] = [], receivers = new Set<ts.Identifier>();
@@ -70,8 +69,9 @@ function literalPlan(statements: readonly ts.Statement[], start: number, block: 
   const routeBinding = route && bindings.at(route.name, routeStatement!);
   const routeDeclaration = routeBinding?.declarations[0] && bindings.index.parent(routeBinding.declarations[0]);
   const routeList = routeDeclaration && bindings.index.parent(routeDeclaration);
-  const literalHasNoUserWork = array || (literal as ts.ObjectLiteralExpression).properties.every(property =>
-    ts.isPropertyAssignment(property) && primitive(property.initializer));
+  const literalHasNoUserWork = array && literal.elements.every(primitive) ||
+    object && (literal as ts.ObjectLiteralExpression).properties.every(property =>
+      ts.isPropertyAssignment(property) && primitive(property.initializer));
   // An initialized private route store cannot observe the fresh literal. Move
   // only this first marker, before any field RHS; later route changes stay put.
   if (route && /^__ark_catchRoute(?:_\d+)?$/.test(route.name) && ts.isNumericLiteral(unwrap(route.value)) &&
@@ -121,8 +121,6 @@ function literalPlan(statements: readonly ts.Statement[], start: number, block: 
     // store in front of one or erase it by replacing an observable initializer.
     const lastInitialEffect = properties.reduce((last, property, index) => primitive(property.initializer) ? last : index, -1);
     for (const store of stores) {
-      const value = unwrap(store.value);
-      if (ts.isArrowFunction(value) || ts.isFunctionExpression(value) && !value.name || ts.isClassExpression(value) && !value.name) return;
       const index = names.indexOf(store.key);
       // Existing placeholder keys retain insertion order and value-evaluation order.
       if (index >= 0 && (index < lastIndex || !primitive(properties[index]!.initializer) || index <= lastInitialEffect)) return;
@@ -141,8 +139,9 @@ function literalPlan(statements: readonly ts.Statement[], start: number, block: 
   return { statement, prefix, end };
 }
 
-export function transformReadableValues(body: ts.Block, parameters: readonly string[], options:{readonly thisInitialized?:boolean}={}): { body: ts.Block; changed: boolean; bindings: Bindings } {
-  const bindings = facts(body, parameters), effects = new ReadableEffectAnalysis(bindings);
+export function transformReadableValues(body: ts.Block, parameters: readonly string[],
+    options: { readonly thisInitialized?: boolean; readonly origins?: ReadableNodeOrigins } = {}): { body: ts.Block; changed: boolean; bindings: Bindings } {
+  const bindings = facts(body, parameters), effects = new ReadableEffectAnalysis(bindings, options.origins);
   let reaching: ReturnType<typeof readableReachingWrites> | undefined;
   let liveness: ReturnType<typeof readableLiveness> | undefined;
   const live = () => liveness ??= readableLiveness(body, effects);
@@ -175,7 +174,8 @@ export function transformReadableValues(body: ts.Block, parameters: readonly str
           const binding = bindings.at(expression.left.text, expression.left);
           if (binding && !binding.nested && !binding.reads.length) { changed = true; return f.createEmptyStatement(); }
         }
-        if (ts.isIdentifier(expression) && temporary(expression.text) && (initializedLocal(expression, true)||stable(expression,node,bindings))) {
+        if (ts.isIdentifier(expression) && (initializedLocal(expression, !temporary(expression.text) ? false : true) ||
+            initializedLocal(expression, false) || stable(expression, node, bindings))) {
           changed = true; return f.createEmptyStatement();
         }
         if (helper(expression, '__ark_definedLexical', bindings) && expression.arguments[0] && primitive(expression.arguments[0]) &&
@@ -224,12 +224,15 @@ export function transformReadableValues(body: ts.Block, parameters: readonly str
       if (ts.isIfStatement(node) && node.elseStatement && ts.isBlock(node.elseStatement) && !node.elseStatement.statements.length) {
         changed = true; return ts.visitEachChild(f.updateIfStatement(node, node.expression, node.thenStatement, undefined), visit, context);
       }
-      if (ts.isTryStatement(node) && !node.finallyBlock && node.catchClause?.variableDeclaration &&
+      if (ts.isTryStatement(node) && node.catchClause?.variableDeclaration &&
           ts.isIdentifier(node.catchClause.variableDeclaration.name) && node.catchClause.block.statements.length === 1) {
         const statement = node.catchClause.block.statements[0]!;
         if (ts.isThrowStatement(statement) && statement.expression && ts.isIdentifier(statement.expression) &&
             statement.expression.text === node.catchClause.variableDeclaration.name.text) {
           changed = true;
+          if (node.finallyBlock) {
+            return ts.visitEachChild(f.updateTryStatement(node, node.tryBlock, undefined, node.finallyBlock), visit, context);
+          }
           // Keep the try body's lexical block, including declarations and nested entity tags.
           return ts.visitNode(node.tryBlock, visit);
         }
@@ -299,11 +302,26 @@ export function transformReadableValues(body: ts.Block, parameters: readonly str
             edited = true; break;
           }
           const write=item.declaration??(ts.isExpressionStatement(statement)?unwrap(statement.expression):undefined);
+          const value = unwrap(item.value);
+          const copyableAtom = primitive(value) || value.kind === ts.SyntaxKind.ThisKeyword && options.thisInitialized === true;
+          if (copyableAtom && binding.writes.length === 1 && binding.reads.length > 1) {
+            const readTargets = binding.reads.map(read => ({ read, stmt: statementIn(read, node, bindings) }));
+            if (readTargets.every(t => t.stmt && statements.indexOf(t.stmt) > i && canRelocate(item.value, t.read, bindings))) {
+              const targetReadSet = new Set(binding.reads);
+              const sub: ts.Visitor = child => ts.isIdentifier(child) && targetReadSet.has(child) ?
+                copyExpression(item.value, context) : ts.visitEachChild(child, sub, context);
+              for (let k = i + 1; k < statements.length; k++) {
+                statements[k] = ts.visitNode(statements[k]!, sub) as ts.Statement;
+              }
+              statements.splice(i, 1); edited = true; break;
+            }
+          }
           const flow=()=>reaching??=readableReachingWrites(body,bindings);
           const uses=binding.writes.length===1&&binding.reads.length===1?binding.reads:
             write&&!binding.reads.some(read=>!flow().reads.has(read)||flow().reads.get(read)!.has(null))?flow().uses.get(write)??[]:[];
           if(uses.length!==1||binding.writes.length!==1&&flow().reads.get(uses[0]!)?.size!==1)continue;
-          const value = unwrap(item.value);
+          if (item.declaration && binding.writes.length > 1 && ts.isVariableStatement(statement) &&
+              (statement.declarationList.flags & ts.NodeFlags.Const)) continue;
           if (item.declaration && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) && !value.name ||
               ts.isClassExpression(value) && !value.name)) continue;
           const use = uses[0]!, target = statementIn(use, node, bindings), targetIndex = target ? statements.indexOf(target) : -1;
@@ -316,12 +334,20 @@ export function transformReadableValues(body: ts.Block, parameters: readonly str
           if (!oriented) continue;
           const substitute: ts.Visitor = child => {
             if (child === use) return copyExpression(item.value, context);
-            return ts.visitEachChild(child, substitute, context);
+            return retainRewriteOrigins(child, ts.visitEachChild(child, substitute, context));
           };
           const replacement = ts.visitNode(oriented, substitute) as ts.Expression;
-          const replace: ts.Visitor = child => child === expression ? replacement : ts.visitEachChild(child, replace, context);
+          const replace: ts.Visitor = child => retainRewriteOrigins(child, child === expression ? replacement : ts.visitEachChild(child, replace, context));
           statements[targetIndex] = ts.visitNode(target, replace) as ts.Statement;
-          statements.splice(i, 1); edited = true; break;
+          if (item.declaration && binding.writes.length > 1 && ts.isVariableStatement(statement)) {
+            // Forward this initializer while keeping storage for later writes.
+            // Removing the declaration would turn those writes into globals or
+            // ReferenceErrors, including for saved recursive callbacks.
+            statements[i] = f.updateVariableStatement(statement, statement.modifiers,
+              f.updateVariableDeclarationList(statement.declarationList, [f.updateVariableDeclaration(
+                item.declaration, item.declaration.name, item.declaration.exclamationToken, item.declaration.type, undefined)]));
+          } else statements.splice(i, 1);
+          edited = true; break;
         }
         if (node === body && statements.at(-1) && ts.isReturnStatement(statements.at(-1)!) &&
             !(statements.at(-1)! as ts.ReturnStatement).expression) { statements.pop(); edited = true; }

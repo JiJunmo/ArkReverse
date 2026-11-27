@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-11-23.1",
+  "categories": [
+    { "id": "web-load", "title": "Web 加载", "operationKind": "web-load",
+      "hints": ["WebView.loadUrl", "webview.WebviewController.loadUrl", "loadData", "loadDataWithBaseURL"] },
+    { "id": "web-bridge", "title": "Web 桥接", "operationKind": "web-bridge",
+      "hints": ["javaScriptProxy", "registerJavaScriptProxy", "onJavaScriptProxy", "createWebMessagePorts"] },
+    { "id": "cross-component-call", "title": "跨组件与路由跳转", "operationKind": "cross-component-call",
+      "hints": ["startAbility", "startAbilityForResult", "connectServiceExtensionAbility", "router.pushUrl", "NavPathStack", "Want"] },
+    { "id": "file-read", "title": "文件读取", "operationKind": "file-read",
+      "hints": ["fs.readFile", "fs.openSync", "@ohos.file.fs", "fileIo.read", "fileIo.open"] },
+    { "id": "file-write", "title": "文件写入", "operationKind": "file-write",
+      "hints": ["fs.writeFile", "fs.appendFile", "@ohos.file.fs", "fileIo.write"] },
+    { "id": "network-output", "title": "网络与端云请求", "operationKind": "network-output",
+      "hints": ["http.request", "@ohos.net.http", "rcp.createSession", "@kit.NetworkKit", "webSocket.send"] },
+    { "id": "dynamic-load", "title": "动态加载", "operationKind": "dynamic-load",
+      "hints": ["import(", "require(", "loadModule", "loadLibrary"] },
+    { "id": "sensitive-data-read", "title": "敏感数据读取", "operationKind": "sensitive-data-read",
+      "hints": ["deviceInfo", "accountManager", "pasteboard", "location.getCurrentLocation", "userAuth"] },
+    { "id": "db-read", "title": "数据库读取", "operationKind": "db-read",
+      "hints": ["relationalStore.query", "rdbStore.querySql", "getRdbStore", "dataShare"] },
+    { "id": "db-write", "title": "数据库写入", "operationKind": "db-write",
+      "hints": ["relationalStore.insert", "relationalStore.update", "rdbStore.executeSql", "dataShare"] },
+    { "id": "permission-sensitive", "title": "权限与调用方校验", "operationKind": "permission-sensitive",
+      "hints": ["verifyAccessToken", "checkAccessToken", "callerBundleName", "requestPermissionsFromUser"] },
+    { "id": "log-output", "title": "敏感日志泄漏", "operationKind": "log-output",
+      "hints": ["hilog.info (credentials/PII only)", "console.log (credentials/PII only)"] }
+  ]
+}

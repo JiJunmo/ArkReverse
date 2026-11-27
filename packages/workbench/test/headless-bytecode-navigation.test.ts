@@ -8,6 +8,7 @@ test("bytecode navigation opens the page containing a callsite after instruction
   const controller = new AbortController();
   const session = {
     summary: { projectId: "project" },
+    project: { state: async () => ({ occurrences: [] }) },
     close: async () => {},
     sourceCoverage: async () => null,
     sourceUnits: () => [

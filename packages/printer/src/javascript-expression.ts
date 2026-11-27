@@ -45,15 +45,24 @@ export type RecoveredCreationExpression = Extract<RecoveredExpressionV1, {
   readonly kind: "intrinsic-create-closure" | "intrinsic-create-method" | "intrinsic-create-class";
 }>;
 export interface CreationNodeFactory extends ts.NodeFactory {
-  readonly recoveredCreation?: (expression: RecoveredCreationExpression) => ts.Expression | undefined;
+  readonly recoveredCreation?: (expression: RecoveredCreationExpression, baseClass?: ts.Expression) => ts.Expression | undefined;
   readonly recoveredEnvironment?: ts.Expression;
+  readonly recordRecoveredExpression?: (expression: RecoveredExpressionV1, node: ts.Expression) => void;
 }
 
 export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV1,
                                                 requiredIntrinsics: Set<RecoveredIntrinsic>,
                                                 factory: ts.NodeFactory = ts.factory): ts.Expression {
+  const node = emitRecoveredExpression(expression, requiredIntrinsics, factory);
+  (factory as CreationNodeFactory).recordRecoveredExpression?.(expression, node);
+  return node;
+}
+
+function emitRecoveredExpression(expression: RecoveredExpressionV1,
+                                 requiredIntrinsics: Set<RecoveredIntrinsic>, factory: ts.NodeFactory): ts.Expression {
   if (expression.kind === "intrinsic-create-closure" || expression.kind === "intrinsic-create-method" || expression.kind === "intrinsic-create-class") {
-    const direct = (factory as CreationNodeFactory).recoveredCreation?.(expression);
+    const direct = (factory as CreationNodeFactory).recoveredCreation?.(expression,
+      expression.kind === 'intrinsic-create-class' ? recoveredExpressionToJavaScript(expression.baseClass, requiredIntrinsics, factory) : undefined);
     if (direct) return direct;
   }
   if (expression.kind === "intrinsic-rest-arguments") {
@@ -74,6 +83,13 @@ export function recoveredExpressionToJavaScript(expression: RecoveredExpressionV
     return factory.createCallExpression(factory.createIdentifier("__ark_copyRestArray"), undefined,
       [recoveredExpressionToJavaScript(expression.source, requiredIntrinsics, factory),
         recoveredExpressionToJavaScript(expression.destination, requiredIntrinsics, factory)]);
+  }
+  if (expression.kind === "intrinsic-array-spread") {
+    requiredIntrinsics.add("rest-arguments");
+    return factory.createCallExpression(factory.createIdentifier("__ark_arraySpread"), undefined,
+      [recoveredExpressionToJavaScript(expression.destination, requiredIntrinsics, factory),
+        recoveredExpressionToJavaScript(expression.index, requiredIntrinsics, factory),
+        recoveredExpressionToJavaScript(expression.source, requiredIntrinsics, factory)]);
   }
   if (expression.kind === "intrinsic-dynamic-import") {
     requiredIntrinsics.add("module-runtime");
@@ -366,6 +382,29 @@ export function createClassRuntimeHelpers(): readonly ts.Statement[] {
 const ${CLASS_OBJECT_REGISTRY} = new WeakSet();
 const __ark_classConstructors = new WeakSet();
 const __ark_homeObjects = new WeakMap();
+const __ark_nativeMethods = new WeakMap();
+const __ark_nativeDescriptor = Object.getOwnPropertyDescriptor;
+const __ark_nativeHomeSet = Function.prototype.call.bind(WeakMap.prototype.set);
+const __ark_nativeHomeGet = Function.prototype.call.bind(WeakMap.prototype.get);
+const __ark_nativeClassAdd = Function.prototype.call.bind(WeakSet.prototype.add);
+const __ark_nativeMethod = (constructor, key) => __ark_nativeHomeGet(__ark_nativeMethods, constructor)[key];
+const __ark_registerNativeClass = (constructor, methods) => {
+  const originals = { __proto__: null };
+  for (let i = 0; i < methods.length; i++) {
+    const metadata = methods[i], home = metadata[3] ? constructor : constructor.prototype;
+    const descriptor = __ark_nativeDescriptor(home, metadata[1]);
+    const method = metadata[2] === "getter" ? descriptor.get : metadata[2] === "setter" ? descriptor.set : descriptor.value;
+    if (typeof method === "function") {
+      originals[metadata[0]] = method;
+      __ark_nativeHomeSet(__ark_homeObjects, method, home);
+    }
+  }
+  __ark_nativeHomeSet(__ark_nativeMethods, constructor, originals);
+  __ark_nativeHomeSet(__ark_homeObjects, constructor, constructor.prototype);
+  __ark_nativeClassAdd(${CLASS_OBJECT_REGISTRY}, constructor); __ark_nativeClassAdd(${CLASS_OBJECT_REGISTRY}, constructor.prototype);
+  __ark_nativeClassAdd(__ark_classConstructors, constructor);
+  return constructor;
+};
 const __ark_setFunctionName = (fn, name) => {
   Object.defineProperty(fn, "name", { value: name, configurable: true });
   return fn;
@@ -569,6 +608,13 @@ const __ark_copyRestArray = (source, destination) => {
     value: source[i], writable: true, enumerable: true, configurable: true
   });
   return source.length;
+};
+const __ark_arraySpread = (destination, index, source) => {
+  let i = index;
+  for (const item of source) Object.defineProperty(destination, i++, {
+    value: item, writable: true, enumerable: true, configurable: true
+  });
+  return i;
 };`;
   return ts.createSourceFile("rest-arguments.js", source, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS).statements;
 }

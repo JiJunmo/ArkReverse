@@ -10,30 +10,70 @@ export interface EntityKeyInput {
 }
 
 const domain = Buffer.from("arkreverse.entity-key.v1\0", "utf8");
+const rawEntityIdFieldHeader = encodeFieldHeader("rawEntityId");
+const MAX_SCOPE_CACHE_ENTRIES = 250_000;
+const MAX_SCOPES = 16;
+
+interface ScopedKindCache {
+  readonly prefix: Buffer;
+  readonly values: Map<string, string>;
+}
+
+const scopeCaches = new Map<string, Map<StableEntityKind, ScopedKindCache>>();
 
 export function createEntityKey(input: EntityKeyInput): string {
-  const hash = createHash("sha256");
-  hash.update(domain);
-  appendField(hash, "artifactId", input.artifactId);
-  appendField(hash, "formatNamespace", input.formatNamespace);
-  appendField(hash, "entityKind", input.entityKind);
-  appendField(hash, "rawEntityId", canonicalDecimal(input.rawEntityId));
-  return `sha256:${hash.digest("hex")}`;
+  const id = canonicalDecimal(input.rawEntityId);
+  const scopeKey = `${input.artifactId}\0${input.formatNamespace}`;
+  let kinds = scopeCaches.get(scopeKey);
+  if (kinds === undefined) {
+    if (scopeCaches.size >= MAX_SCOPES) {
+      const oldest = scopeCaches.keys().next().value;
+      if (oldest !== undefined) scopeCaches.delete(oldest);
+    }
+    kinds = new Map();
+    scopeCaches.set(scopeKey, kinds);
+  }
+  let kindCache = kinds.get(input.entityKind);
+  if (kindCache === undefined) {
+    kindCache = {
+      prefix: Buffer.concat([
+        domain,
+        encodeField("artifactId", input.artifactId),
+        encodeField("formatNamespace", input.formatNamespace),
+        encodeField("entityKind", input.entityKind),
+        rawEntityIdFieldHeader,
+      ]),
+      values: new Map(),
+    };
+    kinds.set(input.entityKind, kindCache);
+  }
+  const hit = kindCache.values.get(id);
+  if (hit !== undefined) return hit;
+
+  const idLength = id.length;
+  const tail = Buffer.allocUnsafe(4 + idLength);
+  tail.writeUInt32BE(idLength, 0);
+  tail.write(id, 4, idLength, "ascii");
+  const digest = `sha256:${createHash("sha256").update(kindCache.prefix).update(tail).digest("hex")}`;
+  if (kindCache.values.size >= MAX_SCOPE_CACHE_ENTRIES) kindCache.values.clear();
+  kindCache.values.set(id, digest);
+  return digest;
 }
 
-function appendField(hash: ReturnType<typeof createHash>, name: string, value: string): void {
+function encodeFieldHeader(name: string): Buffer {
   const nameBytes = Buffer.from(name, "utf8");
-  const valueBytes = Buffer.from(value, "utf8");
-  hash.update(u32be(nameBytes.length));
-  hash.update(nameBytes);
-  hash.update(u32be(valueBytes.length));
-  hash.update(valueBytes);
+  const header = Buffer.allocUnsafe(4 + nameBytes.length);
+  header.writeUInt32BE(nameBytes.length, 0);
+  nameBytes.copy(header, 4);
+  return header;
 }
 
-function u32be(value: number): Buffer {
-  const bytes = Buffer.allocUnsafe(4);
-  bytes.writeUInt32BE(value);
-  return bytes;
+function encodeField(name: string, value: string): Buffer {
+  const header = encodeFieldHeader(name);
+  const valueBytes = Buffer.from(value, "utf8");
+  const len = Buffer.allocUnsafe(4);
+  len.writeUInt32BE(valueBytes.length, 0);
+  return Buffer.concat([header, len, valueBytes]);
 }
 
 function canonicalDecimal(value: string): string {

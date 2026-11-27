@@ -7,6 +7,14 @@ export interface InlineLiteralBuilderPlan {
   readonly rootOperation: SirOperation;
   readonly mutationOperations: readonly SirOperation[];
 }
+export interface StandaloneLiteralBuilderPlan {
+  readonly rootOperation: SirOperation;
+  readonly outputValueId: string;
+  readonly ownerOperationId: string;
+  readonly mutationOperations: readonly SirOperation[];
+  readonly aliasOperationIds: readonly string[];
+  readonly elidedOperationIds: readonly string[];
+}
 export interface InlineCallArgumentPlan {
   readonly operations: readonly SirOperation[];
   readonly literalBuildersByOperationId: ReadonlyMap<string, InlineLiteralBuilderPlan>;
@@ -43,8 +51,8 @@ const INLINE_CALL_ARGUMENT_KINDS = new Set([
 ]);
 const LITERAL_BUILDER_ROOT_KINDS = new Set(["Definition.EmptyArray", "Definition.EmptyObject",
   "Definition.ArrayFromBuffer", "Definition.ObjectFromBuffer"]);
-const LITERAL_BUILDER_MUTATION_KINDS = new Set(["Dyn.DefinePropertyByName", "Dyn.Stownbyname",
-  "Dyn.Stownbyindex"]);
+const LITERAL_BUILDER_MUTATION_KINDS = new Set(["Dyn.DefinePropertyByName",
+  "Dyn.Stownbyname", "Dyn.Stownbyindex"]);
 
 const JS_RESERVED = new Set("await break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof var void while with yield".split(" "));
 
@@ -53,6 +61,7 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
   readonly applicationRuntime: boolean;
   readonly reservedNames: ReadonlySet<string>;
   readonly readableConstants?: boolean;
+  readonly readableExpressions?: boolean;
   readonly recoverLiteral: (operation: SirOperation, value: (valueId: string) => RecoveredExpressionV1) => RecoveredExpressionV1;
 }) {
   const operationById = new Map(fn.operations.map(op => [op.operationId, op]));
@@ -125,12 +134,8 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     }
     return current;
   };
-  const planInlineCallArguments = (call: SirOperation, block: SirFunction["blocks"][number],
-                                   producerIndex: number, callIndex: number,
+  const planInlineCallArguments = (call: SirOperation, interval: readonly SirOperation[],
                                    fixedOperationIds: ReadonlySet<string>): InlineCallArgumentPlan | null => {
-    const interval = block.operationIds.slice(producerIndex + 1, callIndex)
-      .map((operationId) => operationById.get(operationId))
-      .filter((item): item is SirOperation => item !== undefined);
     const intervalIds = new Set(interval.map((item) => item.operationId));
     const definedLexicalGuardsByValueId = new Map<string, SirOperation>();
     for (const guard of interval.filter((item) => item.kind === "Guard.DefinedLexical")) {
@@ -314,6 +319,55 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
       definedLexicalGuardsByValueId: new Map([...definedLexicalGuardsByValueId].filter(([valueId]) =>
         selectedIds.has(definitions.get(valueId)?.operationId ?? ""))) };
   };
+  const incomingNormal = new Map<string, SirFunction["edges"][number][]>();
+  const outgoingNormal = new Map<string, SirFunction["edges"][number][]>();
+  const exceptionHandlerTarget = new Map<string, string>();
+  const catchEnteredBlocks = new Set<string>();
+  for (const b of fn.blocks) {
+    incomingNormal.set(b.blockId, []);
+    outgoingNormal.set(b.blockId, []);
+    exceptionHandlerTarget.set(b.blockId, fn.edges.filter(e => e.fromBlockId === b.blockId && e.kind === "exception").map(e => e.toBlockId).sort().join("\0"));
+  }
+  for (const e of fn.edges) {
+    if (e.kind === "exception") { catchEnteredBlocks.add(e.toBlockId); continue; }
+    if (e.kind === "resume") continue;
+    outgoingNormal.get(e.fromBlockId)?.push(e);
+    incomingNormal.get(e.toBlockId)?.push(e);
+  }
+  const blockCanThrow = (blockId: string): boolean => {
+    const b = sirBlockById.get(blockId);
+    if (!b) return true;
+    return b.operationIds.some(id => {
+      const op = operationById.get(id);
+      return !op || op.effects.mayThrow || op.semanticStatus !== "lowered";
+    });
+  };
+  const linearBlockChain = (startBlockId: string, endBlockId: string): SirFunction["blocks"][number][] | null => {
+    if (startBlockId === endBlockId) {
+      const b = sirBlockById.get(startBlockId);
+      return b ? [b] : null;
+    }
+    const targetProt = exceptionHandlerTarget.get(endBlockId);
+    const chainBlocks: SirFunction["blocks"][number][] = [];
+    let cur = endBlockId;
+    const seen = new Set<string>();
+    for (let steps = 0; steps < 32; steps++) {
+      const b = sirBlockById.get(cur);
+      if (!b || seen.has(cur)) return null;
+      seen.add(cur);
+      chainBlocks.unshift(b);
+      if (cur === startBlockId) return chainBlocks;
+      if (catchEnteredBlocks.has(cur)) return null;
+      const preds = incomingNormal.get(cur) ?? [];
+      if (preds.length !== 1) return null;
+      const predId = preds[0]!.fromBlockId;
+      if ((outgoingNormal.get(predId)?.length ?? 0) !== 1) return null;
+      const predProt = exceptionHandlerTarget.get(predId);
+      if (predProt !== targetProt && (!options.readableExpressions || predProt !== "" || blockCanThrow(predId))) return null;
+      cur = predId;
+    }
+    return null;
+  };
   for (const operation of fn.operations.filter((item) => CALL_WITH_RECEIVER_KINDS.has(item.kind))) {
     const calleeValueId = roleValue(operation, "callee"); const receiverValueId = roleValue(operation, "receiver");
     const receiverRoot = moveRoot(receiverValueId);
@@ -331,9 +385,18 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     const producerUsers = valueInfoById.get(currentValueId)?.userOperationIds ?? [];
     if (producerUsers.length !== 1 || producerUsers[0] !== consumerId) continue;
     const chain = [definition, ...aliases];
-    if (chain.some((item) => item.blockId !== operation.blockId)) continue;
-    const block = sirBlockById.get(operation.blockId); const producerIndex = block?.operationIds.indexOf(definition.operationId) ?? -1;
-    const callIndex = block?.operationIds.indexOf(operation.operationId) ?? -1;
+    const pathBlocks = linearBlockChain(definition.blockId, operation.blockId);
+    if (pathBlocks === null) continue;
+    const pathBlockSet = new Set(pathBlocks.map(b => b.blockId));
+    if (chain.some((item) => !pathBlockSet.has(item.blockId))) continue;
+    const pathOperationIds = pathBlocks.length === 1
+      ? pathBlocks[0]!.operationIds
+      : pathBlocks.flatMap((b, idx) => idx < pathBlocks.length - 1
+          ? b.operationIds.filter(id => operationById.get(id)?.kind !== "Control.Jump")
+          : b.operationIds);
+    const block = sirBlockById.get(operation.blockId);
+    const producerIndex = pathOperationIds.indexOf(definition.operationId);
+    const callIndex = pathOperationIds.indexOf(operation.operationId);
     if (block === undefined || producerIndex < 0 || callIndex <= producerIndex) continue;
     const receiverAliases = [...new Map([receiverValueId, propertyReceiverValueId].flatMap((valueId) => {
       const result: SirOperation[] = []; let current = valueId;
@@ -344,14 +407,13 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
       }
       return result;
     }).map((item) => [item.operationId, item])).values()];
-    const between = block.operationIds.slice(producerIndex + 1, callIndex)
+    const between = pathOperationIds.slice(producerIndex + 1, callIndex)
       .map((operationId) => operationById.get(operationId))
       .filter((item): item is SirOperation => item !== undefined);
     const fixedOperationIds = new Set([...aliases, ...receiverAliases].map((item) => item.operationId));
     const hasObservableArgumentWork = between.some((item) =>
       !fixedOperationIds.has(item.operationId) && observable(item));
-    const attemptedInlineArgumentPlan = planInlineCallArguments(operation, block, producerIndex, callIndex,
-      fixedOperationIds);
+    const attemptedInlineArgumentPlan = planInlineCallArguments(operation, between, fixedOperationIds);
     const inlineArgumentPlan = attemptedInlineArgumentPlan ?? (!hasObservableArgumentWork
       ? { operations: [], literalBuildersByOperationId: new Map<string, InlineLiteralBuilderPlan>(),
           definedLexicalGuardsByValueId: new Map<string, SirOperation>() } : null);
@@ -375,18 +437,18 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     const receiverRootIsLocallyAvailable = parameterValueIds.has(receiverRoot) ||
       (materializedValueIds.has(receiverRoot) && receiverRootDefinition?.blockId === operation.blockId);
     if (stableReceiverValueId !== receiverRoot && receiverRootIsLocallyAvailable && exclusiveReceiverAliases &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) stableReceiverValueId = receiverRoot;
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) stableReceiverValueId = receiverRoot;
     const nestedReceiverCall = receiverRootDefinition === undefined ? undefined :
       directMethodCalls.get(receiverRootDefinition.operationId);
     if (nestedReceiverCall !== undefined && receiverRootDefinition !== undefined && exclusiveReceiver &&
-        receiverRootDefinition.blockId === operation.blockId &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) {
+        pathBlockSet.has(receiverRootDefinition.blockId) &&
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) {
       const receiverOperations = [...nestedReceiverCall.elidedOperationIds, receiverRootDefinition.operationId,
         ...receiverAliases.map((item) => item.operationId)];
       const receiverOperationSet = new Set(receiverOperations);
-      const receiverIndexes = receiverOperations.map((operationId) => block.operationIds.indexOf(operationId));
+      const receiverIndexes = receiverOperations.map((operationId) => pathOperationIds.indexOf(operationId));
       const firstReceiverIndex = Math.min(...receiverIndexes);
-      const receiverBetween = firstReceiverIndex < 0 ? [] : block.operationIds.slice(firstReceiverIndex, producerIndex)
+      const receiverBetween = firstReceiverIndex < 0 ? [] : pathOperationIds.slice(firstReceiverIndex, producerIndex)
         .map((operationId) => operationById.get(operationId))
         .filter((item): item is SirOperation => item !== undefined);
       if (receiverIndexes.every((index) => index >= 0 && index < producerIndex) &&
@@ -398,13 +460,13 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     }
     const globalName = receiverRootDefinition === undefined ? null : directGlobalIdentifierName(receiverRootDefinition);
     if (receiverCallOperationId === null && globalName !== null && receiverRootDefinition !== undefined &&
-        receiverRootDefinition.blockId === operation.blockId &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) {
-      const globalIndex = block.operationIds.indexOf(receiverRootDefinition.operationId);
+        pathBlockSet.has(receiverRootDefinition.blockId) &&
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) {
+      const globalIndex = pathOperationIds.indexOf(receiverRootDefinition.operationId);
       const fusedOperations = new Set([definition.operationId, ...aliases.map((item) => item.operationId),
         ...receiverAliases.map((item) => item.operationId),
         ...inlineArgumentOperations.map((item) => item.operationId)]);
-      const globalBetween = globalIndex < 0 ? [] : block.operationIds.slice(globalIndex + 1, callIndex)
+      const globalBetween = globalIndex < 0 ? [] : pathOperationIds.slice(globalIndex + 1, callIndex)
         .map((operationId) => operationById.get(operationId))
         .filter((item): item is SirOperation => item !== undefined);
       if (exclusiveReceiver && globalIndex >= 0 && globalIndex < producerIndex &&
@@ -414,10 +476,10 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     }
     if (receiverCallOperationId === null && receiverGlobalName === null &&
         stableReceiverValueId === receiverRoot && exclusiveReceiverAliases &&
-        receiverAliases.every((item) => item.blockId === operation.blockId)) chain.push(...receiverAliases);
+        receiverAliases.every((item) => pathBlockSet.has(item.blockId))) chain.push(...receiverAliases);
     if (stableReceiverValueId === null && receiverGlobalName === null && receiverCallOperationId === null) continue;
     const elidedOperationIds = [...new Map(chain.map((item) => [item.operationId, item])).values()]
-      .sort((left, right) => block.operationIds.indexOf(left.operationId) - block.operationIds.indexOf(right.operationId))
+      .sort((left, right) => pathOperationIds.indexOf(left.operationId) - pathOperationIds.indexOf(right.operationId))
       .map((item) => item.operationId);
     directMethodCalls.set(operation.operationId,
       { receiverValueId: stableReceiverValueId, receiverGlobalName,
@@ -469,6 +531,135 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
   }
   const edgeReferencedValueIds = new Set(plan.edgeCopies.flatMap((copy) => copy.sequentialMoves.flatMap((move) =>
     move.source.kind === "value" ? [move.source.id] : [])));
+  // Stage 5.3: Assemble standalone object/array literal builders in SIR/Recover
+  // (outside fused DirectMethodCallPlan arguments), preserving evaluation order,
+  // exception partial-init visibility, key insertion order, and origin mapping.
+  const standaloneLiteralBuildersByOwnerId = new Map<string, StandaloneLiteralBuilderPlan>();
+  const standaloneLiteralElidedOperationIds = new Set<string>();
+  const standaloneLiteralOwnerByElidedId = new Map<string, string>();
+  for (const block of options.readableExpressions ? fn.blocks : []) {
+    const hasExceptionEdge = block.successorEdgeIds.some((id) => edgesById.get(id)?.kind === "exception");
+    for (let startIdx = 0; startIdx < block.operationIds.length; startIdx++) {
+      const root = operationById.get(block.operationIds[startIdx]!);
+      if (!root || !LITERAL_BUILDER_ROOT_KINDS.has(root.kind)) continue;
+      if (fusedCallElidedOperationIds.has(root.operationId) || standaloneLiteralElidedOperationIds.has(root.operationId)) continue;
+      if (root.resultValueIds.length !== 1) continue;
+      const rootValueId = root.resultValueIds[0]!;
+      if (conditionProducers.has(root.operationId) || conditionSentinels.has(root.operationId)) continue;
+      const base = recoverExpression(root, () => {
+        throw new Error(`Literal builder ${root.operationId} unexpectedly depends on an input value.`);
+      });
+      if (base.kind !== "object-literal" && base.kind !== "array-literal") continue;
+      const aliasValues = new Set<string>([rootValueId]);
+      const candidateAliases: SirOperation[] = [];
+      const mutations: SirOperation[] = [];
+      for (let idx = startIdx + 1; idx < block.operationIds.length; idx++) {
+        const op = operationById.get(block.operationIds[idx]!);
+        if (!op) break;
+        if (fusedCallElidedOperationIds.has(op.operationId) || standaloneLiteralElidedOperationIds.has(op.operationId)) {
+          if (op.operandValueIds.some((id) => aliasValues.has(id))) break;
+          continue;
+        }
+        if (op.kind === "Core.Move" && op.operandValueIds.length === 1 && aliasValues.has(roleValue(op, "source")) &&
+            op.resultValueIds.length === 1) {
+          aliasValues.add(op.resultValueIds[0]!);
+          candidateAliases.push(op);
+          continue;
+        }
+        if ((LITERAL_BUILDER_MUTATION_KINDS.has(op.kind) || op.kind === "Dyn.DefineFieldByName") &&
+            aliasValues.has(roleValue(op, "receiver"))) {
+          const receiverIndex = op.operandRoles.indexOf("receiver");
+          if (op.operandValueIds.some((id, i) => i !== receiverIndex && aliasValues.has(id))) break;
+          if (op.resultValueIds.some((id) =>
+            (valueInfoById.get(id)?.userOperationIds ?? []).length > 0 || edgeReferencedValueIds.has(id))) break;
+          mutations.push(op);
+          continue;
+        }
+        if (op.operandValueIds.some((id) => aliasValues.has(id))) break;
+      }
+      if (mutations.length === 0) continue;
+      const lastMutation = mutations[mutations.length - 1]!;
+      const lastIdx = block.operationIds.indexOf(lastMutation.operationId);
+      if (lastIdx <= startIdx) continue;
+      const activeAliases = candidateAliases.filter((alias) => block.operationIds.indexOf(alias.operationId) < lastIdx);
+      const activeAliasValueIds = [rootValueId, ...activeAliases.map((alias) => alias.resultValueIds[0]!)];
+      const builderOpSet = new Set<string>([
+        root.operationId,
+        ...activeAliases.map((alias) => alias.operationId),
+        ...mutations.map((m) => m.operationId),
+      ]);
+      // At most one value among {root, activeAliases} may escape to external users or edge copies.
+      const escapingValues = activeAliasValueIds.filter((valId) =>
+        edgeReferencedValueIds.has(valId) ||
+        (valueInfoById.get(valId)?.userOperationIds ?? []).some((userId) => !builderOpSet.has(userId)));
+      if (escapingValues.length > 1) continue;
+      const outputValueId = escapingValues.length === 1 ? escapingValues[0]! : rootValueId;
+      const externalUsers = (valueInfoById.get(outputValueId)?.userOperationIds ?? []).filter((userId) => !builderOpSet.has(userId));
+      if ((externalUsers.length > 0 || edgeReferencedValueIds.has(outputValueId)) && !materializedValueIds.has(outputValueId)) continue;
+      const intervalMayThrow = block.operationIds.slice(startIdx + 1, lastIdx + 1).some((id) => {
+        const op = operationById.get(id);
+        return !op || op.effects.mayThrow || op.semanticStatus !== "lowered";
+      });
+      if (hasExceptionEdge && intervalMayThrow && edgeReferencedValueIds.has(outputValueId)) continue;
+      let escapeSafe = true;
+      for (const userId of externalUsers) {
+        const userOp = operationById.get(userId);
+        if (!userOp) { escapeSafe = false; break; }
+        if (userOp.blockId === block.blockId) {
+          if (block.operationIds.indexOf(userId) <= lastIdx) { escapeSafe = false; break; }
+        } else if (hasExceptionEdge && intervalMayThrow) {
+          escapeSafe = false; break;
+        }
+      }
+      if (!escapeSafe) continue;
+      // Validate literal keys/indexes strictly matching JS semantics.
+      if (base.kind === "object-literal") {
+        if (mutations.some((item) => item.kind === "Dyn.Stownbyindex")) continue;
+        const baseKeys: string[] = [];
+        let validBase = true;
+        for (const property of base.properties) {
+          if (property.key.kind !== "string-literal" || baseKeys.includes(property.key.value)) {
+            validBase = false; break;
+          }
+          baseKeys.push(property.key.value);
+        }
+        if (!validBase) continue;
+        const mutationKeys = mutations.map(payloadString);
+        if (new Set(mutationKeys).size !== mutationKeys.length) continue;
+        const finalKeys = [...baseKeys];
+        for (const key of mutationKeys) if (!finalKeys.includes(key)) finalKeys.push(key);
+        if (finalKeys.filter((key) => mutationKeys.includes(key)).some((key, index) => key !== mutationKeys[index])) {
+          continue;
+        }
+      } else {
+        if (mutations.some((item) => item.kind !== "Dyn.Stownbyindex")) continue;
+        const indexes = mutations.map((item) => unsignedImmediate(item, item.immediates.length - 1, "own-property index"));
+        if (new Set(indexes).size !== indexes.length || indexes.some((item, index) => index > 0 && item <= indexes[index - 1]!)) {
+          continue;
+        }
+        const appended = indexes.filter((item) => item >= base.elements.length);
+        if (appended.some((item, index) => item !== base.elements.length + index)) continue;
+      }
+      const aliasOperationIds = activeAliases.map((alias) => alias.operationId);
+      const elidedOperationIds = [
+        root.operationId,
+        ...aliasOperationIds,
+        ...mutations.slice(0, -1).map((m) => m.operationId),
+      ];
+      standaloneLiteralBuildersByOwnerId.set(lastMutation.operationId, {
+        rootOperation: root,
+        outputValueId,
+        ownerOperationId: lastMutation.operationId,
+        mutationOperations: mutations,
+        aliasOperationIds,
+        elidedOperationIds,
+      });
+      for (const elidedId of elidedOperationIds) {
+        standaloneLiteralElidedOperationIds.add(elidedId);
+        standaloneLiteralOwnerByElidedId.set(elidedId, lastMutation.operationId);
+      }
+    }
+  }
   const elidedMoveOperationIds = new Set<string>();
   const moveConsumerByOperationId = new Map<string, string>();
   const stableMoveSource = (valueId: string): boolean => {
@@ -477,11 +668,13 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
     return definition?.kind === "Core.Move" && elidedMoveOperationIds.has(definition.operationId);
   };
   for (const move of fn.operations.filter((item) => item.kind === "Core.Move")) {
-    if (fusedCallElidedOperationIds.has(move.operationId) || edgeReferencedValueIds.has(move.resultValueIds[0]!)) continue;
+    if (fusedCallElidedOperationIds.has(move.operationId) || standaloneLiteralElidedOperationIds.has(move.operationId) ||
+        edgeReferencedValueIds.has(move.resultValueIds[0]!)) continue;
     const resultValueId = move.resultValueIds[0]!; const users = valueInfoById.get(resultValueId)?.userOperationIds ?? [];
     if (users.length !== 1 || !stableMoveSource(roleValue(move, "source"))) continue;
     const user = operationById.get(users[0]!);
     if (user === undefined || user.blockId !== move.blockId || fusedCallElidedOperationIds.has(user.operationId) ||
+        standaloneLiteralElidedOperationIds.has(user.operationId) || standaloneLiteralBuildersByOwnerId.has(user.operationId) ||
         conditionProducers.has(user.operationId) || conditionSentinels.has(user.operationId)) continue;
     const supportedConsumer = user.kind === "Core.Move" ||
       (!user.kind.startsWith("Core.") && !user.kind.startsWith("Control.") && !user.kind.startsWith("Async.") &&
@@ -500,6 +693,7 @@ export function planFunctionExpressions(fn: SirFunction, plan: AstFunctionPlan, 
   }
   return { functionId: fn.functionId, graphRevision: fn.graphRevision, globalIdentifierNames, immutableValueRoots,
     fusedNumericConversions, elidedNumericConversions, directMethodCalls, directFunctionCalls,
-    fusedCallElidedOperationIds, conditionProducers, conditionSentinels, edgeReferencedValueIds,
+    fusedCallElidedOperationIds, standaloneLiteralBuildersByOwnerId, standaloneLiteralElidedOperationIds,
+    standaloneLiteralOwnerByElidedId, conditionProducers, conditionSentinels, edgeReferencedValueIds,
     elidedMoveOperationIds, elidedMoveIdsByConsumerOperationId };
 }

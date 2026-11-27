@@ -53,7 +53,10 @@ test("a directory-only project can be read without creating an index", async con
     const session = await HeadlessProjectSession.open(root, { readOnly: true, workerPath: worker });
     try {
       assert.equal((await session.availability()).index, "not-built");
-      assert.equal(session.searchPage("func_main_0").scopeComplete, false);
+      const search = session.searchPage("func_main_0");
+      assert.equal(search.scopeComplete, false);
+      assert.equal(search.coverage.indexedFunctions, 0);
+      assert.ok(search.coverage.totalFunctions > 0);
       const unit = session.listSourceUnits({ limit: 1 }).items[0]!;
       assert.match((await session.getFinalSource({ sourceUnitKey: unit.sourceUnitKey })).view.text, /function|class|return/);
     } finally { await session.close(); }
@@ -126,7 +129,7 @@ test("lightweight project preparation stops immediately with diagnostic message 
     const runs = await project.runs();
     assert.equal(runs.length, 1);
     assert.equal(runs[0]!.status, "failed");
-    assert.equal(runs[0]!.failure?.code, "LIGHTWEIGHT_PREPARATION_FAILED");
+    assert.equal(runs[0]!.failure?.code, "ABC_ENCRYPTED");
     assert.match(runs[0]!.failure?.message ?? "", /检测到应用字节码已加密（modules\.abc.*），已停止逆向分析。/);
   } finally {
     await project.close();

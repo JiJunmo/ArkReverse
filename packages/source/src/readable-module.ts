@@ -15,6 +15,7 @@ export interface ReadableModulePlan {
     readonly externalSlots: ReadonlyMap<number, string>;
     readonly namespaces: ReadonlyMap<string, string>;
     readonly localSlots: ReadonlyMap<number, string>;
+    readonly valueSlots?: ReadonlyMap<number, string>;
     readonly owner: string;
     readonly namespaceSlots: ReadonlyMap<number, string>;
     readonly moduleEnvFunctions: ReadonlySet<string>;
@@ -39,7 +40,8 @@ const number = (node: ts.Expression | undefined) => node && ts.isNumericLiteral(
 const callName = (node: ts.Node): string | undefined => ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression.text : undefined;
 /** Module cells and declarations are joined by recorded function identities, never by similar names. */
 export function planReadableModule(file: SourceFileSummary, runtime: string | ts.SourceFile, declarations: ReadonlyMap<string, string>, creation?: (node: ts.Node) => { readonly targetKey: string } | undefined,
-    imports?: readonly { readonly slot: number; readonly name: string; readonly native: boolean; readonly declaration?: 'eager' | 'lazy' | 'unobserved'; readonly kind: 'regular' | 'namespace'; readonly request: string }[], moduleDeclarationSlots?: ReadonlyMap<number, string>): ReadableModulePlan {
+    imports?: readonly { readonly slot: number; readonly name: string; readonly native: boolean; readonly declaration?: 'eager' | 'lazy' | 'unobserved'; readonly kind: 'regular' | 'namespace'; readonly request: string }[], moduleDeclarationSlots?: ReadonlyMap<number, string>,
+    moduleValueSlots?: ReadonlyMap<number, { readonly preferredName: string; readonly writeCount: number; readonly initializerOnly: boolean }>): ReadableModulePlan {
     const parsed = typeof runtime === "string" ? ts.createSourceFile("runtime.js", runtime, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS) : runtime;
     const initializers = readableModuleInitializers(file, parsed);
     const used = new Set([...declarations.values(), "args", "method"]);
@@ -161,7 +163,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
     for (const [slot, targets] of stores)
         if (targets.length > 0 && targets[0] !== null && targets.every(target => target === targets[0]))
             localSlots.set(slot, targets[0]!);
-    const externalSlots = new Map<number, string>(), namespaces = new Map<string, string>(), importNames = new Map<string, string>();
+    const externalSlots = new Map<number, string>(), namespaces = new Map<string, string>(), importNames = new Map<string, string>(), valueSlots = new Map<number, string>();
     const importLines = new Map<string, string[]>(), reexports = new Map<string, string[]>(), notes: string[] = [], footer: string[] = [];
     const f = ts.factory, statements = new Map<string, ts.Statement>();
     const publicName = (name: string) => identifier(name) ? f.createIdentifier(name) : f.createStringLiteral(name);
@@ -173,6 +175,11 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
         return name;
     };
     const add = (table: Map<string, string[]>, request: string, line: string, node: ts.Statement) => { statements.set(line, node); table.set(request, [...table.get(request) ?? [], line]); };
+    const indirectReexports = new Set(
+        file.exports
+            .filter(item => (item.kind ?? (item.localName !== null && item.moduleRequest === null ? 'local' : undefined)) === 'indirect' && item.moduleRequest !== null && item.importedName != null)
+            .map(item => `${item.moduleRequest}\0${item.importedName}`),
+    );
     for (const item of file.imports) {
         if (!identifier(item.localName) || !item.moduleRequest || item.localName.startsWith("__ark_")) {
             notes.push(`// 未还原导入 ${JSON.stringify(item.localName)}：缺少可表示的本地绑定。`);
@@ -184,6 +191,9 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
             continue;
         }
         if (typed && !typed.native) {
+            if (typed.declaration === 'unobserved' && indirectReexports.has(`${item.moduleRequest}\0${item.importedName}`)) {
+                continue;
+            }
             notes.push(typed.declaration === 'unobserved' ?
                 `// 未观测到导入 ${JSON.stringify(item.localName)} 的读取，声明加载方式待确认；描述符 ${typed.name} 不触发加载。` :
                 `// 逐次导入读取 ${JSON.stringify(item.localName)} from ${JSON.stringify(item.moduleRequest)}：描述符 ${typed.name} 不触发加载。`);
@@ -194,6 +204,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
             continue;
         }
         const name = typed?.name ?? unique(item.localName), request = JSON.stringify(item.moduleRequest);
+        used.add(name);
         if (item.kind === "namespace") {
             add(importLines, item.moduleRequest, `import * as ${name} from ${request};`, f.createImportDeclaration(undefined, f.createImportClause(false, undefined, f.createNamespaceImport(f.createIdentifier(name))), f.createStringLiteral(item.moduleRequest)));
             namespaces.set(item.moduleRequest, name);
@@ -209,6 +220,12 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
             continue;
         }
         importNames.set(item.localName, name);
+    }
+    if (moduleValueSlots) for (const [slot, info] of moduleValueSlots) {
+        if (localSlots.has(slot)) continue;
+        const name = unique(identifier(info.preferredName) ? info.preferredName : `_export_${slot}`);
+        localSlots.set(slot, name);
+        valueSlots.set(slot, name);
     }
     const exported = new Set<string>();
     for (const item of file.exports) {
@@ -264,7 +281,7 @@ export function planReadableModule(file: SourceFileSummary, runtime: string | ts
         const name = namespaces.get(requests[0]);
         return name === undefined ? [] : [[slot, name] as const];
     }));
-    return { ...(imports ? { typedImports: true } : {}), header: [...header, ...notes], footer, headerStatements: header.flatMap(line => statements.get(line) ?? []), footerStatements: footer.map(line => statements.get(line)!), warnings: notes.map(note => note.replace(/^\/\/ /, "")), importNames, externalSlots, namespaces, localSlots, owner: file.moduleName,
+    return { ...(imports ? { typedImports: true } : {}), ...(valueSlots.size ? { valueSlots } : {}), header: [...header, ...notes], footer, headerStatements: header.flatMap(line => statements.get(line) ?? []), footerStatements: footer.map(line => statements.get(line)!), warnings: notes.map(note => note.replace(/^\/\/ /, "")), importNames, externalSlots, namespaces, localSlots, owner: file.moduleName,
         namespaceSlots, moduleEnvFunctions };
 }
 /** Only statically identified module slots become lexical module bindings; lazy loads remain explicit. */
@@ -278,7 +295,8 @@ export function rewriteReadableModuleBody(body: string, plan: ReadableModulePlan
     const output = rewriteReadableModuleBlock(fn.body, plan, functionKey, fn);
     return ts.createPrinter().printNode(ts.EmitHint.Unspecified, output, source);
 }
-export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModulePlan, functionKey?: string, owner?: ts.FunctionDeclaration): ts.Block {
+export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModulePlan, functionKey?: string, owner?: ts.FunctionDeclaration,
+    options: { readonly holeInitializedNames?: ReadonlySet<string>; readonly initializedDeclarationSlots?: ReadonlySet<number> } = {}): ts.Block {
     const bindings = owner ? new LexicalBindings(ts.factory.updateFunctionDeclaration(owner, owner.modifiers, owner.asteriskToken, owner.name, owner.typeParameters, owner.parameters, owner.type, body)) : undefined;
     let allocation = false;
     const check = (node: ts.Node): void => {
@@ -294,8 +312,11 @@ export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModuleP
         if (!ts.isCallExpression(node) || ts.isIdentifier(node.expression) && bindings?.reference(node.expression))
             return;
         const name = callName(node);
-        if (name === '__ark_definedLexical' && node.arguments[0])
-            return moduleReference(node.arguments[0]);
+        if (name === '__ark_definedLexical' && node.arguments[0]) {
+            if (options.initializedDeclarationSlots) return;
+            const target = moduleReference(node.arguments[0]);
+            return target !== undefined && !options.holeInitializedNames?.has(target) ? target : undefined;
+        }
         if (name === '__ark_loadLexical' && functionKey !== undefined && plan.moduleEnvFunctions.has(functionKey) && !allocation &&
             node.arguments[0] && ts.isIdentifier(node.arguments[0]) && node.arguments[0].text === '__ark_env' && number(node.arguments[1]) === 0) {
             const slot = number(node.arguments[2]);
@@ -312,8 +333,10 @@ export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModuleP
             return;
         if (!plan.typedImports && name === '__ark_loadExternalModule' && node.arguments[2]?.kind !== ts.SyntaxKind.TrueKeyword)
             return plan.externalSlots.get(slot);
-        if (name === '__ark_loadLocalModule')
+        if (name === '__ark_loadLocalModule') {
+            if (options.initializedDeclarationSlots && !options.initializedDeclarationSlots.has(slot) && !plan.valueSlots?.has(slot)) return;
             return plan.localSlots.get(slot);
+        }
         return;
     };
     const result = ts.transform(body, [context => {
@@ -322,6 +345,15 @@ export function rewriteReadableModuleBlock(body: ts.Block, plan: ReadableModuleP
                 if (ts.isFunctionLike(node))
                     return node;
                 if (ts.isCallExpression(node)) {
+                    if (callName(node) === '__ark_storeLocalModule' && !bindings?.reference(node.expression as ts.Identifier) &&
+                        string(node.arguments[0]) === plan.owner) {
+                        const slot = number(node.arguments[1]);
+                        const targetName = slot === undefined ? undefined : plan.valueSlots?.get(slot);
+                        if (targetName !== undefined && node.arguments[2]) {
+                            const rhs = ts.visitNode(node.arguments[2], visit) as ts.Expression;
+                            return context.factory.createAssignment(context.factory.createIdentifier(targetName), rhs);
+                        }
+                    }
                     const name = moduleReference(node);
                     if (name !== undefined)
                         return context.factory.createIdentifier(name);

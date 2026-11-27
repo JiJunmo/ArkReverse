@@ -109,8 +109,8 @@ export function createDecompilerCodeCacheKey(sourceUnitKey: string,
                                              outputMode: "readable-js" | "low-level-js" = "low-level-js",
                                              bindingEngine: "semantic" | "legacy" = "semantic"): CodeCacheKey {
   if (outputMode === "readable-js") return createCodeCacheKey({ sourceUnitKey, ...identity,
-    coreBuildId: `${identity.coreBuildId}/readable-native-bindings-v2/${bindingEngine}` });
-  return createCodeCacheKey({ sourceUnitKey, ...identity, coreBuildId: `${identity.coreBuildId}/m1-context-v1/m3-origins-v1/v02-19-semantics-v1/v022-m0-loop-polarity-v1/v022-m1-semantics-v1/v022-m2-context-v1/v022-m3-readable-v1/v022-m4-final-v1/v023-scopes-v1/readable-m23-regions-v1/readable-m45-protection-v1/protected-relay-v1/flow-audit-v1/protected-exits-v1` });
+    coreBuildId: `${identity.coreBuildId}/readable-recovery-convergence-v3/${bindingEngine}` });
+  return createCodeCacheKey({ sourceUnitKey, ...identity, coreBuildId: `${identity.coreBuildId}/m1-context-v1/m3-origins-v1/v02-19-semantics-v1/v022-m0-loop-polarity-v1/v022-m1-semantics-v1/v022-m2-context-v1/v022-m3-readable-v1/v022-m4-final-v1/v023-scopes-v1/readable-m23-regions-v1/readable-m45-protection-v1/protected-relay-v1/flow-audit-v1/protected-exits-v1/native-class-homes-v1/readable-recovery-v3` });
 }
 
 export function createNameOverlayId(overlays?: Readonly<Record<string, string>>): string | null {
@@ -138,7 +138,8 @@ function unpackCacheValue(value: CodeCacheValueV1,
   const functions = metadata.functions.map((fn): JavaScriptApplicationFunctionResult => {
     const functionSpan = fn.functionSpan === null ? null : unpackSpan(fn.functionSpan, "function", null, value.text, lines);
     const operationSpans = fn.operationSpans.map((span) => unpackSpan(span, "operation",
-      functionSpan?.spanId ?? null, value.text, lines));
+      functionSpan && span[2] >= functionSpan.start.offset && span[3] <= functionSpan.end.offset ? functionSpan.spanId : null,
+      value.text, lines));
     return { ...fn, functionSpan, operationSpans };
   });
   const { kind: _kind, functions: _functions, ...rest } = metadata;

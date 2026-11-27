@@ -3,7 +3,7 @@ import * as ts from 'typescript';
 import { LexicalBindings, copyExpression } from './readable-ast.js';
 const hidden = ['__ark_env', '__ark_funcObj', '__ark_newTarget', '__ark_thisValue'];
 /** Translate only references bound to the four implementation parameters. */
-export function rewriteReadableAbi(fn: ts.FunctionDeclaration, self: ts.Expression): {
+export function rewriteReadableAbi(fn: ts.FunctionDeclaration, self: ts.Expression, options: { derivedConstructor?: boolean } = {}): {
     body: ts.Block;
     parameters: readonly ts.ParameterDeclaration[];
 } {
@@ -33,6 +33,10 @@ export function rewriteReadableAbi(fn: ts.FunctionDeclaration, self: ts.Expressi
         ts.forEachChild(node, inspect);
     };
     inspect(fn.body);
+    // A derived ABI starts with an uninitialized receiver, not native JS this.
+    // Keep that storage until the actual super result is assigned, including
+    // callbacks invoked synchronously by the parent constructor.
+    if (options.derivedConstructor) aliases.add('__ark_thisValue');
     if (dynamic)
         for (const name of hidden.slice(1))
             aliases.add(name);
@@ -81,7 +85,8 @@ export function rewriteReadableAbi(fn: ts.FunctionDeclaration, self: ts.Expressi
         }]);
     const body = result.transformed[0]!;
     result.dispose();
-    const declarations = [...aliases].map(name => f.createVariableDeclaration(name, undefined, undefined, value(name)));
+    const declarations = [...aliases].map(name => f.createVariableDeclaration(name, undefined, undefined,
+        options.derivedConstructor && name === '__ark_thisValue' ? f.createVoidZero() : value(name)));
     return { body: declarations.length ? f.updateBlock(body, [f.createVariableStatement(undefined, f.createVariableDeclarationList(declarations, ts.NodeFlags.None)), ...body.statements]) : body,
         parameters: fn.parameters.slice(4) };
 }

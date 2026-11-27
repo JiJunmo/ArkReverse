@@ -92,7 +92,7 @@ export async function serveHttp(options: HttpServerOptions): Promise<HttpServerH
     } catch (error) {
       if (response.headersSent || response.destroyed) { response.destroy(); return; }
       const normalized = asMcpAdapterError(error);
-      json(response, normalized.code === "PERMISSION_DENIED" ? 403 : normalized.code === "NOT_FOUND" ||
+      json(response, normalized.code === "PERMISSION_DENIED" ? 403 : normalized.code === "NOT_FOUND" || normalized.code === "PROJECT_CLOSED" ||
         (error as NodeJS.ErrnoException).code === "ENOENT" ? 404 : normalized.code === "INVALID_ARGUMENT" ? 400 :
         normalized.code === "CONFLICT" ? 409 : 500, { error: normalized.code, message: normalized.message });
     }

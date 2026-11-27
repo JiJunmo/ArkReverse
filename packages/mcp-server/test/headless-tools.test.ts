@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { analyzeRawAbcFile } from "@arkreverse/abckit";
-import { HeadlessProjectSession, indexBaselineV2, ProjectService,
+import { BASELINE_POLICY_VERSION, HeadlessProjectSession, indexBaselineV2, ProjectService,
   publishHeadlessProjectContext, type DecompilerCacheIdentity } from "@arkreverse/application";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
@@ -49,7 +49,7 @@ test("MCP tools use the real on-demand core and source resources match direct de
       context: recovery });
     const identity: DecompilerCacheIdentity = { baselineKey: createBaselineKey({ artifactId,
       profileBuildId: "mcp-profile@1", parserBuildId: "mcp-parser@1", catalogSchemaVersion: 1,
-      indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: 1 }),
+      indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION }),
       packageContextHash: catalog.catalogId, coreBuildId: "mcp-core@1", semanticsBuildId: "mcp-semantics@1",
       recoveryRulesBuildId: "mcp-recovery@1", passConfigHash: canonicalHash({ passes: "default" }),
       printerBuildId: "mcp-printer@1", sourceMode: "readable-js" };
@@ -73,6 +73,7 @@ test("MCP tools use the real on-demand core and source resources match direct de
       assert.ok(index.baselineSearch(identity.baselineKey, indexedFunctionName, "function").length > 0); }
     finally { index.close(); }
     await publishHeadlessProjectContext(project, [{ abcArtifactId: abc.artifact.artifactId,
+      baselinePolicyVersion: BASELINE_POLICY_VERSION,
       catalogArtifactId: storedCatalog.artifact.artifactId,
       recoveryContextArtifactId: storedRecovery.artifact.artifactId, cacheIdentity: identity }]);
 
@@ -123,8 +124,14 @@ test("MCP tools use the real on-demand core and source resources match direct de
         projectId, entityKey: referenceSource.entityKey!, direction: "outgoing" } });
       assert.ok((references.structuredContent as { items: unknown[] }).items.length > 0);
       const callGraph = await client.callTool({ name: "arkreverse_get_graph", arguments: {
-        graph: "call", projectId, functionEntityKey: referenceSource.entityKey!, depth: 1, maxNodes: 20 } });
+        graph: "call", projectId, functionEntityKey: referenceSource.entityKey!, depth: 1, maxNodes: 20, certainty: 'exact' } });
       assert.equal((callGraph.structuredContent as { kind: string }).kind, "headless-call-graph");
+      const callBody = callGraph.structuredContent as { coverage: { referenceEngine: string }; dynamicDispatchComplete: boolean;
+        snapshotRevision: string; edges: { relation: string; certainty: string }[] };
+      assert.equal(callBody.coverage.referenceEngine, 'ssa-value-flow-v1');
+      assert.equal(callBody.dynamicDispatchComplete, false);
+      assert.ok(callBody.snapshotRevision.startsWith('sha256:'));
+      assert.ok(callBody.edges.every(edge => ['call', 'construct'].includes(edge.relation) && edge.certainty === 'exact'));
 
       const cachedSearch = await client.callTool({ name: "arkreverse_search", arguments: {
         projectId, query: "ArkReverse", scope: "cached-source" } });

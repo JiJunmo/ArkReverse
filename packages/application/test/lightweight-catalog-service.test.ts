@@ -7,7 +7,7 @@ import { AbcRandomAccessSession, analyzeRawAbcFile } from "@arkreverse/abckit";
 import { LightweightCatalogService } from "../src/index.js";
 import { recoverCatalogContext, sourceUnitRecoverySeed, type CatalogRecoveryDiagnostic } from "../src/decompiler-session-service.js";
 import type { SourceUnitFunction } from "@arkreverse/source";
-import { buildRecoveryContextV1 } from "@arkreverse/recover";
+import { buildRecoveryContextV1, validateRecoveryContextV1 } from "@arkreverse/recover";
 
 const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = resolve(workspace, "artifacts/fixtures/p1/basic-control-flow.abc");
@@ -64,7 +64,9 @@ test("compact recovery reads actual module cells and class tables; deferred clos
   const unit = classes.catalog.units.find(unit => unit.classes.length > 0)!;
   const manyModules = buildRecoveryContextV1(classes.catalog.artifactId, [], classes.recoveryContext.functions,
     [...classes.recoveryContext.modules, ...Array.from({ length: 2000 }, (_, index) => ({ moduleName: `Lextra${index};`,
-      moduleRecordEntityId: String(100000 + index), imports: [], exports: [] }))]);
+      moduleRecordEntityId: String(100000 + index), imports: [], exports: [] })),
+      ...["L_a;", "La;", "LA;"].map((moduleName, index) => ({ moduleName,
+        moduleRecordEntityId: String(200000 + index), imports: [], exports: [] }))]);
   const selected = sourceUnitRecoverySeed(manyModules, unit);
   assert.equal(selected.modules.length, 1); assert.equal(selected.modules[0]!.moduleName, unit.moduleName);
   assert.equal(selected.functions.length, unit.functionCount);
@@ -76,8 +78,9 @@ test("compact recovery reads actual module cells and class tables; deferred clos
   const session = await AbcRandomAccessSession.open(classFixture, { workerPath: worker });
   try {
     const diagnostics: CatalogRecoveryDiagnostic[] = [];
-    const recovered = await recoverCatalogContext(session, oversized, classes.recoveryContext, undefined, undefined,
+    const recovered = await recoverCatalogContext(session, oversized, manyModules, undefined, undefined,
       diagnostic => diagnostics.push(diagnostic));
+    assert.deepEqual(validateRecoveryContextV1(recovered), []);
     assert.ok(diagnostics.some(value => value.code === "INITIALIZER_RECOVERY_DEFERRED"));
     assert.equal(recovered.functions.length, classes.functions);
     session.readFunction = async () => { throw new Error("controlled initializer failure"); };

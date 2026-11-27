@@ -35,6 +35,10 @@ test("package HTTP browsing works before source generation and after removing th
     assert.equal((await fetch(new URL("api/package/files/host-path/preview", server!.url))).status, 400);
     assert.equal((await fetch(new URL("api/package/files?container=forged", server!.url))).status, 400);
     const staticFile = await fetch(new URL("package-browser.js", server!.url)); assert.equal(staticFile.status, 200);
+    const pluginModule = await fetch(new URL("plugins/security-agent/entry.js", server!.url));
+    assert.equal(pluginModule.status, 200); assert.match(await pluginModule.text(), /export function mount/);
+    const pluginStyle = await fetch(new URL("plugins/security-agent/styles.css", server!.url));
+    assert.equal(pluginStyle.status, 200); assert.match(pluginStyle.headers.get("content-type")!, /text\/css/);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | undefined)?.code ??
       ((error as { cause?: NodeJS.ErrnoException } | undefined)?.cause?.code);

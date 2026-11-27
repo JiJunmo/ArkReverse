@@ -39,10 +39,15 @@ export function readableReachingWrites(body: ts.Block, bindings: Bindings) {
     } else if(value.kind===ts.SyntaxKind.ThisKeyword&&!bindings.hasSuperCall&&values.every(input=>unwrap(input!).kind===ts.SyntaxKind.ThisKeyword)){
       aliases.set(node,value);
     } else if(ts.isStringLiteral(value)||ts.isNumericLiteral(value)||[ts.SyntaxKind.TrueKeyword,ts.SyntaxKind.FalseKeyword,ts.SyntaxKind.NullKeyword].includes(value.kind)||
-        ts.isVoidExpression(value)&&ts.isNumericLiteral(value.expression)) {
-      const token=(input:ts.Expression)=>{input=unwrap(input);return ts.isStringLiteral(input)||ts.isNumericLiteral(input)?input.kind+':'+input.text:input.kind+':'+(ts.isVoidExpression(input)?'undefined':'');};
+        ts.isVoidExpression(value)&&ts.isNumericLiteral(value.expression)||
+        ts.isPrefixUnaryExpression(value)&&[ts.SyntaxKind.PlusToken,ts.SyntaxKind.MinusToken].includes(value.operator)&&ts.isNumericLiteral(value.operand)) {
+      const token=(input:ts.Expression)=>{input=unwrap(input);if(ts.isPrefixUnaryExpression(input)&&ts.isNumericLiteral(input.operand))return input.kind+':'+input.operator+':'+input.operand.text;return ts.isStringLiteral(input)||ts.isNumericLiteral(input)?input.kind+':'+input.text:input.kind+':'+(ts.isVoidExpression(input)?'undefined':'');};
       if(values.every(input=>token(input!)===token(value)))aliases.set(node,value);
     }
+  };
+  const isLoopBinding=(node:ts.VariableDeclaration):boolean=>{
+    const list=bindings.index.parent(node),owner=list&&bindings.index.parent(list);
+    return !!owner&&(ts.isForOfStatement(owner)||ts.isForInStatement(owner));
   };
   const expression=(node:ts.Node,state:State):void=>{
     if(ts.isFunctionLike(node)||ts.isClassLike(node))return;
@@ -50,7 +55,7 @@ export function readableReachingWrites(body: ts.Block, bindings: Bindings) {
     if(ts.isVariableDeclaration(node)) {
       if(node.initializer)expression(node.initializer,state);
       if(ts.isIdentifier(node.name)){
-        const key=bindings.key(node.name.text,node.name);state.set(key,new Set([node.initializer?node:null]));
+        const key=bindings.key(node.name.text,node.name);state.set(key,new Set([node.initializer||isLoopBinding(node)?node:null]));
         if(node.initializer&&ts.isIdentifier(unwrap(node.initializer)))snapshots.set(node,state.get(bindings.key((unwrap(node.initializer)as ts.Identifier).text,node.initializer))??unknown);
       }else invalidate(node,state);
       return;
@@ -95,7 +100,13 @@ export function readableReachingWrites(body: ts.Block, bindings: Bindings) {
     if(ts.isIterationStatement(node,false)||ts.isSwitchStatement(node)||ts.isLabeledStatement(node)){
       const input=new Map(state);invalidate(node,input);
       if(ts.isLabeledStatement(node))statement(node.statement,input);
-      else if(ts.isIterationStatement(node,false)){
+      else if(ts.isForOfStatement(node)||ts.isForInStatement(node)){
+        expression(node.expression,new Map(input));
+        invalidate(node,input);
+        if(ts.isVariableDeclarationList(node.initializer))expression(node.initializer,input);
+        else invalidate(node.initializer,input);
+        statement(node.statement,input);
+      }else if(ts.isIterationStatement(node,false)){
         ts.forEachChild(node,child=>{if(child!==node.statement)expression(child,new Map(input));});
         invalidate(node,input);statement(node.statement,input);
       }else{expression(node.expression,input);for(const clause of node.caseBlock.clauses){let branch:State|null=new Map(input);for(const item of clause.statements){if(branch)branch=statement(item,branch);}}}

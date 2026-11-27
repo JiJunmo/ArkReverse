@@ -8,6 +8,7 @@ export * from "./project-query-service.js";
 export * from "./export-service.js";
 export * from "./annotation-service.js";
 export * from "./baseline-indexer.js";
+export * from "./reference-rebuild-service.js";
 export * from "./decompiler-session-service.js";
 export * from "./decompiler-code-cache-service.js";
 export * from "./low-level-view-service.js";

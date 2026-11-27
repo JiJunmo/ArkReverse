@@ -1,5 +1,5 @@
 import { NavigationHistory } from "./navigation-history.js";
-import { SOURCE_COMMANDS, sourceCommand } from "./commands.js";
+import { SOURCE_COMMANDS, sourceCommand, shortcutLabel } from "./commands.js";
 
 export function createSourceWorkflow({
   state,
@@ -10,6 +10,7 @@ export function createSourceWorkflow({
   details,
   refresh,
   empty,
+  search,
 }) {
   const history = new NavigationHistory(),
     tabs = new Map(),
@@ -25,6 +26,7 @@ export function createSourceWorkflow({
     project = null,
     searchTask = null,
     searchTimer = null,
+    codeReturn = null,
     draft = null;
   const discardDraft = () =>
     draft === null ||
@@ -86,6 +88,9 @@ export function createSourceWorkflow({
         button,
         btn("×", () => closeTab(id)),
       );
+      group.addEventListener("auxclick", (event) => {
+        if (event.button === 1) { event.preventDefault(); closeTab(id); }
+      });
       root.append(group);
     }
     document.getElementById("source-back").disabled = history.index <= 0;
@@ -203,6 +208,7 @@ export function createSourceWorkflow({
       throw new Error(
         "该位置只有动态调用候选，重命名需要确定实体。请到定义处操作。",
       );
+    if (target.entityKeys.length === 1) return action(target.entityKeys[0]);
     popup(
       `选择候选：${target.reason}`,
       "",
@@ -322,6 +328,23 @@ export function createSourceWorkflow({
         }, true);
       if (command === "back") return await travel(-1);
       if (command === "forward") return await travel(1);
+      if (command === "search") return search();
+      if (command === "toggle-code") {
+        if (!state.selectedFile || !state.unit?.availableViews.includes("bytecode")) return;
+        if (state.view === "bytecode") {
+          if (codeReturn?.entityKey === state.selectedFunction?.id && codeReturn.position.project === state.project?.id)
+            return await restore(codeReturn.position);
+          return await open({ file: state.selectedFile.id, fn: state.selectedFunction?.id ?? null, view: "source" });
+        }
+        const navigation = state.viewResult?.navigation;
+        const caret = (navigation?.offset ?? 0) + editor.selection().start;
+        const fn = [...navigation?.functions ?? []].filter(fn => fn.bodyRange && fn.bodyRange.start <= caret && caret < fn.bodyRange.end)
+          .sort((a, b) => (a.bodyRange.end - a.bodyRange.start) - (b.bodyRange.end - b.bodyRange.start))[0];
+        const entityKey = fn?.entityKey ?? state.selectedFunction?.id;
+        if (!entityKey) { message("请将光标放到函数体内，或先选择一个函数"); return; }
+        codeReturn = { entityKey, position: position() };
+        return await open({ file: state.selectedFile.id, fn: entityKey, view: "bytecode" });
+      }
       if (command === "close-tab") return closeTab();
       if (command === "reopen-tab") {
         const tab = closed.pop();
@@ -330,7 +353,7 @@ export function createSourceWorkflow({
       }
       if (command === "files")
         return popup(
-          "快速打开文件",
+          "搜索文件",
           "",
           (state.tree?.files ?? []).map((file) => ({
             label: file.path,
@@ -368,16 +391,27 @@ export function createSourceWorkflow({
     }
   }
   document.addEventListener("keydown", (event) => {
-    if (dialog.open) return;
-    const command = sourceCommand(event);
+    if (document.querySelector("dialog[open]")) return;
+    const command = sourceCommand(event, { sourceFocused: event.target === editor.input && !document.getElementById("code-panel").hidden });
     if (command) {
       event.preventDefault();
       void run(command);
     }
   });
   window.arkreverseDesktop?.onSourceCommand?.((command) => {
+    if (document.querySelector("dialog[open]")) return;
     if (SOURCE_COMMANDS.some(item => item.id === command)) void run(command);
   });
+  document.addEventListener("mouseup", (event) => {
+    if (![3, 4].includes(event.button) || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    void run(event.button === 3 ? "back" : "forward");
+  });
+  for (const [id, command] of [["source-back", "back"], ["source-forward", "forward"], ["source-quick-open", "files"]]) {
+    const item = SOURCE_COMMANDS.find(item => item.id === command);
+    document.getElementById(id).title = `${item.label} ${shortcutLabel(item.key)}`;
+  }
+  document.getElementById("source-quick-open").textContent = `搜索文件 ${shortcutLabel("Mod+N")}`;
   for (const [id, command] of [
     ["source-back", "back"],
     ["source-forward", "forward"],
@@ -476,6 +510,12 @@ export function createSourceWorkflow({
       root.append(note(`${failure.logicalPath}: ${failure.message}`));
   }
   return {
+    restoreActive() {
+      const target = activeKey === null ? undefined : tabs.get(activeKey);
+      if (target === undefined) return false;
+      void restore(target);
+      return true;
+    },
     beforeSelect: save,
     run,
     navigateEntity,
@@ -512,7 +552,7 @@ export function createSourceWorkflow({
           "源码操作",
           "",
           SOURCE_COMMANDS.map((item) => ({
-            label: `${item.label}${item.key ? ` · ${item.key}` : ""}`,
+            label: `${item.label}${item.key ? ` · ${shortcutLabel(item.key)}` : ""}`,
             run: () => run(item.id),
           })),
         );

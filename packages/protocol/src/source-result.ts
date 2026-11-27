@@ -19,8 +19,9 @@ export interface SourceFunctionResultV1 {
   readonly entityKey: string;
   readonly displayName: string;
   readonly state: Exclude<FunctionSourceState, "not-generated" | "generating">;
-  /** Null for placeholders/unsupported/no-body. A placeholder never counts as emitted code. */
+  /** Null for placeholders/unsupported/no-body, or generated functions whose body was inlined with no standalone span. */
   readonly bodyRange: SourceTextRangeV1 | null;
+  readonly inlined?: boolean;
   readonly diagnostics: readonly SourceDiagnosticV1[];
   readonly scope?: SourceFunctionScopeV1;
 }
@@ -123,7 +124,8 @@ export function assertSourceResult(value: unknown): asserts value is SourceResul
       if(scope.placement==="nested")contract(scope.parentEntityKey!==null&&scope.creationSites.length===1&&scope.reasons.length===0,"nested functions require one proven creation site");
     }
     if (fn.state === "generated") {
-      assertSourceTextRange(fn.bodyRange, sourceId, content);
+      if (fn.inlined !== undefined) contract(typeof fn.inlined === "boolean", "function inlined flag must be boolean");
+      if (!fn.inlined || fn.bodyRange !== null) assertSourceTextRange(fn.bodyRange, sourceId, content);
       contract(result.syntax === "valid", "generated functions require checked valid syntax");
     } else {
       contract(fn.bodyRange === null, "placeholder/unsupported/failed/no-body cannot claim generated code");

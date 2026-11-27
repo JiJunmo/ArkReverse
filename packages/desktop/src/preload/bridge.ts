@@ -1,5 +1,6 @@
 export interface ArkReverseDesktopBridge {
   readonly isDesktop: true;
+  securityRequest(method: string, payload?: unknown): Promise<unknown>;
   mcpSetup(options?: { root?: string; permission?: string }): Promise<ReturnType<typeof import("../main/mcp-setup.js").buildMcpSetup>>;
   mcpSelfCheck(): Promise<{ result: unknown; stderr: string }>;
   getState(): Promise<{ readonly projectRoot: string | null; readonly serviceUrl: string | null;

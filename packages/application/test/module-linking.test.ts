@@ -68,9 +68,12 @@ test('actual release/debug module tables link readable exports, imports, aliases
      assert.ok(fn.bodyRange);assert.equal(fn.bodyRange.sourceId,result.view.sourceId);assert.ok(fn.bodyRange.end<=result.view.text.length);
     }
    }
-   const unknown=await session.getSource({sourceUnitKey:state.sourceUnitKey});
-   assert.ok(unknown.view.diagnostics.some(item=>item.code==='SOURCE_MODULE_BINDING_PARTIAL'&&item.functionEntityKey===null));
-   assert.match(unknown.view.text,/未还原导出 "current"/);assert.doesNotMatch(unknown.view.text,/export \{ current \}/);
+   const recoveredState=await session.getSource({sourceUnitKey:state.sourceUnitKey});
+   assert.equal(recoveredState.view.diagnostics.some(item=>item.code==='SOURCE_MODULE_BINDING_PARTIAL'),false);
+   assert.match(recoveredState.view.text,/let current;/);
+   assert.match(recoveredState.view.text,/current = 1;/);
+   assert.match(recoveredState.view.text,/current = arg0;/);
+   assert.match(recoveredState.view.text,/export \{ current \}/);
   }finally{await session.close()}
  }}finally{delete(globalThis as any).M3Events;await rm(temporary,{recursive:true,force:true})}
 });

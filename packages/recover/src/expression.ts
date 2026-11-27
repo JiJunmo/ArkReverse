@@ -33,7 +33,7 @@ export const RECOVERABLE_EXPRESSION_KINDS_V1 = new Set([
   "Binding.LocalModuleLoad", "Binding.ModuleStore",
   "Binding.ExternalModuleLoad", "Binding.LazyModuleLoad",
   "Definition.Class", "Definition.Method", "Dyn.DefineGetterSetterByValue", "Dyn.Supercallthisrange",
-  "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Guard.SuperCorrectCall",
+  "Dyn.Ldsuperbyname", "Dyn.Stsuperbyname", "Dyn.Ldsuperbyvalue", "Dyn.Stsuperbyvalue", "Guard.SuperCorrectCall",
   "Dyn.SuperCallForwardAllArgs",
 ]);
 
@@ -59,10 +59,14 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
   if (operation.kind === "Dyn.CopyRestArgs") return { kind: "intrinsic-rest-arguments", intrinsic: "rest-arguments",
     start: unsignedImmediate(operation, 0, "rest argument index"), declaredValues: operation.operandValueIds.map(id => value(id)) };
   if (operation.kind === "Dyn.ArraySpread") {
-    if (!scope?.reviewedRestArrayCopies?.has(operation.operationId))
-      throw new Error(`Array spread ${operation.operationId} has no reviewed fresh-rest-array proof.`);
-    return { kind: "intrinsic-rest-array-copy", intrinsic: "rest-arguments",
-      source: value(roleValue(operation, "source")), destination: value(roleValue(operation, "destination")) };
+    if (scope?.reviewedRestArrayCopies?.has(operation.operationId)) {
+      return { kind: "intrinsic-rest-array-copy", intrinsic: "rest-arguments",
+        source: value(roleValue(operation, "source")), destination: value(roleValue(operation, "destination")) };
+    }
+    return { kind: "intrinsic-array-spread", intrinsic: "rest-arguments",
+      source: value(roleValue(operation, "source")),
+      destination: value(roleValue(operation, "destination")),
+      index: value(roleValue(operation, "index")) };
   }
   if (operation.kind === "Dyn.SuperCallSpread") return { kind: "intrinsic-super-spread", intrinsic: "class-runtime",
     functionObject: value(roleValue(operation, "functionObject")),
@@ -224,17 +228,19 @@ export function recoverOperationExpressionV1(operation: SirOperation, value: Rec
     newTarget: { kind: "identifier", name: NEW_TARGET_PARAMETER },
     argumentsList: { kind: "identifier", name: FORWARDED_ARGUMENTS },
   };
-  if (operation.kind === "Dyn.Ldsuperbyname") return {
+  if (["Dyn.Ldsuperbyname", "Dyn.Ldsuperbyvalue"].includes(operation.kind)) return {
     kind: "intrinsic-super-get", intrinsic: "class-runtime",
     functionObject: { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER },
     receiver: value(roleValue(operation, "receiver")),
-    property: { kind: "string-literal", value: payloadString(operation) },
+    property: operation.kind.endsWith("byvalue") ? value(roleValue(operation, "key")) :
+      { kind: "string-literal", value: payloadString(operation) },
   };
-  if (operation.kind === "Dyn.Stsuperbyname") return {
+  if (["Dyn.Stsuperbyname", "Dyn.Stsuperbyvalue"].includes(operation.kind)) return {
     kind: "intrinsic-super-set", intrinsic: "class-runtime",
     functionObject: { kind: "identifier", name: FUNCTION_OBJECT_PARAMETER },
     receiver: value(roleValue(operation, "receiver")),
-    property: { kind: "string-literal", value: payloadString(operation) },
+    property: operation.kind.endsWith("byvalue") ? value(roleValue(operation, "key")) :
+      { kind: "string-literal", value: payloadString(operation) },
     value: value(roleValue(operation, "value")),
   };
   if (operation.kind === "Guard.SuperCorrectCall") {

@@ -11,7 +11,7 @@ export interface McpJobSnapshot {
   readonly kind: "arkreverse-job";
   readonly jobId: string;
   readonly projectId: string;
-  readonly jobKind: "full-source-search" | "source-export" | "project-import";
+  readonly jobKind: "full-source-search" | "source-export" | "project-import" | "project-reindex";
   readonly state: McpJobState;
   readonly progress: unknown;
   readonly createdAt: string;
@@ -100,7 +100,8 @@ export class McpJobRegistry {
   }
 
   start(projectId: string, jobKind: McpJobSnapshot["jobKind"],
-        action: (signal: AbortSignal, progress: (value: unknown) => void) => Promise<unknown>): McpJobSnapshot {
+        action: (signal: AbortSignal, progress: (value: unknown) => void) => Promise<unknown>,
+        onProgress?: (progress: unknown) => void): McpJobSnapshot {
     if (this.active(projectId)) throw new McpAdapterError("CONFLICT", "Project already has an active or cancelling background task");
     if (this.queue.length >= (this.options.maximumQueuedJobs ?? 64))
       throw new McpAdapterError("CONFLICT", "Background task queue is full", { retryable: true });
@@ -111,8 +112,28 @@ export class McpJobRegistry {
         progress: null, createdAt: now, updatedAt: now, error: null, reportUri: jobReportUri(projectId, jobId) } };
     this.#jobs.set(jobId, record);
     this.markDirty(jobId);
-    record.completion = new Promise<void>(settled => { this.queue.push({ record, action, settled }); });
+    const wrappedAction: typeof action = (signal, report) => action(signal, value => {
+      const normalized = normalizeJobProgress(value);
+      report(normalized);
+      onProgress?.(normalized);
+    });
+    record.completion = new Promise<void>(settled => { this.queue.push({ record, action: wrappedAction, settled }); });
     this.pump();
+    return record.snapshot;
+  }
+
+  async waitFor(projectId: string, jobId: string, timeoutMs: number): Promise<McpJobSnapshot> {
+    const record = this.require(projectId, jobId);
+    if (timeoutMs <= 0 || isTerminal(record.snapshot.state)) return record.snapshot;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        record.completion,
+        new Promise<void>(resolveTimer => { timer = setTimeout(resolveTimer, timeoutMs); }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
     return record.snapshot;
   }
 
@@ -155,7 +176,8 @@ export class McpJobRegistry {
         const [item] = this.queue.splice(index, 1); item!.record.executing = false; item!.settled();
       }
     }
-    this.queue.sort((a, b) => Number(b.record.snapshot.jobKind === "project-import") - Number(a.record.snapshot.jobKind === "project-import"));
+    this.queue.sort((a, b) => Number(["project-import", "project-reindex"].includes(b.record.snapshot.jobKind)) -
+      Number(["project-import", "project-reindex"].includes(a.record.snapshot.jobKind)));
     while (this.running < (this.options.maximumRunningJobs ?? 2) && this.queue.length) {
       const item = this.queue.shift()!; this.running++;
       void this.run(item.record, item.action).finally(() => { this.running--; item.settled(); this.pump(); });
@@ -174,7 +196,8 @@ export class McpJobRegistry {
       };
       let result: unknown;
       const scheduler = this.options.scheduler, key = `job:${record.snapshot.jobId}`;
-      try { result = await (scheduler === undefined || record.snapshot.jobKind !== "project-import" ? execute(record.abort.signal) :
+      const isPreparation = record.snapshot.jobKind === "project-import" || record.snapshot.jobKind === "project-reindex";
+      try { result = await (scheduler === undefined || !isPreparation ? execute(record.abort.signal) :
         scheduler.run(key, record.snapshot.projectId, 1, execute, record.abort.signal)); }
       finally { await scheduler?.waitFor(key); }
       if (record.abort.signal.aborted) { this.update(record, { state: "cancelled" }); return; }
@@ -224,6 +247,21 @@ export class McpJobRegistry {
 
 function isTerminal(state: McpJobState): boolean {
   return state === "completed" || state === "failed" || state === "cancelled";
+}
+
+function normalizeJobProgress(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  const completed = typeof record.completed === "number" ? record.completed :
+    typeof record.completedUnits === "number" ? record.completedUnits :
+    typeof record.completedFunctions === "number" ? record.completedFunctions : undefined;
+  const total = typeof record.total === "number" ? record.total :
+    typeof record.totalUnits === "number" ? record.totalUnits :
+    typeof record.totalFunctions === "number" ? record.totalFunctions : undefined;
+  if (completed !== undefined && total !== undefined && total > 0 && record.percent === undefined) {
+    return { ...record, percent: Math.min(100, Math.max(0, Math.round((completed / total) * 100))) };
+  }
+  return value;
 }
 
 export function jobReportUri(projectId: string, jobId: string): string {

@@ -61,16 +61,17 @@ export function installApplicationMenu(actions: MenuActions): void {
       submenu: [
         {
           label: "新建项目…",
-          accelerator: "CmdOrCtrl+N",
+          accelerator: "CmdOrCtrl+Shift+N",
           click: actions.newProject,
         },
         {
           label: "打开项目…",
-          accelerator: "CmdOrCtrl+O",
+          accelerator: "CmdOrCtrl+Shift+O",
           click: actions.openProject,
         },
         { label: "最近项目", submenu: recentSubmenu },
         { label: "项目管理…", click: command("project-library") },
+        { label: "导出项目…", click: command("export-project") },
         { label: "清理项目产物…", click: command("cleanup") },
         ...(!isMac
           ? [{ label: "AI / MCP 设置…", accelerator: "CmdOrCtrl+,", click: command("mcp-settings") }]
@@ -80,7 +81,7 @@ export function installApplicationMenu(actions: MenuActions): void {
         { type: "separator" },
         {
           label: "导入并分析应用或 ABC…",
-          accelerator: "CmdOrCtrl+I",
+          accelerator: "CmdOrCtrl+O",
           click: actions.chooseImport,
         },
         { type: "separator" },
@@ -112,20 +113,21 @@ export function installApplicationMenu(actions: MenuActions): void {
     {
       label: "源码",
       submenu: [
-        { label: "跳转定义", accelerator: "F12", click: command("definition") },
+        // Single-key bindings are dispatched by the renderer only while code
+        // is focused, so native menu accelerators cannot consume form input.
+        { label: "跳转定义（D）", click: command("definition") },
         {
-          label: "查找引用",
-          accelerator: "Shift+F12",
+          label: "查找引用（X）",
           click: command("references"),
         },
-        { label: "重命名", accelerator: "F2", click: command("rename") },
-        { label: "分析批注", click: command("comment") },
+        { label: "重命名（N）", click: command("rename") },
+        { label: "分析批注（;）", click: command("comment") },
+        { label: "切换源码 / 字节码（Tab）", click: command("toggle-code") },
         { label: "撤销该实体批注", click: command("undo-annotation") },
         { type: "separator" },
-        { label: "返回", accelerator: "Ctrl+-", click: command("back") },
+        { label: "返回（Esc）", click: command("back") },
         {
-          label: "前进",
-          accelerator: "Ctrl+Shift+-",
+          label: "前进（Alt+→）",
           click: command("forward"),
         },
         {
@@ -134,15 +136,15 @@ export function installApplicationMenu(actions: MenuActions): void {
           click: command("find"),
         },
         {
-          label: "快速打开文件",
-          accelerator: "CmdOrCtrl+P",
+          label: "搜索文件",
+          accelerator: "CmdOrCtrl+N",
           click: command("files"),
         },
         {
           label: "文件符号",
-          accelerator: "CmdOrCtrl+Shift+O",
           click: command("symbols"),
         },
+        { label: "全局文本搜索", accelerator: "CmdOrCtrl+Shift+F", click: command("search") },
         { label: "跳到行", accelerator: "Ctrl+G", click: command("line") },
       ],
     },

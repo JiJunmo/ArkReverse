@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -10,12 +10,14 @@ import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANA
   SourceSearchTaskService, NavigationError, ProjectCleanupService, ProjectCleanupError, ProjectImportError,
   verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
   type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
+import { ApiAssetService, scopeRevision } from "@arkreverse/api-assets";
 import type { EntityQueryResult, IndexService } from "@arkreverse/index";
 import { AnalysisCatalog, CatalogError } from "./catalog.js";
 import { HeadlessWorkbenchCatalog } from "./headless-catalog.js";
 import { LightweightWorkbenchTaskManager } from "./lightweight-task-manager.js";
 import type { WorkbenchView } from "./model.js";
 import { WorkbenchTaskError } from "./task-manager.js";
+import { createWorkbenchPluginHost, type WorkbenchPluginHost, type WorkbenchPluginSnapshot } from "./plugin-router.js";
 
 export interface WorkbenchServerOptions {
   readonly analysesRoot: string;
@@ -23,11 +25,16 @@ export interface WorkbenchServerOptions {
   readonly host?: string;
   readonly port?: number;
   readonly webRoot?: string;
+  readonly pluginWebRoot?: string;
+  readonly apiAssetsWebRoot?: string;
+  readonly apiAssetsWorker?: string;
+  readonly apiAssetsStateRoot?: string;
 }
 
 export interface RunningWorkbench {
   readonly server: Server;
   readonly url: string;
+  readonly pluginHost: WorkbenchPluginHost | null;
   close(): Promise<void>;
 }
 
@@ -63,18 +70,64 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   const mutationToken = taskManager === null ? null : randomBytes(32).toString("base64url");
   const cleanup = project === null || index === null ? null : new ProjectCleanupService(project, index);
   const webRoot = resolve(options.webRoot ?? fileURLToPath(new URL("../../web", import.meta.url)));
+  const pluginHost = project === null ? null : createWorkbenchPluginHost({
+    projectHandle: project.manifest.projectId,
+    attachmentEpoch: randomUUID(),
+    snapshotId: pluginSnapshotId(headless?.projectSnapshot() ?? null),
+    services: { appInfo, catalog: headless, resources: packageResources, packageFiles },
+  });
+  const apiAssets = project === null || index === null ? null : new ApiAssetService({
+    projectRoot: project.root,
+    database: join(options.apiAssetsStateRoot ?? join(project.root, ".arkreverse"), "api-assets",
+      createHash("sha256").update(project.manifest.projectId).digest("hex") + ".sqlite"),
+    scope: () => {
+      const snapshot = headless?.projectSnapshot();
+      if (!snapshot) return null;
+      const revision = index!.readSnapshot(() => scopeRevision(snapshot.baselines, key => index!.baseline(key)));
+      return revision === null ? null : { projectId: snapshot.projectId, baselines: snapshot.baselines, revision };
+    },
+    ...(options.apiAssetsWorker === undefined ? {} : { entry: options.apiAssetsWorker }),
+    ...(process.env.ARKREVERSE_RAW_INSPECTOR === undefined ? {} : { workerPath: process.env.ARKREVERSE_RAW_INSPECTOR }),
+  });
   const server = createServer(async (request, response) => {
     try {
       setSecurityHeaders(response);
       const url = new URL(request.url ?? "/", "http://localhost");
       const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+      if (parts[0] === "api" && parts[1] === "api-assets" && parts.length === 3) {
+        const command = parts[2];
+        if (command === "status" && request.method === "GET")
+          return json(response, 200, apiAssets?.status() ?? { ready: false, analysisKey: null, projectId: null, run: null });
+        if (apiAssets === null) throw new CatalogError(409, "PROJECT_REQUIRED", "请先打开项目");
+        if (request.method === "GET" && command === "history") return json(response, 200, { runs: apiAssets.history() });
+        if (request.method === "GET" && (command === "list" || command === "report")) {
+          const historyKey = url.searchParams.get("run") ?? undefined;
+          if (historyKey === undefined && !apiAssets.status().ready) throw new CatalogError(409, "INDEX_NOT_READY", "项目索引尚未就绪");
+          const kind = url.searchParams.get("kind") ?? "request";
+          if (kind !== "request" && kind !== "configuration")
+            throw new CatalogError(400, "INVALID_ARGUMENT", "无效的资产类型");
+          try {
+            if (command === "report") return json(response, 200, apiAssets.report(historyKey));
+            return json(response, 200, apiAssets.list(kind, (url.searchParams.get("q") ?? "").slice(0, 2048),
+              url.searchParams.get("cursor"), 60, historyKey));
+          } catch (error) { throw new CatalogError(409, "API_ASSETS_QUERY", error instanceof Error ? error.message : String(error)); }
+        }
+        if (request.method === "POST" && (command === "start" || command === "resume" || command === "pause")) {
+          requireMutationToken(request, mutationToken ?? "");
+          await readJsonRequest(request);
+          try {
+            return json(response, 200, command === "pause" ? apiAssets.pause() : apiAssets.start(command === "resume"));
+          } catch (error) { throw new CatalogError(409, "API_ASSETS_SCAN", error instanceof Error ? error.message : String(error)); }
+        }
+        throw new CatalogError(404, "API_NOT_FOUND", "API 资产接口不存在");
+      }
       if (parts[0] === "api" && parts[1] === "cleanup") {
         if (cleanup === null || project === null || mutationToken === null) throw new CatalogError(409, "PROJECT_REQUIRED", "请先打开正式项目");
         if (request.method === "GET" && parts[2] === "history") return json(response, 200, { items: await project.runs() });
         if (request.method !== "POST") throw new CatalogError(405, "METHOD_NOT_ALLOWED", "清理操作需要 POST");
         if (project.readOnly) throw new CatalogError(403, "PROJECT_READ_ONLY", "当前项目仅允许只读浏览，不能执行清理");
         requireMutationToken(request, mutationToken);
-        if ((await taskManager!.list()).activeTaskId !== null || sourceSearch?.busy) throw new CatalogError(409, "PROJECT_BUSY", "请先结束或取消分析/搜索任务");
+        if ((await taskManager!.list()).activeTaskId !== null || sourceSearch?.busy || apiAssets?.busy) throw new CatalogError(409, "PROJECT_BUSY", "请先结束或取消分析/搜索任务");
         const body = await readJsonRequest(request);
         if (parts[2] === "preview") {
           const scope = body.scope ?? "unreferenced";
@@ -306,7 +359,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
                 text: names.get(item.entityKey) ?? item.displayName ?? item.stringValue ?? item.entityKey,
                 sourcePath: item.sourcePath })), snapshotRevision: result.snapshotRevision,
               total: result.total, returned: result.returned, hasMore: result.hasMore, truncated: result.truncated,
-              scopeComplete: result.scopeComplete, nextCursor: result.nextCursor, enumerationComplete: result.scopeComplete });
+              scopeComplete: result.scopeComplete, nextCursor: result.nextCursor, enumerationComplete: result.scopeComplete,
+              coverage: result.coverage });
           }
           return json(response, 200, await queries.search({ text, mode, limit: queryLimit(url),
             ...(pipelineId === undefined ? {} : { pipelineId }), ...(kind === undefined ? {} : { kind }),
@@ -347,7 +401,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               targetKey: item.targetKey, targetName: item.targetKey === null ? item.targetName :
                 names.get(item.targetKey) ?? item.targetName, targetText: item.targetText,
               relation: item.relation, certainty: item.certainty, siteId: `pc:${site.pc}:operand:${site.operandIndex}`,
-              pc: String(site.pc), evidence: { operandIndex: site.operandIndex }, directions: [
+              pc: site.operandIndex === -1 && ['import', 'export', 'extends'].includes(item.relation) ? null : String(site.pc),
+              evidence: { operandIndex: site.operandIndex }, directions: [
                 ...(item.targetKey === parts[3] ? ["incoming" as const] : []),
                 ...(item.sourceKey === parts[3] ? ["outgoing" as const] : [])] })));
             return json(response, 200, { schemaVersion: 1, kind: "project-xref-page", identifier: parts[3]!,
@@ -355,7 +410,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               candidates: entity === null ? [] : [entity], candidatesTruncated: false, direction,
               relation: relation ?? null, certainty: certainty ?? null, total: null, items,
               returned: items.length, hasMore: page.hasMore, truncated: page.truncated, scopeComplete: page.scopeComplete,
-              nextCursor: page.nextCursor, snapshotRevision: page.snapshotRevision, enumerationComplete: page.scopeComplete });
+              nextCursor: page.nextCursor, snapshotRevision: page.snapshotRevision, enumerationComplete: page.scopeComplete,
+              coverage: page.coverage });
           }
           return json(response, 200, await queries.xrefs({ identifier: parts[3]!, direction,
             limit: queryLimit(url), ...(pipelineId === undefined ? {} : { pipelineId }),
@@ -376,7 +432,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
               snapshotRevision: headlessRevision(session), resolution: "not-found", root: null, candidates: [],
               candidatesTruncated: false, direction, certainty: certainty ?? null, depth, maxNodes,
               nodes: [], edges: [], truncated: false, omittedCallsites: 0 });
-            const graph = session.callGraph(parts[3]!, { direction, depth, maxNodes });
+            const graph = session.callGraph(parts[3]!, { direction, depth, maxNodes,
+              ...(certainty === undefined ? {} : { certainty }) });
             const nodes = graph.nodes.map(item => { const entity = presentHeadlessEntity(
               headless.queryEntity(item.entityKey), names); return { nodeId: item.entityKey, entityKey: item.entityKey,
               displayName: entity?.displayName ?? item.displayName, sourcePath: entity?.sourcePath ?? null,
@@ -386,9 +443,10 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
                 sourceNodeId: item.sourceKey, targetNodeId: item.targetKey, relation: item.relation,
                 certainty: item.certainty, callsites: item.sites, pcs: [] }));
             return json(response, 200, { schemaVersion: 1, kind: "project-call-graph", identifier: parts[3]!,
-              scope: headlessScope(session), snapshotRevision: headlessRevision(session), resolution: "found",
+              scope: headlessScope(session), snapshotRevision: graph.snapshotRevision, resolution: "found",
               root, candidates: [root], candidatesTruncated: false, direction, certainty: certainty ?? null,
-              depth, maxNodes, nodes, edges, truncated: graph.truncated, omittedCallsites: 0 });
+              depth, maxNodes, nodes, edges, truncated: graph.truncated, omittedCallsites: 0,
+              scopeComplete: graph.scopeComplete, dynamicDispatchComplete: graph.dynamicDispatchComplete, coverage: graph.coverage });
           }
           return json(response, 200, await queries.callGraph({ identifier: parts[3]!, direction,
             depth: boundedInteger(url.searchParams.get("depth"), 1, 3, 2),
@@ -497,6 +555,10 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             projectId, unitId, parts[6]!) });
       }
       if (url.pathname.startsWith("/api/")) throw new CatalogError(404, "API_NOT_FOUND", "接口不存在");
+      if (url.pathname.startsWith("/plugins/api-assets/")) return await serveStatic(response,
+        options.apiAssetsWebRoot ?? fileURLToPath(new URL("../../../api-assets/web/", import.meta.url)), url.pathname.slice("/plugins/api-assets".length));
+      if (url.pathname.startsWith("/plugins/security-agent/")) return await serveStatic(response,
+        options.pluginWebRoot ?? fileURLToPath(new URL("../../../security-agent/web/", import.meta.url)), url.pathname.slice("/plugins/security-agent".length));
       return await serveStatic(response, webRoot, url.pathname);
     } catch (error) {
       if (error instanceof ProjectCleanupError || error instanceof ProjectImportError) return json(response,
@@ -535,12 +597,12 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   }
   const url = `http://${host}:${address.port}/`;
   let closePromise: Promise<void> | undefined;
-  return { server, url, close: () => closePromise ??= (async () => {
+  return { server, url, pluginHost, close: () => closePromise ??= (async () => {
     shutdown.abort(new Error("Workbench service is closing"));
     const stopped = new Promise<void>((accept, reject) =>
       server.close(error => error === undefined ? accept() : reject(error)));
     try {
-      await taskManager?.close(); await sourceSearch?.close(); await headless?.close(); await stopped;
+      await apiAssets?.close(); await taskManager?.close(); await sourceSearch?.close(); await headless?.close(); await stopped;
     } finally { index?.close(); await project?.close(); }
   })() };
 }
@@ -646,6 +708,10 @@ function headlessScope(session: HeadlessProjectSession) {
   return { pipelineId: session.summary.projectId, artifactIds: null };
 }
 
+function pluginSnapshotId(snapshot: WorkbenchPluginSnapshot | null): string {
+  return createHash("sha256").update(JSON.stringify(snapshot ?? { unattached: true })).digest("hex");
+}
+
 function headlessRevision(session: HeadlessProjectSession): string {
   return session.summary.baselines.join("+") || "headless-baseline";
 }
@@ -672,9 +738,10 @@ function optionalStorageMode(value: unknown): "source" | "standard" | "debug" | 
 }
 
 async function serveStatic(response: ServerResponse, webRoot: string, requestPath: string): Promise<void> {
+  const root = resolve(webRoot);
   const relative = requestPath === "/" ? "index.html" : normalize(requestPath).replace(/^[/\\]+/, "");
-  const candidate = resolve(webRoot, relative);
-  if (candidate !== webRoot && !candidate.startsWith(`${webRoot}${sep}`)) throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在");
+  const candidate = resolve(root, relative);
+  if (candidate !== root && !candidate.startsWith(`${root}${sep}`)) throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在");
   let info;
   try { info = await stat(candidate); } catch { throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在"); }
   if (!info.isFile()) throw new CatalogError(404, "FILE_NOT_FOUND", "文件不存在");
