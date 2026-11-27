@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
@@ -79,6 +79,8 @@ test("real HTTP SSE protocol runs end-to-end through LangGraph workflow, static 
     // Report JSON + Markdown
     const exported = await service.request("runs.report", { runId: started.runId, format: "json" }, context) as { content: string };
     const reportJson = JSON.parse(exported.content);
+    const plugin = JSON.parse(await readFile(new URL("../../plugin.json", import.meta.url), "utf8")) as { version: string };
+    assert.equal(reportJson.input.toolVersion, plugin.version);
     assert.equal(reportJson.counts.findings, 1);
     assert.equal(reportJson.counts.findingsByStatus["supported-static"], 1);
     assert.equal(reportJson.input.contractCount, 1);
