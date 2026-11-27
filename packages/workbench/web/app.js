@@ -8,7 +8,7 @@ import { installSecurityWorkspace } from "./security-host.js";
 import {scopedChildren,independentFunctions,classPublicNames,ownsFunction} from './source-tree-scopes.js';
 
 const elements = Object.fromEntries([
-  "package-mode-button", "package-switcher", "package-files-button", "summary-task-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
+  "package-mode-button", "package-switcher", "package-files-button", "summary-task-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-menu-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
   "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list",
   "tree-mode-button", "search-mode-button", "navigator-heading", "function-title", "function-meta",
   "xref-button", "copy-button", "download-button", "view-tabs", "content-area",
@@ -244,9 +244,21 @@ function bindDesktop() {
     if (command === "export-project") openExportPanel();
   });
   document.documentElement.dataset.desktop = "true";
+  const applyPlatform = (platform) => {
+    document.documentElement.dataset.platform = platform;
+    const isWindows = platform === "win32";
+    if (elements["desktop-menu-button"]) elements["desktop-menu-button"].hidden = !isWindows;
+    elements["connection-status"].textContent = isWindows ? "Windows 本地分析服务" : platform === "darwin" ? "macOS 本地分析服务" : "本地分析服务";
+  };
+  applyPlatform(/Win/i.test(navigator.platform ?? "") ? "win32" : /Mac/i.test(navigator.platform ?? "") ? "darwin" : "linux");
+  void desktop.getState?.().then(info => { if (info?.platform) applyPlatform(info.platform); }).catch(() => {});
+  elements["desktop-menu-button"]?.addEventListener("click", () => {
+    const rect = elements["desktop-menu-button"].getBoundingClientRect();
+    void desktop.showMenu?.({ x: Math.round(rect.left), y: Math.round(rect.bottom) });
+  });
   for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "task-choose-file-button",
     "export-choose-directory-button"]) elements[id].hidden = false;
-  elements["connection-status"].textContent = "macOS 本地分析服务";
+  void desktop.setTheme?.(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   elements["desktop-import-application-button"].addEventListener("click", async () => {
     elements["connection-status"].textContent = "请选择要分析的 HAP、APP、HSP 或 ABC…";
     try { await desktop.importApplication(); }
@@ -1923,9 +1935,12 @@ function selectAdjacent(delta) {
 }
 function initializeTheme() {
   const saved = localStorage.getItem("arkreverse-theme");
-  document.documentElement.dataset.theme = saved ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const theme = saved ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = theme;
+  void window.arkreverseDesktop?.setTheme?.(theme);
 }
 function toggleTheme() {
   const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = theme; localStorage.setItem("arkreverse-theme", theme);
+  void window.arkreverseDesktop?.setTheme?.(theme);
 }

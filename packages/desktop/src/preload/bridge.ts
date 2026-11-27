@@ -16,6 +16,8 @@ export interface ArkReverseDesktopBridge {
   deleteProject(projectId: string): Promise<{ readonly deleted: boolean;
     readonly scope: "analysis" | "workspace"; readonly name: string }>;
   takePendingImport(): Promise<string | null>;
+  showMenu(position?: { readonly x?: number; readonly y?: number }): Promise<void>;
+  setTheme(theme: "light" | "dark"): Promise<void>;
   onImportReady(callback: () => void): () => void;
   onSourceCommand(callback: (command: string) => void): () => void;
 }

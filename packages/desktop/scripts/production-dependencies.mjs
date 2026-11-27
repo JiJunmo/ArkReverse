@@ -4,6 +4,10 @@ import { createRequire } from "node:module";
 
 /** Preserve each installed dependency version and its resolution context, including hidden package.json exports. */
 export async function copyExternalProductionDependencies(packages, nodeModulesRoot) {
+  if (process.platform === "win32") {
+    await copyExternalProductionDependenciesWindows(packages, nodeModulesRoot);
+    return;
+  }
   const copied = new Map();
   async function alias(path, destination, keepExisting = false) {
     await mkdir(dirname(path), { recursive: true });
@@ -56,5 +60,126 @@ export async function copyExternalProductionDependencies(packages, nodeModulesRo
     try { await access(join(standalone, "package.json")); }
     catch (error) { if (error?.code === "ENOENT") continue; throw error; }
     await visit(entry.manifest, entry.source, standalone);
+  }
+}
+
+/**
+ * Windows cannot rely on unprivileged directory symlinks, and NTFS junctions embed absolute paths
+ * that break when the packaged folder is moved or zipped. Materialize real directories instead:
+ * hoist one version per package name into nodeModulesRoot and nest only conflicting versions.
+ */
+async function copyExternalProductionDependenciesWindows(packages, nodeModulesRoot) {
+  const nodes = new Map();
+  const rootDeps = new Map();
+
+  async function resolveDeps(manifest, source) {
+    const require = createRequire(join(source, "package.json"));
+    const dependencies = { ...manifest.peerDependencies, ...manifest.optionalDependencies, ...manifest.dependencies };
+    const resolved = new Map();
+    for (const name of Object.keys(dependencies)) {
+      if (name.startsWith("@arkreverse/")) continue;
+      let manifestPath;
+      for (const directory of require.resolve.paths(name) ?? []) {
+        const candidate = join(directory, ...name.split("/"), "package.json");
+        try { await access(candidate); manifestPath = candidate; break; }
+        catch (error) { if (error?.code !== "ENOENT") throw error; }
+      }
+      if (!manifestPath) {
+        if (manifest.optionalDependencies?.[name] || manifest.peerDependenciesMeta?.[name]?.optional) continue;
+        throw new Error(`Cannot locate production dependency: ${manifest.name} -> ${name}`);
+      }
+      const dependency = JSON.parse(await readFile(manifestPath, "utf8"));
+      const key = `${name}@${dependency.version}`;
+      resolved.set(name, key);
+      if (!nodes.has(key)) {
+        const packageRoot = dirname(manifestPath);
+        const record = { key, name, version: dependency.version, packageRoot, deps: new Map() };
+        nodes.set(key, record);
+        record.deps = await resolveDeps(dependency, packageRoot);
+      }
+    }
+    return resolved;
+  }
+
+  for (const entry of packages) {
+    const resolved = await resolveDeps(entry.manifest, entry.source);
+    rootDeps.set(entry.manifest.name, resolved);
+  }
+
+  // Hoist the first discovered version of each package name into nodeModulesRoot,
+  // and track package names that have multiple distinct versions across the graph.
+  const hoisted = new Map();
+  const versionsByName = new Map();
+  for (const record of nodes.values()) {
+    if (!hoisted.has(record.name)) hoisted.set(record.name, record.key);
+    let versions = versionsByName.get(record.name);
+    if (!versions) { versions = new Set(); versionsByName.set(record.name, versions); }
+    versions.add(record.version);
+  }
+  const multiVersionNames = new Set(
+    [...versionsByName.entries()].filter(([, versions]) => versions.size > 1).map(([name]) => name),
+  );
+
+  async function copyPackageFiles(packageRoot, destination) {
+    await mkdir(dirname(destination), { recursive: true });
+    await cp(packageRoot, destination, {
+      recursive: true,
+      dereference: true,
+      filter: (path) => path === packageRoot || relative(packageRoot, path).split(sep)[0] !== "node_modules",
+    });
+  }
+
+  function visibleKey(scopeStack, name) {
+    for (let index = scopeStack.length - 1; index >= 0; index -= 1) {
+      const found = scopeStack[index].get(name);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
+  async function ensureNestedDeps(ownerDir, deps, scopeStack, activeKeys, forceMultiVersion = false) {
+    const localScope = new Map();
+    const nextStack = [...scopeStack, localScope];
+    // Pre-register any version we must nest inside ownerDir/node_modules so sibling lookups see it.
+    const toMaterialize = [];
+    for (const [name, key] of deps) {
+      if (visibleKey(scopeStack, name) === key && !(forceMultiVersion && multiVersionNames.has(name))) continue;
+      if (activeKeys.has(key)) continue;
+      localScope.set(name, key);
+      toMaterialize.push([name, key]);
+    }
+    for (const [name, key] of toMaterialize) {
+      const record = nodes.get(key);
+      const destination = join(ownerDir, "node_modules", ...name.split("/"));
+      await copyPackageFiles(record.packageRoot, destination);
+      const nextActive = new Set(activeKeys);
+      nextActive.add(key);
+      await ensureNestedDeps(destination, record.deps, nextStack, nextActive, false);
+    }
+  }
+
+  // 1. Copy every hoisted package to nodeModulesRoot/<name>.
+  for (const [name, key] of hoisted) {
+    const record = nodes.get(key);
+    await copyPackageFiles(record.packageRoot, join(nodeModulesRoot, ...name.split("/")));
+  }
+
+  // 2. For every hoisted package, nest any transitive dependency whose required version differs from hoisted.
+  for (const [name, key] of hoisted) {
+    const record = nodes.get(key);
+    const ownerDir = join(nodeModulesRoot, ...name.split("/"));
+    await ensureNestedDeps(ownerDir, record.deps, [hoisted], new Set([key]));
+  }
+
+  // 3. For every workspace package (both under node_modules/@arkreverse/* and standalone packages/*),
+  //    nest any direct dependency whose version differs from hoisted or participates in a multi-version split.
+  for (const entry of packages) {
+    const deps = rootDeps.get(entry.manifest.name) ?? new Map();
+    const installedDir = join(nodeModulesRoot, "@arkreverse", entry.shortName);
+    await ensureNestedDeps(installedDir, deps, [hoisted], new Set(), true);
+    const standaloneDir = join(dirname(nodeModulesRoot), "packages", entry.directory);
+    try { await access(join(standaloneDir, "package.json")); }
+    catch (error) { if (error?.code === "ENOENT") continue; throw error; }
+    await ensureNestedDeps(standaloneDir, deps, [hoisted], new Set(), true);
   }
 }

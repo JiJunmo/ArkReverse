@@ -1,9 +1,10 @@
-import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, Menu, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMcpSetup, checkMcpSetup } from "./mcp-setup.js";
 import { DESKTOP_CHANNELS, type DesktopProjectDeletionResult, type DesktopState } from "../shared/protocol.js";
 import { chooseExportDirectory, chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
+import { applyWindowTitleBarTheme } from "./window.js";
 
 export interface DesktopIpcActions {
   readonly window: () => BrowserWindow | null;
@@ -85,10 +86,27 @@ export function registerDesktopIpc(actions: DesktopIpcActions): () => void {
   ipcMain.handle(DESKTOP_CHANNELS.takePendingImport, (event) => {
     trusted(event); return actions.takePendingImport();
   });
+  ipcMain.handle(DESKTOP_CHANNELS.showMenu, (event, value: unknown) => {
+    trusted(event);
+    const window = actions.window();
+    const menu = Menu.getApplicationMenu();
+    if (window === null || menu === null) return;
+    const position = value as { x?: unknown; y?: unknown } | undefined;
+    const x = typeof position?.x === "number" && Number.isFinite(position.x) ? Math.round(position.x) : undefined;
+    const y = typeof position?.y === "number" && Number.isFinite(position.y) ? Math.round(position.y) : undefined;
+    menu.popup({ window, ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }) });
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.setTheme, (event, theme: unknown) => {
+    trusted(event);
+    const window = actions.window();
+    if (window === null || (theme !== "light" && theme !== "dark")) return;
+    applyWindowTitleBarTheme(window, theme);
+  });
   return () => { for (const channel of [DESKTOP_CHANNELS.getState, DESKTOP_CHANNELS.openProject,
     DESKTOP_CHANNELS.createProject, DESKTOP_CHANNELS.importApplication, DESKTOP_CHANNELS.chooseImport,
     DESKTOP_CHANNELS.chooseExportDirectory, DESKTOP_CHANNELS.deleteProject, DESKTOP_CHANNELS.takePendingImport,
     DESKTOP_CHANNELS.mcpSetup, DESKTOP_CHANNELS.mcpSelfCheck, DESKTOP_CHANNELS.listProjects,
-    DESKTOP_CHANNELS.projectAction, DESKTOP_CHANNELS.closeProject, DESKTOP_CHANNELS.securityRequest])
+    DESKTOP_CHANNELS.projectAction, DESKTOP_CHANNELS.closeProject, DESKTOP_CHANNELS.securityRequest,
+    DESKTOP_CHANNELS.showMenu, DESKTOP_CHANNELS.setTheme])
     ipcMain.removeHandler(channel); };
 }

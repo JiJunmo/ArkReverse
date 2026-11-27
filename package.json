@@ -88,6 +88,7 @@
     "desktop:package:mac": "pnpm build && pnpm native:configure:release && pnpm native:build:release && pnpm --filter @arkreverse/desktop package:mac",
     "desktop:package:windows": "pnpm build && pnpm native:configure:windows:release && pnpm native:build:windows:release && pnpm --filter @arkreverse/desktop package:windows",
     "release:mac": "pnpm desktop:package:mac && node scripts/package-release-macos.mjs",
+    "release:windows": "pnpm desktop:package:windows && node scripts/package-release-windows.mjs",
     "check": "pnpm check:release-version && pnpm build && pnpm test && pnpm check:boundaries && pnpm check:locks && pnpm check:bytecode-semantics && pnpm check:abckit-generated && pnpm native:configure && pnpm native:build && pnpm native:test && pnpm check:raw-fixtures && pnpm check:sir-fixtures && pnpm check:corpus"
   },
   "devDependencies": {
