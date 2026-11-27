@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { SecurityProjectContext } from "@arkreverse/plugin-sdk";
@@ -22,10 +21,7 @@ import { ActivityJournal } from "../runtime/agent-activity.js";
 import { PhasePause, ProviderConnectionLost } from "../runtime/phase-pause.js";
 import { PROMPT_VERSION, promptText, selectPatternCards } from "../runtime/prompts.js";
 import type { AuditDatabase, ComponentRow } from "../storage/database.js";
-
-const { version: toolVersion } = JSON.parse(
-  readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
-) as { readonly version: string };
+import { SECURITY_AGENT_VERSION } from "../version.js";
 
 export interface ExposedComponentEntry extends NormalizedEntry {
   readonly moduleName: string;
@@ -686,7 +682,7 @@ export function buildReportInput(
       : (runState === "partial" || runState === "paused") ? "partial"
         : components.every(c => c.state === "converged") ? "converged"
           : components.some(c => c.state === "max-rounds") ? "max-rounds" : "partial",
-    toolVersion,
+    toolVersion: SECURITY_AGENT_VERSION,
     modelVersion: `${profile.providerId ?? profile.provider}:${profile.modelId}@${profile.revision}`,
     ruleVersion: PROMPT_VERSION,
     components: components.map(c => ({

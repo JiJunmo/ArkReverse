@@ -1,6 +1,7 @@
 import { SECURITY_PLUGIN_METHODS, type RpcMessage, type SecurityProjectContext } from "@arkreverse/plugin-sdk";
 import { SecurityPluginBackend, type PluginTransport } from "./plugin-backend.js";
 import { SecurityAnalysisService } from "../application/security-service.js";
+import { SECURITY_AGENT_VERSION } from "../version.js";
 
 interface ParentPortLike {
   postMessage(message: unknown): void;
@@ -31,7 +32,7 @@ if (parentPort === undefined) {
     requestHost: (...args) => backend.requestHost(...args),
   } });
   backend = new SecurityPluginBackend(transport, {
-    info: { id: "arkreverse.security-agent", version: "0.3.2" },
+    info: { id: "arkreverse.security-agent", version: SECURITY_AGENT_VERSION },
     methods: Object.fromEntries([...SECURITY_PLUGIN_METHODS, "runs.detach"].map(method => [method, async (payload: unknown) => {
       const request = payload as { input?: Record<string, unknown>; context?: SecurityProjectContext };
       return service.request(method, request?.input ?? {}, request?.context);

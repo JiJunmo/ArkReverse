@@ -6,7 +6,7 @@
 
 ## 1. 产品组成与运行边界
 
-ArkReverse 是一套以 `.arkr` 项目为中心的鸿蒙应用静态分析工具。当前产品版本为 0.3.2。TypeScript/Node 实现项目、查询和反编译编排；C++ 工具读取 Panda ABC；Electron 提供 macOS 桌面容器，工作台由本地网页实现。
+ArkReverse 是一套以 `.arkr` 项目为中心的鸿蒙应用静态分析工具。当前产品版本为 0.3.3。TypeScript/Node 实现项目、查询和反编译编排；C++ 工具读取 Panda ABC；Electron 提供 macOS 桌面容器，工作台由本地网页实现。
 
 ```mermaid
 flowchart TD
