@@ -115,9 +115,15 @@ test("imports a HAP as a lightweight project and serves files, source, and disas
     assert.ok(functionKey);
     const search = JSON.parse(execFileSync(process.execPath, [entryPoint, "search", "", "--project", project,
       "--limit", "1", "--json"], { encoding: "utf8" }));
-    assert.equal(search.items.length, 1); assert.equal(search.total, null); assert.ok(search.nextCursor);
+    const completeSearch = JSON.parse(execFileSync(process.execPath, [entryPoint, "search", "", "--project", project,
+      "--limit", "500", "--json"], { encoding: "utf8" }));
+    assert.equal(completeSearch.nextCursor, null);
+    assert.equal(search.items.length, 1);
+    assert.equal(search.total, completeSearch.items.length);
+    assert.ok(search.nextCursor);
     const next = JSON.parse(execFileSync(process.execPath, [entryPoint, "search", "", "--project", project,
       "--limit", "1", "--cursor", search.nextCursor, "--json"], { encoding: "utf8" }));
+    assert.equal(next.total, completeSearch.items.length);
     assert.notEqual(search.items[0].entityKey, next.items[0].entityKey);
     const references = JSON.parse(execFileSync(process.execPath, [entryPoint, "xref", functionKey!,
       "--project", project, "--json"], { encoding: "utf8" }));
