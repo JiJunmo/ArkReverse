@@ -57,3 +57,7 @@ node scripts/package-linux.mjs
 ```
 
 归档输出到 `artifacts/releases/`。两种架构通过同一个构建入口生成，CMake 选择对应的原生目标。
+
+## GitHub 预览发布
+
+推送 `v<当前代码版本>-linux-preview.<序号>` 标签后，GitHub Actions 在两个原生架构分别构建并验证解压包。两个作业通过后，发布作业将归档和 `SHA256SUMS-linux.txt` 上传到同一个 GitHub 预发布版本。
