@@ -14,6 +14,10 @@ for (const entry of await readdir(join(root, "packages"), { withFileTypes: true 
   assert.equal(value.version, manifest.version, `${path} version differs from the workspace`);
   packages++;
 }
+const securityPluginPath = "packages/security-agent/plugin.json";
+const securityPlugin = JSON.parse(await readFile(join(root, securityPluginPath), "utf8"));
+assert.equal(securityPlugin.version, manifest.version, `${securityPluginPath} version differs from the workspace`);
+
 for (const [path, pattern] of [
   ["CMakeLists.txt", /project\(ArkReverse VERSION ([\d.]+)/],
   ["native/include/arkreverse/model/version.h", /"ArkReverse", "([\d.]+)"/],
