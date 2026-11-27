@@ -41,6 +41,7 @@ import {
 import type { SourceUnit, SourceUnitCatalogV1, SourceUnitFunction } from "@arkreverse/source";
 
 const DEFAULT_PAGE_SIZE = 1000;
+const MAX_FUNCTION_DECOMPILE_INSTRUCTIONS = 20_000;
 
 export type DecompilerSessionStage = "open" | "raw" | "cfg" | "sir" | "ast" | "summary" | "print" | "release";
 
@@ -167,6 +168,16 @@ export class DecompilerSessionService {
           const fn = functions[index]!;
           throwIfAborted(input.signal);
           let stage: DecompilerFunctionFailure["stage"] = "raw";
+          if (fn.instructionCount !== null && fn.instructionCount > MAX_FUNCTION_DECOMPILE_INSTRUCTIONS) {
+            failures.push({
+              rawFunctionEntityKey: fn.entityKey,
+              displayName: fn.displayName,
+              stage: "raw",
+              message: `函数指令数（${fn.instructionCount}）超过单函数反编译预算（${MAX_FUNCTION_DECOMPILE_INSTRUCTIONS}），已跳过以避免阻塞；可通过字节码视图分页查看`,
+            });
+            onProgress?.(progress(input.sourceUnitKey, stage, index + 1, functions.length, fn.entityKey));
+            continue;
+          }
           try {
             onProgress?.(progress(input.sourceUnitKey, stage, index, functions.length, fn.entityKey));
             const loaded = await session.readFunction(fn.entityKey,

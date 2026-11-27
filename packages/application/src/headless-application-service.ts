@@ -428,11 +428,140 @@ export class HeadlessProjectSession {
     while (artifact < this.artifacts.length && this.index.baselineSearch(
       this.artifacts[artifact]!.cacheIdentity.baselineKey, query, options.kind, 1, offset, options.mode).length === 0) { artifact++; offset = 0; }
     const hasMore = artifact < this.artifacts.length;
+    const total = this.artifacts.reduce((sum, item) =>
+      sum + this.index.baselineSearchCount(item.cacheIdentity.baselineKey, query, options.kind, options.mode), 0);
+    let emptyFilterHint: { readonly matchedWithoutFilter: number; readonly suggestedKinds: readonly string[] } | undefined;
+    if (items.length === 0 && options.kind !== undefined) {
+      const breakdown = new Map<string, number>();
+      for (const item of this.artifacts) {
+        for (const [k, count] of Object.entries(this.index.baselineSearchKindBreakdown(item.cacheIdentity.baselineKey, query, options.mode))) {
+          breakdown.set(k, (breakdown.get(k) ?? 0) + count);
+        }
+      }
+      const matchedWithoutFilter = [...breakdown.values()].reduce((sum, count) => sum + count, 0);
+      const suggestedKinds = [...breakdown.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+      emptyFilterHint = { matchedWithoutFilter, suggestedKinds };
+    }
     const coverage = this.indexCoverage();
     return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
-      returned: items.length, total: null, hasMore, nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset) : null,
-      truncated: false, truncationReason: null, scopeComplete: coverage.scanComplete && coverage.current, coverage };
+      returned: items.length, total, hasMore, nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset) : null,
+      truncated: false, truncationReason: null, scopeComplete: coverage.scanComplete && coverage.current, coverage,
+      ...(emptyFilterHint === undefined ? {} : emptyFilterHint) };
     });
+  }
+
+  resolveSymbolByName(query: string, options: { readonly sourcePath?: string; readonly kind?: string; readonly limit?: number } = {}) {
+    const trimmed = query.trim();
+    const limit = bounded(options.limit, 1, 100, 20, "limit");
+    const pathFilter = options.sourcePath?.trim().toLowerCase();
+    const kindFilter = options.kind?.trim();
+    const matchesPath = (logicalPath: string | null | undefined): boolean => {
+      if (!pathFilter) return true;
+      if (!logicalPath) return false;
+      const lower = logicalPath.toLowerCase();
+      return lower === pathFilter || lower.endsWith(`/${pathFilter}`) || lower.includes(pathFilter);
+    };
+    const dotIndex = Math.max(trimmed.lastIndexOf("."), trimmed.lastIndexOf("#"));
+    const ownerHint = dotIndex > 0 ? trimmed.slice(0, dotIndex).toLowerCase() : null;
+    const memberHint = dotIndex > 0 ? trimmed.slice(dotIndex + 1).toLowerCase() : null;
+    const lowerQuery = trimmed.toLowerCase();
+
+    type Candidate = {
+      readonly entityKey: string;
+      readonly kind: string;
+      readonly displayName: string;
+      readonly className: string | null;
+      readonly qualifiedName: string;
+      readonly sourceUnitKey: string | null;
+      readonly logicalPath: string | null;
+      readonly artifactId: string;
+      readonly score: number;
+    };
+    const seen = new Map<string, Candidate>();
+    const addCandidate = (candidate: Candidate) => {
+      const existing = seen.get(candidate.entityKey);
+      if (!existing || candidate.score > existing.score) seen.set(candidate.entityKey, candidate);
+    };
+    const scoreMatch = (displayName: string, className: string | null): number => {
+      const qualified = className ? `${className}.${displayName}` : displayName;
+      const lDisplay = displayName.toLowerCase();
+      const lClass = className?.toLowerCase() ?? null;
+      const lQual = qualified.toLowerCase();
+      if (qualified === trimmed) return 100;
+      if (lQual === lowerQuery) return 95;
+      if (displayName === trimmed && !ownerHint) return 90;
+      if (lDisplay === lowerQuery && !ownerHint) return 85;
+      if (ownerHint && memberHint && lClass && lClass.includes(ownerHint) && lDisplay === memberHint) return 80;
+      if (ownerHint && memberHint && lClass && lClass.includes(ownerHint) && lDisplay.includes(memberHint)) return 65;
+      if (lQual.includes(lowerQuery) || lDisplay.includes(lowerQuery)) return 50;
+      if (lClass && lClass.includes(lowerQuery)) return 40;
+      return 0;
+    };
+
+    for (const { artifactId, unit } of this.sourceDirectory()) {
+      if (!matchesPath(unit.logicalPath)) continue;
+      if (!kindFilter || kindFilter === "class") {
+        for (const cls of unit.classes) {
+          const score = scoreMatch(cls.displayName, null);
+          if (score > 0) addCandidate({
+            entityKey: cls.classUnitKey, kind: "class", displayName: cls.displayName, className: null,
+            qualifiedName: cls.displayName, sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, artifactId, score,
+          });
+        }
+      }
+      if (!kindFilter || kindFilter === "function") {
+        for (const cls of unit.classes) {
+          for (const fn of [cls.constructor, ...cls.methods]) {
+            const score = scoreMatch(fn.displayName, cls.displayName);
+            if (score > 0) addCandidate({
+              entityKey: fn.entityKey, kind: "function", displayName: fn.displayName, className: cls.displayName,
+              qualifiedName: `${cls.displayName}.${fn.displayName}`, sourceUnitKey: unit.sourceUnitKey,
+              logicalPath: unit.logicalPath, artifactId, score,
+            });
+          }
+        }
+        for (const fn of [...unit.functions, ...unit.internalFunctions]) {
+          const score = scoreMatch(fn.displayName, null);
+          if (score > 0) addCandidate({
+            entityKey: fn.entityKey, kind: "function", displayName: fn.displayName, className: null,
+            qualifiedName: fn.displayName, sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, artifactId, score,
+          });
+        }
+      }
+    }
+
+    // Also include indexed entities (e.g. fields, module-records, bindings, renamed symbols) when baseline index is available.
+    for (const artifact of this.artifacts) {
+      for (const row of this.index.baselineSearch(artifact.cacheIdentity.baselineKey, trimmed, kindFilter, limit, 0, "substring")) {
+        if (row.kind === "string" && kindFilter !== "string") continue;
+        if (!matchesPath(row.sourcePath) || seen.has(row.entityKey)) continue;
+        const displayName = row.displayName ?? row.stringValue ?? row.entityKey;
+        const className = row.parentName ?? null;
+        const rawScore = scoreMatch(displayName, className);
+        if (rawScore === 0 && kindFilter !== "string") continue;
+        // Prefer concrete function/class declarations over synthetic export bindings when kind is unspecified.
+        const adjustedScore = (row.kind === "binding" || row.kind === "module" || row.kind === "record")
+          ? Math.max(1, rawScore - 15)
+          : Math.max(30, rawScore);
+        addCandidate({
+          entityKey: row.entityKey, kind: row.kind, displayName, className,
+          qualifiedName: className ? `${className}.${displayName}` : displayName,
+          sourceUnitKey: null, logicalPath: row.sourcePath, artifactId: artifact.catalog.artifactId, score: adjustedScore,
+        });
+      }
+    }
+
+    const sorted = [...seen.values()].sort((a, b) =>
+      b.score - a.score || (a.logicalPath ?? "").localeCompare(b.logicalPath ?? "") || a.qualifiedName.localeCompare(b.qualifiedName));
+    const topScore = sorted[0]?.score ?? 0;
+    const exactTier = sorted.filter(item => item.score >= 80 && item.score === topScore);
+    const stripScore = ({ score: _score, ...rest }: Candidate) => rest;
+    return {
+      query: trimmed,
+      total: sorted.length,
+      exactMatches: exactTier.slice(0, limit).map(stripScore),
+      items: sorted.slice(0, limit).map(stripScore),
+    };
   }
 
   /** Limit is a budget of individual usage locations, not groups. A large group resumes at site offset. */
@@ -467,8 +596,13 @@ export class HeadlessProjectSession {
       row = next();
     }
     const hasMore = row !== null;
+    const total = this.artifacts.reduce((sum, item) =>
+      sum + this.index.baselineReferenceSiteCount(item.cacheIdentity.baselineKey, entityKey, direction, {
+        ...(options.relation === undefined ? {} : { relation: options.relation }),
+        ...(options.certainty === undefined ? {} : { certainty: options.certainty }),
+      }), 0);
     return { schemaVersion: 1 as const, kind: "query-page" as const, queryId, snapshotRevision, items,
-      returned: items.length, returnedSites, total: null, hasMore,
+      returned: items.length, returnedSites, total, hasMore,
       nextCursor: hasMore ? writeQueryCursor(queryId, snapshotRevision, artifact, offset, site) : null,
       truncated: false, truncationReason: null, scopeComplete: this.indexCoverage().scanComplete && this.indexCoverage().current,
       coverage: this.indexCoverage() };

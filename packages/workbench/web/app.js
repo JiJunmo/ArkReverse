@@ -8,7 +8,7 @@ import { installSecurityWorkspace } from "./security-host.js";
 import {scopedChildren,independentFunctions,classPublicNames,ownsFunction} from './source-tree-scopes.js';
 
 const elements = Object.fromEntries([
-  "package-mode-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
+  "package-mode-button", "package-switcher", "package-files-button", "summary-task-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
   "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list",
   "tree-mode-button", "search-mode-button", "navigator-heading", "function-title", "function-meta",
   "xref-button", "copy-button", "download-button", "view-tabs", "content-area",
@@ -24,7 +24,7 @@ const elements = Object.fromEntries([
   "annotation-card", "annotation-revision", "annotation-rename", "annotation-rename-save",
   "annotation-rename-clear", "annotation-rename-undo", "annotation-comment", "annotation-comment-save",
   "annotation-comment-clear", "annotation-comment-undo", "annotation-message", "annotation-history",
-  "diagnostics-panel", "diagnostic-mode", "diagnostic-refresh-button", "diagnostic-toolbar", "diagnostic-search",
+  "diagnostics-panel", "task-switcher", "task-runs-button", "task-history-button", "diagnostic-refresh-button", "diagnostic-toolbar", "diagnostic-search",
   "diagnostic-severity", "diagnostic-stage", "diagnostic-history", "diagnostic-summary", "diagnostic-list",
   "diagnostic-more-button", "history-list", "error-state", "error-message", "connection-status", "view-status",
   "tasks-panel", "task-input-path", "task-choose-file-button", "task-start-button",
@@ -43,7 +43,7 @@ const state = {
   callGraph: null, callGraphDirection: "both", callGraphDepth: 2, callGraphCertainty: "", callGraphRequest: null,
   queryRequest: null, mappingItems: [], mappingIndex: 0, mappingMessage: "", mappingRequest: null,
   functionDiagnostics: [], diagnosticMode: "diagnostics", diagnosticPage: null, history: null, diagnosticRequest: null,
-  taskPage: null, taskRequest: null, taskPollTimer: null, taskLoading: false,
+  taskPage: null, taskRequest: null, taskPollTimer: null, taskLoading: false, taskMode: "runs",
   exportPlanRequest: null,
   annotationDetail: null, annotationBusy: false,
   cfgGraphKey: null, cfgCollapsedRegions: new Set(),
@@ -82,18 +82,17 @@ const packageBrowser = createPackageBrowser({ api, panel: elements["package-pane
   count: elements["function-count"],
   enter(mode) {
     state.viewRequest?.abort(); state.navMode = "package"; hideContentStates(); elements["package-panel"].hidden = false;
+    elements["package-switcher"].hidden = false; setRail("package"); selectGroupMode("package-switcher", mode);
     elements["view-tabs"].hidden = true;
     elements["function-title"].textContent = { files: "原包文件", app: "应用信息与组件", resources: "资源表与引用" }[mode];
-    elements["navigator-heading"].textContent = "原包目录"; elements["function-meta"].textContent = "项目内保存的原始文件";
+    document.getElementById("source-search-controls").hidden = true;
+    elements["navigator-heading"].textContent = "应用包"; elements["function-meta"].textContent = "项目内保存的原始文件";
     elements["function-list"].setAttribute("aria-label", "原包目录树"); elements["view-status"].textContent = "原包浏览 · 按需读取";
     elements["function-search"].placeholder = "筛选当前包内文件  ⌘K";
     for (const id of ["copy-button", "download-button", "xref-button"]) elements[id].disabled = true;
-    for (const [id, active] of [["tree-mode-button", false], ["search-mode-button", false],
-      ["package-mode-button", mode === "files"], ["app-info-button", mode === "app"], ["resources-button", mode === "resources"]]) {
-      elements[id].classList.toggle("active", active); elements[id].setAttribute("aria-selected", String(active));
-    }
+
   },
-  resetSearch() { elements["function-search"].value = ""; },
+  resetSearch(query) { elements["function-search"].value = query; },
   openSource(key) {
     const file = state.tree?.files.find(file => file.id === key);
     if (!file) throw new Error("当前源码目录没有该文件，请先完成分析并刷新目录");
@@ -105,7 +104,10 @@ const packageBrowser = createPackageBrowser({ api, panel: elements["package-pane
 
 initializeTheme();
 bindEvents();
-installSecurityWorkspace({ desktop: window.arkreverseDesktop, openSource: target => workflow.navigateEntity(target.entityKey, target.pc) });
+installSecurityWorkspace({ desktop: window.arkreverseDesktop, api, mutationApi,
+  openSource: (target, workspace) => workspace === "api-assets"
+    ? openAssetEvidence(target)
+    : workflow.navigateEntity(target.entityKey, target.pc) });
 installCleanupPanel({ api, mutationApi, refreshed: async () => { await loadProjects(true); await loadTasks(); } });
 const consumePendingDesktopImport = bindDesktop();
 await loadCapabilities();
@@ -119,11 +121,26 @@ function bindEvents() {
   elements["refresh-button"].addEventListener("click", () => loadProjects(true));
   elements["theme-button"].addEventListener("click", toggleTheme);
   elements["export-button"].addEventListener("click", () => { openExportPanel(); });
-  elements["tasks-button"].addEventListener("click", () => { void openTasksPanel(); });
-  elements["diagnostics-button"].addEventListener("click", () => { void openDiagnosticsPanel(); });
-  elements["tree-mode-button"].addEventListener("click", () => setNavigationMode("tree"));
+  elements["tasks-button"].addEventListener("click", () => { void showTaskMode(state.taskMode); });
+  elements["summary-task-button"].addEventListener("click", () => {
+    void showTaskMode("runs");
+  });
+  elements["task-runs-button"].addEventListener("click", () => { void showTaskMode("runs"); });
+  elements["diagnostics-button"].addEventListener("click", () => { void showTaskMode("diagnostics"); });
+  elements["task-history-button"].addEventListener("click", () => { void showTaskMode("history"); });
+  elements["tree-mode-button"].addEventListener("click", () => {
+    const wasShowingSource = state.navMode === "tree" && !elements["code-panel"].hidden;
+    setNavigationMode("tree");
+    if (!wasShowingSource && !workflow.restoreActive()) {
+      renderSelectionHeader();
+      if (state.selectedFunction) void loadFunctionView();
+      else if (state.selectedFile) void loadFileView();
+      else renderEmpty();
+    }
+  });
   elements["search-mode-button"].addEventListener("click", () => setNavigationMode("search"));
-  for (const [id, mode] of [["package-mode-button", "files"], ["app-info-button", "app"], ["resources-button", "resources"]])
+  elements["package-mode-button"].addEventListener("click", () => { void packageBrowser.reopen(); });
+  for (const [id, mode] of [["package-files-button", "files"], ["app-info-button", "app"], ["resources-button", "resources"]])
     elements[id].addEventListener("click", () => { void packageBrowser.open(mode); });
   elements["function-search"].addEventListener("input", debounce(() => {
     if (state.navMode === "tree") {
@@ -185,10 +202,7 @@ function bindEvents() {
     else for (const region of regions) state.cfgCollapsedRegions.add(region.id);
     renderCfgGraph(state.viewResult?.graph ?? null);
   });
-  elements["diagnostic-mode"].addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-mode]"); if (button === null) return;
-    state.diagnosticMode = button.dataset.mode; void loadDiagnosticMode();
-  });
+
   elements["diagnostic-refresh-button"].addEventListener("click", () => { void loadDiagnosticMode(true); });
   elements["diagnostic-search"].addEventListener("input", debounce(() => { void loadDiagnostics(false); }, 180));
   elements["diagnostic-severity"].addEventListener("change", () => { void loadDiagnostics(false); });
@@ -225,7 +239,10 @@ function bindDesktop() {
   if (!desktop?.isDesktop) return null;
   installMcpPanel(desktop);
   installProjectLibrary(desktop);
-  desktop.onSourceCommand(command => { if (command === "toggle-theme") toggleTheme(); });
+  desktop.onSourceCommand(command => {
+    if (command === "toggle-theme") toggleTheme();
+    if (command === "export-project") openExportPanel();
+  });
   document.documentElement.dataset.desktop = "true";
   for (const id of ["desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "task-choose-file-button",
     "export-choose-directory-button"]) elements[id].hidden = false;
@@ -290,10 +307,14 @@ async function loadCapabilities() {
   catch { state.capabilities = { projectQueries: false, taskControl: false, exportControl: false,
     annotationControl: false, mutationToken: null }; }
   elements["search-mode-button"].disabled = !state.capabilities.projectQueries;
-  elements["tasks-button"].disabled = !state.capabilities.taskControl;
+  elements["tasks-button"].disabled = !state.capabilities.taskControl && !state.capabilities.projectQueries;
+  elements["task-runs-button"].disabled = !state.capabilities.taskControl;
+  elements["task-history-button"].disabled = !state.capabilities.projectQueries;
+  if (state.capabilities.taskControl) void loadTasks();
+  else elements["summary-task-button"].hidden = true;
   elements["export-button"].disabled = !state.capabilities.exportControl;
   elements["diagnostics-button"].disabled = !state.capabilities.projectQueries;
-  for (const id of ["package-mode-button", "app-info-button", "resources-button"]) elements[id].disabled = !state.capabilities.packageContent;
+  for (const id of ["package-mode-button", "package-files-button", "app-info-button", "resources-button"]) elements[id].disabled = !state.capabilities.packageContent;
   elements["search-mode-button"].title = state.capabilities.projectQueries ? "搜索完整项目索引" :
     "使用 --project 打开 .arkr 项目后可用";
   elements["diagnostics-button"].title = state.capabilities.projectQueries ? "查看分析诊断与历史" :
@@ -309,14 +330,8 @@ function setNavigationMode(mode) {
   state.navMode = mode; state.query = ""; elements["function-search"].value = "";
   document.getElementById("source-search-controls").hidden = mode !== "search";
   packageBrowser.suspend();
-  for (const id of ["package-mode-button", "app-info-button", "resources-button"]) {
-    elements[id].classList.remove("active"); elements[id].setAttribute("aria-selected", "false");
-  }
   if (!elements["package-panel"].hidden) renderEmpty();
-  elements["tree-mode-button"].classList.toggle("active", mode === "tree");
-  elements["search-mode-button"].classList.toggle("active", mode === "search");
-  elements["tree-mode-button"].setAttribute("aria-selected", String(mode === "tree"));
-  elements["search-mode-button"].setAttribute("aria-selected", String(mode === "search"));
+  setRail(mode);
   elements["navigator-heading"].textContent = mode === "tree" ? "源码" : "项目索引";
   elements["function-list"].setAttribute("aria-label", mode === "tree" ? "源码目录树" : "项目搜索结果");
   elements["function-search"].placeholder = mode === "tree" ? "筛选文件、类、方法  ⌘K" : "搜索函数名、类名、字符串  ⌘K";
@@ -381,9 +396,43 @@ function renderSearchResults() {
   }
 }
 
+function setRail(mode) {
+  for (const [id, active] of [["tree-mode-button", mode === "tree"], ["search-mode-button", mode === "search"],
+    ["package-mode-button", mode === "package"], ["tasks-button", mode === "tasks"]]) {
+    elements[id].classList.toggle("active", active);
+    elements[id].setAttribute("aria-pressed", String(active));
+    elements[id].removeAttribute("aria-selected");
+  }
+}
+
+function selectGroupMode(id, mode) {
+  for (const button of elements[id].querySelectorAll("button[data-mode]")) {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function enterTaskGroup(mode) {
+  if (state.navMode === "package") setNavigationMode("tree");
+  state.viewRequest?.abort();
+  hideContentStates();
+  elements["task-switcher"].hidden = false;
+  elements["view-tabs"].hidden = true;
+  setRail("tasks");
+  selectGroupMode("task-switcher", mode);
+}
+
+async function showTaskMode(mode) {
+  if (mode === "runs" && state.capabilities.taskControl) return openTasksPanel();
+  if (!state.capabilities.projectQueries) return;
+  state.taskMode = state.diagnosticMode = mode === "history" ? "history" : "diagnostics";
+  await openDiagnosticsPanel();
+}
+
 async function openTasksPanel() {
   if (!state.capabilities.taskControl) return;
-  hideContentStates(); elements["tasks-panel"].hidden = false; elements["view-tabs"].hidden = true;
+  state.taskMode = "runs"; enterTaskGroup("runs"); elements["tasks-panel"].hidden = false;
   elements["function-title"].textContent = "导入与分析任务";
   elements["function-meta"].replaceChildren(); appendMeta("轻量目录与索引", "源码按打开的文件生成");
   elements["copy-button"].disabled = true; elements["download-button"].disabled = true;
@@ -427,9 +476,15 @@ async function taskAction(task, action) {
 
 function renderTasks() {
   const list = elements["task-list"]; list.replaceChildren(); const tasks = state.taskPage?.tasks ?? [];
+  const active = tasks.find(task => task.pipelineId === state.taskPage?.activeTaskId);
+  const failed = !active && tasks[0]?.failure;
+  const summary = elements["summary-task-button"];
+  summary.hidden = !active && !failed;
+  summary.textContent = active ? `分析中 · ${Math.round(active.overallProgress * 100)}%` : "查看分析失败详情";
+  summary.title = failed?.message ?? "";
   if (tasks.length === 0) { list.append(messageNode("还没有分析任务，可以从上方导入应用或 ABC")); return; }
   for (const task of tasks) list.append(taskCard(task));
-  elements["view-status"].textContent = state.taskPage.activeTaskId === null ?
+  if (!elements["tasks-panel"].hidden) elements["view-status"].textContent = state.taskPage.activeTaskId === null ?
     `${tasks.length} 个持久化任务` : `正在分析 · ${tasks.length} 个任务`;
 }
 
@@ -493,7 +548,7 @@ function setTaskMessage(message, error) {
 
 function openExportPanel() {
   if (!state.capabilities.exportControl || state.project === null) return;
-  hideContentStates(); elements["export-panel"].hidden = false; elements["view-tabs"].hidden = true;
+  enterTaskGroup("export"); elements["export-panel"].hidden = false;
   elements["function-title"].textContent = "导出与完整性校验";
   elements["function-meta"].replaceChildren(); appendMeta(state.project.name, "CLI 与界面共用同一导出格式");
   elements["copy-button"].disabled = true; elements["download-button"].disabled = true;
@@ -582,7 +637,7 @@ function exportContentsName(value) {
 
 async function openDiagnosticsPanel() {
   if (!state.capabilities.projectQueries || state.project === null) return;
-  hideContentStates(); elements["diagnostics-panel"].hidden = false; elements["view-tabs"].hidden = true;
+  enterTaskGroup(state.diagnosticMode); elements["diagnostics-panel"].hidden = false;
   elements["function-title"].textContent = "分析诊断与历史";
   elements["function-meta"].replaceChildren(); appendMeta(state.project.name, "只读取已有分析记录");
   elements["copy-button"].disabled = true; elements["download-button"].disabled = true;
@@ -591,8 +646,6 @@ async function openDiagnosticsPanel() {
 }
 
 async function loadDiagnosticMode(refresh = false) {
-  for (const button of elements["diagnostic-mode"].querySelectorAll("button"))
-    button.classList.toggle("active", button.dataset.mode === state.diagnosticMode);
   const diagnostics = state.diagnosticMode === "diagnostics";
   elements["diagnostic-toolbar"].hidden = !diagnostics;
   elements["diagnostic-list"].hidden = !diagnostics;
@@ -1054,6 +1107,30 @@ async function openMappingSource() {
   if (state.selectedFunction !== null) await loadFunctionView(); else await loadFileView();
 }
 
+async function openAssetEvidence(target) {
+  try {
+    const { projectId, ready, analysisKey } = await api("/api/api-assets/status");
+    if (!ready || projectId !== target.projectId || analysisKey !== target.analysisKey || state.project?.id !== projectId)
+      throw new Error("项目索引已变化，请在当前结果中重新选择调用点");
+    if (target.kind === "configuration") {
+      await packageBrowser.openEvidence(target.fileId, target.pointer);
+      return;
+    }
+    if (target.view === "source") {
+      await workflow.navigateEntity(target.entityKey);
+      return;
+    }
+    const location = await api(`/api/navigation/functions/${enc(target.entityKey)}?project=${enc(projectId)}`);
+    if (state.unit?.id !== location.unitId) await selectUnit(location.unitId);
+    setNavigationMode("tree");
+    await selectFunction(location.file, location.function, "bytecode", false, target.pc);
+    const instruction = state.viewResult?.mapping?.instructions?.find(item => Number(item.pc) === target.pc);
+    if (instruction) sourceEditor.reveal(instruction.start, instruction.end);
+  } catch (error) {
+    document.getElementById("source-command-status").textContent = error.message;
+  }
+}
+
 async function openMappingBytecode() {
   const mapping = currentMapping();
   if (mapping === null || state.project === null || !state.unit?.availableViews.includes("bytecode")) return;
@@ -1364,14 +1441,14 @@ async function loadFileDetails(file) {
   }
 }
 
-function selectFunction(file, fn, view = state.view, preserveMapping = false) {
+function selectFunction(file, fn, view = state.view, preserveMapping = false, pc) {
   workflow.beforeSelect();
   if (!preserveMapping) clearMapping(false);
   state.indexedEntity = null; state.functionDetail = null; state.xrefPage = null; state.callGraph = null;
   state.functionDiagnostics = [];
   elements["view-tabs"].hidden = false;
   state.selectedFile = file; state.selectedFunction = fn; state.view = view; state.viewResult = null;
-  renderSourceTree(); renderSelectionHeader(); updateTabs(); return loadFunctionView();
+  renderSourceTree(); renderSelectionHeader(); updateTabs(); return loadFunctionView(pc);
 }
 
 async function loadFileView() {
@@ -1383,13 +1460,14 @@ async function loadFileView() {
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
 
-async function loadFunctionView() {
+async function loadFunctionView(requestedPc) {
   if (state.project === null || state.unit === null || state.selectedFunction === null) return;
   state.viewRequest?.abort(); state.viewRequest = new AbortController(); showLoading();
   try {
     const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/functions/${enc(state.selectedFunction.id)}`;
     const mapping = currentMapping();
-    const pc = state.view === "bytecode" && mapping?.functionKey === state.selectedFunction.id ? mapping.pcRanges[0]?.startPc : undefined;
+    const pc = requestedPc ?? (state.view === "bytecode" && mapping?.functionKey === state.selectedFunction.id
+      ? mapping.pcRanges[0]?.startPc : undefined);
     state.viewResult = await api(`${base}/view/${state.view}${pc === undefined ? "" : `?pc=${enc(pc)}`}`, state.viewRequest.signal); applyFunctionScopes();renderView();
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
@@ -1804,7 +1882,7 @@ function renderNoProjects() {
 function renderEmpty() { hideContentStates(); elements["empty-state"].hidden = false; elements["view-status"].textContent = ""; }
 function showLoading() { hideContentStates(); elements["loading-state"].hidden = false; }
 function renderError(message) { hideContentStates(); elements["error-state"].hidden = false; elements["error-message"].textContent = message; elements["view-status"].textContent = "读取失败"; }
-function hideContentStates() { for (const id of ["empty-state", "loading-state", "graph-panel", "code-panel", "query-panel",
+function hideContentStates() { for (const id of ["package-switcher", "task-switcher", "empty-state", "loading-state", "graph-panel", "code-panel", "query-panel",
   "diagnostics-panel", "tasks-panel", "export-panel", "package-panel", "error-state", "mapping-panel"]) elements[id].hidden = true; }
 function setTopBusy(busy) { elements["refresh-button"].disabled = busy; elements["refresh-button"].textContent = busy ? "…" : "↻"; }
 function showGlobalError(error) { renderError(error.message); elements["connection-status"].textContent = "本地服务读取失败"; }

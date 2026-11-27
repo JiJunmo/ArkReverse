@@ -510,6 +510,12 @@ export function createSourceWorkflow({
       root.append(note(`${failure.logicalPath}: ${failure.message}`));
   }
   return {
+    restoreActive() {
+      const target = activeKey === null ? undefined : tabs.get(activeKey);
+      if (target === undefined) return false;
+      void restore(target);
+      return true;
+    },
     beforeSelect: save,
     run,
     navigateEntity,

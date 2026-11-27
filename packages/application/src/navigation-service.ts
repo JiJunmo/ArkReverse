@@ -118,6 +118,14 @@ export class NavigationService {
                     ("range" in a ? a.range.end - a.range.start : Infinity) -
                     ("range" in b ? b.range.end - b.range.start : Infinity),
                 )[0];
+        const owningClass = !symbol && fn?.state === "generated" && fn.bodyRange === null
+          ? unit.classes.find(cls => cls.constructor.entityKey === entityKey || cls.methods.some(m => m.entityKey === entityKey))
+          : undefined;
+        const classSymbol = owningClass
+          ? view.symbols.find(s => s.role === "definition" && s.target.resolution === "exact" && s.target.entityKey === owningClass.classUnitKey)
+          : undefined;
+        const resolvedState = fn?.state ?? (symbol || unit.sourceUnitKey === entityKey ? "generated" : "unsupported");
+        const inlinedInParent = fn?.state === "generated" && fn.bodyRange === null;
         return {
           entityKey,
           sourceUnitKey: unit.sourceUnitKey,
@@ -127,12 +135,16 @@ export class NavigationService {
           range:
             origin && "range" in origin
               ? origin.range
-              : (symbol?.range ?? fn?.bodyRange ?? (unit.sourceUnitKey === entityKey ? { sourceId: view.sourceId, start: 0, end: 0 } : null)),
+              : (symbol?.range ?? fn?.bodyRange ?? classSymbol?.range ?? (unit.sourceUnitKey === entityKey || inlinedInParent ? { sourceId: view.sourceId, start: 0, end: 0 } : null)),
           precision: origin?.precision ?? "function",
-          state: fn?.state ?? (symbol || unit.sourceUnitKey === entityKey ? "generated" : "unsupported"),
+          state: resolvedState,
+          bodyVerifiable: resolvedState === "generated",
+          ...(inlinedInParent ? { inlinedInParent: true } : {}),
           reason: unit.sourceUnitKey === entityKey ? '模块级引用，定位到所属源码文件' : symbol
             ? "带实体身份的源码定义"
-            : "函数尚未生成定义，保留字节码和诊断入口",
+            : inlinedInParent
+              ? "函数体已验证并内联为类静态字段/静态块或模块顶层语句"
+              : "函数尚未生成定义，保留字节码和诊断入口",
         };
       }),
     );

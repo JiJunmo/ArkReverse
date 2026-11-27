@@ -290,9 +290,10 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
   const at = (offset: number) => point(starts, offset);
   const emitted = functions.map(fn => {
     const range = fn.rawFunctionEntityKey && rendered.functionRanges.get(fn.rawFunctionEntityKey);
+    const isOmitted = !!fn.rawFunctionEntityKey && !!rendered.omittedEntityKeys?.has(fn.rawFunctionEntityKey);
     const spans = new Map<string, { start: number; end: number; declaration?: boolean }[]>();
     for (const item of rangesByFunction.get(fn.rawFunctionEntityKey ?? '') ?? []) {
-      if (!item.declaration && (!range || item.start < range.start || item.end > range.end)) continue;
+      if (!item.declaration && !isOmitted && (!range || item.start < range.start || item.end > range.end)) continue;
       for (const id of item.operationIds) {
         if (!fn.representedOperationIds.includes(id)) continue;
         const before = spans.get(id) ?? [];
@@ -302,11 +303,10 @@ export function generateReadableUnit(units: readonly JavaScriptApplicationUnit[]
     }
     const operationSpans = [...spans].flatMap(([id, items]) => items.map(item => ({
       spanId: `readable:${fn.functionId}:${id}:${item.start}:${item.end}`, kind: 'operation' as const,
-      sourceEntityId: id, parentSpanId: item.declaration ? null : `readable:${fn.functionId}`,
+      sourceEntityId: id, parentSpanId: item.declaration || isOmitted ? null : `readable:${fn.functionId}`,
       originSetIds: operationById.get(id)?.originSetIds ?? [],
       textHash: canonicalHash(rendered.text.slice(item.start, item.end)), start: at(item.start), end: at(item.end),
     })));
-    const isOmitted = !!fn.rawFunctionEntityKey && !!rendered.omittedEntityKeys?.has(fn.rawFunctionEntityKey);
     return { ...fn, ...(fn.status === "emitted" && !range && !isOmitted ? { status: "unsupported" as const,
       reasons: [...fn.reasons, "Readable function body could not be located"] } : {}), functionSpan: range ? {
       spanId: `readable:${fn.functionId}`, kind: "function" as const, sourceEntityId: fn.functionId, parentSpanId: null,

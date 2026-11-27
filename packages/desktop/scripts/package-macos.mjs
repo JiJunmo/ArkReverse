@@ -102,7 +102,7 @@ async function prepareAnalysisRuntime(target) {
   for (const name of scriptNames) await cp(join(workspaceRoot, "scripts", name), join(target, "scripts", name));
 
   const runtimeRoots = [
-    "@arkreverse/abckit", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
+    "@arkreverse/abckit", "@arkreverse/api-assets", "@arkreverse/application", "@arkreverse/index", "@arkreverse/ingest",
     "@arkreverse/printer", "@arkreverse/recover", "@arkreverse/result", "@arkreverse/sir", "@arkreverse/storage",
     "@arkreverse/mcp-server", "@arkreverse/plugin-sdk", "@arkreverse/security-agent",
   ];
@@ -135,6 +135,10 @@ async function prepareAnalysisRuntime(target) {
     join(target, "packages", "security-agent", "plugin.json"));
   await cp(join(workspaceRoot, "packages", "security-agent", "web"),
     join(target, "packages", "security-agent", "web"), { recursive: true });
+  await cp(join(workspaceRoot, "packages", "api-assets", "web"),
+    join(target, "packages", "api-assets", "web"), { recursive: true });
+  await cp(join(workspaceRoot, "packages", "api-assets", "plugin.json"),
+    join(target, "packages", "api-assets", "plugin.json"));
   await mkdir(join(target, "toolchains"), { recursive: true });
   await cp(join(workspaceRoot, "toolchains", "manifest.lock.xml"), join(target, "toolchains", "manifest.lock.xml"));
 

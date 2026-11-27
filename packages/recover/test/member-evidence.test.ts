@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SirOperation, SirPayload } from '@arkreverse/sir';
 import { recoverMemberDefinitions } from '../src/index.js';
-import { valueSourceResolver } from '../src/value-origin.js';
+import { acyclicValueOriginResolver, acyclicValueRootResolver, reachableValueRootResolver, valueSourceResolver } from '../src/value-origin.js';
 
 const fn = (operations: SirOperation[]) => ({ operations, rawFunctionEntityKey: 'initializer' });
 const str = (displayText: string): SirPayload => ({ kind: 'string', displayText, rawEntityKey: null, evidence: 'raw-operand' });
@@ -72,4 +72,60 @@ test('source events keep distinct imports across shared Phi joins and reject unk
  assert.deepEqual([...source('loop').reads],[first,second]);assert.equal(source('loop').complete,true);
  assert.equal(source('unknown').complete,false);assert.equal(source('missing').complete,false);
  assert.equal(source('partial').complete,false);
+});
+
+test('async branch proofs resolve shared Phi inputs and reject cyclic or conflicting origins', () => {
+  const mode = op('mode', 'Generator.GetResumeMode');
+  const operations = [mode, op('literal', 'Literal.Integer')];
+  let left = mode.operationId;
+  let right = mode.operationId;
+  for (let i = 0; i < 100; i++) {
+    const phi = op('join' + i, 'Core.Phi', { left, right });
+    operations.push(phi);
+    right = left;
+    left = phi.operationId;
+  }
+  operations.push(
+    op('cycle', 'Core.Phi', { entry: left, back: 'back' }),
+    op('back', 'Core.Move', { source: 'cycle' }),
+    op('conflict', 'Core.Phi', { left, right: 'literal' }),
+    op('unknown', 'Core.Phi', { left, right: 'missing' }),
+    op('empty', 'Core.Phi'),
+  );
+  const root = acyclicValueOriginResolver(new Map(operations.map(operation => [operation.operationId, operation])));
+  assert.equal(root(left), mode);
+  for (const value of ['cycle', 'back', 'conflict', 'unknown', 'empty']) {
+    assert.equal(root(value), undefined, value);
+  }
+});
+
+test('async rejection roots follow shared joins and count only distinct reachable terminal values', () => {
+  const enter = op('enter', 'Async.Enter');
+  const operations: SirOperation[] = [{ ...enter, resultValueIds: ['enter', 'other-value'] }];
+  let left = 'enter';
+  let right = 'enter';
+  for (let i = 0; i < 100; i++) {
+    const phi = op('join' + i, 'Core.Phi', { left, right });
+    operations.push(phi);
+    right = left;
+    left = phi.operationId;
+  }
+  const aliases = [
+    op('loop', 'Core.Phi', { entry: left, back: 'back' }),
+    op('back', 'Core.Move', { source: 'loop' }),
+    op('rootless', 'Core.Phi', { back: 'rootless' }),
+    op('same', 'Core.Phi', { left: 'loop', right: 'rootless' }),
+    op('conflict', 'Core.Phi', { left: 'same', right: 'other-value' }),
+    op('unknown', 'Core.Phi', { left: 'same', right: 'missing' }),
+  ];
+  const definitions = new Map([...operations, ...aliases].flatMap(operation =>
+    operation.resultValueIds.map(id => [id, operation] as const)));
+  const root = reachableValueRootResolver(definitions);
+  assert.equal(root('same'), 'enter');
+  assert.equal(root('missing'), 'missing');
+  for (const id of ['rootless', 'conflict', 'unknown']) assert.equal(root(id), undefined, id);
+  const strictRoot = acyclicValueRootResolver(definitions);
+  assert.equal(strictRoot(left), 'enter');
+  assert.equal(strictRoot('missing'), 'missing');
+  for (const id of ['loop', 'same', 'rootless', 'conflict', 'unknown']) assert.equal(strictRoot(id), undefined, id);
 });

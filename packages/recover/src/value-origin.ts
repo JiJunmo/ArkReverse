@@ -1,5 +1,108 @@
 import type { SirFunction, SirOperation } from '@arkreverse/sir';
 
+/** Prove one defining operation through Move/Phi inputs, all of which must
+ * resolve. Cyclic inputs and missing definitions never become ready. */
+export function acyclicValueOriginResolver(definitions: ReadonlyMap<string, SirOperation>):
+  (id: string | undefined) => SirOperation | undefined {
+  return acyclicAliasResolver(definitions, (_id, operation) => operation, true);
+}
+
+/** Value identity matters when proving that a return uses one specific result. */
+export function acyclicValueRootResolver(definitions: ReadonlyMap<string, SirOperation>):
+  (id: string | undefined) => string | undefined {
+  return acyclicAliasResolver(definitions, id => id, false);
+}
+
+function acyclicAliasResolver<T>(definitions: ReadonlyMap<string, SirOperation>,
+                                 terminal: (id: string, operation?: SirOperation) => T | undefined,
+                                 firstMoveOperandOnly: boolean): (id: string | undefined) => T | undefined {
+  const origins = new Map<string, T>();
+  const pending = new Map<string, { remaining: number; origin?: T }>();
+  const users = new Map<string, string[]>();
+  const ready: string[] = [];
+  const setOrigin = (id: string, origin: T | undefined) => {
+    if (origin === undefined || origins.has(id)) return;
+    origins.set(id, origin);
+    ready.push(id);
+  };
+  for (const [id, op] of definitions) {
+    if (!id) continue;
+    if (op.kind !== 'Core.Move' && op.kind !== 'Core.Phi') {
+      setOrigin(id, terminal(id, op));
+      continue;
+    }
+    const inputs = firstMoveOperandOnly && op.kind === 'Core.Move' ? op.operandValueIds.slice(0, 1) : op.operandValueIds;
+    if (inputs.length === 0) continue;
+    pending.set(id, { remaining: inputs.length });
+    for (const input of inputs) {
+      const dependents = users.get(input) ?? [];
+      dependents.push(id);
+      users.set(input, dependents);
+      if (input && !definitions.has(input)) setOrigin(input, terminal(input));
+    }
+  }
+  for (let cursor = 0; cursor < ready.length; cursor++) {
+    const id = ready[cursor]!;
+    const origin = origins.get(id)!;
+    for (const user of users.get(id) ?? []) {
+      const state = pending.get(user);
+      if (state === undefined) continue;
+      if (state.origin !== undefined && state.origin !== origin) {
+        pending.delete(user);
+        continue;
+      }
+      state.origin = origin;
+      if (--state.remaining === 0) {
+        pending.delete(user);
+        setOrigin(user, origin);
+      }
+    }
+  }
+  return id => !id ? undefined : definitions.has(id) ? origins.get(id) : terminal(id);
+}
+
+/** Find the only terminal value reachable through Move/Phi operands. A loop
+ * without a terminal contributes no root; distinct terminal IDs conflict. */
+export function reachableValueRootResolver(definitions: ReadonlyMap<string, SirOperation>):
+  (id: string) => string | undefined {
+  const conflict = Symbol('conflicting roots');
+  const roots = new Map<string, string | typeof conflict>();
+  const users = new Map<string, string[]>();
+  const queue: string[] = [];
+  const seed = (id: string) => {
+    if (roots.has(id)) return;
+    roots.set(id, id);
+    queue.push(id);
+  };
+  for (const [id, op] of definitions) {
+    if (op.kind !== 'Core.Move' && op.kind !== 'Core.Phi') {
+      seed(id);
+      continue;
+    }
+    for (const input of op.operandValueIds) {
+      const dependents = users.get(input) ?? [];
+      dependents.push(id);
+      users.set(input, dependents);
+      if (!definitions.has(input)) seed(input);
+    }
+  }
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const id = queue[cursor]!;
+    const root = roots.get(id)!;
+    for (const user of users.get(id) ?? []) {
+      const previous = roots.get(user);
+      if (previous === root || previous === conflict) continue;
+      roots.set(user, previous === undefined ? root : conflict);
+      queue.push(user);
+    }
+  }
+  return id => {
+    if (!definitions.has(id)) return id;
+    const root = roots.get(id);
+    return root === conflict ? undefined : root;
+  };
+}
+
 /** Singleton origin of Move/Phi values. The lattice is bottom -> one producer ->
  * conflicting/unknown. Propagating changes visits shared graphs once and also
  * handles loop phis without treating a path-local cycle as a global failure. */

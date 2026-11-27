@@ -30,6 +30,21 @@ importers:
         specifier: workspace:*
         version: link:../plugin-sdk
 
+  packages/api-assets:
+    dependencies:
+      '@arkreverse/abckit':
+        specifier: workspace:*
+        version: link:../abckit
+      '@arkreverse/application':
+        specifier: workspace:*
+        version: link:../application
+      '@arkreverse/sir':
+        specifier: workspace:*
+        version: link:../sir
+      '@arkreverse/source':
+        specifier: workspace:*
+        version: link:../source
+
   packages/application:
     dependencies:
       '@arkreverse/abckit':
@@ -236,21 +251,9 @@ importers:
       '@langchain/langgraph':
         specifier: 1.7.4
         version: 1.7.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(zod@4.6.7)
-      '@langchain/langgraph-checkpoint':
-        specifier: 1.2.2
-        version: 1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      '@langchain/langgraph-checkpoint-sqlite':
-        specifier: 1.1.0
-        version: 1.1.0(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(@langchain/langgraph-checkpoint@1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))
       '@langchain/openai':
         specifier: 1.6.3
         version: 1.6.3(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(undici@7.30.1)
-      deepagents:
-        specifier: 1.16.5
-        version: 1.16.5(@langchain/anthropic@1.5.13(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(@langchain/langgraph-checkpoint@1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))(@langchain/langgraph-sdk@1.16.0(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))(@langchain/langgraph@1.7.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(zod@4.6.7))(@langchain/openai@1.6.3(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(undici@7.30.1))(langchain@1.6.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(langsmith@0.12.0(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      langchain:
-        specifier: 1.6.4
-        version: 1.6.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
 
   packages/sir:
     dependencies:
@@ -274,6 +277,9 @@ importers:
       '@arkreverse/analysis-gateway':
         specifier: workspace:*
         version: link:../analysis-gateway
+      '@arkreverse/api-assets':
+        specifier: workspace:*
+        version: link:../api-assets
       '@arkreverse/application':
         specifier: workspace:*
         version: link:../application
@@ -534,13 +540,6 @@ packages:
   '@langchain/core@1.4.1':
     resolution: {integrity: sha512-dHY2boSPhbOrguEcFxhR+uPjI21pKiuLO19Q4Wa5wbAPPa9pGr6vaSXM9iDyRbZfI+coadeH6fMWTMdplgszJg==}
     engines: {node: '>=20'}
-
-  '@langchain/langgraph-checkpoint-sqlite@1.1.0':
-    resolution: {integrity: sha512-bKoRJ3nSuWbFVXixDO/yngcAOvYvHSYMhUE8XiT6oW5nQRGaheTWVT2mNoMTp53o8IBT71sy6CdWxfmMg3jpkg==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      '@langchain/core': ^1.1.44
-      '@langchain/langgraph-checkpoint': ^1.2.0
 
   '@langchain/langgraph-checkpoint@1.2.2':
     resolution: {integrity: sha512-KL3nzi7I61ll5nANCQe5RoJ5SqTFrE+si9IK6k7IIj9OrPkIKT/Dz0w8CyJF+K7OEuJfA33HvPrZqfzzW1DXDA==}
@@ -814,10 +813,6 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
-  better-sqlite3@13.2.0:
-    resolution: {integrity: sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==}
-    engines: {node: '>=22'}
-
   bl@4.1.0:
     resolution: {integrity: sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==}
 
@@ -984,23 +979,6 @@ packages:
   decompress-response@6.0.0:
     resolution: {integrity: sha512-aW35yZM6Bb/4oJlZncMH2LCoZtJXTRxES17vE3hoRiowU2kWHaJKFkSBDnDR+cm9J+9QhXmREyIfv0pji9ejCQ==}
     engines: {node: '>=10'}
-
-  deepagents@1.16.5:
-    resolution: {integrity: sha512-b8Nu8D7LSkO0o6wXJZF9NRG6uKNIoHTiWjqzMWCk8+8GwbZbaL5/71VTfNRhszVr+XOIbVRaJU1fx+x82/yzjw==}
-    peerDependencies:
-      '@langchain/anthropic': ^1.5.13
-      '@langchain/core': ^1.3.7
-      '@langchain/langgraph': ^1.6.1
-      '@langchain/langgraph-checkpoint': ^1.1.5
-      '@langchain/langgraph-sdk': ^1.9.23
-      '@langchain/openai': ^1.6.3
-      langchain: ^1.6.4
-      langsmith: '>=0.11.0 <1.0.0'
-    peerDependenciesMeta:
-      '@langchain/anthropic':
-        optional: true
-      '@langchain/openai':
-        optional: true
 
   defaults@1.0.4:
     resolution: {integrity: sha512-eFuaLoy/Rxalv2kr+lqMlUnrDWV+3j4pljOIJgLIhI058IQfWJ7vXhyEIHu+HtC738klGALYxOKDO0bQP3tg8A==}
@@ -1448,12 +1426,6 @@ packages:
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
 
-  langchain@1.6.4:
-    resolution: {integrity: sha512-Gpun8kpWbVhplQxneD/bfbh1LRISIrSlWM05urrEHvfSxQN2mItduOjyQtEPQjq20yX2pshWm1cGGT0XBmksKw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@langchain/core': ^1.3.7
-
   langsmith@0.12.0:
     resolution: {integrity: sha512-fbV0Dya+HOTyCEfH0+jbBuSXBgIj6sfm3VYxD9UmJ5H2W303UEEizxjEWu880P5qS7zRnnsYO5MVLE6pLPQKKQ==}
     peerDependencies:
@@ -1695,10 +1667,6 @@ packages:
   node-abi@3.101.0:
     resolution: {integrity: sha512-bkb/RkuWCE64eWu1PCh3Fu2pGc9mKRs+kOE+FU2bGHRYlQa86/D321DSATV54AsCQMKz3/xSt9sRgraZTpqdhQ==}
     engines: {node: '>=10'}
-
-  node-addon-api@8.9.2:
-    resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
-    engines: {node: ^18 || ^20 || >= 21}
 
   node-api-version@0.2.1:
     resolution: {integrity: sha512-2xP/IGGMmmSQpI1+O/k72jF/ykvZ89JeuKX3TLJAYPDVLUalrshrLHkeVcCCZqG/eEa635cr8IBYzgnDvM2O8Q==}
@@ -2329,11 +2297,6 @@ packages:
   yallist@4.0.0:
     resolution: {integrity: sha512-3wdGidZyq5PB084XLES5TpOSRA3wjXAlIWMhum2kRcv/41Sn2emQ0dycQW4uZXLejwKvg6EsvbdlVL+FYEct7A==}
 
-  yaml@2.9.1:
-    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
-    engines: {node: '>= 14.6'}
-    hasBin: true
-
   yargs-parser@21.1.1:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==}
     engines: {node: '>=12'}
@@ -2929,12 +2892,6 @@ snapshots:
       - openai
       - ws
 
-  '@langchain/langgraph-checkpoint-sqlite@1.1.0(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(@langchain/langgraph-checkpoint@1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))':
-    dependencies:
-      '@langchain/core': 1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
-      '@langchain/langgraph-checkpoint': 1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      better-sqlite3: 13.2.0
-
   '@langchain/langgraph-checkpoint@1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))':
     dependencies:
       '@langchain/core': 1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
@@ -3230,10 +3187,6 @@ snapshots:
 
   baseline-browser-mapping@2.11.33: {}
 
-  better-sqlite3@13.2.0:
-    dependencies:
-      node-addon-api: 8.9.2
-
   bl@4.1.0:
     dependencies:
       buffer: 5.7.1
@@ -3405,22 +3358,6 @@ snapshots:
   decompress-response@6.0.0:
     dependencies:
       mimic-response: 3.1.0
-
-  deepagents@1.16.5(@langchain/anthropic@1.5.13(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(@langchain/langgraph-checkpoint@1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))(@langchain/langgraph-sdk@1.16.0(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))))(@langchain/langgraph@1.7.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(zod@4.6.7))(@langchain/openai@1.6.3(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(undici@7.30.1))(langchain@1.6.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(langsmith@0.12.0(openai@7.57.0(undici@7.30.1)(zod@4.6.7))):
-    dependencies:
-      '@langchain/core': 1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
-      '@langchain/langgraph': 1.7.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(zod@4.6.7)
-      '@langchain/langgraph-checkpoint': 1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      '@langchain/langgraph-sdk': 1.16.0(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      fast-glob: 3.3.3
-      langchain: 1.6.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
-      langsmith: 0.12.0(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
-      micromatch: 4.0.8
-      yaml: 2.9.1
-      zod: 4.6.7
-    optionalDependencies:
-      '@langchain/anthropic': 1.5.13(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      '@langchain/openai': 1.6.3(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(undici@7.30.1)
 
   defaults@1.0.4:
     dependencies:
@@ -3891,22 +3828,6 @@ snapshots:
     dependencies:
       json-buffer: 3.0.1
 
-  langchain@1.6.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(openai@7.57.0(undici@7.30.1)(zod@4.6.7)):
-    dependencies:
-      '@langchain/core': 1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
-      '@langchain/langgraph': 1.7.4(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))(zod@4.6.7)
-      '@langchain/langgraph-checkpoint': 1.2.2(@langchain/core@1.4.1(openai@7.57.0(undici@7.30.1)(zod@4.6.7)))
-      langsmith: 0.12.0(openai@7.57.0(undici@7.30.1)(zod@4.6.7))
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-      - '@opentelemetry/exporter-trace-otlp-proto'
-      - '@opentelemetry/sdk-trace-base'
-      - openai
-      - react
-      - react-dom
-      - ws
-
   langsmith@0.12.0(openai@7.57.0(undici@7.30.1)(zod@4.6.7)):
     dependencies:
       p-queue: 6.6.2
@@ -4093,8 +4014,6 @@ snapshots:
   node-abi@3.101.0:
     dependencies:
       semver: 7.8.5
-
-  node-addon-api@8.9.2: {}
 
   node-api-version@0.2.1:
     dependencies:
@@ -4675,8 +4594,6 @@ snapshots:
   y18n@5.0.8: {}
 
   yallist@4.0.0: {}
-
-  yaml@2.9.1: {}
 
   yargs-parser@21.1.1: {}
 

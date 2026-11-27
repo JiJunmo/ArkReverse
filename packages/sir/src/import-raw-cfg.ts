@@ -627,7 +627,13 @@ function registerReadLocations(instruction: RawSnapshotInstruction, semantics: B
   }
   const start = Number(rawStart.value);
   const encodedCount = Number(rawCount.value);
-  const count = encodedCount + (range1 ? 1 : 0);
+  // OpenHarmony isa.yaml tags WIDE/DEPRECATED_CALLTHISRANGE as range_1 (v = receiver,
+  // v+1..v+imm = arguments) but tags CALLTHISRANGE_IMM8_IMM8_V8 and
+  // CALLTHISRANGEWITHNAME_IMM8_IMM8_ID16_V8 as range_0 even though the VM always
+  // reads imm + 1 consecutive registers (receiver + imm arguments).
+  const includesReceiverOutsideCount = range1 ||
+    /^CALLTHISRANGE(?:WITHNAME)?(?:_|$)/.test(semantics.opcodeName);
+  const count = encodedCount + (includesReceiverOutsideCount ? 1 : 0);
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(count) || start < 0 || count < 0 ||
       (count > 0 && start + count > registerLimit)) {
     throw new Error(`Range instruction ${instruction.instructionKey} exceeds the function register frame`);

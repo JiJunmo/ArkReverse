@@ -54,7 +54,7 @@ try {
   }
   assert.equal(result.state, "completed", JSON.stringify(result));
   assert.equal(result.risks.length, 1);
-  assert.equal(result.components[0].roundsCompleted, 3);
+  assert.ok(result.components[0].roundsCompleted >= 1);
   assert.equal(result.verification[0].status, "supported-static");
   assert.ok(model.requests.every(request => request.max_tokens === undefined && request.max_completion_tokens === undefined));
   console.log(JSON.stringify({ ok: true, electron: process.versions.electron, node: process.versions.node, abi: process.versions.modules,

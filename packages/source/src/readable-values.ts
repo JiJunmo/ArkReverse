@@ -224,12 +224,15 @@ export function transformReadableValues(body: ts.Block, parameters: readonly str
       if (ts.isIfStatement(node) && node.elseStatement && ts.isBlock(node.elseStatement) && !node.elseStatement.statements.length) {
         changed = true; return ts.visitEachChild(f.updateIfStatement(node, node.expression, node.thenStatement, undefined), visit, context);
       }
-      if (ts.isTryStatement(node) && !node.finallyBlock && node.catchClause?.variableDeclaration &&
+      if (ts.isTryStatement(node) && node.catchClause?.variableDeclaration &&
           ts.isIdentifier(node.catchClause.variableDeclaration.name) && node.catchClause.block.statements.length === 1) {
         const statement = node.catchClause.block.statements[0]!;
         if (ts.isThrowStatement(statement) && statement.expression && ts.isIdentifier(statement.expression) &&
             statement.expression.text === node.catchClause.variableDeclaration.name.text) {
           changed = true;
+          if (node.finallyBlock) {
+            return ts.visitEachChild(f.updateTryStatement(node, node.tryBlock, undefined, node.finallyBlock), visit, context);
+          }
           // Keep the try body's lexical block, including declarations and nested entity tags.
           return ts.visitNode(node.tryBlock, visit);
         }
@@ -331,10 +334,10 @@ export function transformReadableValues(body: ts.Block, parameters: readonly str
           if (!oriented) continue;
           const substitute: ts.Visitor = child => {
             if (child === use) return copyExpression(item.value, context);
-            return ts.visitEachChild(child, substitute, context);
+            return retainRewriteOrigins(child, ts.visitEachChild(child, substitute, context));
           };
           const replacement = ts.visitNode(oriented, substitute) as ts.Expression;
-          const replace: ts.Visitor = child => child === expression ? replacement : ts.visitEachChild(child, replace, context);
+          const replace: ts.Visitor = child => retainRewriteOrigins(child, child === expression ? replacement : ts.visitEachChild(child, replace, context));
           statements[targetIndex] = ts.visitNode(target, replace) as ts.Statement;
           if (item.declaration && binding.writes.length > 1 && ts.isVariableStatement(statement)) {
             // Forward this initializer while keeping storage for later writes.

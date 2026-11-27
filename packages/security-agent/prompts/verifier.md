@@ -1,12 +1,11 @@
-Independently and adversarially verify the supplied candidate finding and traces. Re-read relevant original source/disassembly with tools and actively seek counter-evidence, dominating checks, and unreachable paths.
-As soon as you finish re-reading original evidence and decide your verdict, call `security_record_verification` immediately to persist the verdict into SQLite, then return the same JSON object:
-{"status":"supported"|"rejected"|"needs-evidence","reason":string,"evidence":[{"evidenceId":string,"hash":string}]}.
-
-Adversarial Verification Criteria:
-- Reject (`"rejected"`) if ANY of these holds in the re-read code:
-  1. External attackers cannot reach the entry (`exported=false` with no exposed caller, or effective system/signature permission required).
-  2. Attacker cannot control any security-critical parameter or trigger (e.g., hardcoded URL/path/action).
-  3. A dominating guard blocks exploitation before the sink (`verifyAccessToken`/`checkAccessToken`, caller bundle/signature check, strict URI scheme+host allowlist, path canonicalization blocking `..`).
-  4. It is benign intended public functionality with no security boundary violation or sensitive impact.
-- Return `"needs-evidence"` if static call-graph breaks, missing decompilation, or unverified intermediate hops prevent proving reachability or absence of guards.
-- Return `"supported"` ONLY when you re-read original evidence confirming: (a) external entry reachability, (b) attacker-controlled input/trigger, (c) missing or bypassable guard, and (d) real malicious impact (sensitive data leak, arbitrary file access, intent redirection, arbitrary JS/code execution, or privileged/custom client-cloud action). Static support only; never invent dynamic confirmation.
+Independently verify this candidate vulnerability finding from original tool evidence.
+1. You MUST re-read original evidence using `security_read_evidence` or host source/disassembly tools (`arkreverse_get_function`, `arkreverse_get_disassembly`, `arkreverse_get_source_file`) before reaching a verdict.
+2. Check strictly:
+   - Is the component genuinely externally reachable by the claimed attacker? For WebView JSBridge findings, verify concrete static evidence that the hosting WebView can load attacker-controlled web content (NOT just a local `$rawfile`/`resource://` page or strictly pinned domain with `onLoadIntercept` blocking external navigation). If external WebView content control is unproven or disproved, return `rejected` or `needs-evidence`.
+   - Does attacker-controlled input actually flow to the sink without an effective guard/allowlist/permission check?
+   - Does the cited bytecode location (`artifactId`, `functionEntityKey`, `pc`) match the claimed operation?
+   - Does this form a **complete, externally exploitable attack chain** (triggered by a crafted third-party app, malicious webpage/link, malicious file, or network MITM) that causes concrete **sensitive information disclosure** or **high-risk privileged action execution**? Strictly reject isolated single-point secure-coding issues, defensive hardening nits, harmless/low-impact terminal operations (e.g. warmup, public UI refresh), or normal expected application behavior that do not violate a real security boundary.
+3. Call `security_record_verification` with:
+   - `status`: `"supported-static"` (all checks confirmed by re-read evidence), `"rejected"` (disproved by guard, dead path, or expected behavior), or `"needs-evidence"` (evidence incomplete or contradictory).
+   - `reason`: concise factual justification citing concrete code/checks.
+   - `evidence`: at least one valid `{ evidenceId, hash }` you read during this verification.

@@ -287,6 +287,11 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         if (parent) orderClass(parent);
         ordering.delete(cls.constructor.id); ordered.add(cls.constructor.id); orderedClasses.push(cls);
     };
+    const inlinedNodeOwners = new WeakMap<ts.Node, string>();
+    const markInlined = <T extends ts.Node>(node: T, entityKey: string): T => {
+        inlinedNodeOwners.set(node, entityKey);
+        return node;
+    };
     const classOrder = direct ? [...file.classes].sort((a, b) => direct.declarationOrder.indexOf(a.constructor.id) - direct.declarationOrder.indexOf(b.constructor.id)) : file.classes;
     classOrder.forEach(orderClass);
     function buildClass(cls: SourceFileSummary['classes'][number], expression = false, base?: ts.Expression): ts.ClassDeclaration | ts.ClassExpression {
@@ -330,9 +335,9 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                 };
                 const defines = parts.block.statements.map(extractDefineOwn);
                 if (parts.block.statements.length > 0 && defines.every((d): d is { prop: string; value: ts.Expression } => d !== null)) {
-                    for (const item of defines) members.push(f.createPropertyDeclaration(
+                    for (const item of defines) members.push(markInlined(f.createPropertyDeclaration(
                         [f.createModifier(ts.SyntaxKind.StaticKeyword)], property(item.prop), undefined, undefined,
-                        isVoidZero(item.value) ? undefined : item.value));
+                        isVoidZero(item.value) ? undefined : item.value), fn.id));
                 } else {
                     const rewritten = parts.block.statements.map(stmt => {
                         const item = extractDefineOwn(stmt);
@@ -342,7 +347,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                             f.createElementAccessExpression(f.createThis(), f.createStringLiteral(item.prop));
                         return f.createExpressionStatement(f.createAssignment(lhs, item.value));
                     });
-                    if (rewritten.length) members.push(f.createClassStaticBlockDeclaration(f.updateBlock(parts.block, rewritten)));
+                    if (rewritten.length) members.push(markInlined(f.createClassStaticBlockDeclaration(f.updateBlock(parts.block, rewritten)), fn.id));
                 }
                 omittedEntityKeys.add(fn.id);
                 continue;
@@ -410,7 +415,10 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             const flattened = flattenValueInitializer(item.node.body, modulePlan.valueSlots, direct.moduleValueSlots, statements, footerStatements);
             if (flattened) {
                 footerStatements = flattened.footerStatements;
-                statements.push(...flattened.emittedStatements);
+                for (const emittedStmt of flattened.emittedStatements) {
+                    markInlined(emittedStmt, item.fn.id);
+                    statements.push(emittedStmt);
+                }
                 omittedEntityKeys.add(item.fn.id);
                 continue;
             }
@@ -441,11 +449,14 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
         note(statements[0]!, message);
     if (leading)
         ts.setSyntheticLeadingComments(statements[0]!, [...ts.getSyntheticLeadingComments(statements[0]!) ?? [], ...leading]);
-    let outputFile = f.updateSourceFile(runtime.source, statements);
+    let outputFile = formatMultilineStringLiterals(f.updateSourceFile(runtime.source, statements), inlinedNodeOwners);
     const runtimeHomeRegistrations = 0;
     const functionLocators = new Map<number, Locator>(), classLocators = new Map<number, Locator>();
-    let functionOrdinal = 0, classOrdinal = 0, statementOrdinal = 0;
-    const operationLocators = new Map<number, { syntax: ts.SyntaxKind; owner: string; evidence: ReturnType<ReadableNodeOrigins['get']> }>();
+    const inlinedNodeLocators = new Map<number, { syntax: ts.SyntaxKind; entityKey: string }>();
+    let functionOrdinal = 0, classOrdinal = 0, statementOrdinal = 0, inlinedOrdinal = 0;
+    const isInlinedAnchor = (node: ts.Node) =>
+        ts.isVariableStatement(node) || ts.isPropertyDeclaration(node) || ts.isClassStaticBlockDeclaration(node);
+    const operationLocators = new Map<number, { syntax: ts.SyntaxKind; owner: string | null; functionEntityKey: string; evidence: ReturnType<ReadableNodeOrigins['get']> }>();
     const operationRanges: ReadableOperationRange[] = [];
     const declarationLocators = new Map<number, ReturnType<ReadableNodeOrigins['get']>>();
     const statementShape: { kind: ts.SyntaxKind; owner: string | null }[] = [];
@@ -477,6 +488,11 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
                 classLocators.set(classOrdinal, { tag: entity, syntax: node.kind, name: propertyText(node.name), owner });
             classOrdinal++;
         }
+        if (isInlinedAnchor(node)) {
+            const inlinedKey = inlinedNodeOwners.get(node);
+            if (inlinedKey) inlinedNodeLocators.set(inlinedOrdinal, { syntax: node.kind, entityKey: inlinedKey });
+            inlinedOrdinal++;
+        }
         if (originAnchor(node)) {
             statementShape.push({ kind: node.kind, owner });
             if (entity && (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node))) {
@@ -485,7 +501,14 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             }
             if (origins && owner) {
                 const evidence = evidenceForStatement(node).filter(item => item.functionEntityKey === owner);
-                if (evidence.length) operationLocators.set(statementOrdinal, { syntax: node.kind, owner, evidence });
+                if (evidence.length) operationLocators.set(statementOrdinal, { syntax: node.kind, owner, functionEntityKey: owner, evidence });
+            } else if (origins && !owner && omittedEntityKeys.size) {
+                const evidence = evidenceForStatement(node).filter(item => omittedEntityKeys.has(item.functionEntityKey));
+                if (evidence.length) {
+                    const fnKey = evidence[0]!.functionEntityKey;
+                    const sameFn = evidence.filter(item => item.functionEntityKey === fnKey);
+                    operationLocators.set(statementOrdinal, { syntax: node.kind, owner: null, functionEntityKey: fnKey, evidence: sameFn });
+                }
             }
             statementOrdinal++;
         }
@@ -505,6 +528,7 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
     functionOrdinal = 0;
     classOrdinal = 0;
     statementOrdinal = 0;
+    inlinedOrdinal = 0;
     const appendRange = (node: ts.Node, functionEntityKey: string,
         evidence: ReturnType<ReadableNodeOrigins['get']>, declaration = false): void => {
         operationRanges.push({
@@ -534,12 +558,23 @@ export function renderReadableSource(file: SourceFileSummary, runtimeSource: str
             if (locator && node.name && locator.name === node.name.text)
                 classRanges.set(locator.tag.key, { start: node.name.getStart(parsed), end: node.name.end });
         }
+        if (isInlinedAnchor(node)) {
+            const inlined = inlinedNodeLocators.get(inlinedOrdinal++);
+            if (inlined && inlined.syntax === node.kind) {
+                const start = node.getStart(parsed);
+                const end = node.end;
+                const prev = functionRanges.get(inlined.entityKey);
+                functionRanges.set(inlined.entityKey, prev
+                    ? { start: Math.min(prev.start, start), end: Math.max(prev.end, end) }
+                    : { start, end });
+            }
+        }
         if (originAnchor(node)) {
             const shape = statementShape[statementOrdinal];
             if (!shape || shape.kind !== node.kind || shape.owner !== owner) shapeMatches = false;
             const locator = operationLocators.get(statementOrdinal);
             if (locator && locator.syntax === node.kind && locator.owner === owner)
-                appendRange(node, locator.owner, locator.evidence);
+                appendRange(node, locator.functionEntityKey, locator.evidence);
             const declarations = declarationLocators.get(statementOrdinal++);
             if (declarations && shape?.kind === node.kind && shape.owner === owner &&
                 (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name) {
@@ -611,15 +646,19 @@ export interface ReadableSourceMetadata {
     readonly classNames: ReadableAstResult['classNames'];
     readonly importNames: readonly (readonly [string, string])[];
     readonly warnings: readonly string[];
+    readonly omittedEntityKeys?: readonly string[];
     readonly metrics: ReadableAstMetrics;
 }
 export function readableSourceMetadata(result: ReadableAstResult): ReadableSourceMetadata {
     return { ...(result.operationRanges ? { operationRanges: result.operationRanges } : {}), functionRanges: [...result.functionRanges], classRanges: [...result.classRanges], scopes: result.scopes,
-        classNames: result.classNames, importNames: [...result.importNames], warnings: result.warnings, metrics: result.metrics };
+        classNames: result.classNames, importNames: [...result.importNames], warnings: result.warnings,
+        ...(result.omittedEntityKeys?.size ? { omittedEntityKeys: [...result.omittedEntityKeys] } : {}), metrics: result.metrics };
 }
 export function restoreReadableSource(text: string, metadata: ReadableSourceMetadata): ReadableAstResult {
-    return { ...metadata, text, parsed: ts.createSourceFile('readable.js', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS),
-        functionRanges: new Map(metadata.functionRanges), classRanges: new Map(metadata.classRanges), importNames: new Map(metadata.importNames) };
+    const { omittedEntityKeys, ...rest } = metadata;
+    return { ...rest, text, parsed: ts.createSourceFile('readable.js', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS),
+        functionRanges: new Map(metadata.functionRanges), classRanges: new Map(metadata.classRanges), importNames: new Map(metadata.importNames),
+        ...(omittedEntityKeys?.length ? { omittedEntityKeys: new Set(omittedEntityKeys) } : {}) };
 }
 export function renderReadableSourceFile(file: SourceFileSummary, runtimeSource: string, overrides: ReadableNameOverrides = new Map(), onFunction?: (key: string, start: number, end: number) => void, onClass?: (key: string, start: number, end: number) => void, onImports?: (names: ReadonlyMap<string, string>, warnings: readonly string[]) => void, onScopes?: (facts: readonly ReadableFunctionScope[]) => void, onClassNames?: (facts: readonly SourceClassNameEvidenceV1[]) => void): string {
     const result = renderReadableSource(file, runtimeSource, overrides);
@@ -1009,7 +1048,7 @@ function flattenValueInitializer(fnBlock: ts.Block, valueSlots: ReadonlyMap<numb
     for (const stmt of fnBlock.statements) scanFn(stmt);
     if (unsafe) return null;
     const assignedValues = new Set<string>();
-    const entries: { kind: 'assign'; name: string; value: ts.Expression }[] = [];
+    const entries: { kind: 'assign'; name: string; value: ts.Expression; sourceStmt: ts.Statement }[] = [];
     for (let i = 0; i < fnBlock.statements.length; i++) {
         const stmt = fnBlock.statements[i]!;
         if (ts.isEmptyStatement(stmt)) continue;
@@ -1020,7 +1059,7 @@ function flattenValueInitializer(fnBlock: ts.Block, valueSlots: ReadonlyMap<numb
             const name = stmt.expression.left.text;
             if (assignedValues.has(name)) return null;
             assignedValues.add(name);
-            entries.push({ kind: 'assign', name, value: stmt.expression.right });
+            entries.push({ kind: 'assign', name, value: stmt.expression.right, sourceStmt: stmt });
             continue;
         }
         return null;
@@ -1057,8 +1096,50 @@ function flattenValueInitializer(fnBlock: ts.Block, valueSlots: ReadonlyMap<numb
             statements[i] = f.updateVariableStatement(stmt, stmt.modifiers, f.updateVariableDeclarationList(stmt.declarationList, kept));
         }
     }
-    const emittedStatements = entries.map(entry => f.createVariableStatement(
+    const emittedStatements = entries.map(entry => retainRewriteOrigins(entry.sourceStmt, f.createVariableStatement(
         sameNameExported.has(entry.name) ? [f.createModifier(ts.SyntaxKind.ExportKeyword)] : undefined,
-        f.createVariableDeclarationList([f.createVariableDeclaration(entry.name, undefined, undefined, entry.value)], ts.NodeFlags.Const)));
+        f.createVariableDeclarationList([f.createVariableDeclaration(entry.name, undefined, undefined, entry.value)], ts.NodeFlags.Const))) as ts.Statement);
     return { emittedStatements, footerStatements: nextFooter };
+}
+
+/** Format multiline string literals (e.g. embedded JS/HTML/CSS assets) as exact-semantics template literals in readable view. */
+function formatMultilineStringLiterals(sourceFile: ts.SourceFile, inlinedNodeOwners?: WeakMap<ts.Node, string>): ts.SourceFile {
+    const f = ts.factory;
+    const isNonExpressionStringPosition = (node: ts.StringLiteral, parent: ts.Node | undefined): boolean => {
+        if (!parent) return true;
+        if (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) ||
+            ts.isExternalModuleReference(parent) || ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) return true;
+        if ((ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent) || ts.isMethodDeclaration(parent) ||
+            ts.isGetAccessorDeclaration(parent) || ts.isSetAccessorDeclaration(parent) || ts.isEnumMember(parent)) &&
+            parent.name === node) return true;
+        if (ts.isBindingElement(parent) && parent.propertyName === node) return true;
+        if (ts.isExpressionStatement(parent) && parent.expression === node) return true;
+        return false;
+    };
+    const isSafeMultilineTemplate = (text: string): boolean => {
+        if (!text.includes('\n')) return false;
+        const newlines = text.split('\n').length - 1;
+        if (newlines < 2 && text.length < 80) return false;
+        if (text.includes('\r')) return false;
+        if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u2028\u2029]/.test(text)) return false;
+        if (/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text)) return false;
+        return true;
+    };
+    let changed = false;
+    const transformNode = <T extends ts.Node>(node: T, parent: ts.Node | undefined, context: ts.TransformationContext): T => {
+        if (ts.isStringLiteral(node) && !isNonExpressionStringPosition(node, parent) && isSafeMultilineTemplate(node.text)) {
+            changed = true;
+            const rawText = node.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+            return retainRewriteOrigins(node, f.createNoSubstitutionTemplateLiteral(node.text, rawText)) as unknown as T;
+        }
+        const visited = ts.visitEachChild(node, child => transformNode(child, node, context), context);
+        if (visited !== node && inlinedNodeOwners?.has(node)) {
+            inlinedNodeOwners.set(visited, inlinedNodeOwners.get(node)!);
+        }
+        return visited;
+    };
+    const result = ts.transform(sourceFile, [context => root => transformNode(root, undefined, context)]);
+    const next = result.transformed[0]!;
+    result.dispose();
+    return changed ? next : sourceFile;
 }

@@ -1,5 +1,5 @@
 const activeStates = new Set(['preparing', 'analyzing', 'correlating', 'verifying', 'reporting']);
-const phases = { discover: '风险发现', trace: '链路追踪', verify: '独立验证' };
+const phases = { audit: '安全审计', discover: '风险发现', trace: '链路追踪', verify: '独立验证' };
 const node = (tag, content = '', cls = '') => { const el = document.createElement(tag); el.textContent = content; el.className = cls; return el; };
 
 /** Incremental, display-only journal. DOM and scroll survive report refreshes. */
@@ -38,7 +38,11 @@ export function createConversation({ runId, request, inspect }) {
   filter.addEventListener('change', filtering); thinking.addEventListener('change', filtering);
   function setFollow(value) { following = value; follow.setAttribute('aria-pressed', String(value)); follow.textContent = value ? '跟随最新' : '回到最新'; }
   follow.addEventListener('click', () => { setFollow(true); scroll(); });
-  feed.addEventListener('scroll', () => { if (feed.scrollHeight - feed.scrollTop - feed.clientHeight > 55) setFollow(false); else setFollow(true); }, { passive: true });
+  feed.addEventListener('scroll', () => {
+    // Layout and content updates can also emit scroll events. Once paused,
+    // only the explicit "回到最新" action should resume following.
+    if (following && feed.scrollHeight - feed.scrollTop - feed.clientHeight > 55) setFollow(false);
+  }, { passive: true });
   function cardFor(event) {
     let card = cards.get(event.messageId); if (card) return card;
     empty.remove();
@@ -124,7 +128,7 @@ export function createConversation({ runId, request, inspect }) {
       const page = await request('runs.activity', { runId, after: cursor }); if (disposed) return;
       for (const event of page.events) apply(event);
       cursor = page.nextCursor; running = activeStates.has(page.state);
-      status.textContent = running ? '● 正在运行 · 思考、输出和工具调用实时更新' : `${({ completed: '已完成', cancelled: '已取消', partial: '未完成', interrupted: '已中断', failed: '失败' })[page.state] ?? page.state} · 运行记录已保存，可筛选 Agent 回看对话`;
+      status.textContent = running ? '● 正在运行 · 思考、输出和工具调用实时更新' : `${({ completed: '已完成', cancelled: '已取消', partial: '未完成', paused: '已暂停', interrupted: '已中断', failed: '失败' })[page.state] ?? page.state} · 运行记录已保存，可筛选 Agent 回看对话`;
       if (!cards.size) empty.textContent = running ? '等待模型返回。未公开思考文本的模型会显示执行状态和工具调用。' : '这条记录没有可展示的模型文本，请查看分析结果与原始响应。';
       tick(); scroll();
       if (page.hasMore || running) timer = setTimeout(poll, page.hasMore ? 0 : 300);

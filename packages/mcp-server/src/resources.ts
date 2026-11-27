@@ -31,7 +31,7 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
     }) }),
     { title: "ArkReverse project manifest", description: "Compact project identity and baseline coverage.",
       mimeType: "application/json" },
-    async (uri, { projectId }) => resourceResult(uri.href, () => JSON.stringify(projects.require(String(projectId)).summary)));
+    async (uri, { projectId }) => resourceResult(uri.href, async () => JSON.stringify((await runtime.ensureProject(String(projectId))).summary)));
 
   server.registerResource("arkreverse-source",
     new ResourceTemplate("arkreverse://project/{projectId}/source/{sourceUnitKey}", { list: undefined }),
@@ -40,7 +40,7 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
     async (uri, { projectId, sourceUnitKey }, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href);
       if (cached !== null) return cached.text;
-      const id = String(projectId), key = String(sourceUnitKey), session = projects.require(id);
+      const id = String(projectId), key = String(sourceUnitKey), session = await runtime.ensureProject(id);
       const source = await runtime.query(id, `source:${key}:readable-js:${session.annotations.snapshot().revision}`,
         signal => session.getFinalSource({ sourceUnitKey: key, signal }), context.mcpReq.signal);
       const normalizedUri = sourceUri(String(projectId), String(sourceUnitKey));
@@ -54,7 +54,7 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
     async (uri, values, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;
       if (values.mode !== "readable-js" && values.mode !== "low-level-js") throw new Error("Unknown source mode");
-      const id = String(values.projectId), key = String(values.sourceUnitKey), mode = values.mode, session = projects.require(id);
+      const id = String(values.projectId), key = String(values.sourceUnitKey), mode = values.mode, session = await runtime.ensureProject(id);
       const generated = await runtime.query(id, `source:${key}:${mode}:${session.annotations.snapshot().revision}`,
         signal => session.getFinalSource({ sourceUnitKey: key, mode, signal }), context.mcpReq.signal);
       if (generated.view.sourceId !== values.sourceId) throw new Error("STALE_SOURCE: source view identity changed");
@@ -71,8 +71,8 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;
       const offset = integerVariable(values.offset, 0, Number.MAX_SAFE_INTEGER, "offset");
       const limit = integerVariable(values.limit, 1, 500, "limit");
-      const id = String(values.projectId), key = String(values.functionKey);
-      const page = await runtime.query(id, `panda:${key}:${offset}:${limit}`, signal => projects.require(id).pandaPage({
+      const id = String(values.projectId), key = String(values.functionKey), session = await runtime.ensureProject(id);
+      const page = await runtime.query(id, `panda:${key}:${offset}:${limit}`, signal => session.pandaPage({
         functionEntityKey: key, instructionOffset: offset, instructionLimit: limit, signal }), context.mcpReq.signal);
       const text = JSON.stringify(page);
       resources.put({ uri: disassemblyUri(String(values.projectId), String(values.functionKey), offset, limit),
@@ -89,8 +89,8 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;
       const maxBlocks = integerVariable(values.maxBlocks, 1, 500, "maxBlocks");
       const maxEdges = integerVariable(values.maxEdges, 1, 5000, "maxEdges");
-      const id = String(values.projectId), key = String(values.functionKey);
-      const graph = await runtime.query(id, `cfg:${key}:${maxBlocks}:${maxEdges}`, signal => projects.require(id).cfgSlice({
+      const id = String(values.projectId), key = String(values.functionKey), session = await runtime.ensureProject(id);
+      const graph = await runtime.query(id, `cfg:${key}:${maxBlocks}:${maxEdges}`, signal => session.cfgSlice({
         functionEntityKey: key, maxBlocks, maxEdges, signal }), context.mcpReq.signal);
       const text = JSON.stringify(graph);
       resources.put({ uri: cfgUri(String(values.projectId), String(values.functionKey), maxBlocks, maxEdges),

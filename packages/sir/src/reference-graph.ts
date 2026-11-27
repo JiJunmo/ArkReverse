@@ -8,16 +8,26 @@ import { validateImportedGraphStructure, validateSirStructure } from "./validate
 /** In-process SSA for reference extraction. Origin IDs are local to this graph. */
 export type SirReferenceGraph = Pick<SirProgramV1, "functions" | "originSets">;
 
+export interface RawCfgReferenceGraphOptions {
+  readonly validate?: boolean;
+}
+
 export function buildRawCfgReferenceGraph(method: RawSnapshotFunction, catalog: BytecodeSemanticsCatalog,
-                                          context: RawCfgFunctionContext): SirReferenceGraph {
+                                          context: RawCfgFunctionContext,
+                                          options: RawCfgReferenceGraphOptions = {}): SirReferenceGraph {
+  const shouldValidate = options.validate !== false;
   const imported = buildRawCfgGraphData(method, buildBytecodeCfg(method), catalog, context,
     (_origin, ordinal) => `origin:${ordinal}`);
-  const importedErrors = validateImportedGraphStructure(imported, context.artifactId);
-  if (importedErrors.length > 0) throw new Error(`Raw CFG import invariant failure: ${importedErrors.join("; ")}`);
+  if (shouldValidate) {
+    const importedErrors = validateImportedGraphStructure(imported, context.artifactId);
+    if (importedErrors.length > 0) throw new Error(`Raw CFG import invariant failure: ${importedErrors.join("; ")}`);
+  }
 
   const functions = lowerSirFunctions(buildSirFunctions(imported.functions), catalog, "raw-bytecode-cfg");
   const graph = { functions, originSets: imported.originSets };
-  const errors = validateSirStructure(graph, context.artifactId);
-  if (errors.length > 0) throw new Error(`SIR invariant failure: ${errors.join("; ")}`);
+  if (shouldValidate) {
+    const errors = validateSirStructure(graph, context.artifactId);
+    if (errors.length > 0) throw new Error(`SIR invariant failure: ${errors.join("; ")}`);
+  }
   return graph;
 }

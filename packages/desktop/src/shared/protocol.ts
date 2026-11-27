@@ -35,6 +35,7 @@ export interface WorkbenchServiceOptions {
   readonly analysesRoot: string;
   readonly projectRoot?: string;
   readonly webRoot: string;
+  readonly apiAssetsStateRoot?: string;
   readonly createProjectName?: string;
   readonly createProjectInputPath?: string;
   readonly analysisRuntime?: AnalysisRuntimeOptions;

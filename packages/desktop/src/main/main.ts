@@ -345,7 +345,7 @@ class DesktopApplication {
       graphInspectorPath: join(runtimeRoot, "native", "bin", "arkr-abckit-inspect"),
       disassemblerPath: join(runtimeRoot, "native", "bin", "ark_disasm"),
     } : undefined;
-    return { analysesRoot, webRoot, ...(projectRoot === null ? {} : { projectRoot }),
+    return { analysesRoot, webRoot, apiAssetsStateRoot: app.getPath("userData"), ...(projectRoot === null ? {} : { projectRoot }),
       ...(createProjectName === undefined ? {} : { createProjectName }),
       ...(createProjectInputPath === undefined ? {} : { createProjectInputPath }),
       ...(analysisRuntime === undefined ? {} : { analysisRuntime }) };

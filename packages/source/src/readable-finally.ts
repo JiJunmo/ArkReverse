@@ -81,5 +81,105 @@ export function recoverReadableFinally(body: ts.Block, parameters: readonly stri
             f.createBlock(normalTail.slice(0, -1), true));
         return f.updateBlock(body, [...statements.slice(0, index), recovered, guard]);
     }
+    return recoverReadableReturnFinally(body, parameters);
+}
+
+/** Recover `try { ...body; return safeExpr; } finally { ...cleanup; }` when Panda emitted
+ * duplicated cleanup before `return safeExpr` and in `catch (err) { ...cleanup; if (__ark_hole != err) throw err; return; }`. */
+export function recoverReadableReturnFinally(body: ts.Block, parameters: readonly string[]): ts.Block {
+    const statements = body.statements;
+    const lastStmt = statements.at(-1);
+    if (!lastStmt || !ts.isTryStatement(lastStmt) || !lastStmt.catchClause || lastStmt.finallyBlock) return body;
+    const f = ts.factory;
+    const wrapper = f.createFunctionDeclaration(undefined, undefined, '__body', undefined,
+        parameters.map(name => f.createParameterDeclaration(undefined, undefined, name)), undefined, body);
+    const bindings = new LexicalBindings(wrapper);
+    const isCatchName = (node: ts.Expression, clause: ts.CatchClause): boolean => {
+        const name = clause.variableDeclaration?.name;
+        return !!name && ts.isIdentifier(name) && ts.isIdentifier(node) && bindings.reference(node) === bindings.declaration(name);
+    };
+    const sameTree = (a: ts.Node, b: ts.Node): boolean => {
+        if (a.kind !== b.kind) return false;
+        if (ts.isIdentifier(a) && ts.isIdentifier(b)) return a.text === b.text && bindings.reference(a) === bindings.reference(b);
+        if (ts.isLiteralExpression(a) && ts.isLiteralExpression(b)) return a.text === b.text;
+        if (ts.isFunctionLike(a) || ts.isClassLike(a) || ts.isVariableDeclaration(a) || ts.isLabeledStatement(a) ||
+            ts.isBreakStatement(a) || ts.isContinueStatement(a) || ts.isTemplateExpression(a)) return false;
+        const left: ts.Node[] = [], right: ts.Node[] = [];
+        ts.forEachChild(a, child => { left.push(child); });
+        ts.forEachChild(b, child => { right.push(child); });
+        return left.length === right.length && left.every((child, index) => sameTree(child, right[index]!));
+    };
+    const skipsNormalCleanup = (node: ts.Node): boolean => !ts.isFunctionLike(node) && (ts.isReturnStatement(node) ||
+        ts.isBreakStatement(node) || ts.isContinueStatement(node) || !!ts.forEachChild(node, skipsNormalCleanup));
+    const tryStmts = lastStmt.tryBlock.statements;
+    const catchStmts = lastStmt.catchClause.block.statements;
+    const ret = tryStmts.at(-1);
+    const catchRet = catchStmts.at(-1);
+    const catchGuard = catchStmts.length >= 2 ? catchStmts.at(-2) : undefined;
+    const isHoleRethrowGuard = (stmt: ts.Statement | undefined, clause: ts.CatchClause): boolean => {
+        if (!stmt || !ts.isIfStatement(stmt) || stmt.elseStatement) return false;
+        const test = stmt.expression;
+        if (!ts.isBinaryExpression(test) ||
+            (test.operatorToken.kind !== ts.SyntaxKind.ExclamationEqualsToken &&
+             test.operatorToken.kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken)) return false;
+        const isHole = (e: ts.Expression) => ts.isIdentifier(e) && e.text === '__ark_hole' && !bindings.reference(e);
+        const matches = (isHole(test.left) && isCatchName(test.right, clause)) ||
+            (isHole(test.right) && isCatchName(test.left, clause));
+        if (!matches) return false;
+        const thenBody = ts.isBlock(stmt.thenStatement) && stmt.thenStatement.statements.length === 1
+            ? stmt.thenStatement.statements[0]! : stmt.thenStatement;
+        return ts.isThrowStatement(thenBody) && !!thenBody.expression && isCatchName(thenBody.expression, clause);
+    };
+    if (ret && ts.isReturnStatement(ret) && catchRet && ts.isReturnStatement(catchRet) && !catchRet.expression &&
+        isHoleRethrowGuard(catchGuard, lastStmt.catchClause)) {
+        const cleanup = catchStmts.slice(0, -2);
+        const isSafeReturnValue = (expr: ts.Expression | undefined): boolean => {
+            if (!expr) return true;
+            if (ts.isLiteralExpression(expr) || expr.kind === ts.SyntaxKind.NullKeyword ||
+                expr.kind === ts.SyntaxKind.TrueKeyword || expr.kind === ts.SyntaxKind.FalseKeyword) return true;
+            if (ts.isVoidExpression(expr) && ts.isNumericLiteral(expr.expression)) return true;
+            if (ts.isIdentifier(expr)) {
+                const b = bindings.reference(expr);
+                if (!b) return false;
+                let captured = false;
+                const checkCapture = (n: ts.Node, inFn: boolean): void => {
+                    if (inFn && ts.isIdentifier(n) && bindings.reference(n) === b) captured = true;
+                    ts.forEachChild(n, c => checkCapture(c, inFn || ts.isFunctionLike(n) || ts.isClassLike(n)));
+                };
+                checkCapture(body, false);
+                if (captured) return false;
+                let writesTarget = false;
+                const scan = (n: ts.Node): void => {
+                    if (ts.isBinaryExpression(n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+                        n.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+                        const checkLhs = (lhs: ts.Node): void => {
+                            if (ts.isIdentifier(lhs) && bindings.reference(lhs) === b) writesTarget = true;
+                            else if (!ts.isPropertyAccessExpression(lhs) && !ts.isElementAccessExpression(lhs)) ts.forEachChild(lhs, checkLhs);
+                        };
+                        checkLhs(n.left);
+                    }
+                    if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
+                        (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken) &&
+                        ts.isIdentifier(n.operand) && bindings.reference(n.operand) === b) writesTarget = true;
+                    ts.forEachChild(n, scan);
+                };
+                cleanup.forEach(scan);
+                return !writesTarget;
+            }
+            return false;
+        };
+        if (cleanup.length > 0 && tryStmts.length > cleanup.length && isSafeReturnValue(ret.expression)) {
+            const tryCleanup = tryStmts.slice(tryStmts.length - 1 - cleanup.length, tryStmts.length - 1);
+            const tryBody = tryStmts.slice(0, tryStmts.length - 1 - cleanup.length);
+            if (!tryBody.some(skipsNormalCleanup) &&
+                tryCleanup.every((stmt, i) => sameTree(stmt, cleanup[i]!))) {
+                const recovered = f.updateTryStatement(lastStmt,
+                    f.updateBlock(lastStmt.tryBlock, [...tryBody, ret]),
+                    undefined,
+                    f.createBlock(cleanup, true));
+                return f.updateBlock(body, [...statements.slice(0, -1), recovered]);
+            }
+        }
+    }
     return body;
 }

@@ -4,11 +4,12 @@ import { AbcRandomAccessSession, createEntityKey, loadBytecodeSemanticsCatalogFo
 import { INDEX_SCHEMA_VERSION, type BaselineEntityIndexRecord, type BaselineStringIndexRecord,
   type BaselineUsageIndexRecord, type IndexService, type ReferenceRelation } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
+import type { RecoveryContextV1 } from "@arkreverse/recover";
 import { createModuleExportResolver, createModuleRequestResolver } from '@arkreverse/source';
-import { buildRawCfgReferenceGraph } from '@arkreverse/sir';
-import { createSemanticReferenceAnalyzer } from './semantic-references.js';
+import { buildRawCfgReferenceGraph, type SirReferenceGraph } from '@arkreverse/sir';
+import { createSemanticReferenceAnalyzer, type SemanticUnitFunctionInput } from './semantic-references.js';
 
-export const BASELINE_POLICY_VERSION = 3;
+export const BASELINE_POLICY_VERSION = 4;
 
 export interface BaselineCatalogFunction {
   readonly originalName?: string;
@@ -61,6 +62,7 @@ export interface BaselineCatalogInput {
 export interface BaselineIndexInput {
   readonly abcPath: string;
   readonly catalog: BaselineCatalogInput;
+  readonly recoveryContext?: RecoveryContextV1;
   readonly profileBuildId: string;
   readonly parserBuildId: string;
   readonly baselinePolicyVersion?: number;
@@ -87,11 +89,14 @@ export interface BaselineIndexSummary extends BaselineIndexProgress {
 
 interface FunctionOwner {
   readonly fn: BaselineCatalogFunction;
+  readonly unit: BaselineCatalogUnit;
   readonly parentKey: string;
   readonly recordEntityId: string;
 }
 
 const BASELINE_FUNCTION_BATCH_SIZE = 128;
+const IPC_READ_CONCURRENCY = 16;
+const MAX_UNRESOLVED_MEMBER_CANDIDATES = 8;
 
 export async function indexBaselineV2(index: IndexService, input: BaselineIndexInput,
                                       onProgress?: (value: BaselineIndexProgress) => void): Promise<BaselineIndexSummary> {
@@ -103,7 +108,7 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
   if (catalog.artifactId.length === 0 || !catalog.enumerationComplete) {
     throw new Error("Baseline indexing requires a complete source-unit catalog");
   }
-  const functions = catalogFunctions(catalog);
+  const functions = catalogFunctions(catalog, input.recoveryContext);
   if (functions.length !== catalog.counts.functions) {
     throw new Error(`Source-unit catalog function denominator differs: ${functions.length}/${catalog.counts.functions}`);
   }
@@ -148,61 +153,161 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
     const semantics = await loadBytecodeSemanticsCatalogForVersion((await readAbcHeader(input.abcPath)).versionText);
     if (!semantics) throw new Error('No semantics catalog for reference analysis');
     const owners = new Map(functions.map(owner => [owner.fn.entityKey, owner]));
-    const unitByFunction = new Map(catalog.units.flatMap(unit => [...unit.functions, ...unit.internalFunctions,
-      ...unit.classes.flatMap(cls => [cls.constructor, ...cls.methods])].map(fn => [fn.entityKey, unit] as const)));
     const names = new Map(functions.map(({ fn }) => [fn.originalEntityId, fn.originalName ?? fn.displayName]));
-    const programFor = async (key: string, loaded?: RawFunctionResult) => {
-      const owner = owners.get(key); if (!owner) throw new Error(`Reference target has no function locator: ${key}`);
+    const constructorToClassKey = new Map(catalog.units.flatMap(unit =>
+      unit.classes.map(cls => [cls.constructor.entityKey, cls.classUnitKey] as const)));
+    const seenStringIds = new Set<number>();
+
+    const programFor = async (key: string, loaded?: RawFunctionResult): Promise<SirReferenceGraph> => {
+      const owner = owners.get(key);
+      if (!owner) throw new Error(`Reference target has no function locator: ${key}`);
       input.signal?.throwIfAborted();
       const read = loaded ?? await session!.readFunction(key, input.signal === undefined ? {} : { signal: input.signal });
       const parent = createEntityKey({ artifactId: catalog.artifactId, formatNamespace: session!.formatNamespace,
         entityKind: 'class', rawEntityId: owner.recordEntityId });
       const raw = toRawSnapshotFunction(read.function, parent);
       return buildRawCfgReferenceGraph(raw, semantics, { artifactId: catalog.artifactId,
-        profileId: semantics.profileId, moduleName: unitByFunction.get(key)?.moduleName ?? '',
-        stringsByEntityId: new Map(read.referencedStrings.map(value => [value.entityId, value])), functionNamesByEntityId: names });
+        profileId: semantics.profileId, moduleName: owner.unit.moduleName ?? '',
+        stringsByEntityId: new Map(read.referencedStrings.map(value => [value.entityId, value])),
+        functionNamesByEntityId: names }, { validate: false });
     };
-    const semanticReferences = createSemanticReferenceAnalyzer(catalog, key => programFor(key));
+
+    const semanticReferences = createSemanticReferenceAnalyzer(catalog, key => programFor(key), {
+      ...(input.recoveryContext === undefined ? {} : { recoveryContext: input.recoveryContext }),
+      maxUnresolvedMemberCandidates: MAX_UNRESOLVED_MEMBER_CANDIDATES,
+    });
+
     let batchEntities: BaselineEntityIndexRecord[] = [];
     let batchStrings: BaselineStringIndexRecord[] = [];
     let batchUsages: BaselineUsageIndexRecord[] = [];
-    for (let ordinal = resumedAt; ordinal < functions.length; ordinal += 1) {
+
+    // Group contiguous slices by SourceUnit (`catalogFunctions` preserves unit contiguity).
+    let unitStart = 0;
+    while (unitStart < functions.length) {
+      const currentUnit = functions[unitStart]!.unit;
+      let unitEnd = unitStart + 1;
+      while (unitEnd < functions.length && functions[unitEnd]!.unit === currentUnit) unitEnd += 1;
+
+      if (unitEnd <= resumedAt) {
+        unitStart = unitEnd;
+        continue;
+      }
       if (input.signal?.aborted === true) throw input.signal.reason ?? new Error("Baseline indexing cancelled");
-      const owner = functions[ordinal]!; const sourceId = entityIds.get(owner.fn.entityKey)!;
-      const sites = new Map<string, { targetId: number; targetText: string; relation: ReferenceRelation;
-        values: { pc: number; operandIndex: number }[] }>();
-      const loaded = await session.readFunction(owner.fn.entityKey, input.signal === undefined ? {} : { signal: input.signal });
-      const added = ensureReferencedEntities(baselineKey, loaded.referencedStrings, loaded.referencedLiteralArrays,
-        entityIds, () => nextEntityId++);
-      batchEntities.push(...added.entities); batchStrings.push(...added.strings);
-      const instructions = loaded.function.code?.decode.instructions ?? [];
-      batchEntities.push(...ensureInstructionEntities(baselineKey, instructions, entityIds, () => nextEntityId++));
-      for (const instruction of instructions) collectInstructionSites(instruction, entityIds, sites);
-      const usages = [...sites.values()].map((item): BaselineUsageIndexRecord => ({ baselineKey, sourceId,
-        targetId: item.targetId, targetText: item.targetText, relation: item.relation, certainty: "exact",
-        sites: item.values }));
-      if (loaded.function.code) {
-        const program = await programFor(owner.fn.entityKey, loaded);
-        for (const reference of await semanticReferences(program, unitByFunction.get(owner.fn.entityKey)!)) {
-          const targetId = reference.targetKey === null ? 0 : entityIds.get(reference.targetKey);
-          if (targetId === undefined) throw new Error(`Semantic reference target is absent: ${reference.targetKey}`);
-          const existing = usages.find(item => item.targetId === targetId && item.targetText === reference.targetText &&
-            item.relation === reference.relation && item.certainty === reference.certainty);
-          if (existing) {
-            if (!existing.sites.some(site => site.pc === reference.pc))
-              (existing.sites as { pc: number; operandIndex: number }[]).push({ pc: reference.pc, operandIndex: -1 });
-          } else usages.push({ baselineKey, sourceId, targetId, targetText: reference.targetText, relation: reference.relation,
-            certainty: reference.certainty, sites: [{ pc: reference.pc, operandIndex: -1 }] });
+
+      // Pipeline raw function reads across the entire SourceUnit (skipping no-body external declarations)
+      // so cross-function lexical environments, async protocols, and class fields are resolved together.
+      const unitSlice = functions.slice(unitStart, unitEnd);
+      const bodyOwners = unitSlice.filter(owner => owner.fn.hasBody);
+      const loadedByKey = await readFunctionsPipelined(session, bodyOwners.map(item => item.fn.entityKey),
+        IPC_READ_CONCURRENCY, input.signal);
+
+      const unitInputs: SemanticUnitFunctionInput[] = [];
+      for (const owner of bodyOwners) {
+        const loaded = loadedByKey.get(owner.fn.entityKey);
+        if (loaded?.function.code) {
+          const graph = await programFor(owner.fn.entityKey, loaded);
+          unitInputs.push({ functionKey: owner.fn.entityKey, graph });
         }
       }
-      batchUsages.push(...usages);
-      const completedFunctions = ordinal + 1;
-      if (completedFunctions % checkpointBatchSize === 0 || completedFunctions === functions.length) {
-        index.commitBaselineBatch(baselineKey, { entities: batchEntities, strings: batchStrings, usages: batchUsages },
-          completedFunctions, completedFunctions);
-        batchEntities = []; batchStrings = []; batchUsages = [];
-        onProgress?.({ baselineKey, completedFunctions, totalFunctions: functions.length });
+      const analyzedUnit = unitInputs.length > 0
+        ? await semanticReferences.analyzeUnit(unitInputs, currentUnit)
+        : { referencesByFunction: new Map(), closureParents: new Map() };
+
+      // Update parentId for newly discovered nested closures when unambiguous.
+      for (const [closureKey, parentFnKey] of analyzedUnit.closureParents) {
+        const closureLocalId = entityIds.get(closureKey);
+        const parentLocalId = entityIds.get(parentFnKey);
+        const closureOwner = owners.get(closureKey);
+        if (closureLocalId !== undefined && parentLocalId !== undefined && closureOwner !== undefined &&
+            closureOwner.parentKey === currentUnit.sourceUnitKey) {
+          batchEntities.push({
+            baselineKey,
+            localId: closureLocalId,
+            entityKey: closureKey,
+            kind: "function",
+            rawEntityId: closureOwner.fn.originalEntityId,
+            parentId: parentLocalId,
+            displayName: closureOwner.fn.displayName,
+            sourcePath: null,
+            flags: closureOwner.fn.hasBody ? 1 : 0,
+          });
+        }
       }
+
+      for (let ordinal = Math.max(unitStart, resumedAt); ordinal < unitEnd; ordinal += 1) {
+        input.signal?.throwIfAborted();
+        const owner = functions[ordinal]!;
+        const sourceId = entityIds.get(owner.fn.entityKey)!;
+        const loaded = loadedByKey.get(owner.fn.entityKey);
+        if (loaded !== undefined) {
+          const sites = new Map<string, { targetId: number; targetText: string; relation: ReferenceRelation;
+            values: { pc: number; operandIndex: number }[] }>();
+          const added = ensureReferencedEntities(baselineKey, loaded.referencedStrings, loaded.referencedLiteralArrays,
+            entityIds, seenStringIds, () => nextEntityId++);
+          batchEntities.push(...added.entities);
+          batchStrings.push(...added.strings);
+          const instructions = loaded.function.code?.decode.instructions ?? [];
+          batchEntities.push(...ensureInstructionEntities(baselineKey, instructions, entityIds, () => nextEntityId++));
+          for (const instruction of instructions) collectInstructionSites(instruction, entityIds, sites);
+
+          const usageMap = new Map<string, { record: BaselineUsageIndexRecord; pcs: Set<number> }>();
+          for (const item of sites.values()) {
+            const key = `${item.targetId}\0${item.targetText}\0${item.relation}\0exact`;
+            usageMap.set(key, {
+              record: { baselineKey, sourceId, targetId: item.targetId, targetText: item.targetText,
+                relation: item.relation, certainty: "exact", sites: [...item.values] },
+              pcs: new Set(item.values.map(v => v.pc)),
+            });
+          }
+
+          const addSemanticEdge = (targetId: number, targetText: string, relation: ReferenceRelation,
+                                   certainty: BaselineUsageIndexRecord["certainty"], pc: number) => {
+            const key = `${targetId}\0${targetText}\0${relation}\0${certainty}`;
+            const existing = usageMap.get(key);
+            if (existing !== undefined) {
+              if (!existing.pcs.has(pc)) {
+                existing.pcs.add(pc);
+                (existing.record.sites as { pc: number; operandIndex: number }[]).push({ pc, operandIndex: -1 });
+              }
+            } else {
+              usageMap.set(key, {
+                record: { baselineKey, sourceId, targetId, targetText, relation, certainty,
+                  sites: [{ pc, operandIndex: -1 }] },
+                pcs: new Set([pc]),
+              });
+            }
+          };
+
+          const unitRefs = analyzedUnit.referencesByFunction.get(owner.fn.entityKey) ?? [];
+          for (const reference of unitRefs) {
+            const targetId = reference.targetKey === null ? 0 : entityIds.get(reference.targetKey);
+            if (targetId === undefined) throw new Error(`Semantic reference target is absent: ${reference.targetKey}`);
+            addSemanticEdge(targetId, reference.targetText, reference.relation, reference.certainty, reference.pc);
+
+            // Mirror `construct` and class `read` edges onto `classUnitKey` so querying a Class entity directly
+            // returns `new Foo()` and static/class reads in addition to `extends`.
+            if (reference.targetKey !== null && (reference.relation === "construct" || reference.relation === "read")) {
+              const classUnitKey = constructorToClassKey.get(reference.targetKey);
+              const classTargetId = classUnitKey ? entityIds.get(classUnitKey) : undefined;
+              if (classTargetId !== undefined && classTargetId !== targetId) {
+                addSemanticEdge(classTargetId, reference.targetText, reference.relation, reference.certainty, reference.pc);
+              }
+            }
+          }
+          for (const { record } of usageMap.values()) batchUsages.push(record);
+        }
+
+        const completedFunctions = ordinal + 1;
+        if (completedFunctions % checkpointBatchSize === 0 || completedFunctions === functions.length) {
+          index.commitBaselineBatch(baselineKey, { entities: batchEntities, strings: batchStrings, usages: batchUsages },
+            completedFunctions, completedFunctions);
+          batchEntities = [];
+          batchStrings = [];
+          batchUsages = [];
+          onProgress?.({ baselineKey, completedFunctions, totalFunctions: functions.length });
+        }
+      }
+      unitStart = unitEnd;
     }
     index.completeBaseline(baselineKey);
   } catch (error) {
@@ -217,8 +322,42 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
     ...counts, resumedAt };
 }
 
-function catalogFunctions(catalog: BaselineCatalogInput): FunctionOwner[] {
+async function readFunctionsPipelined(
+  session: AbcRandomAccessSession,
+  keys: readonly string[],
+  concurrency: number,
+  signal?: AbortSignal,
+): Promise<Map<string, RawFunctionResult>> {
+  const results = new Map<string, RawFunctionResult>();
+  if (keys.length === 0) return results;
+  let cursor = 0;
+  const workerCount = Math.min(concurrency, keys.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < keys.length) {
+      if (signal?.aborted === true) throw signal.reason ?? new Error("Baseline indexing cancelled");
+      const key = keys[cursor++]!;
+      const loaded = await session.readFunction(key, signal === undefined ? {} : { signal });
+      results.set(key, loaded);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+function catalogFunctions(catalog: BaselineCatalogInput, recoveryContext?: RecoveryContextV1): FunctionOwner[] {
   const values: FunctionOwner[] = [];
+  const allKnownFnKeys = new Set(catalog.units.flatMap(u => [
+    ...u.functions.map(f => f.entityKey),
+    ...u.internalFunctions.map(f => f.entityKey),
+    ...u.classes.flatMap(c => [c.constructor.entityKey, ...c.methods.map(m => m.entityKey)]),
+  ]));
+  const contextClosureOwner = new Map<string, string>();
+  for (const summary of recoveryContext?.functions ?? []) {
+    const owners = [...new Set(summary.definitionSites.map(s => s.ownerRawEntityKey).filter(k => allKnownFnKeys.has(k)))];
+    if (owners.length === 1 && owners[0] !== summary.rawEntityKey) {
+      contextClosureOwner.set(summary.rawEntityKey, owners[0]!);
+    }
+  }
   for (const unit of catalog.units) {
     const unitRecordEntityId = unit.originalRecordEntityIds?.length === 1
       ? unit.originalRecordEntityIds[0]
@@ -228,13 +367,16 @@ function catalogFunctions(catalog: BaselineCatalogInput): FunctionOwner[] {
       if (recordEntityId === undefined) {
         throw new Error(`Catalog function lacks an unambiguous record locator: ${fn.entityKey}`);
       }
-      values.push({ fn, parentKey, recordEntityId });
+      values.push({ fn, unit, parentKey, recordEntityId });
     };
     for (const sourceClass of unit.classes) {
       add(sourceClass.constructor, sourceClass.classUnitKey);
       for (const fn of sourceClass.methods) add(fn, sourceClass.classUnitKey);
     }
-    for (const fn of [...unit.functions, ...unit.internalFunctions]) add(fn, unit.sourceUnitKey);
+    for (const fn of unit.functions) add(fn, unit.sourceUnitKey);
+    for (const fn of unit.internalFunctions) {
+      add(fn, contextClosureOwner.get(fn.entityKey) ?? unit.sourceUnitKey);
+    }
   }
   const unique = new Map<string, FunctionOwner>();
   for (const value of values) {
@@ -247,11 +389,15 @@ function catalogFunctions(catalog: BaselineCatalogInput): FunctionOwner[] {
 function buildStructuralEntities(baselineKey: string, catalog: BaselineCatalogInput,
                                  functions: readonly FunctionOwner[]): {
   entities: BaselineEntityIndexRecord[]; usages: BaselineUsageIndexRecord[] } {
-  const entities: BaselineEntityIndexRecord[] = []; const ids = new Map<string, number>(); let next = 1;
+  const entities: BaselineEntityIndexRecord[] = [];
+  const ids = new Map<string, number>();
+  let next = 1;
   const add = (entityKey: string, kind: BaselineEntityIndexRecord["kind"], rawEntityId: string | null,
     parentKey: string | null, name: string | null, path: string | null, flags = 0) => {
-    const existing = ids.get(entityKey); if (existing !== undefined) return existing;
-    const localId = next++; ids.set(entityKey, localId);
+    const existing = ids.get(entityKey);
+    if (existing !== undefined) return existing;
+    const localId = next++;
+    ids.set(entityKey, localId);
     entities.push({ baselineKey, localId, entityKey, kind, rawEntityId,
       parentId: parentKey === null ? null : ids.get(parentKey) ?? null, displayName: name, sourcePath: path, flags });
     return localId;
@@ -262,8 +408,25 @@ function buildStructuralEntities(baselineKey: string, catalog: BaselineCatalogIn
     add(sourceClass.classUnitKey, "class", sourceClass.constructor.originalEntityId,
       unit.sourceUnitKey, sourceClass.displayName, null);
   }
-  for (const owner of functions) add(owner.fn.entityKey, "function", owner.fn.originalEntityId,
-    owner.parentKey, owner.fn.displayName, null, owner.fn.hasBody ? 1 : 0);
+  // Ensure initial INSERTs only reference already-created `localId`s (`parentId < localId`) to satisfy
+  // SQLite's self-referencing foreign key on `baseline_entities(baseline_id, parent_id)`, then append
+  // second-pass updates for any closure whose enclosing function received a larger `localId`.
+  const deferredParentUpdates: BaselineEntityIndexRecord[] = [];
+  for (const owner of functions) {
+    const immediateParentKey = ids.has(owner.parentKey) ? owner.parentKey : owner.unit.sourceUnitKey;
+    const localId = add(owner.fn.entityKey, "function", owner.fn.originalEntityId,
+      immediateParentKey, owner.fn.displayName, null, owner.fn.hasBody ? 1 : 0);
+    if (immediateParentKey !== owner.parentKey) {
+      deferredParentUpdates.push(entities[localId - 1]!);
+    }
+  }
+  for (const record of deferredParentUpdates) {
+    const owner = functions.find(item => item.fn.entityKey === record.entityKey);
+    const parentId = owner ? ids.get(owner.parentKey) : undefined;
+    if (parentId !== undefined && parentId !== record.parentId) {
+      entities.push({ ...record, parentId });
+    }
+  }
   const usages: BaselineUsageIndexRecord[] = [];
   const resolveExport = createModuleExportResolver(catalog.units);
   const resolveRequest = createModuleRequestResolver(catalog.units.flatMap(unit => unit.moduleName ? [unit.moduleName] : []));
@@ -286,6 +449,9 @@ function buildStructuralEntities(baselineKey: string, catalog: BaselineCatalogIn
         const entityId = ids.get(target.entityKey);
         if (entityId !== undefined) usages.push({ baselineKey, sourceId: unitId, targetId: entityId, targetText: '',
           relation: 'import', certainty: target.certainty, sites: [{ pc: item.recordIndex ?? ordinal, operandIndex: -1 }] });
+        const classId = target.classUnitKey ? ids.get(target.classUnitKey) : undefined;
+        if (classId !== undefined && classId !== entityId) usages.push({ baselineKey, sourceId: unitId, targetId: classId, targetText: '',
+          relation: 'import', certainty: target.certainty, sites: [{ pc: item.recordIndex ?? ordinal, operandIndex: -1 }] });
       }
     }
     for (const [ordinal, item] of unit.exports.entries()) {
@@ -298,12 +464,15 @@ function buildStructuralEntities(baselineKey: string, catalog: BaselineCatalogIn
         const entityId = ids.get(target.entityKey);
         if (entityId !== undefined) usages.push({ baselineKey, sourceId: unitId, targetId: entityId, targetText: '',
           relation: 'export', certainty: target.certainty, sites: [{ pc: ordinal, operandIndex: -1 }] });
+        const classId = target.classUnitKey ? ids.get(target.classUnitKey) : undefined;
+        if (classId !== undefined && classId !== entityId) usages.push({ baselineKey, sourceId: unitId, targetId: classId, targetText: '',
+          relation: 'export', certainty: target.certainty, sites: [{ pc: ordinal, operandIndex: -1 }] });
       }
     }
   }
   const merged = new Map<string, BaselineUsageIndexRecord>();
   for (const usage of usages) {
-    const key = JSON.stringify([usage.sourceId, usage.targetId, usage.targetText, usage.relation, usage.certainty]);
+    const key = `${usage.sourceId}\0${usage.targetId}\0${usage.targetText}\0${usage.relation}\0${usage.certainty}`;
     const previous = merged.get(key);
     merged.set(key, previous ? { ...previous, sites: [...new Map([...previous.sites, ...usage.sites]
       .map(site => [`${site.pc}:${site.operandIndex}`, site])).values()] } : usage);
@@ -318,19 +487,29 @@ function bindingKey(relation: "import" | "export", owner: string, moduleRequest:
 
 function ensureReferencedEntities(baselineKey: string, strings: readonly RawAbcString[],
                                   literals: readonly { readonly entityId: string; readonly entityKey: string }[],
-                                  ids: Map<string, number>, allocate: () => number): {
+                                  ids: Map<string, number>, seenStringIds: Set<number>, allocate: () => number): {
   entities: BaselineEntityIndexRecord[]; strings: BaselineStringIndexRecord[] } {
-  const entities: BaselineEntityIndexRecord[] = []; const stringRecords: BaselineStringIndexRecord[] = [];
+  const entities: BaselineEntityIndexRecord[] = [];
+  const stringRecords: BaselineStringIndexRecord[] = [];
   for (const value of strings) {
     if (value.entityKey === undefined) continue;
     let id = ids.get(value.entityKey);
-    if (id === undefined) { id = allocate(); ids.set(value.entityKey, id); entities.push({ baselineKey, localId: id,
-      entityKey: value.entityKey, kind: "string", rawEntityId: value.entityId, parentId: null,
-      displayName: null, sourcePath: null, flags: 0 }); }
-    stringRecords.push({ baselineKey, entityId: id, displayText: value.displayText, decodeStatus: value.decodeStatus });
+    if (id === undefined) {
+      id = allocate();
+      ids.set(value.entityKey, id);
+      entities.push({ baselineKey, localId: id,
+        entityKey: value.entityKey, kind: "string", rawEntityId: value.entityId, parentId: null,
+        displayName: null, sourcePath: null, flags: 0 });
+    }
+    if (!seenStringIds.has(id)) {
+      seenStringIds.add(id);
+      stringRecords.push({ baselineKey, entityId: id, displayText: value.displayText, decodeStatus: value.decodeStatus });
+    }
   }
   for (const value of literals) if (!ids.has(value.entityKey)) {
-    const id = allocate(); ids.set(value.entityKey, id); entities.push({ baselineKey, localId: id,
+    const id = allocate();
+    ids.set(value.entityKey, id);
+    entities.push({ baselineKey, localId: id,
       entityKey: value.entityKey, kind: "literal-array", rawEntityId: value.entityId, parentId: null,
       displayName: null, sourcePath: null, flags: 0 });
   }
@@ -343,7 +522,8 @@ function ensureInstructionEntities(baselineKey: string, instructions: readonly R
   for (const instruction of instructions) for (const operand of instruction.operands) {
     const reference = operand.reference;
     if (reference?.entityKey == null || reference.entityId === null || ids.has(reference.entityKey)) continue;
-    const localId = allocate(); ids.set(reference.entityKey, localId);
+    const localId = allocate();
+    ids.set(reference.entityKey, localId);
     entities.push({ baselineKey, localId, entityKey: reference.entityKey,
       kind: entityKindForReference(reference.kind), rawEntityId: reference.entityId,
       parentId: null, displayName: null, sourcePath: null, flags: 0 });
@@ -365,7 +545,8 @@ function collectInstructionSites(instruction: RawAbcInstruction, ids: Map<string
       operand.semantic?.reads ?? false, operand.semantic?.writes ?? false);
     const key = `${targetId}\u0000${relation}`;
     const group = output.get(key) ?? { targetId, targetText: "", relation, values: [] };
-    group.values.push({ pc, operandIndex }); output.set(key, group);
+    group.values.push({ pc, operandIndex });
+    output.set(key, group);
   });
 }
 
@@ -386,7 +567,8 @@ function entityKindForReference(kind: string): BaselineEntityIndexRecord["kind"]
 }
 
 function summarize(index: IndexService, baselineKey: string, resumedAt: number): BaselineIndexSummary {
-  const baseline = index.baseline(baselineKey)!; const counts = index.baselineCounts(baselineKey);
+  const baseline = index.baseline(baselineKey)!;
+  const counts = index.baselineCounts(baselineKey);
   return { baselineKey, completedFunctions: baseline.indexedFunctions, totalFunctions: baseline.expectedFunctions,
     ...counts, resumedAt };
 }

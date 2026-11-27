@@ -212,7 +212,7 @@ export function createWorkbenchPluginHost(options: CreateWorkbenchPluginHostOpti
   };
   const gateway = new CoreToolGateway({
     policy: new ToolPolicy(),
-    scheduler: new QueryScheduler(),
+    scheduler: new QueryScheduler({ maxHeavyPerProject: 3, maxLightPerProject: 6 }),
     attachments,
     handlers: Object.fromEntries(Object.entries(handlers).map(([name, handler]) => [name,
       async (args: unknown, context: CoreQueryContext) => {

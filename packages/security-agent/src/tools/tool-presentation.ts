@@ -3,13 +3,27 @@ export function presentToolData(tool: string, value: unknown, args: Record<strin
   const data = record(value);
   if (tool === "arkreverse_get_source_file" && typeof data.text === "string") {
     const offset = range(args.offset, 0, 100_000_000), limit = range(args.limit, 6_000, 12_000, 1);
+    const includeFunctions = offset === 0 || args.functionOffset !== undefined;
     const functionOffset = range(args.functionOffset, 0, 1_000_000), functions = array(data.functions);
-    return { sourceId: data.sourceId, logicalPath: data.logicalPath, identity: data.identity,
-      text: data.text.slice(offset, offset + limit), offset, totalCharacters: data.text.length,
+    const identity = pick(record(data.identity), ["artifactId", "sourceUnitKey"]);
+    return {
+      sourceId: data.sourceId,
+      logicalPath: data.logicalPath,
+      ...(Object.keys(identity).length ? { identity } : {}),
+      text: data.text.slice(offset, offset + limit),
+      offset,
+      totalCharacters: data.text.length,
       nextOffset: offset + limit < data.text.length ? offset + limit : null,
-      functions: functions.slice(functionOffset, functionOffset + 40).map(value => pick(record(value), ["entityKey", "displayName", "state", "bodyRange"])),
-      nextFunctionOffset: functionOffset + 40 < functions.length ? functionOffset + 40 : null,
-      coverage: data.coverage, diagnostics: shortDiagnostics(data.diagnostics), diagnosticsTruncated: array(data.diagnostics).length > 8 };
+      ...(includeFunctions
+        ? {
+            functions: functions.slice(functionOffset, functionOffset + 40).map(value => pick(record(value), ["entityKey", "displayName", "state"])),
+            nextFunctionOffset: functionOffset + 40 < functions.length ? functionOffset + 40 : null,
+          }
+        : {}),
+      coverage: data.coverage,
+      diagnostics: shortDiagnostics(data.diagnostics),
+      diagnosticsTruncated: array(data.diagnostics).length > 8,
+    };
   }
   if (tool === "arkreverse_get_function" && typeof data.content === "string") {
     const offset = range(args.offset, 0, 100_000_000), limit = range(args.limit, 6_000, 12_000, 1);

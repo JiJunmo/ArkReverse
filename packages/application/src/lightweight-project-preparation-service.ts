@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { link, mkdir, rm } from "node:fs/promises";
+import { link, mkdir, readFile, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, extname, join, resolve } from "node:path";
 import { AbcHeaderError, assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile } from "@arkreverse/abckit";
 import { inspectPackage, readArtifact, type PackageKind } from "@arkreverse/ingest";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
+import { restoreRecoveryContextOrderV1, type RecoveryContextV1 } from "@arkreverse/recover";
 import { canonicalHash } from "@arkreverse/sir";
 import type { Sha256Hash } from "@arkreverse/storage";
 import { BASELINE_POLICY_VERSION, indexBaselineV2, type BaselineIndexSummary } from "./baseline-indexer.js";
@@ -80,6 +81,7 @@ interface PendingArtifact {
   readonly classes: number;
   readonly functions: number;
   readonly catalog: Awaited<ReturnType<LightweightCatalogService["build"]>>["catalog"];
+  readonly recoveryContext: RecoveryContextV1;
   readonly profileBuildId: string;
   readonly parserBuildId: string;
 }
@@ -111,6 +113,58 @@ export class LightweightProjectPreparationService {
       }
       return await this.prepareExclusive(input, onProgress);
     } finally { preparing.delete(this.project); release(); if (temporary !== undefined) await rm(temporary, { recursive: true, force: true }); }
+  }
+
+  async reindex(input: { readonly workerPath: string; readonly signal?: AbortSignal },
+                onProgress?: (value: LightweightProjectPreparationProgress) => void):
+  Promise<{ readonly projectId: string; readonly baselines: readonly BaselineIndexSummary[] }> {
+    if (this.project.readOnly) throw new Error("PROJECT_READ_ONLY: Cannot index a read-only project");
+    if (preparing.has(this.project)) throw new ProjectImportError("IMPORT_BUSY", "Project preparation is already running");
+    const release = this.project.beginMutation("project reindex");
+    preparing.add(this.project);
+    try {
+      const workerPath = resolve(input.workerPath);
+      const parserBuildId = await hashParser(workerPath);
+      const context = JSON.parse(await readFile(join(this.project.root, ".arkreverse", "headless-context.json"), "utf8")) as HeadlessProjectContextV1;
+      const database = await this.project.openIndex();
+      const summaries: BaselineIndexSummary[] = [];
+      const nextDescriptors: HeadlessProjectArtifactV1[] = [];
+      try {
+        for (let index = 0; index < context.artifacts.length; index += 1) {
+          const descriptor = context.artifacts[index]!;
+          throwIfAborted(input.signal);
+          const abcPath = this.project.artifacts.objectPath(descriptor.abcArtifactId);
+          const catalog = JSON.parse(await readFile(this.project.artifacts.objectPath(descriptor.catalogArtifactId), "utf8")) as PendingArtifact["catalog"];
+          const recoveryContext = descriptor.recoveryContextArtifactId === undefined
+            ? undefined
+            : restoreRecoveryContextOrderV1(
+              JSON.parse(await readFile(this.project.artifacts.objectPath(descriptor.recoveryContextArtifactId), "utf8")) as RecoveryContextV1,
+            );
+          const profileBuildId = descriptor.cacheIdentity.semanticsBuildId;
+          const summary = await indexBaselineV2(database, {
+            abcPath,
+            catalog,
+            ...(recoveryContext === undefined ? {} : { recoveryContext }),
+            profileBuildId,
+            parserBuildId,
+            workerPath,
+            resume: true,
+            ...(input.signal === undefined ? {} : { signal: input.signal }),
+          }, value => onProgress?.(progress("index", index + 1, context.artifacts.length,
+            value.completedFunctions, value.totalFunctions, `Indexing artifact ${index + 1}/${context.artifacts.length}`)));
+          summaries.push(summary);
+          nextDescriptors.push({
+            ...descriptor,
+            baselinePolicyVersion: BASELINE_POLICY_VERSION,
+            cacheIdentity: { ...descriptor.cacheIdentity, baselineKey: summary.baselineKey },
+          });
+        }
+      } finally { database.close(); }
+      await publishHeadlessProjectContext(this.project, nextDescriptors);
+      onProgress?.(progress("complete", context.artifacts.length, context.artifacts.length,
+        context.artifacts.length, context.artifacts.length, "Baseline index complete"));
+      return { projectId: this.project.manifest.projectId, baselines: summaries };
+    } finally { preparing.delete(this.project); release(); }
   }
 
   private async prepareExclusive(input: LightweightProjectPreparationInput,
@@ -155,7 +209,8 @@ export class LightweightProjectPreparationService {
         const baselineKey = createBaselineKey({ artifactId: built.catalog.artifactId,
           profileBuildId: doctor.profileBuildId, parserBuildId, catalogSchemaVersion: built.catalog.schemaVersion,
           indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
-        pending.push({ input: abc, catalog: built.catalog, catalogArtifactId: catalogImport.artifact.artifactId,
+        pending.push({ input: abc, catalog: built.catalog, recoveryContext: built.recoveryContext,
+          catalogArtifactId: catalogImport.artifact.artifactId,
           recoveryContextArtifactId: recoveryImport.artifact.artifactId,
           sourceUnits: built.catalog.counts.sourceUnits, classes: built.catalog.counts.classes,
           functions: built.catalog.counts.functions, profileBuildId: doctor.profileBuildId, parserBuildId,
@@ -186,7 +241,8 @@ export class LightweightProjectPreparationService {
             const item = pending[index]!; throwIfAborted(input.signal);
             const summary = await indexBaselineV2(database, {
               abcPath: this.project.artifacts.objectPath(item.input.imported.artifact.artifactId),
-              catalog: item.catalog, profileBuildId: item.profileBuildId, parserBuildId: item.parserBuildId,
+              catalog: item.catalog, recoveryContext: item.recoveryContext,
+              profileBuildId: item.profileBuildId, parserBuildId: item.parserBuildId,
               workerPath, resume: true, ...(input.signal === undefined ? {} : { signal: input.signal }),
             }, value => onProgress?.(progress("index", index + 1, pending.length,
               value.completedFunctions, value.totalFunctions, `Indexing ${item.input.occurrencePath}`)));

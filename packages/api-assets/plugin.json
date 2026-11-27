@@ -1,0 +1,12 @@
+{
+  "id": "arkreverse.api-assets",
+  "version": "0.3.2",
+  "hostApi": { "major": 1, "minMinor": 0 },
+  "backend": "dist/src/index.js",
+  "frontend": "web/entry.js",
+  "contributes": {
+    "workspaces": [{ "id": "api-assets", "title": "API 资产" }],
+    "commands": ["api-assets.open"]
+  },
+  "capabilities": ["project.read", "navigation.open", "plugin.storage"]
+}

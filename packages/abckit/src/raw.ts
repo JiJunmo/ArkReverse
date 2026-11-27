@@ -187,8 +187,47 @@ function enrichCode(
   entityKey: (kind: StableEntityKind, rawEntityId: string) => string,
   debug: RawAbcDebugInfo,
 ): RawAbcCode {
-  const instructions = code.decode.instructions.map((instruction) =>
-    attachSourceLocation(enrichInstruction(instruction, code, catalog, semanticsByOpcode, entityKey), debug));
+  const positions = debug.positions;
+  const posCount = positions.length;
+  let instructions: RawAbcInstruction[];
+  if (posCount === 0) {
+    instructions = code.decode.instructions.map((instruction) =>
+      enrichInstruction(instruction, code, catalog, semanticsByOpcode, entityKey));
+  } else {
+    const posPcs = positions.map((p) => Number(p.pc));
+    let monotonicPos = posPcs.every((n) => Number.isSafeInteger(n));
+    if (monotonicPos) {
+      for (let i = 1; i < posCount; i += 1) {
+        if (posPcs[i]! < posPcs[i - 1]!) { monotonicPos = false; break; }
+      }
+    }
+    if (monotonicPos) {
+      let cursor = 0;
+      let prevInstPc = -1;
+      instructions = code.decode.instructions.map((rawInst) => {
+        const enriched = enrichInstruction(rawInst, code, catalog, semanticsByOpcode, entityKey);
+        const pc = Number(enriched.pc);
+        if (!Number.isSafeInteger(pc)) return attachSourceLocationFallback(enriched, debug);
+        if (pc < prevInstPc) cursor = 0;
+        prevInstPc = pc;
+        while (cursor < posCount && posPcs[cursor]! <= pc) cursor += 1;
+        if (cursor === 0) return enriched;
+        const selected = positions[cursor - 1]!;
+        return {
+          ...enriched,
+          sourceLocation: {
+            positionPc: selected.pc, line: selected.line, column: selected.column,
+            sourceFileEntityId: selected.sourceFileEntityId,
+            sourceFileEntityKey: selected.sourceFileEntityKey ?? null,
+            evidence: "debug-position",
+          },
+        };
+      });
+    } else {
+      instructions = code.decode.instructions.map((instruction) =>
+        attachSourceLocationFallback(enrichInstruction(instruction, code, catalog, semanticsByOpcode, entityKey), debug));
+    }
+  }
   const instructionPcs = new Set(instructions.map((instruction) => instruction.pc));
   const page = (code.decode as unknown as { readonly page?: {
     readonly offset: number; readonly returned: number; readonly total: number } }).page;
@@ -205,7 +244,7 @@ function enrichCode(
   return { ...code, decode: { ...code.decode, instructions } };
 }
 
-function attachSourceLocation(instruction: RawAbcInstruction, debug: RawAbcDebugInfo): RawAbcInstruction {
+function attachSourceLocationFallback(instruction: RawAbcInstruction, debug: RawAbcDebugInfo): RawAbcInstruction {
   let selected: RawAbcDebugInfo["positions"][number] | undefined;
   const pc = BigInt(instruction.pc);
   for (const position of debug.positions) {

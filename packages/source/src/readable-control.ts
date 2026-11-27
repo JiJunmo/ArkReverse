@@ -186,7 +186,7 @@ export function simplifyReadableControl(body: ts.Block): { body: ts.Block; chang
                     if (catchStmts.length === 1 && ts.isThrowStatement(catchStmts[0]!) && catchStmts[0].expression &&
                         ts.isIdentifier(catchStmts[0].expression) && catchStmts[0].expression.text === errName) {
                         changed = true;
-                        bodyStmts.forEach(statement => invalidateReadablePlacement(statement));
+                        bodyStmts.forEach(statement => invalidateReadablePlacement(statement, 'relocate-in-domain'));
                         return f.updateBlock(next.tryBlock, bodyStmts);
                     }
                 }

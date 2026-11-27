@@ -1,6 +1,6 @@
 {
   "name": "@arkreverse/security-agent",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -13,13 +13,9 @@
   },
   "dependencies": {
     "@arkreverse/plugin-sdk": "workspace:*",
+    "@langchain/anthropic": "1.5.13",
     "@langchain/core": "1.4.1",
     "@langchain/langgraph": "1.7.4",
-    "@langchain/langgraph-checkpoint": "1.2.2",
-    "@langchain/langgraph-checkpoint-sqlite": "1.1.0",
-    "@langchain/openai": "1.6.3",
-    "deepagents": "1.16.5",
-    "langchain": "1.6.4",
-    "@langchain/anthropic": "1.5.13"
+    "@langchain/openai": "1.6.3"
   }
 }

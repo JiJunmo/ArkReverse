@@ -10,6 +10,7 @@ import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANA
   SourceSearchTaskService, NavigationError, ProjectCleanupService, ProjectCleanupError, ProjectImportError,
   verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
   type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
+import { ApiAssetService, scopeRevision } from "@arkreverse/api-assets";
 import type { EntityQueryResult, IndexService } from "@arkreverse/index";
 import { AnalysisCatalog, CatalogError } from "./catalog.js";
 import { HeadlessWorkbenchCatalog } from "./headless-catalog.js";
@@ -25,6 +26,9 @@ export interface WorkbenchServerOptions {
   readonly port?: number;
   readonly webRoot?: string;
   readonly pluginWebRoot?: string;
+  readonly apiAssetsWebRoot?: string;
+  readonly apiAssetsWorker?: string;
+  readonly apiAssetsStateRoot?: string;
 }
 
 export interface RunningWorkbench {
@@ -72,18 +76,58 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
     snapshotId: pluginSnapshotId(headless?.projectSnapshot() ?? null),
     services: { appInfo, catalog: headless, resources: packageResources, packageFiles },
   });
+  const apiAssets = project === null || index === null ? null : new ApiAssetService({
+    projectRoot: project.root,
+    database: join(options.apiAssetsStateRoot ?? join(project.root, ".arkreverse"), "api-assets",
+      createHash("sha256").update(project.manifest.projectId).digest("hex") + ".sqlite"),
+    scope: () => {
+      const snapshot = headless?.projectSnapshot();
+      if (!snapshot) return null;
+      const revision = index!.readSnapshot(() => scopeRevision(snapshot.baselines, key => index!.baseline(key)));
+      return revision === null ? null : { projectId: snapshot.projectId, baselines: snapshot.baselines, revision };
+    },
+    ...(options.apiAssetsWorker === undefined ? {} : { entry: options.apiAssetsWorker }),
+    ...(process.env.ARKREVERSE_RAW_INSPECTOR === undefined ? {} : { workerPath: process.env.ARKREVERSE_RAW_INSPECTOR }),
+  });
   const server = createServer(async (request, response) => {
     try {
       setSecurityHeaders(response);
       const url = new URL(request.url ?? "/", "http://localhost");
       const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+      if (parts[0] === "api" && parts[1] === "api-assets" && parts.length === 3) {
+        const command = parts[2];
+        if (command === "status" && request.method === "GET")
+          return json(response, 200, apiAssets?.status() ?? { ready: false, analysisKey: null, projectId: null, run: null });
+        if (apiAssets === null) throw new CatalogError(409, "PROJECT_REQUIRED", "请先打开项目");
+        if (request.method === "GET" && command === "history") return json(response, 200, { runs: apiAssets.history() });
+        if (request.method === "GET" && (command === "list" || command === "report")) {
+          const historyKey = url.searchParams.get("run") ?? undefined;
+          if (historyKey === undefined && !apiAssets.status().ready) throw new CatalogError(409, "INDEX_NOT_READY", "项目索引尚未就绪");
+          const kind = url.searchParams.get("kind") ?? "request";
+          if (kind !== "request" && kind !== "configuration")
+            throw new CatalogError(400, "INVALID_ARGUMENT", "无效的资产类型");
+          try {
+            if (command === "report") return json(response, 200, apiAssets.report(historyKey));
+            return json(response, 200, apiAssets.list(kind, (url.searchParams.get("q") ?? "").slice(0, 2048),
+              url.searchParams.get("cursor"), 60, historyKey));
+          } catch (error) { throw new CatalogError(409, "API_ASSETS_QUERY", error instanceof Error ? error.message : String(error)); }
+        }
+        if (request.method === "POST" && (command === "start" || command === "resume" || command === "pause")) {
+          requireMutationToken(request, mutationToken ?? "");
+          await readJsonRequest(request);
+          try {
+            return json(response, 200, command === "pause" ? apiAssets.pause() : apiAssets.start(command === "resume"));
+          } catch (error) { throw new CatalogError(409, "API_ASSETS_SCAN", error instanceof Error ? error.message : String(error)); }
+        }
+        throw new CatalogError(404, "API_NOT_FOUND", "API 资产接口不存在");
+      }
       if (parts[0] === "api" && parts[1] === "cleanup") {
         if (cleanup === null || project === null || mutationToken === null) throw new CatalogError(409, "PROJECT_REQUIRED", "请先打开正式项目");
         if (request.method === "GET" && parts[2] === "history") return json(response, 200, { items: await project.runs() });
         if (request.method !== "POST") throw new CatalogError(405, "METHOD_NOT_ALLOWED", "清理操作需要 POST");
         if (project.readOnly) throw new CatalogError(403, "PROJECT_READ_ONLY", "当前项目仅允许只读浏览，不能执行清理");
         requireMutationToken(request, mutationToken);
-        if ((await taskManager!.list()).activeTaskId !== null || sourceSearch?.busy) throw new CatalogError(409, "PROJECT_BUSY", "请先结束或取消分析/搜索任务");
+        if ((await taskManager!.list()).activeTaskId !== null || sourceSearch?.busy || apiAssets?.busy) throw new CatalogError(409, "PROJECT_BUSY", "请先结束或取消分析/搜索任务");
         const body = await readJsonRequest(request);
         if (parts[2] === "preview") {
           const scope = body.scope ?? "unreferenced";
@@ -511,6 +555,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             projectId, unitId, parts[6]!) });
       }
       if (url.pathname.startsWith("/api/")) throw new CatalogError(404, "API_NOT_FOUND", "接口不存在");
+      if (url.pathname.startsWith("/plugins/api-assets/")) return await serveStatic(response,
+        options.apiAssetsWebRoot ?? fileURLToPath(new URL("../../../api-assets/web/", import.meta.url)), url.pathname.slice("/plugins/api-assets".length));
       if (url.pathname.startsWith("/plugins/security-agent/")) return await serveStatic(response,
         options.pluginWebRoot ?? fileURLToPath(new URL("../../../security-agent/web/", import.meta.url)), url.pathname.slice("/plugins/security-agent".length));
       return await serveStatic(response, webRoot, url.pathname);
@@ -556,7 +602,7 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
     const stopped = new Promise<void>((accept, reject) =>
       server.close(error => error === undefined ? accept() : reject(error)));
     try {
-      await taskManager?.close(); await sourceSearch?.close(); await headless?.close(); await stopped;
+      await apiAssets?.close(); await taskManager?.close(); await sourceSearch?.close(); await headless?.close(); await stopped;
     } finally { index?.close(); await project?.close(); }
   })() };
 }

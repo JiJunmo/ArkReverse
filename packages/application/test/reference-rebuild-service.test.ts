@@ -3,7 +3,7 @@ import { access, copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectService, rebuildProjectReferenceIndex } from '../src/index.js';
+import { BASELINE_POLICY_VERSION, HeadlessProjectSession, LightweightProjectPreparationService, ProjectService, rebuildProjectReferenceIndex } from '../src/index.js';
 const root = new URL('../../../../',import.meta.url).pathname;
 const native = join(root,'build/dev/native/arkr-raw-inspect'), fixture = join(root,'artifacts/fixtures/p1/basic-control-flow.abc');
 
@@ -23,7 +23,7 @@ test('reference rebuild uses stored input after original removal and retains ent
     await rm(input);
     const rebuilt=await rebuildProjectReferenceIndex(project,{workerPath:native});
     assert.equal(rebuilt.artifacts[0]!.abcArtifactId,artifact.abcArtifactId);
-    assert.equal(rebuilt.context.artifacts[0]!.baselinePolicyVersion,3);
+    assert.equal(rebuilt.context.artifacts[0]!.baselinePolicyVersion,BASELINE_POLICY_VERSION);
     index=await project.openIndex();
     try {
       assert.ok(JSON.stringify(index.annotationSnapshot()).includes('keep this evidence'));

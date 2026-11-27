@@ -1,4 +1,4 @@
-import type { RunUsage } from "../runtime/usage-accounting.js";
+import type { RunUsage, TraceVerdict } from "../domain/analysis-result.js";
 
 export type ReportFindingStatus =
   | "candidate"
@@ -66,6 +66,10 @@ export interface ReportInput {
   readonly findings: readonly ReportFinding[];
   readonly coverage: ReportCoverage;
   readonly usage?: RunUsage | undefined;
+  readonly traceVerdicts?: Readonly<Record<TraceVerdict, number>> | undefined;
+  readonly contractCount?: number | undefined;
+  readonly contractSummaries?: readonly { readonly symbolName: string; readonly contractKind: string; readonly trustVerdict: string; readonly taintSummary: string }[] | undefined;
+  readonly verdictSummaries?: readonly { readonly targetKey: string; readonly verdict: string; readonly conclusion: string }[] | undefined;
 }
 
 export interface ReportCounts {
@@ -124,6 +128,13 @@ export function renderReport(input: ReportInput): RenderedReport {
     for (const agent of input.usage.agents) lines.push(`- Agent ${escapeInline(agent.agentId)}（${agent.role}）：输入 ${agent.usage.inputTokens ?? 0}，输出 ${agent.usage.outputTokens ?? 0}，未结算或未知估算 ${agent.usage.reservedTokens + agent.usage.unknownTokens}`);
   }
   lines.push(`- 风险点：${counts.risks}`);
+  if (input.traceVerdicts) {
+    const v = input.traceVerdicts;
+    lines.push(`- 风险处置分布：可利用 ${v.exploitable} / 强守卫阻断 ${v.guarded} / 预期行为 ${v["expected-behavior"]} / 外部缺口 ${v["external-gap"]}`);
+  }
+  if (input.contractCount !== undefined && input.contractCount > 0) {
+    lines.push(`- 复用安全合约：${input.contractCount} 条`);
+  }
   lines.push(`- 漏洞：${counts.findings}`);
   for (const status of STATUS_ORDER) lines.push(`  - ${status}：${findingsByStatus[status]}`);
   lines.push("");
@@ -172,6 +183,20 @@ export function renderReport(input: ReportInput): RenderedReport {
       lines.push(`- 反证：${finding.counterEvidence.length === 0 ? "无" : finding.counterEvidence.map(escapeInline).join("；")}`);
       lines.push("");
     }
+  }
+  if (input.contractSummaries?.length) {
+    lines.push("", "## 复用安全合约", "");
+    for (const c of input.contractSummaries) {
+      lines.push(`- **${escapeInline(c.symbolName)}**（${escapeInline(c.contractKind)} / ${escapeInline(c.trustVerdict)}）：${escapeInline(c.taintSummary)}`);
+    }
+    lines.push("");
+  }
+  if (input.verdictSummaries?.length) {
+    lines.push("## 路径处置结论", "");
+    for (const v of input.verdictSummaries) {
+      lines.push(`- **[${escapeInline(v.verdict)}] ${escapeInline(v.targetKey)}**：${escapeInline(v.conclusion)}`);
+    }
+    lines.push("");
   }
 
   lines.push("## 覆盖与限制", "");

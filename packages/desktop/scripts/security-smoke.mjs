@@ -86,7 +86,10 @@ async function confirmAction(expression, accept) {
     await cdp.call("Page.handleJavaScriptDialog", { accept }); await click;
   } finally { clearTimeout(timer); cdp.socket.removeEventListener("message", listener); }
 }
-const shadow = `document.querySelector('.security-workspace-dialog > div')?.shadowRoot`;
+const agentDialog = `document.querySelector('.security-workspace-dialog[open]')`;
+const shadow = `${agentDialog}?.querySelector('.security-workspace-content')?.shadowRoot`;
+const openAgent = `document.getElementById('security-agent-button').click()`;
+const closeAgent = `${agentDialog}?.querySelector('.security-workspace-header > button').click()`;
 async function wait(expression, description) {
   for (let i = 0; i < 300; i++) {
     try { if (await evaluate(expression)) return; }
@@ -98,6 +101,38 @@ async function wait(expression, description) {
 async function screenshot(name) {
   const image = await cdp.call("Page.captureScreenshot", { format: "png" });
   await writeFile(join(root, name), Buffer.from(image.data, "base64"));
+}
+async function checkPendingPluginLoad() {
+  await cdp.call("Fetch.enable", { patterns: [{ urlPattern: "*/plugins/security-agent/entry.js" }] });
+  let paused;
+  const listener = event => {
+    const message = JSON.parse(String(event.data));
+    if (message.method === "Fetch.requestPaused") paused = message.params.requestId;
+  };
+  cdp.socket.addEventListener("message", listener);
+  try {
+    await evaluate(openAgent);
+    await wait(`${agentDialog}?.querySelector('[role=status]')?.textContent.includes('正在加载') && !${shadow}`, "visible loading shell before plugin JavaScript mounts");
+    assert.equal(await evaluate(`${agentDialog}?.querySelector('.security-workspace-header > button')?.checkVisibility()`), true);
+    await wait(`${agentDialog}?.querySelector('[role=status]')?.textContent.includes('仍在加载')`, "slow load explains how to return to the workbench");
+    await screenshot("00-plugin-loading.png");
+    await evaluate(closeAgent);
+    await wait(`!${agentDialog}`, "closing before the plugin script loads");
+    await evaluate(openAgent);
+    await wait(`!!${agentDialog}`, "reopening while the first load is still pending");
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await wait(`!${agentDialog}`, "Escape closes a window waiting for its plugin");
+    assert.ok(paused, "The plugin script must still be blocked");
+    await evaluate(openAgent);
+    await cdp.call("Fetch.continueRequest", { requestId: paused });
+    await wait(`${shadow}?.querySelector('[data-message]')?.textContent.includes('先添加')`, "only the newest window mounts after the pending script loads");
+    assert.equal(await evaluate(`document.querySelectorAll('.security-workspace-dialog').length`), 1);
+    assert.equal(await evaluate(`${agentDialog}?.querySelector('.security-workspace-status')?.hidden`), true);
+  } finally {
+    cdp.socket.removeEventListener("message", listener);
+    await cdp.call("Fetch.disable");
+  }
 }
 async function stop() {
   cdp?.socket.close();
@@ -111,8 +146,7 @@ try {
   const moduleResponse = await evaluate(`fetch('/plugins/security-agent/entry.js').then(async response=>({status:response.status,type:response.headers.get('content-type'),preview:(await response.text()).slice(0,120)}))`);
   console.log("Plugin module response:", JSON.stringify(moduleResponse));
   assert.equal(moduleResponse.status, 200, "Plugin entry is unavailable");
-  await evaluate(`document.getElementById('security-agent-button').click()`);
-  await wait(`${shadow}?.querySelector('[data-message]')?.textContent.includes('先添加')`, "model setup entry");
+  await checkPendingPluginLoad();
   await evaluate(`(() => { const root=${shadow}, form=root.querySelector('[data-model-form]'); const values=${JSON.stringify({
     providerId: "smoke-provider", providerName: "本地协议验证", baseUrl: model.url, apiKey: "fixture-key-not-real", modelName: "静态分析测试", modelId: "mock-agent" })};
     for (const [name,value] of Object.entries(values)) { form.elements.namedItem(name).value=value; form.elements.namedItem(name).dispatchEvent(new Event('input',{bubbles:true})); }
@@ -150,11 +184,13 @@ try {
   await screenshot("03-analysis-progress.png");
   await wait(`${shadow}?.querySelector('[data-run-detail] h2')?.textContent === '已完成'`, "complete discovery, trace and verification");
   await wait(`${shadow}?.querySelector('.chat-tool')`, "tool activity appears in the conversation");
+  await wait(`${shadow}?.querySelector('.chat-status')?.textContent.startsWith('已完成')`, "final conversation activity is visible");
   assert.equal(await evaluate(`(() => { const root=${shadow}, feed=root.querySelector('.chat-feed'), main=root.querySelector('main'); return feed.getBoundingClientRect().bottom <= main.getBoundingClientRect().bottom; })()`), true, "Conversation fits the available window height");
-  await evaluate(`(() => { const feed=${shadow}.querySelector('.chat-feed'); feed.scrollTop=0; feed.dispatchEvent(new Event('scroll')); })()`);
+  await evaluate(`(() => { const feed=${shadow}.querySelector('.chat-feed'); window.__chatFeed=feed; feed.scrollTop=0; feed.dispatchEvent(new Event('scroll')); })()`);
   await wait(`[...(${shadow}?.querySelectorAll('button')??[])].some(button=>button.textContent==='回到最新')`, "reading earlier messages pauses following");
   await evaluate(`${shadow}.querySelector('[data-refresh-runs]').click()`); await waitTime(1700);
-  assert.equal(await evaluate(`${shadow}.querySelector('.chat-feed').scrollTop`), 0, "Refresh does not pull the reader to the bottom");
+  assert.deepEqual(await evaluate(`(() => { const feed=${shadow}.querySelector('.chat-feed'); return { sameFeed: feed===window.__chatFeed, scrollTop: feed.scrollTop }; })()`),
+    { sameFeed: true, scrollTop: 0 }, "Refresh keeps the reader's position in the same conversation");
   await evaluate(`[...${shadow}.querySelectorAll('button')].find(button=>button.textContent==='回到最新').click()`);
   await wait(`(() => { const feed=${shadow}?.querySelector('.chat-feed'); return feed && feed.scrollHeight-feed.scrollTop-feed.clientHeight<5; })()`, "return to latest resumes following");
   await evaluate(`[...${shadow}.querySelectorAll('.chat-audit')].at(-1).click()`);
@@ -179,7 +215,7 @@ try {
   assert.equal(report.input.usage.agents.filter(agent => agent.role === "component").length, 1);
   assert.equal(report.input.usage.agents.filter(agent => agent.role === "verifier").length, 1);
   assert.equal(report.input.usage.total.settledTokens, report.input.usage.agents.reduce((sum, agent) => sum + agent.usage.settledTokens, 0));
-  await evaluate(`${shadow}.querySelector('[data-close]').click()`);
+  await evaluate(closeAgent);
   await evaluate(`void window.arkreverseDesktop.closeProject()`);
   await wait(`window.arkreverseDesktop.getState().then(state=>state.projectRoot===null)`, "closing project before restart");
   await stop(); launch(); cdp = await connect();
@@ -238,5 +274,5 @@ try {
   await wait(`${shadow}?.querySelector('[data-runs]')?.textContent.includes('还没有分析记录')`, "deleted analyses stay removed after restart");
   await evaluate(`void window.arkreverseDesktop.closeProject()`);
   await wait(`window.arkreverseDesktop.getState().then(state=>state.projectRoot===null)`, "closing smoke project");
-  console.log(JSON.stringify({ ok: true, packagedApp, artifacts: root, checks: ["portable local-file model settings", "renderer credential redaction", "provider HTTP and tool calling", "HAP entry enumeration", "live SSE reasoning before completion", "stable conversation DOM during refresh", "responsive conversation height", "pause and resume following", "verifier request audit", "persisted conversation replay", "multi-round analysis", "independent verification", "model input and response audit", "JSON download", "restart persistence", "cancel and resume", "source navigation", "delete confirmation and cancellation", "stop and delete active run", "delete final record and restart"] }, null, 2));
+  console.log(JSON.stringify({ ok: true, packagedApp, artifacts: root, checks: ["close and reopen during a stalled plugin load", "portable local-file model settings", "renderer credential redaction", "provider HTTP and tool calling", "HAP entry enumeration", "live SSE reasoning before completion", "stable conversation DOM during refresh", "responsive conversation height", "pause and resume following", "verifier request audit", "persisted conversation replay", "multi-round analysis", "independent verification", "model input and response audit", "JSON download", "restart persistence", "cancel and resume", "source navigation", "delete confirmation and cancellation", "stop and delete active run", "delete final record and restart"] }, null, 2));
 } finally { await stop(); await model.close(); await writeFile(join(root, "electron.log"), stderr); }

@@ -245,6 +245,7 @@ export interface BaselineSearchResult {
   readonly entityKey: string;
   readonly kind: BaselineEntityIndexRecord["kind"];
   readonly displayName: string | null;
+  readonly parentName?: string | null;
   readonly sourcePath: string | null;
   readonly stringValue: string | null;
 }

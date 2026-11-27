@@ -59,6 +59,36 @@ test('official release/debug ABC preserve scoped callbacks, unregister identity 
    const located=await session.navigation.locate(callback.entityKey);assert.equal(located[0]?.range?.start,definition.range.start);
    const renamed=await session.getSource({sourceUnitKey:unit.sourceUnitKey,nameOverlays:{[callback.entityKey]:'renamedCallback'}});
    assert.match(renamed.view.text,/(?:const |function )renamedCallback\b/);assert.equal(renamed.view.functions.find(fn=>fn.entityKey===callback.entityKey)?.scope?.parentEntityKey,callback.scope!.parentEntityKey);
+   const registerFn=readable.view.functions.find(fn=>fn.displayName==='register')!;
+   const listenerFn=nested.find(fn=>fn.displayName==='listener')!;
+   const listenerIncoming=session.findReferences(listenerFn.entityKey,'incoming');
+   assert.ok(listenerIncoming.items.some(item=>item.sourceKey===registerFn.entityKey&&item.relation==='call'&&item.certainty==='candidate'),
+     'register(bus) passing listener into bus.on(listener) must be indexed as incoming callback call');
+   const graphFromListener=session.callGraph(listenerFn.entityKey,{direction:'incoming',depth:2});
+   assert.ok(graphFromListener.nodes.some(n=>n.entityKey===registerFn.entityKey),
+     'callGraph incoming from closure must reach enclosing method');
+   const publicClassUnitKey=unit.classes[0]!.classUnitKey;
+   const classIncoming=session.findReferences(publicClassUnitKey,'incoming');
+   assert.ok(classIncoming.items.some(item=>item.relation==='export'),
+     'classUnitKey must receive export references directly');
   }finally{await session.close()}
+  const ctxPath=join(path,'.arkreverse','headless-context.json');
+  const oldCtx=JSON.parse(await readFile(ctxPath,'utf8'));
+  await writeFile(ctxPath,JSON.stringify({...oldCtx,artifacts:oldCtx.artifacts.map((a:any)=>({...a,baselinePolicyVersion:3}))},null,2));
+  const staleSession=await HeadlessProjectSession.open(path,{readOnly:true,workerPath});
+  try{
+    const avail=await staleSession.availability();
+    assert.equal(avail.indexCoverage.current,false);
+    assert.equal(avail.indexCoverage.requiresReindex,true);
+  }finally{await staleSession.close()}
+  const writable=await ProjectService.openForAnalysis(path,{readOnly:false});
+  try{await new LightweightProjectPreparationService(writable).reindex({workerPath});}finally{await writable.close()}
+  const upgradedSession=await HeadlessProjectSession.open(path,{readOnly:true,workerPath});
+  try{
+    const avail=await upgradedSession.availability();
+    assert.equal(avail.indexCoverage.current,true);
+    assert.equal(avail.indexCoverage.requiresReindex,false);
+    assert.equal(avail.index,'ready');
+  }finally{await upgradedSession.close()}
  }}finally{await rm(temporary,{recursive:true,force:true})}
 });

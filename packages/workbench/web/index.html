@@ -43,6 +43,7 @@
         <strong id="summary-title">等待载入</strong>
         <span id="summary-subtitle" class="muted"></span>
       </div>
+      <button id="summary-task-button" class="small-button" hidden></button>
       <div id="summary-metrics" class="summary-metrics"></div>
     </section>
 
@@ -54,31 +55,14 @@
         <button id="search-mode-button" class="activity-button" title="全局搜索" aria-label="全局搜索" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
         </button>
-        <button id="package-mode-button" class="activity-button" title="原包文件" aria-label="原包文件" aria-selected="false">
+        <button id="package-mode-button" class="activity-button" title="应用包" aria-label="应用包" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 7 8.5-4 8.5 4v10L12 21l-8.5-4zM3.5 7 12 11l8.5-4M12 11v10"/></svg>
         </button>
-        <button id="app-info-button" class="activity-button" title="应用信息与组件" aria-label="应用信息与组件" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
-        </button>
-        <button id="resources-button" class="activity-button" title="资源表与引用" aria-label="资源表与引用" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 9v11M9 14h12M15 9v11"/></svg>
-        </button>
-        <button id="tasks-button" class="activity-button" title="导入与分析任务" aria-label="导入与分析任务">
+        <button id="tasks-button" class="activity-button" title="任务" aria-label="任务">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h5M8 16h7"/></svg>
         </button>
-        <button id="security-agent-button" class="activity-button" title="安全分析 Agent" aria-label="安全分析 Agent">
+        <button id="security-agent-button" class="activity-button" title="分析" aria-label="分析" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM8 12l3 3 5-6"/></svg>
-        </button>
-        <button id="diagnostics-button" class="activity-button" title="诊断与历史" aria-label="诊断与历史">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 20H3z"/><path d="M12 9v5M12 17.5v.5"/></svg>
-        </button>
-        <button id="export-button" class="activity-button" title="导出项目" aria-label="导出项目">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 14v6h16v-6"/></svg>
-        </button>
-        <span class="activity-spacer"></span>
-        <button id="cleanup-button" class="activity-button browser-utility" title="项目产物清理" aria-label="项目产物清理">清</button>
-        <button id="theme-button" class="activity-button browser-utility" title="切换深浅色" aria-label="切换深浅色">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 5a7 7 0 0 0 0 14z"/></svg>
         </button>
       </nav>
       <aside class="navigator">
@@ -101,6 +85,17 @@
           <div class="function-identity">
             <h1 id="function-title">选择源码文件或函数</h1>
             <div id="function-meta" class="function-meta"></div>
+          </div>
+          <div id="package-switcher" class="segmented" aria-label="应用包视图" hidden>
+            <button id="package-files-button" data-mode="files">文件</button>
+            <button id="app-info-button" data-mode="app">组件与权限</button>
+            <button id="resources-button" data-mode="resources">资源</button>
+          </div>
+          <div id="task-switcher" class="segmented" aria-label="任务视图" hidden>
+            <button id="task-runs-button" data-mode="runs">运行</button>
+            <button id="diagnostics-button" data-mode="diagnostics">诊断</button>
+            <button id="task-history-button" data-mode="history">历史</button>
+            <button id="export-button">导出项目…</button>
           </div>
           <div class="function-actions">
             <button id="xref-button" disabled>详情与引用</button>
@@ -266,10 +261,6 @@
           <div id="diagnostics-panel" class="query-panel" hidden>
             <section class="query-card diagnostics-card">
               <div class="diagnostics-heading">
-                <div id="diagnostic-mode" class="segmented" aria-label="诊断或历史">
-                  <button data-mode="diagnostics" class="active">当前诊断</button>
-                  <button data-mode="history">分析历史</button>
-                </div>
                 <button id="diagnostic-refresh-button" class="small-button">刷新</button>
               </div>
               <div id="diagnostic-toolbar" class="diagnostic-toolbar">
@@ -358,6 +349,8 @@
       <span id="connection-status">本地分析结果</span>
       <button id="desktop-project-location" class="desktop-only" title="项目保存位置" hidden></button>
       <span id="view-status"></span>
+      <button id="cleanup-button" class="browser-utility small-button">项目清理</button>
+      <button id="theme-button" class="browser-utility small-button">深浅色</button>
     </footer>
   </div>
   <dialog id="source-command-dialog" class="source-command-dialog">

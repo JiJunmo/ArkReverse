@@ -9,7 +9,7 @@ export type EffectiveExposure = (typeof EFFECTIVE_EXPOSURES)[number];
 export const EXPORTED_STATES = ["declared", "defaulted", "unknown"] as const;
 export type ExportedState = (typeof EXPORTED_STATES)[number];
 
-export type EntryKind = "ability" | "extension";
+export type EntryKind = "ability" | "extension" | "webview-bridge";
 export type EntryConfigSource = "parsed" | "json5-raw";
 
 export interface PolicyDefault<T> {
@@ -295,6 +295,9 @@ function deriveAttackVectors(
   skills: readonly EntrySkill[],
 ): readonly string[] {
   if (exposure === "internal") return [];
+  if (kind === "webview-bridge") {
+    return ["untrusted-web-jsbridge", "cross-origin-sop-cors-bypass", "webview-message-port"];
+  }
   const vectors = new Set<string>();
   vectors.add("malicious-app-want");
   if (kind === "extension") vectors.add("ipc-rpc-caller");

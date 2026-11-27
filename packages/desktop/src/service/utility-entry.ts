@@ -56,6 +56,11 @@ async function start(): Promise<void> {
     host: "127.0.0.1",
     port: 0,
     webRoot: options.webRoot,
+    ...(options.apiAssetsStateRoot === undefined ? {} : { apiAssetsStateRoot: options.apiAssetsStateRoot }),
+    ...(options.analysisRuntime === undefined ? {} : {
+      apiAssetsWebRoot: join(options.analysisRuntime.rootPath, "packages", "api-assets", "web"),
+      apiAssetsWorker: join(options.analysisRuntime.rootPath, "node_modules", "@arkreverse", "api-assets", "dist", "src", "worker.js"),
+    }),
     ...(options.analysisRuntime === undefined ? {} : { pluginWebRoot: join(options.analysisRuntime.rootPath, "packages", "security-agent", "web") }),
   });
   const pluginHost = running.pluginHost;

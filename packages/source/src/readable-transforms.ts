@@ -7,7 +7,7 @@ import { readableReachingWrites } from './readable-flow.js';
 import { transformReadableTails } from './readable-tails.js';
 import { transformReadableValues } from './readable-values.js';
 import { simplifyReadableControl } from './readable-control.js';
-import { recoverReadableFinally } from './readable-finally.js';
+import { recoverReadableFinally, recoverReadableReturnFinally } from './readable-finally.js';
 import { temporary, unwrap, helper, facts, isReadonlyAt, isInitializationProvenAt, sameExceptionDomain, stable, type Bindings } from "./readable-analysis.js";
 /** Source positions from replaced nodes must not dictate new line breaks. */
 export function normalizeExpressionLayout(node: ts.Node): void {
@@ -68,7 +68,9 @@ export function simplifyReadableBlock(body: ts.Block, parameters: readonly strin
       {name:'tails',run:(root:ts.Block)=>transformReadableTails(root,parameters).body},
       {name:'values',run:(root:ts.Block)=>transformReadableValues(root,parameters,options).body},
       {name:'conditions-calls',run:(root:ts.Block)=>normalizeReadableBlock(root,parameters,moduleBindings,member,options.methodSelf,false,options.origins,options.bindingIdentities)},
-      ...(options.recoverFinally===false?[]:[{name:'finally-compat',run:(root:ts.Block)=>recoverReadableFinally(root,parameters)}]),
+      ...(options.recoverFinally===false
+        ? [{name:'finally-return',run:(root:ts.Block)=>recoverReadableReturnFinally(root,parameters)}]
+        : [{name:'finally-compat',run:(root:ts.Block)=>recoverReadableFinally(root,parameters)}]),
     ];
     const queue=[...phases],queued=new Set(phases),seen=new Set<string>();let root=body,revision=0,current=signature(root);
     const budget=Math.min(8192,Math.max(128,nodes*2));let steps=0;
@@ -281,6 +283,14 @@ function normalizeReadableBlock(body:ts.Block,parameters:readonly string[],modul
                     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken && ts.isStringLiteral(unwrap(node.right)) && (unwrap(node.right) as ts.StringLiteral).text === '' && definitelyString(node.left)) {
                         changed = true;
                         return ts.visitNode(node.left, visit);
+                    }
+                    if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
+                        const inner = unwrap(node.operand);
+                        if (ts.isBinaryExpression(inner) && (inner.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || inner.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)) {
+                            const flipped = inner.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ? ts.SyntaxKind.ExclamationEqualsEqualsToken : ts.SyntaxKind.EqualsEqualsEqualsToken;
+                            changed = true;
+                            return ts.visitEachChild(f.createBinaryExpression(inner.left, flipped, inner.right), visit, context);
+                        }
                     }
                     if (ts.isParenthesizedExpression(node)) {
                         const inner = unwrap(node.expression);

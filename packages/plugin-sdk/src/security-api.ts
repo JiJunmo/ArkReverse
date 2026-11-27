@@ -37,6 +37,7 @@ export interface SecurityModelSave {
 
 export const SECURITY_PLUGIN_METHODS = [
   "models.test", "entries.list", "runs.list", "runs.start", "runs.get", "runs.cancel", "runs.resume", "runs.delete", "runs.report", "runs.evidence", "runs.context", "runs.activity",
+  "runs.checkpoints", "runs.metrics",
 ] as const;
 
 export interface SecurityProjectContext {

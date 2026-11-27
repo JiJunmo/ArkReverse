@@ -726,7 +726,20 @@ function buildFunction(fn: SirFunction, plan: AstFunctionPlan, emittedName: stri
     if (ids.size > 0) {
       const semIds = operationIds.length > 0 ? operationIds : undefined;
       records.push({ operationIds: [...ids], statement }); markOrigin?.(statement, [...ids], [], semIds);
-      if (ts.isIfStatement(statement) || ts.isWhileStatement(statement)) markOrigin?.(statement.expression, [...ids], [], semIds);
+      if (ts.isIfStatement(statement) || ts.isWhileStatement(statement)) {
+        markOrigin?.(statement.expression, [...ids], [], semIds);
+      } else if (ts.isExpressionStatement(statement)) {
+        markOrigin?.(statement.expression, [...ids], [], semIds);
+        if (ts.isBinaryExpression(statement.expression) &&
+            statement.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+          markOrigin?.(statement.expression.right, [...ids], [], semIds);
+        }
+      } else if (ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
+        const init = statement.declarationList.declarations[0]!.initializer;
+        if (init) markOrigin?.(init, [...ids], [], semIds);
+      } else if (ts.isReturnStatement(statement) && statement.expression) {
+        markOrigin?.(statement.expression, [...ids], [], semIds);
+      }
     }
     return statement;
   };
@@ -1458,6 +1471,21 @@ function emitControlFlowDispatcher(fn: SirFunction,
   let errorName = "__ark_dispatchError"; suffix = 2;
   while (usedNames.has(errorName) || errorName === stateName) errorName = `__ark_dispatchError${suffix++}`;
   const state = () => f.createIdentifier(stateName);
+  const labelByBlockId = new Map<string, string>();
+  const usedLabels = new Set<string>();
+  const blockLabel = (blockId: string): string => {
+    const cached = labelByBlockId.get(blockId);
+    if (cached !== undefined) return cached;
+    const hashBlock = /^sha256:[0-9a-f]+@block:(.+)$/i.exec(blockId);
+    let candidate = hashBlock ? `block_${hashBlock[1]}` : blockId;
+    if (/^sha256:[0-9a-f]{16,}/i.test(candidate)) candidate = `block_${labelByBlockId.size + 1}`;
+    let unique = candidate;
+    let suffixIndex = 2;
+    while (usedLabels.has(unique)) unique = `${candidate}_${suffixIndex++}`;
+    usedLabels.add(unique);
+    labelByBlockId.set(blockId, unique);
+    return unique;
+  };
   const edgeById = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
   const operations = (blockId: string): SirOperation[] => {
     const block = blockById.get(blockId); if (block === undefined) throw new Error(`AST block ${blockId} is missing.`);
@@ -1470,7 +1498,7 @@ function emitControlFlowDispatcher(fn: SirFunction,
   const transition = (edgeId: string, operationIds: readonly string[] = []): ts.Statement[] => {
     const edge = edgeById.get(edgeId); if (edge === undefined) throw new Error(`CFG edge ${edgeId} is missing.`);
     const jump = operations(edge.fromBlockId).find((operation) => operation.kind === "Control.Jump");
-    const setState = f.createExpressionStatement(f.createAssignment(state(), f.createStringLiteral(edge.toBlockId)));
+    const setState = f.createExpressionStatement(f.createAssignment(state(), f.createStringLiteral(blockLabel(edge.toBlockId))));
     return [...emitCopies(edgeId), record(setState, [...operationIds, ...(jump === undefined ? [] : [jump.operationId])]),
       f.createContinueStatement()];
   };
@@ -1520,13 +1548,13 @@ function emitControlFlowDispatcher(fn: SirFunction,
       f.createCatchClause(f.createVariableDeclaration(errorName), f.createBlock([
         ...bindThrowable(exceptionEdge.edgeId), ...transition(exceptionEdge.edgeId),
       ], true)), undefined)];
-    return f.createCaseClause(f.createStringLiteral(block.blockId), [f.createBlock(guarded, true)]);
+    return f.createCaseClause(f.createStringLiteral(blockLabel(block.blockId)), [f.createBlock(guarded, true)]);
   });
   cases.push(f.createDefaultClause([f.createThrowStatement(f.createNewExpression(f.createIdentifier("Error"), undefined,
-    [f.createStringLiteral(`Invalid control-flow state in ${fn.functionId}`)]))]));
+    [f.createStringLiteral(`Invalid control-flow state in ${fn.name || "function"}`)]))]));
   return [f.createVariableStatement(undefined, f.createVariableDeclarationList([
-    f.createVariableDeclaration(stateName, undefined, undefined, f.createStringLiteral(fn.entryBlockId))], ts.NodeFlags.Let)),
-  f.createWhileStatement(localExit ? f.createStrictInequality(state(),f.createStringLiteral(localExit)) : f.createTrue(), f.createBlock([
+    f.createVariableDeclaration(stateName, undefined, undefined, f.createStringLiteral(blockLabel(fn.entryBlockId)))], ts.NodeFlags.Let)),
+  f.createWhileStatement(localExit ? f.createStrictInequality(state(), f.createStringLiteral(blockLabel(localExit))) : f.createTrue(), f.createBlock([
     f.createSwitchStatement(state(), f.createCaseBlock(cases)),
   ], true))];
 }

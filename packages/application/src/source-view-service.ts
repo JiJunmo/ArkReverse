@@ -8,7 +8,7 @@ import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v2";
+export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v3";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
@@ -156,8 +156,10 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
   const functions: SourceFunctionResultV1[] = all.map(fn => {
     const core = coreFunctions.get(fn.entityKey);
     const failure = failures.get(fn.entityKey);
+    const isOmitted = Boolean(rendered?.omittedEntityKeys?.has(fn.entityKey));
+    const hasRange = ranges.has(fn.entityKey);
     const state = !fn.hasBody ? "no-body" : failure !== undefined || syntaxErrors.length > 0 ? "failed" :
-      core?.status === "emitted" && ranges.has(fn.entityKey) ? "generated" : "unsupported";
+      core?.status === "emitted" && (hasRange || isOmitted) ? "generated" : "unsupported";
     const reasons = state === "failed" ? syntaxErrors.length > 0 ? syntaxErrors : [failure!.message] :
       state === "unsupported" ? core?.reasons.length ? core.reasons : ["No verified function body is available"] : [];
     const scope=scopes.get(fn.entityKey);
@@ -169,7 +171,8 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
           `控制流包含 ${flow.localDispatchers} 个局部调度区域`, functionEntityKey: fn.entityKey, location: null }] : [];
     return { entityKey: fn.entityKey, displayName: overlays?.[fn.entityKey] ?? fn.displayName, state,
       ...(scope?{scope}:{}),
-      bodyRange: state === "generated" ? { sourceId, ...ranges.get(fn.entityKey)! } : null,
+      ...(state === "generated" && isOmitted ? { inlined: true } : {}),
+      bodyRange: state === "generated" && hasRange ? { sourceId, ...ranges.get(fn.entityKey)! } : null,
       diagnostics: [...reasons.map(message => diagnostic(fn.entityKey, message, failure?.stage ?? (syntaxErrors.length ? "syntax" : "recovery"))),
         ...fallback,
         ...(scope?.reasons??[]).map((message):SourceDiagnosticV1=>({code:"SOURCE_CAPTURE_PARTIAL",category:"context",stage:"readable-scopes",severity:"warning",message,functionEntityKey:fn.entityKey,location:null}))] };

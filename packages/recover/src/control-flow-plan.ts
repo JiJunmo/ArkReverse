@@ -2,6 +2,7 @@ import { compareText, planNormalRegions, planProtectedRegions, planRegionWorkgra
   type SirFunction, type SirOperation } from "@arkreverse/sir";
 import { analyzeIteratorRegions } from "./iterator-regions.js";
 import { roleValue, isI64Zero, resultDefinitions } from "./operation-utils.js";
+import { acyclicValueOriginResolver, acyclicValueRootResolver, reachableValueRootResolver } from "./value-origin.js";
 
 export interface ControlFlowSummary {
   readonly strategy: "region-reduction" | "sir-regions" | "normal-regions" | "protected-regions" | "acyclic" | "natural-loop" | "dispatcher";
@@ -130,8 +131,12 @@ export function analyzeAsyncProtocol(fn: SirFunction, structured = false): Async
   if (awaits !== suspends || awaits !== resumes.length || awaits !== modes)
     reasons.push(`Async await protocol counts differ: await=${awaits}, suspend=${suspends}, resume=${resumes.length}, mode=${modes}.`);
   const branchOverrides = new Map<string, AsyncBranchOverride>(); const elided = new Set<string>();
+  const definitions = resumeByModeOperationId.size > 0 ? resultDefinitions(fn) : new Map<string, SirOperation>();
+  let resolveOrigin: ReturnType<typeof acyclicValueOriginResolver> | undefined;
+  const root = (id: string | undefined) => (resolveOrigin ??= acyclicValueOriginResolver(definitions))(id);
   for (const [modeOperationId, resume] of resumeByModeOperationId) {
-    const mode = operationById.get(modeOperationId)!; const override = asyncResumeBranchOverride(fn, mode, resume, structured);
+    const mode = operationById.get(modeOperationId)!;
+    const override = asyncResumeBranchOverride(fn, mode, resume, definitions, structured ? root : undefined);
     if (override === undefined) continue;
     const branch = fn.edges.find(edge => edge.edgeId === override.successEdgeId)!;
     branchOverrides.set(branch.fromBlockId, override);
@@ -148,18 +153,10 @@ export function analyzeAsyncProtocol(fn: SirFunction, structured = false): Async
 export function nativeAsyncFlowOperations(fn: SirFunction, protocol: AsyncProtocolAnalysis): ReadonlySet<string> {
   const result = new Set<string>();
   if (!protocol.isAsync || protocol.reasons.length) return result;
-  const definitions = resultDefinitions(fn);
   const operationsById = new Map(fn.operations.map(op => [op.operationId, op]));
-  const roots = (id: string | undefined, seen = new Set<string>()): Set<string> | undefined => {
-    if (!id || seen.has(id)) return;
-    const op = definitions.get(id), next = new Set(seen).add(id);
-    if (!op || !['Core.Move','Core.Phi'].includes(op.kind)) return new Set([id]);
-    const values = op.operandValueIds.map(value => roots(value, next));
-    return values.length && values.every(value => value !== undefined) ?
-      new Set(values.flatMap(value => [...value!])) : undefined;
-  };
+  let resolveRoot: ReturnType<typeof acyclicValueRootResolver> | undefined;
   const same = (id: string | undefined, target: string | undefined): boolean => {
-    const values = roots(id); return !!target && values !== undefined && values.size === 1 && values.has(target);
+    return !!target && (resolveRoot ??= acyclicValueRootResolver(resultDefinitions(fn)))(id) === target;
   };
   for (const [resumeId, suspendId] of protocol.suspendOperationIdByResumeOperationId) {
     const resume = operationsById.get(resumeId), suspend = operationsById.get(suspendId);
@@ -190,13 +187,12 @@ export function analyzeImplicitAsyncRejectionHandlers(fn: SirFunction,
   if (!isAsync) return { exceptionEdgeIds, handlerBlockIds, elidedOperationIds };
   const operationById = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
   const definitions = resultDefinitions(fn); const edgeById = new Map(fn.edges.map((edge) => [edge.edgeId, edge]));
-  const aliasRoots = (id:string,seen=new Set<string>()):Set<string> => {
-    if(seen.has(id))return new Set();const op=definitions.get(id),next=new Set(seen).add(id);
-    if(op&&['Core.Move','Core.Phi'].includes(op.kind))return new Set(op.operandValueIds.flatMap(v=>[...aliasRoots(v,next)]));
-    return new Set([id]);
-  };
+  let resolveRoot: ReturnType<typeof reachableValueRootResolver> | undefined;
   const rootValue = (valueId: string): string => {
-    if(aliasPhis){const roots=aliasRoots(valueId);if(roots.size===1)return [...roots][0]!;}
+    if (aliasPhis) {
+      const root = (resolveRoot ??= reachableValueRootResolver(definitions))(valueId);
+      if (root !== undefined) return root;
+    }
     const seen = new Set<string>(); let current = valueId;
     while (!seen.has(current)) {
       seen.add(current); const definition = definitions.get(current);
@@ -252,8 +248,10 @@ export function analyzeImplicitAsyncRejectionHandlers(fn: SirFunction,
   return { exceptionEdgeIds, handlerBlockIds, elidedOperationIds };
 }
 
-function asyncResumeBranchOverride(fn: SirFunction, mode: SirOperation,
-                                   resume: SirOperation, structured = false): AsyncBranchOverride | undefined {
+function asyncResumeBranchOverride(fn: SirFunction, mode: SirOperation, resume: SirOperation,
+                                   definitions: ReadonlyMap<string, SirOperation>,
+                                   root: ((id: string | undefined) => SirOperation | undefined) | undefined): AsyncBranchOverride | undefined {
+  const structured = root !== undefined;
   const block = fn.blocks.find((item) => item.blockId === mode.blockId); if (block === undefined) return undefined;
   const operations = new Map(fn.operations.map((operation) => [operation.operationId, operation]));
   const modeIndex = block.operationIds.indexOf(mode.operationId);
@@ -282,7 +280,6 @@ function asyncResumeBranchOverride(fn: SirFunction, mode: SirOperation,
     .filter((edge): edge is SirFunction['edges'][number] => !!edge && edge.kind !== 'exception');
   if (outgoing.length !== 2) return undefined;
   const resumeValueId = resume.resultValueIds[0]; if (resumeValueId === undefined) return undefined;
-  const definitions = resultDefinitions(fn);
   const derivesFromResume = (valueId: string, seen = new Set<string>()): boolean => {
     if (valueId === resumeValueId) return true;
     if (seen.has(valueId)) return false;
@@ -313,20 +310,10 @@ function asyncResumeBranchOverride(fn: SirFunction, mode: SirOperation,
     .filter((item): item is { edge: SirFunction["edges"][number]; blocks: string[] } => item.blocks !== undefined);
   if (failures.length !== 1) return undefined;
   const failure = failures[0]!; const success = outgoing.find((edge) => edge.edgeId !== failure.edge.edgeId)!;
-  if (structured) {
+  if (root !== undefined) {
     // The native await completes in normal resume mode 2. Confirm the branch
     // really tests that mode against a numeric literal, rather than trusting a
     // nearby throw shape or invoking coercion on an unknown value.
-    const root = (id: string | undefined, seen = new Set<string>()): SirOperation | undefined => {
-      if (!id || seen.has(id)) return;
-      const op = definitions.get(id);
-      if (op?.kind === 'Core.Move') return root(op.operandValueIds[0], new Set(seen).add(id));
-      if (op?.kind === 'Core.Phi') {
-        const values = op.operandValueIds.map(value => root(value, new Set(seen).add(id)));
-        return values[0] && values.every(value => value === values[0]) ? values[0] : undefined;
-      }
-      return op;
-    };
     const control = suffix.at(-1)!, comparison = root(control.operandValueIds[0]);
     if (!comparison || !['Dyn.Equal','Dyn.NotEqual','Dyn.StrictEqual','Dyn.StrictNotEqual'].includes(comparison.kind) ||
         suffix.some(op => op.kind.startsWith('Dyn.') && op !== comparison)) return;

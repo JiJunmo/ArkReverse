@@ -63,6 +63,7 @@ export function installApplicationMenu(actions: MenuActions): void {
         },
         { label: "最近项目", submenu: recentSubmenu },
         { label: "项目管理…", click: command("project-library") },
+        { label: "导出项目…", click: command("export-project") },
         { label: "清理项目产物…", click: command("cleanup") },
         { label: "在 Finder 中显示当前项目", click: actions.revealProject },
         { label: "关闭项目", click: actions.closeProject },

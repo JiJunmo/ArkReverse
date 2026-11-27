@@ -90,11 +90,12 @@ test("expands consecutive register inputs for Raw range calls", () => {
     `${method.entityKey}@initial:r:1`,
     `${method.entityKey}@initial:r:2`,
     `${method.entityKey}@initial:r:3`,
+    `${method.entityKey}@initial:r:4`,
   ]);
   assert.deepEqual(call.immediates.map((item) => item.value), ["0", "3"]);
   const lowered = lowerSir(buildSir(imported), catalog).functions[0]!.operations
     .find((operation) => operation.opcode.name === "CALLTHISRANGE")!;
-  assert.deepEqual(lowered.operandRoles, ["callee", "receiver", "argument0", "argument1"]);
+  assert.deepEqual(lowered.operandRoles, ["callee", "receiver", "argument0", "argument1", "argument2"]);
 });
 
 test("rejects an asymmetric definition-use graph before import", () => {
@@ -487,7 +488,7 @@ function rawRangeCfgFixture(): { method: RawSnapshotFunction; cfg: BytecodeCfgFu
     opcode: { value: 100, name: "RETURN" }, format: "NONE", operands: [], canThrow: false, terminator: true,
     controlFlow: "return" as const, mayThrow: false, semanticsStatus: "official" as const,
   };
-  const method = { ...base.method, code: { ...base.method.code!, byteLength: "5", numVregs: 4, numArgs: 0,
+  const method = { ...base.method, code: { ...base.method.code!, byteLength: "5", numVregs: 5, numArgs: 0,
     decode: { status: "complete" as const, decodedByteLength: "5", instructions: [call, returned] } } } as unknown as RawSnapshotFunction;
   const blockKey = `${functionEntityKey}@block:0`;
   const cfg: BytecodeCfgFunctionV1 = { schemaVersion: 1, kind: "bytecode-cfg-function",
