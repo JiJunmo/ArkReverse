@@ -13,7 +13,7 @@ export function mount(container, host) {
     <div class="message" data-message role="status" aria-live="polite"></div>
     <main>
       <section data-view="analysis"><div class="section-heading"><div><h2>从暴露组件开始</h2><p>每个组件从暴露入口出发，自动完成入口、共享守卫与可达路径判定后收敛，再对候选漏洞进行独立静态复核并生成报告。</p></div><button data-refresh-entries>刷新组件</button></div>
-        <form data-start-form><div class="run-options"><label>分析模型<select name="runModel" required></select></label><label>组件并行数<input name="concurrency" type="number" min="1" max="8" value="2" required></label></div>
+        <form data-start-form><div class="run-options"><label>分析模型<select name="runModel" required></select></label><label>组件并行数<input name="concurrency" type="number" min="1" max="8" value="2" aria-describedby="component-concurrency-limit" required><small id="component-concurrency-limit" class="muted"></small></label></div>
         <div data-entry-note class="note">打开 HAP 并完成导入后，刷新暴露组件。</div><div data-entries class="entry-list"></div>
         <div class="footer-actions"><span class="muted">应用代码与分析证据将发送给所选模型服务；当前版本执行静态分析。</span><button class="primary" type="submit" data-start>开始分析</button></div></form>
       </section>
@@ -60,6 +60,15 @@ export function mount(container, host) {
     if (name === "runs") void attempt(loadRuns);
   }
   for (const node of root.querySelectorAll("[data-tab]")) node.addEventListener("click", () => tab(node.dataset.tab));
+  function syncConcurrencyLimit() {
+    const { runModel, concurrency } = startForm.elements;
+    const model = settings.models.find(model => model.id === runModel.value);
+    const limit = model?.concurrency ?? 8;
+    concurrency.max = String(limit);
+    if (concurrency.valueAsNumber > limit) concurrency.valueAsNumber = limit;
+    $("#component-concurrency-limit").textContent = model ? `当前模型最多并行 ${limit} 个组件` : "";
+  }
+  startForm.elements.runModel.addEventListener("change", syncConcurrencyLimit);
   function renderSettings() {
     const list = $("[data-models]"), select = startForm.elements.runModel, providers = field("existingProvider");
     list.replaceChildren(); select.replaceChildren(); providers.replaceChildren(new Option("新增 Provider", ""));
@@ -71,6 +80,7 @@ export function mount(container, host) {
     }
     if (!settings.models.length) { list.append(text("p", "还没有模型配置", "empty")); select.add(new Option("请先配置模型", "")); }
     else select.value = settings.defaultModelId ?? settings.models[0].id;
+    syncConcurrencyLimit();
     if (currentModel) providers.value = field("providerId").value;
     $("[data-secret-note]").textContent = "API Key 以明文写入本机 security-agent/models.json。请勿分享该文件。编辑已有 Provider 时，API Key 留空可保留；复制配置文件即可迁移到其他平台。";
     $("[data-start]").disabled = !settings.models.length;
