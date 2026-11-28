@@ -5,7 +5,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readArtifact, type ArtifactInfo, type PackageKind } from "@arkreverse/ingest";
 import { type IndexService, type JobItemRecord } from "@arkreverse/index";
-import { atomicWriteJson, type ArtifactOccurrence, type Sha256Hash } from "@arkreverse/storage";
+import { atomicWriteJson, readTextFileWithRetry, type ArtifactOccurrence, type Sha256Hash } from "@arkreverse/storage";
 import { ProjectService } from "./project-service.js";
 import {
   checkProjectDisk,
@@ -198,7 +198,7 @@ export class ProjectAnalysisPipeline {
     options: CreateProjectAnalysisOptions = {},
   ): Promise<ProjectAnalysisPipeline> {
     const path = pipelineManifestPath(service.root, pipelineId);
-    const manifest = validateManifest(JSON.parse(await readFile(path, "utf8")), service.manifest.projectId);
+    const manifest = validateManifest(JSON.parse(await readTextFileWithRetry(path)), service.manifest.projectId);
     return new ProjectAnalysisPipeline(service, index, createSupervisor(index, service, options), manifest);
   }
 
@@ -211,8 +211,8 @@ export class ProjectAnalysisPipeline {
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       try {
-        manifests.push(validateManifest(JSON.parse(await readFile(
-          pipelineManifestPath(service.root, entry.name), "utf8")), service.manifest.projectId));
+        manifests.push(validateManifest(JSON.parse(await readTextFileWithRetry(
+          pipelineManifestPath(service.root, entry.name))), service.manifest.projectId));
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
