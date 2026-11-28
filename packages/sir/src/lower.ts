@@ -395,8 +395,10 @@ function rolesFor(name: string, count: number, sourceKind: SirProgramV1["sourceK
       name === "CALLRUNTIMEISTRUE" || name === "CALLRUNTIMEISFALSE") {
     return count === 1 ? ["input"] : indexed("input", count);
   }
-  if (name === "ISIN" || name === "INSTANCEOF") return count === 2 ? ["right", "left"] : indexed("input", count);
-  if (name === "DELOBJPROP") return count === 2 ? ["key", "receiver"] : indexed("input", count);
+  if (name === "ISIN" || name === "INSTANCEOF") return count === 2
+    ? sourceKind === "raw-bytecode-cfg" ? ["left", "right"] : ["right", "left"] : indexed("input", count);
+  if (name === "DELOBJPROP") return count === 2
+    ? sourceKind === "raw-bytecode-cfg" ? ["receiver", "key"] : ["key", "receiver"] : indexed("input", count);
   if (name === "IF") return count === 1 ? ["condition"] : indexed("conditionOperand", count);
   if (name === "PHI") return indexed("edgeValue", count);
   if (name === "CATCHPHI") return indexed("throwableValue", count);
