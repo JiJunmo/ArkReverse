@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "backend-profile",
   "id": "openharmony-7.0-release-p0-abc12",
-  "buildId": "sha256:a28352630c4f8f11db849043be91fe74d227f110f441033332d05ecdc2816295",
+  "buildId": "sha256:6d51efd6b9e755707588f686f91f9b771cdcf63f80ff8922b47363be15005542",
   "host": {
     "os": "darwin",
     "arch": "arm64",
@@ -140,7 +140,7 @@
         "packages/application/src/baseline-indexer.ts",
         "packages/application/src/semantic-references.ts"
       ],
-      "sha256": "6b84a53681334bc84519a1f0bfe58a4b02f1b7225bc489c79b8f8c1a4a586594"
+      "sha256": "acdd32538b94ef915fe35e5e4f1d3e4d0b49b83b3a8741a7bc7118deb8aac4d1"
     }
   },
   "backendRequirements": [

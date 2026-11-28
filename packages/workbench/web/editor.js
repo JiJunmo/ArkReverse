@@ -17,6 +17,15 @@ export function lineAt(starts, offset) {
   return lo;
 }
 
+export function selectionAnchorOffset(text, start, end = start) {
+  const safeStart = Math.max(0, Math.min(text.length, start ?? 0));
+  const safeEnd = Math.max(safeStart, Math.min(text.length, end ?? safeStart));
+  if (safeStart >= safeEnd) return safeStart;
+  let offset = safeStart;
+  while (offset < safeEnd && /\s/.test(text[offset])) offset++;
+  return offset < safeEnd ? offset : safeStart;
+}
+
 /** Native read-only text selection with a bounded, visible-lines-only presentation. No online language service. */
 export function createSourceEditor(root, onPointer) {
   const paint = document.getElementById("code-content"),
@@ -26,6 +35,8 @@ export function createSourceEditor(root, onPointer) {
   input.readOnly = true;
   input.wrap = "off";
   input.spellcheck = false;
+  input.inputMode = "none";
+  input.setAttribute("inputmode", "none");
   input.setAttribute("aria-label", "只读反编译代码");
   input.setAttribute("autocomplete", "off");
   paint.setAttribute("aria-hidden", "true");
@@ -101,21 +112,39 @@ export function createSourceEditor(root, onPointer) {
   };
   input.addEventListener("scroll", schedule);
   new ResizeObserver(schedule).observe(root);
+  const setCommandHover = (active) => {
+    root.classList.toggle("command-hover", Boolean(active));
+  };
+  window.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey) setCommandHover(true);
+  });
+  window.addEventListener("keyup", (event) => {
+    if (!event.metaKey && !event.ctrlKey) setCommandHover(false);
+  });
+  window.addEventListener("blur", () => setCommandHover(false));
   input.addEventListener("mouseup", (event) => {
     if (event.button !== 0) return;
     onPointer({
-      offset: input.selectionStart,
+      offset: selectionAnchorOffset(text, input.selectionStart, input.selectionEnd),
       command: event.metaKey || event.ctrlKey,
       event,
     });
   });
   input.addEventListener("dblclick", (event) => {
     if (!event.metaKey && !event.ctrlKey)
-      onPointer({ offset: input.selectionStart, command: true, event });
+      onPointer({
+        offset: selectionAnchorOffset(text, input.selectionStart, input.selectionEnd),
+        command: true,
+        event,
+      });
   });
   input.addEventListener("contextmenu", (event) => {
     event.preventDefault();
-    onPointer({ offset: input.selectionStart, context: true, event });
+    onPointer({
+      offset: selectionAnchorOffset(text, input.selectionStart, input.selectionEnd),
+      context: true,
+      event,
+    });
   });
   return {
     input,
@@ -136,6 +165,7 @@ export function createSourceEditor(root, onPointer) {
       return {
         start: input.selectionStart,
         end: input.selectionEnd,
+        anchor: selectionAnchorOffset(text, input.selectionStart, input.selectionEnd),
         scrollTop: input.scrollTop,
         scrollLeft: input.scrollLeft,
       };

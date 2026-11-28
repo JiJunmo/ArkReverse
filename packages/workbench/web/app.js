@@ -1,5 +1,6 @@
 import { createSourceEditor } from "./editor.js";
 import { createSourceWorkflow } from "./source-workflow.js";
+import { shortcutLabel } from "./commands.js";
 import { createPackageBrowser } from "./package-browser.js";
 import { installMcpPanel } from "./mcp-panel.js";
 import { installCleanupPanel } from "./cleanup-panel.js";
@@ -51,7 +52,8 @@ const state = {
 };
 
 const sourceEditor = createSourceEditor(elements["code-panel"], event => {
-  workflow.pointer(event); if (!event.command && !event.context) void handleCodeMappingClick(event);
+  workflow.pointer(event);
+  if (!event.command && !event.context && (event.event?.detail ?? 0) < 2) void handleCodeMappingClick(event);
 });
 const workflow = createSourceWorkflow({ state, editor: sourceEditor, api, mutate: mutationApi,
   search() {
@@ -88,7 +90,7 @@ const packageBrowser = createPackageBrowser({ api, panel: elements["package-pane
     document.getElementById("source-search-controls").hidden = true;
     elements["navigator-heading"].textContent = "应用包"; elements["function-meta"].textContent = "项目内保存的原始文件";
     elements["function-list"].setAttribute("aria-label", "原包目录树"); elements["view-status"].textContent = "原包浏览 · 按需读取";
-    elements["function-search"].placeholder = "筛选当前包内文件  ⌘K";
+    elements["function-search"].placeholder = `筛选当前包内文件  ${shortcutLabel("Mod+K")}`;
     for (const id of ["copy-button", "download-button", "xref-button"]) elements[id].disabled = true;
 
   },
@@ -103,6 +105,7 @@ const packageBrowser = createPackageBrowser({ api, panel: elements["package-pane
 });
 
 initializeTheme();
+elements["function-search"].placeholder = `搜索文件、类、方法  ${shortcutLabel("Mod+K")}`;
 bindEvents();
 installSecurityWorkspace({ desktop: window.arkreverseDesktop, api, mutationApi,
   openSource: (target, workspace) => workspace === "api-assets"
@@ -226,7 +229,7 @@ function bindEvents() {
   elements["mapping-bytecode-button"].addEventListener("click", () => { void openMappingBytecode(); });
   elements["mapping-clear-button"].addEventListener("click", () => clearMapping(true));
   document.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    if ((event.metaKey || event.ctrlKey) && ((event.key ?? "").toLowerCase() === "k" || event.code === "KeyK")) {
       event.preventDefault(); elements["function-search"].focus(); elements["function-search"].select();
     }
     if (state.navMode === "tree" && event.key === "ArrowDown" && document.activeElement === elements["function-search"]) selectAdjacent(1);
@@ -346,7 +349,9 @@ function setNavigationMode(mode) {
   setRail(mode);
   elements["navigator-heading"].textContent = mode === "tree" ? "源码" : "项目索引";
   elements["function-list"].setAttribute("aria-label", mode === "tree" ? "源码目录树" : "项目搜索结果");
-  elements["function-search"].placeholder = mode === "tree" ? "筛选文件、类、方法  ⌘K" : "搜索函数名、类名、字符串  ⌘K";
+  elements["function-search"].placeholder = mode === "tree"
+    ? `筛选文件、类、方法  ${shortcutLabel("Mod+K")}`
+    : `搜索函数名、类名、字符串  ${shortcutLabel("Mod+K")}`;
   if (mode === "tree") renderSourceTree();
   else { state.searchPage = null; renderSearchResults(); elements["function-search"].focus(); }
 }

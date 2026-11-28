@@ -39,7 +39,7 @@ export class NavigationService {
       input.offset > view.text.length
     )
       throw new NavigationError("INVALID_OFFSET", "字符位置无效");
-    const symbol = view.symbols
+    const strict = view.symbols
       .filter(
         (symbol) =>
           symbol.range.start <= input.offset && input.offset < symbol.range.end,
@@ -47,6 +47,18 @@ export class NavigationService {
       .sort(
         (a, b) => a.range.end - a.range.start - (b.range.end - b.range.start),
       )[0];
+    // Allow clicking immediately after an identifier (e.g. `foo|()`) when no symbol strictly contains the caret.
+    const symbol =
+      strict ??
+      view.symbols
+        .filter(
+          (symbol) =>
+            symbol.range.start < symbol.range.end &&
+            symbol.range.end === input.offset,
+        )
+        .sort(
+          (a, b) => a.range.end - a.range.start - (b.range.end - b.range.start),
+        )[0];
     const keys =
       symbol?.target.resolution === "exact"
         ? [symbol.target.entityKey]

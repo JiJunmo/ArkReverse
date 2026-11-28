@@ -231,16 +231,19 @@ export class HeadlessWorkbenchCatalog {
       const fn = generated.view.functions.find(item => item.entityKey === functionId);
       const range = fn?.bodyRange;
       const inlined = fn?.state === "generated" && range == null;
+      const inlinedPrefix = inlined
+        ? `// ${fn?.displayName ?? target.fn.displayName} 已展平/内联至所属模块顶层或类静态字段，以下展示完整可读源码：\n`
+        : "";
       const content = range != null
         ? generated.view.text.slice(range.start, range.end)
         : inlined
-          ? `// ${fn?.displayName ?? target.fn.displayName} 已展平/内联至所属模块顶层或类静态字段，以下展示完整可读源码：\n${generated.view.text}`
+          ? `${inlinedPrefix}${generated.view.text}`
           : `// ${fn?.displayName ?? target.fn.displayName}: ${fn?.diagnostics.map(value => value.message).join("; ") || fn?.state}`;
       return { view, language: "javascript", content: `${content.trimEnd()}\n`, sourceId: generated.view.sourceId,
-        navigation: navigationMetadata(generated.view, range?.start ?? 0),
+        navigation: navigationMetadata(generated.view, range?.start ?? (inlined ? -inlinedPrefix.length : 0)),
         sourceMode: generated.view.identity.sourceMode, quality: generated.view.coverage, diagnostics: fn?.diagnostics ?? [],
         filename: `${overlayNames.get(functionId) ?? target.fn.displayName}.js`,
-        mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: range?.start ?? (inlined ? 0 : null), exact: false } } };
+        mapping: { source: { fileId: target.unit.sourceUnitKey, contentOffset: range?.start ?? (inlined ? -inlinedPrefix.length : null), exact: false } } };
     }
     if (view === "runtime") {
       const generated = await this.getSource(session, { sourceUnitKey: target.unit.sourceUnitKey,

@@ -1,4 +1,5 @@
-import { BrowserWindow, nativeTheme, session, shell } from "electron";
+import { BrowserWindow, nativeTheme, shell } from "electron";
+import { DESKTOP_CHANNELS } from "../shared/protocol.js";
 
 export function applyWindowTitleBarTheme(window: BrowserWindow, theme: "light" | "dark"): void {
   if (process.platform !== "win32" || typeof window.setTitleBarOverlay !== "function") return;
@@ -11,6 +12,7 @@ export function applyWindowTitleBarTheme(window: BrowserWindow, theme: "light" |
 
 export function createMainWindow(preloadPath: string, allowedOrigin: () => string | null): BrowserWindow {
   const isWindows = process.platform === "win32";
+  const isMac = process.platform === "darwin";
   const initialDark = nativeTheme.shouldUseDarkColors;
   const window = new BrowserWindow({
     title: "ArkReverse",
@@ -30,10 +32,12 @@ export function createMainWindow(preloadPath: string, allowedOrigin: () => strin
           },
           autoHideMenuBar: true,
         }
-      : {
-          titleBarStyle: "hiddenInset" as const,
-          trafficLightPosition: { x: 14, y: 14 },
-        }),
+      : isMac
+        ? {
+            titleBarStyle: "hiddenInset" as const,
+            trafficLightPosition: { x: 14, y: 14 },
+          }
+        : {}),
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -43,6 +47,17 @@ export function createMainWindow(preloadPath: string, allowedOrigin: () => strin
       allowRunningInsecureContent: false,
     },
   });
+
+  if (!isMac) {
+    // On Windows/Linux, intercept Alt+Left/Right before Chromium or the native menu bar steals focus.
+    window.webContents.on("before-input-event", (event, input) => {
+      if (input.type !== "keyDown" || input.isAutoRepeat || !input.alt || input.control || input.meta || input.shift) return;
+      if (input.key === "ArrowLeft" || input.key === "ArrowRight") {
+        event.preventDefault();
+        window.webContents.send(DESKTOP_CHANNELS.sourceCommand, input.key === "ArrowLeft" ? "back" : "forward");
+      }
+    });
+  }
 
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) void shell.openExternal(url);

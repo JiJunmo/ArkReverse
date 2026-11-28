@@ -58,7 +58,8 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
   await catalog.refresh();
   const taskManager = project === null || index === null ? null :
     new LightweightWorkbenchTaskManager(project,
-      resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? "build/dev/native/arkr-raw-inspect"),
+      resolve(process.env.ARKREVERSE_RAW_INSPECTOR ??
+        (process.platform === "win32" ? "build/dev/native/arkr-raw-inspect.exe" : "build/dev/native/arkr-raw-inspect")),
       async () => catalog.refresh());
   const annotations = index === null ? null : new AnnotationService(index,
     entityKey => headless?.queryEntity(entityKey) ?? null);
