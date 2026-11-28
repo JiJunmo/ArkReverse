@@ -373,12 +373,55 @@ export class AuditDatabase {
     readonly maxFollowups?: number;
   }): { readonly enqueued: boolean; readonly duplicate: boolean; readonly capReached: boolean; readonly taskId: string | null } {
     const maxFollowups = input.maxFollowups ?? 24;
-    const key = `${input.payload.kind}:${input.payload.sharedKey.trim().toLowerCase()}`;
+    const normalizedSharedKey = input.payload.sharedKey.trim().toLowerCase().replace(/\s+/g, " ");
+    const legacyKeys = [
+      normalizedSharedKey,
+      `shared_handler:${normalizedSharedKey}`,
+      `chain_correlation:${normalizedSharedKey}`,
+    ];
     return this.#tx(() => {
       const existing = this.#db.prepare(
-        "SELECT task_id FROM components WHERE run_id = ? AND followup_key = ?",
-      ).get(input.runId, key) as { task_id?: string } | undefined;
+        "SELECT task_id, state, followup_payload_json FROM components WHERE run_id = ? AND followup_key IN (?, ?, ?) LIMIT 1",
+      ).get(input.runId, legacyKeys[0]!, legacyKeys[1]!, legacyKeys[2]!) as {
+        task_id?: string;
+        state?: string;
+        followup_payload_json?: string | null;
+      } | undefined;
       if (existing?.task_id) {
+        // Merge newly discovered entry reachability & continuation targets into still-queued follow-up tasks
+        // so deduplicating across shared_handler / chain_correlation never drops an alternate caller path.
+        if (existing.state === "queued" && existing.followup_payload_json) {
+          try {
+            const current = JSON.parse(existing.followup_payload_json) as FollowupTaskPayload;
+            const mergedReachability = current.entryReachability.includes(input.payload.entryReachability)
+              ? current.entryReachability
+              : `${current.entryReachability}\n- [Also via ${input.payload.parentComponentName}] ${input.payload.entryReachability}`;
+            const targetKey = (t: FollowupTaskPayload["continuationTargets"][number]) =>
+              `${t.functionEntityKey ?? ""}|${t.filePath ?? ""}|${t.symbol}`;
+            const seenTargets = new Set(current.continuationTargets.map(targetKey));
+            const mergedTargets = [
+              ...current.continuationTargets,
+              ...input.payload.continuationTargets.filter(t => !seenTargets.has(targetKey(t))),
+            ].slice(0, 12);
+            const mergedSinks = [...new Set([...current.candidateSinks, ...input.payload.candidateSinks])].slice(0, 12);
+            const seenEv = new Set(current.evidence.map(e => e.evidenceId));
+            const mergedEvidence = [
+              ...current.evidence,
+              ...input.payload.evidence.filter(e => !seenEv.has(e.evidenceId)),
+            ];
+            const updated: FollowupTaskPayload = {
+              ...current,
+              entryReachability: mergedReachability,
+              continuationTargets: mergedTargets,
+              candidateSinks: mergedSinks,
+              evidence: mergedEvidence,
+            };
+            this.#db.prepare("UPDATE components SET followup_payload_json = ? WHERE task_id = ?")
+              .run(JSON.stringify(updated), existing.task_id);
+          } catch {
+            // Keep existing payload if malformed.
+          }
+        }
         return { enqueued: false, duplicate: true, capReached: false, taskId: existing.task_id };
       }
       const countRow = this.#db.prepare(
@@ -387,10 +430,10 @@ export class AuditDatabase {
       if ((countRow?.cnt ?? 0) >= maxFollowups) {
         return { enqueued: false, duplicate: false, capReached: true, taskId: null };
       }
-      const hash = digestOf({ runId: input.runId, key }).slice(0, 12);
+      const hash = digestOf({ runId: input.runId, key: normalizedSharedKey }).slice(0, 12);
       const prefix = input.payload.kind === "shared_handler" ? "shared" : "chain";
       const taskId = `${input.runId}:${prefix}:${hash}`;
-      const componentId = `followup:${digestOf({ key })}`;
+      const componentId = `followup:${digestOf({ key: normalizedSharedKey })}`;
       this.#db.prepare(`
         INSERT INTO components (
           task_id, run_id, component_id, name, task_kind, parent_task_id, followup_key, followup_payload_json, state, turns_used
@@ -402,7 +445,7 @@ export class AuditDatabase {
         input.payload.targetName,
         input.payload.kind,
         input.payload.parentTaskId,
-        key,
+        normalizedSharedKey,
         JSON.stringify(input.payload),
       );
       return { enqueued: true, duplicate: false, capReached: false, taskId };

@@ -13,7 +13,7 @@ import { PROMPT_VERSION } from "../runtime/prompts.js";
 import { modelRequestMetrics } from "../runtime/request-metrics.js";
 import { AuditDatabase } from "../storage/database.js";
 import { HostGatewayPort, type HostToolCaller } from "../tools/host-gateway-port.js";
-import { mergeFindings } from "./merge-service.js";
+import { consolidateGroupFinding, mergeFindings } from "./merge-service.js";
 import { renderReport } from "./report-service.js";
 
 export type ExposedComponent = ExposedComponentEntry;
@@ -411,23 +411,28 @@ export class SecurityAnalysisService {
     const components = db.listComponents(runId);
     const storedFindings = db.listFindings(runId);
     const groups = mergeFindings(storedFindings.map(f => f.finding)).groups;
-    const verification = storedFindings
-      .filter(f => f.verification !== null)
-      .map(f => ({
-        ...f.finding,
-        status: f.verification!.status,
-        counterEvidence: [...f.finding.counterEvidence, f.verification!.reason],
+    const consolidatedGroups = groups.map(group => {
+      const members = storedFindings.filter(item => group.findingIds.includes(item.findingId));
+      return { group, ...consolidateGroupFinding(group, members) };
+    });
+    const verification = consolidatedGroups
+      .filter(entry => entry.status !== "candidate")
+      .map(entry => ({
+        ...entry.finding,
+        findingId: entry.group.groupId,
+        status: entry.status,
+        counterEvidence: entry.counterEvidence,
       }));
-    const risks = storedFindings.flatMap(item => (item.finding.steps ?? []).slice(0, 1).map(step => ({
-      riskId: `risk:${item.findingId}`,
-      operationKind: item.finding.sinkOperation ?? "other",
+    const risks = consolidatedGroups.flatMap(entry => (entry.finding.steps ?? []).slice(0, 1).map(step => ({
+      riskId: `risk:${entry.group.groupId}`,
+      operationKind: entry.finding.sinkOperation ?? "other",
       dataRole: "write",
       artifactId: step.artifactId,
       functionEntityKey: step.functionEntityKey,
       displayName: step.functionEntityKey,
       logicalPath: "",
       pc: step.pc ?? 0,
-      taskIds: [item.taskId],
+      taskIds: entry.taskIds,
     })));
     return {
       runId,
