@@ -72,6 +72,12 @@ export interface AnalysisRunQueryOptions extends EntityQueryOptions {
 
 export class IndexService {
   private readonly mappingPackCache = new Map<string, DecodedSourceMappingPack>();
+  private baselineStatements: {
+    readonly entity: ReturnType<DatabaseSync["prepare"]>;
+    readonly string: ReturnType<DatabaseSync["prepare"]>;
+    readonly usage: ReturnType<DatabaseSync["prepare"]>;
+    readonly updateBaseline: ReturnType<DatabaseSync["prepare"]>;
+  } | null = null;
   private constructor(readonly path: string, private readonly database: DatabaseSync,
                       private readonly readOnly = false) {}
 
@@ -290,33 +296,36 @@ export class IndexService {
     }
     const baselineId = this.baselineId(baselineKey);
     if (baselineId === null) throw new Error(`Baseline is missing: ${baselineKey}`);
-    const entityStatement = this.database.prepare(`INSERT INTO baseline_entities(baseline_id,local_id,entity_key,kind,
-      raw_entity_id,parent_id,display_name,source_path,flags) VALUES(?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(baseline_id,local_id) DO UPDATE SET entity_key=excluded.entity_key,kind=excluded.kind,
-      raw_entity_id=excluded.raw_entity_id,parent_id=excluded.parent_id,display_name=excluded.display_name,
-      source_path=excluded.source_path,flags=excluded.flags`);
-    const stringStatement = this.database.prepare(`INSERT INTO baseline_strings(baseline_id,entity_id,display_text,decode_status)
-      VALUES(?,?,?,?) ON CONFLICT(baseline_id,entity_id) DO UPDATE SET
-      display_text=excluded.display_text,decode_status=excluded.decode_status`);
-    const usageStatement = this.database.prepare(`INSERT INTO baseline_usages(baseline_id,source_id,target_id,target_text,
-      relation,certainty,site_count,site_pack) VALUES(?,?,?,?,?,?,?,?)
-      ON CONFLICT(baseline_id,source_id,target_id,target_text,relation,certainty) DO UPDATE SET
-      site_count=excluded.site_count,site_pack=excluded.site_pack`);
+    const statements = this.baselineStatements ??= {
+      entity: this.database.prepare(`INSERT INTO baseline_entities(baseline_id,local_id,entity_key,kind,
+        raw_entity_id,parent_id,display_name,source_path,flags) VALUES(?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(baseline_id,local_id) DO UPDATE SET entity_key=excluded.entity_key,kind=excluded.kind,
+        raw_entity_id=excluded.raw_entity_id,parent_id=excluded.parent_id,display_name=excluded.display_name,
+        source_path=excluded.source_path,flags=excluded.flags`),
+      string: this.database.prepare(`INSERT INTO baseline_strings(baseline_id,entity_id,display_text,decode_status)
+        VALUES(?,?,?,?) ON CONFLICT(baseline_id,entity_id) DO UPDATE SET
+        display_text=excluded.display_text,decode_status=excluded.decode_status`),
+      usage: this.database.prepare(`INSERT INTO baseline_usages(baseline_id,source_id,target_id,target_text,
+        relation,certainty,site_count,site_pack) VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(baseline_id,source_id,target_id,target_text,relation,certainty) DO UPDATE SET
+        site_count=excluded.site_count,site_pack=excluded.site_pack`),
+      updateBaseline: this.database.prepare(`UPDATE baselines SET checkpoint_ordinal=?,indexed_functions=?,updated_at=?
+        WHERE baseline_key=? AND state='indexing'`),
+    };
     this.transaction(() => {
       for (const record of records.entities) {
         if (!Number.isSafeInteger(record.localId) || record.localId <= 0) throw new Error("Baseline local ID must be positive");
-        entityStatement.run(baselineId, record.localId, record.entityKey, record.kind, record.rawEntityId,
+        statements.entity.run(baselineId, record.localId, record.entityKey, record.kind, record.rawEntityId,
           record.parentId, record.displayName, record.sourcePath, record.flags);
       }
-      for (const record of records.strings) stringStatement.run(baselineId, record.entityId,
+      for (const record of records.strings) statements.string.run(baselineId, record.entityId,
         record.displayText, record.decodeStatus);
       for (const record of records.usages) {
         const packed = encodeUsageSites(record.sites);
-        usageStatement.run(baselineId, record.sourceId, record.targetId, record.targetText,
+        statements.usage.run(baselineId, record.sourceId, record.targetId, record.targetText,
           record.relation, record.certainty, record.sites.length, packed);
       }
-      const result = this.database.prepare(`UPDATE baselines SET checkpoint_ordinal=?,indexed_functions=?,updated_at=?
-        WHERE baseline_key=? AND state='indexing'`).run(checkpointOrdinal, indexedFunctions,
+      const result = statements.updateBaseline.run(checkpointOrdinal, indexedFunctions,
         new Date().toISOString(), baselineKey);
       if (Number(result.changes) !== 1) throw new Error(`Baseline is not indexing: ${baselineKey}`);
     });
@@ -1567,7 +1576,7 @@ function mapBaselineReference(row: Record<string, unknown>): BaselineReferenceRe
 }
 
 function configure(database: DatabaseSync): void {
-  database.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000");
+  database.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-32768; PRAGMA busy_timeout=5000");
 }
 
 function configureReadOnly(database: DatabaseSync): void {

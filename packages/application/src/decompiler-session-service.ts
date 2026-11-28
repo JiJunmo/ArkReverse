@@ -29,6 +29,7 @@ import {
 import type { ReadableSourceMetadata } from "@arkreverse/source";
 import { generateReadableUnit } from "./readable-unit-generation.js";
 import {
+  buildRawCfgReferenceGraph,
   buildSir,
   canonicalHash,
   compareText,
@@ -37,6 +38,7 @@ import {
   planLoweredSir,
   type SirFunction,
   type SirProgramV1,
+  type SirReferenceGraph,
 } from "@arkreverse/sir";
 import type { SourceUnit, SourceUnitCatalogV1, SourceUnitFunction } from "@arkreverse/source";
 
@@ -380,17 +382,21 @@ function validateInputs(input: DecompileSourceUnitInput): void {
   }
 }
 
-async function buildSourceUnitRecoveryContext(
+async function collectSourceUnitRecoveryFacts(
   session: AbcRandomAccessSession,
   catalog: SourceUnitCatalogV1,
   sourceUnit: SourceUnit,
   catalogFunctionsInUnit: readonly SourceUnitFunction[],
-  programs: readonly SirProgramV1[],
+  programs: readonly (SirProgramV1 | SirReferenceGraph)[],
   initialLiteralArrayIds: ReadonlySet<string>,
   signal?: AbortSignal,
   seed?: RecoveryContextV1,
-): Promise<RecoveryContextV1> {
-  const artifactId = catalog.artifactId;
+): Promise<{
+  readonly literalInputs: readonly LiteralArrayInputV1[];
+  readonly functionInputs: readonly RecoveryFunctionInputV1[];
+  readonly moduleInputs: readonly RecoveryModuleInputV1[];
+  readonly localModuleCount: number;
+}> {
   const literalInputs = await readLiteralInputs(session, initialLiteralArrayIds, programs, signal);
   const functionByKey = new Map(catalogFunctionsInUnit.map((item) => [item.entityKey, item] as const));
   const programFunctions = programs.flatMap((program) => program.functions);
@@ -515,7 +521,22 @@ async function buildSourceUnitRecoveryContext(
       [{ slot, rawFunctionEntityKey: keys[0] }] : []).sort((a,b) => a.slot-b.slot) };
     moduleInputs = moduleInputs.map(item => item.moduleName === module!.moduleName ? module! : item);
   }
-  return buildRecoveryContextV1(artifactId, literalInputs, functionInputs, moduleInputs);
+  return { literalInputs, functionInputs, moduleInputs, localModuleCount: localSeed?.modules.length ?? 0 };
+}
+
+async function buildSourceUnitRecoveryContext(
+  session: AbcRandomAccessSession,
+  catalog: SourceUnitCatalogV1,
+  sourceUnit: SourceUnit,
+  catalogFunctionsInUnit: readonly SourceUnitFunction[],
+  programs: readonly (SirProgramV1 | SirReferenceGraph)[],
+  initialLiteralArrayIds: ReadonlySet<string>,
+  signal?: AbortSignal,
+  seed?: RecoveryContextV1,
+): Promise<RecoveryContextV1> {
+  const facts = await collectSourceUnitRecoveryFacts(
+    session, catalog, sourceUnit, catalogFunctionsInUnit, programs, initialLiteralArrayIds, signal, seed);
+  return buildRecoveryContextV1(catalog.artifactId, facts.literalInputs, facts.functionInputs, facts.moduleInputs);
 }
 
 const recoverySeedIndexes = new WeakMap<RecoveryContextV1, {
@@ -561,95 +582,144 @@ export async function recoverCatalogContext(session: AbcRandomAccessSession, cat
   onDiagnostic?: (value: CatalogRecoveryDiagnostic) => void): Promise<RecoveryContextV1> {
   const semantics = await loadBytecodeSemanticsCatalogForVersion((await readAbcHeader(session.inputPath)).versionText);
   if (semantics === undefined) throw new Error("Missing semantics for recovery summary");
-  const functions = new Map(seed.functions.map(fn => [fn.rawEntityKey, fn]));
-  const literalArrays = new Map<string, RecoveryContextV1["literalArrays"][number]>();
-  const classBuffers = new Map<string, RecoveryContextV1["classBuffers"][number]>();
-  const modules = new Map(seed.modules.map(module => [module.moduleName, module]));
+  const functions = new Map<string, RecoveryFunctionInputV1>(seed.functions.map(fn => [fn.rawEntityKey, fn]));
+  const literalInputs = new Map<string, LiteralArrayInputV1>();
+  const modules = new Map<string, RecoveryModuleInputV1>(seed.modules.map(module => [module.moduleName, module]));
+  const IPC_READ_CONCURRENCY = 16;
+  const UNIT_PREFETCH_BATCH = 32;
   let completedSourceUnits = 0;
-  for (const unit of catalog.units) {
+  for (let batchStart = 0; batchStart < catalog.units.length; batchStart += UNIT_PREFETCH_BATCH) {
     throwIfAborted(signal);
-    const unitFunctions = sourceUnitFunctions(unit);
-    const programs: SirProgramV1[] = []; const literalIds = new Set<string>();
-    for (const fn of unitFunctions.filter(fn => fn.originalName === "#*#" || fn.originalName.startsWith("func_main_"))) {
-      if (fn.instructionCount > 20_000) {
-        onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: fn.entityKey,
-          code: "INITIALIZER_RECOVERY_DEFERRED", message: `Initializer has ${fn.instructionCount} instructions; eager recovery budget is 20000. Body remains available on demand.` });
-        continue;
+    const batchUnits = catalog.units.slice(batchStart, batchStart + UNIT_PREFETCH_BATCH);
+    const batchPlan = batchUnits.map((unit) => {
+      const unitFunctions = sourceUnitFunctions(unit);
+      const initializers = unitFunctions.filter(fn => fn.originalName === "#*#" || fn.originalName.startsWith("func_main_"));
+      const eligible: SourceUnitFunction[] = [];
+      for (const fn of initializers) {
+        if (fn.instructionCount > 20_000) {
+          onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: fn.entityKey,
+            code: "INITIALIZER_RECOVERY_DEFERRED", message: `Initializer has ${fn.instructionCount} instructions; eager recovery budget is 20000. Body remains available on demand.` });
+        } else {
+          eligible.push(fn);
+        }
       }
+      return { unit, unitFunctions, eligible };
+    });
+    const keysToRead = batchPlan.flatMap(item => item.eligible.map(fn => fn.entityKey));
+    const loadedByKey = new Map<string, { readonly result?: Awaited<ReturnType<AbcRandomAccessSession["readFunction"]>>; readonly error?: unknown }>();
+    if (keysToRead.length > 0) {
+      let cursor = 0;
+      const workerCount = Math.min(IPC_READ_CONCURRENCY, keysToRead.length);
+      await Promise.all(Array.from({ length: workerCount }, async () => {
+        while (cursor < keysToRead.length) {
+          throwIfAborted(signal);
+          const key = keysToRead[cursor++]!;
+          try {
+            const loaded = await session.readFunction(key, { ...(signal === undefined ? {} : { signal }) });
+            loadedByKey.set(key, { result: loaded });
+          } catch (error) {
+            throwIfAborted(signal);
+            loadedByKey.set(key, { error });
+          }
+        }
+      }));
+    }
+    for (const { unit, unitFunctions, eligible } of batchPlan) {
+      throwIfAborted(signal);
+      const programs: SirReferenceGraph[] = [];
+      const literalIds = new Set<string>();
+      const fnNames = new Map(unitFunctions.map(value => [value.originalEntityId, value.originalName]));
+      for (const fn of eligible) {
+        try {
+          const entry = loadedByKey.get(fn.entityKey);
+          if (entry?.error !== undefined) throw entry.error;
+          const loaded = entry?.result;
+          if (loaded === undefined) continue;
+          const parent = createEntityKey({ artifactId: catalog.artifactId, formatNamespace: session.formatNamespace,
+            entityKind: "class", rawEntityId: fn.originalRecordEntityId });
+          const raw = toRawSnapshotFunction(loaded.function, parent);
+          const program = buildRawCfgReferenceGraph(raw, semantics, {
+            artifactId: catalog.artifactId,
+            profileId: semantics.profileId,
+            moduleName: unit.moduleName,
+            role: "top-level",
+            stringsByEntityId: new Map(loaded.referencedStrings.map(value => [value.entityId, value])),
+            functionNamesByEntityId: fnNames,
+          }, { validate: false });
+          const buffers = new Set(program.functions.flatMap(value => value.operations
+            .filter(operation => operation.kind === "Definition.Class")
+            .flatMap(operation => operation.payload.values.filter(value => value.kind === "literal-array").map(value => value.rawEntityKey))));
+          for (const literal of loaded.referencedLiteralArrays) if (buffers.has(literal.entityKey)) literalIds.add(literal.entityId);
+          programs.push(program);
+        } catch (error) {
+          throwIfAborted(signal);
+          onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: fn.entityKey,
+            code: "INITIALIZER_RECOVERY_FAILED", message: error instanceof Error ? error.message : String(error) });
+        }
+      }
+      let localModuleCount = 0;
       try {
-        const loaded = await session.readFunction(fn.entityKey, { ...(signal === undefined ? {} : { signal }) });
-        const parent = createEntityKey({ artifactId: catalog.artifactId, formatNamespace: session.formatNamespace,
-          entityKind: "class", rawEntityId: fn.originalRecordEntityId });
-        const raw = toRawSnapshotFunction(loaded.function, parent); const cfg = buildBytecodeCfg(raw);
-        const imported = importRawCfgFunction(raw, cfg, semantics, { artifactId: catalog.artifactId,
-          rawSnapshotId: catalog.rawSnapshotId, bytecodeCfgSnapshotId: canonicalHash({ fn: fn.entityKey, kind: "summary-cfg" }),
-          profileId: semantics.profileId, moduleName: unit.moduleName, role: "top-level",
-          stringsByEntityId: new Map(loaded.referencedStrings.map(value => [value.entityId, value])),
-          functionNamesByEntityId: new Map(unitFunctions.map(value => [value.originalEntityId, value.originalName])) });
-        const program = lowerSir(buildSir(imported), semantics);
-        const buffers = new Set(program.functions.flatMap(value => value.operations
-          .filter(operation => operation.kind === "Definition.Class")
-          .flatMap(operation => operation.payload.values.filter(value => value.kind === "literal-array").map(value => value.rawEntityKey))));
-        for (const literal of loaded.referencedLiteralArrays) if (buffers.has(literal.entityKey)) literalIds.add(literal.entityId);
-        programs.push(program);
+        const facts = await collectSourceUnitRecoveryFacts(session, catalog, unit, unitFunctions, programs, literalIds, signal, seed);
+        localModuleCount = facts.localModuleCount;
+        for (const literal of facts.literalInputs) {
+          const prev = literalInputs.get(literal.rawEntityKey);
+          literalInputs.set(literal.rawEntityKey, prev === undefined ? literal : {
+            ...literal,
+            ...(prev.classBuffer === true || literal.classBuffer === true ? { classBuffer: true } : {}),
+          });
+        }
+        for (const module of facts.moduleInputs) modules.set(module.moduleName, module);
+        for (const fn of facts.functionInputs) {
+          // Seed fallbacks must not replace richer facts from another unit.
+          if (fn.definitionSites.some(site => !site.operationId.startsWith("catalog-name:")) || fn.environmentEvents.length > 0 ||
+              fn.lexicalAccesses.length > 0) functions.set(fn.rawEntityKey, fn);
+        }
       } catch (error) {
         throwIfAborted(signal);
-        onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: fn.entityKey,
-          code: "INITIALIZER_RECOVERY_FAILED", message: error instanceof Error ? error.message : String(error) });
+        onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: null,
+          code: "UNIT_RECOVERY_FAILED", message: error instanceof Error ? error.message : String(error) });
       }
+      onProgress?.({ completedSourceUnits: ++completedSourceUnits, totalSourceUnits: catalog.units.length,
+        localModules: localModuleCount, retainedModules: seed.modules.length });
     }
-    try {
-      const context = await buildSourceUnitRecoveryContext(session, catalog, unit, unitFunctions, programs, literalIds, signal, seed);
-      for (const literal of context.literalArrays) literalArrays.set(literal.rawEntityKey, literal);
-      for (const buffer of context.classBuffers) classBuffers.set(buffer.rawEntityKey, buffer);
-      for (const module of context.modules) modules.set(module.moduleName, module);
-      for (const fn of context.functions) {
-        // Seed fallbacks must not replace richer facts from another unit.
-        if (fn.definitionSites.some(site => !site.operationId.startsWith("catalog-name:")) || fn.environmentEvents.length > 0 ||
-            fn.lexicalAccesses.length > 0) functions.set(fn.rawEntityKey, fn);
-      }
-    } catch (error) {
-      throwIfAborted(signal);
-      onDiagnostic?.({ sourceUnitKey: unit.sourceUnitKey, logicalPath: unit.logicalPath, functionEntityKey: null,
-        code: "UNIT_RECOVERY_FAILED", message: error instanceof Error ? error.message : String(error) });
-    }
-    onProgress?.({ completedSourceUnits: ++completedSourceUnits, totalSourceUnits: catalog.units.length,
-      localModules: sourceUnitRecoverySeed(seed, unit).modules.length, retainedModules: seed.modules.length });
   }
-  const unsigned = { schemaVersion: 1 as const, kind: "recovery-context" as const,
-    canonicalization: "canonical-json-v1" as const, artifactId: catalog.artifactId,
-    literalArrays: [...literalArrays.values()].sort((a,b) => compareText(a.rawEntityKey, b.rawEntityKey)),
-    classBuffers: [...classBuffers.values()].sort((a,b) => compareText(a.rawEntityKey, b.rawEntityKey)),
-    functions: [...functions.values()].sort((a,b) => BigInt(a.entityId) < BigInt(b.entityId) ? -1 : 1),
-    modules: [...modules.values()].sort((a,b) => compareText(a.moduleName, b.moduleName)) };
-  const result = { ...unsigned, contextId: canonicalHash(unsigned) };
-  const errors = validateRecoveryContextV1(result);
-  if (errors.length) throw new Error(`Invalid catalog recovery context: ${errors.join("; ")}`);
-  return result;
+  return buildRecoveryContextV1(catalog.artifactId, [...literalInputs.values()], [...functions.values()], [...modules.values()]);
 }
 
 async function readLiteralInputs(
   session: AbcRandomAccessSession,
   initialIds: ReadonlySet<string>,
-  programs: readonly SirProgramV1[],
+  programs: readonly (SirProgramV1 | SirReferenceGraph)[],
   signal?: AbortSignal,
 ): Promise<LiteralArrayInputV1[]> {
   const classBufferKeys = new Set(programs.flatMap((program) => program.functions.flatMap((fn) =>
     fn.operations.filter((operation) => operation.kind === "Definition.Class").flatMap((operation) =>
       operation.payload.values.flatMap((value) => value.kind === "literal-array" && value.rawEntityKey !== null
         ? [value.rawEntityKey] : [])))));
-  const pending = [...initialIds];
   const seen = new Set<string>();
+  let frontier = [...initialIds].filter((id) => { if (seen.has(id)) return false; seen.add(id); return true; });
   const decoded: Array<{ readonly literal: RawAbcLiteralArray; readonly strings: ReadonlyMap<string, RawAbcString> }> = [];
-  while (pending.length > 0) {
+  while (frontier.length > 0) {
     throwIfAborted(signal);
-    const entityId = pending.shift()!;
-    if (seen.has(entityId)) continue;
-    seen.add(entityId);
-    const result = await session.readLiteralArray(entityId);
-    for (const nested of result.referencedLiteralArrays) if (!seen.has(nested.entityId)) pending.push(nested.entityId);
-    decoded.push({ literal: result.literalArray,
-      strings: new Map(result.referencedStrings.map((item) => [item.entityId, item] as const)) });
+    const wave = frontier;
+    frontier = [];
+    const results = new Array<Awaited<ReturnType<AbcRandomAccessSession["readLiteralArray"]>>>(wave.length);
+    let cursor = 0;
+    const workerCount = Math.min(16, wave.length);
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+      while (cursor < wave.length) {
+        throwIfAborted(signal);
+        const idx = cursor++;
+        results[idx] = await session.readLiteralArray(wave[idx]!);
+      }
+    }));
+    for (const result of results) {
+      for (const nested of result.referencedLiteralArrays) {
+        if (!seen.has(nested.entityId)) { seen.add(nested.entityId); frontier.push(nested.entityId); }
+      }
+      decoded.push({ literal: result.literalArray,
+        strings: new Map(result.referencedStrings.map((item) => [item.entityId, item] as const)) });
+    }
   }
   return decoded.map(({ literal, strings }): LiteralArrayInputV1 => ({ rawEntityKey: literal.entityKey!,
     status: literal.status, classBuffer: classBufferKeys.has(literal.entityKey!), values: literal.values.map((value) => {
