@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import * as ts from 'typescript';
-import { canonicalHash, type AstFunctionPlan, type SirAstV1, type SirFunction,
+import { analyzeSir, buildSir, buildSirAst, canonicalHash, lowerSir, scheduleSir, structureSir,
+  type AstFunctionPlan, type ImportedGraphV1, type SirAstV1, type SirFunction,
   type SirOperation, type SirOriginSet, type SirProgramV1 } from "@arkreverse/sir";
 import { buildRecoveryContextV1, recoverBindingFacts, recoverImportBindings } from "@arkreverse/recover";
 import { createImportReadRuntimeHelper, printJavaScriptApplication, printJavaScriptSource, validateJavaScriptSource } from "../src/index.js";
@@ -1541,5 +1542,100 @@ test('irreducible SCC uses a numeric local dispatcher without swallowing prefix/
   for(const choices of [[true,true,false],[false,true,false],[true,false]]){
     const pending=[...choices];let calls=0;
     assert.equal(restored(()=>{calls++;assert.ok(pending.length);return pending.shift();}),'done');assert.equal(calls,choices.length);
+  }
+});
+
+test('lowers and prints ISIN and INSTANCEOF with the right operand order for both Raw CFG and AbcKit graph inputs', () => {
+  const catalog = {
+    schemaVersion: 1, kind: 'bytecode-semantics-catalog', profileId: 'fixture', isa: 'dynamic', isaVersion: '24.0.0.0',
+    source: { authority: 'OpenHarmony', path: 'fixture', sha256: `sha256:${'f'.repeat(64)}` }, instructions: [],
+  } as const;
+  const compileAndRun = (sourceKind: 'raw-bytecode-cfg' | 'abckit-graph', opcodeName: 'ISIN' | 'INSTANCEOF', fnName: string) => {
+    const fnId = `fn:${sourceKind}:${opcodeName}`;
+    const blockId = `${fnId}:bb:0`;
+    const originUnsigned = {
+      artifactId, functionEntityKey: fnId, instructionEntityKeys: [`${fnId}:inst:0`],
+      pcRanges: [{ startPc: '0', endPcExclusive: '1' }], precision: 'instruction_exact' as const,
+      pass: sourceKind === 'raw-bytecode-cfg' ? 'import-raw-cfg-v1' as const : 'import-graph-v1' as const,
+      parentOriginSetIds: [] as readonly string[], transform: 'lowered' as const, reason: 'fixture',
+    };
+    const fnOrigin: SirOriginSet = { ...originUnsigned, originSetId: canonicalHash(originUnsigned) };
+    const baseNode = { conditionCode: null, typeId: -1, immediates: [], phiInputs: [], originSetId: fnOrigin.originSetId };
+    const p0 = `${fnId}:p0`, p1 = `${fnId}:p1`, p2 = `${fnId}:p2`, arg0 = `${fnId}:arg0`, arg1 = `${fnId}:arg1`;
+    const prop = `${fnId}:prop`, rel = `${fnId}:rel`, ret = `${fnId}:ret`;
+    const leftId = opcodeName === 'ISIN' ? prop : arg0;
+    const rightId = opcodeName === 'ISIN' ? arg0 : arg1;
+    const inputNodeIds = sourceKind === 'raw-bytecode-cfg' ? [leftId, rightId] : [rightId, leftId];
+    const params = opcodeName === 'ISIN' ? [p0, p1, p2, arg0] : [p0, p1, p2, arg0, arg1];
+    const paramNodes = params.map((nodeId, index) => ({
+      ...baseNode, nodeId, backendId: -1 - index,
+      opcode: { isa: 'dynamic' as const, value: -1, name: 'PARAMETER' },
+      inputNodeIds: [], userNodeIds: nodeId === leftId || nodeId === rightId ? [rel] : [],
+      payload: { status: 'none' as const, values: [], unavailableReason: null },
+    }));
+    const propNodes = opcodeName === 'ISIN' ? [{
+      ...baseNode, nodeId: prop, backendId: 1,
+      opcode: { isa: 'dynamic' as const, value: 62, name: 'LOADSTRING' },
+      inputNodeIds: [], userNodeIds: [rel],
+      payload: { status: 'complete' as const, values: [{ kind: 'string' as const, rawEntityKey: null,
+        displayText: 'finalizeConstruction', evidence: 'raw-operand' as const }], unavailableReason: null },
+    }] : [];
+    const relNode = {
+      ...baseNode, nodeId: rel, backendId: 2,
+      opcode: { isa: 'dynamic' as const, value: opcodeName === 'ISIN' ? 37 : 38, name: opcodeName },
+      inputNodeIds, userNodeIds: [ret],
+      payload: { status: 'none' as const, values: [], unavailableReason: null },
+    };
+    const retNode = {
+      ...baseNode, nodeId: ret, backendId: 3,
+      opcode: { isa: 'dynamic' as const, value: 100, name: 'RETURN' },
+      inputNodeIds: [rel], userNodeIds: [],
+      payload: { status: 'none' as const, values: [], unavailableReason: null },
+    };
+    const nodes = [...paramNodes, ...propNodes, relNode, retNode];
+    const unsigned = {
+      schemaVersion: 1 as const, kind: 'imported-graph' as const, canonicalization: 'canonical-json-v1' as const,
+      artifactId, sourceKind,
+      sourceGraphSnapshotId: sourceKind === 'abckit-graph' ? `sha256:${'b'.repeat(64)}` : null,
+      sourceBytecodeCfgSnapshotId: sourceKind === 'raw-bytecode-cfg' ? `sha256:${'c'.repeat(64)}` : null,
+      sourceRawSnapshotId: `sha256:${'d'.repeat(64)}`, profileId: 'fixture', status: 'complete' as const,
+      functions: [{
+        functionId: fnId, rawFunctionEntityKey: fnId, moduleName: 'pages/Index', name: fnName,
+        role: 'top-level' as const, target: 'dynamic' as const, importStatus: 'complete' as const,
+        entryBlockId: blockId, endBlockId: blockId, parameterNodeIds: params,
+        blocks: [{
+          blockId, backendId: 0, rpoIndex: 0, immediateDominatorBlockId: null,
+          flags: { start: true, end: true, loopHead: false, loopPreheader: false,
+            tryBegin: false, tryBody: false, tryEnd: false, catchBegin: false, catchBody: false },
+          predecessorEdgeIds: [], successorEdgeIds: [], nodeIds: nodes.map(node => node.nodeId),
+        }],
+        edges: [], nodes,
+      }],
+      originSets: [fnOrigin],
+    };
+    const imported = { ...unsigned, importedGraphId: canonicalHash(unsigned) } as ImportedGraphV1;
+    const lowered = lowerSir(buildSir(imported), catalog);
+    const analysis = analyzeSir(lowered);
+    const schedule = scheduleSir(lowered, analysis);
+    const structure = structureSir(lowered, analysis, schedule);
+    const ast = buildSirAst(lowered, analysis, schedule, structure);
+    const source = printJavaScriptSource(lowered, ast);
+    assert.equal(source.functions[0]?.status, 'emitted', source.functions[0]?.reasons.join('; '));
+    assert.deepEqual(validateJavaScriptSource(source, lowered, ast), []);
+    return { text: source.text, fn: runInNewContext(`${source.text}\n${fnName}`) };
+  };
+
+  for (const sourceKind of ['raw-bytecode-cfg', 'abckit-graph'] as const) {
+    const hasProp = compileAndRun(sourceKind, 'ISIN', 'hasFinalizeConstruction');
+    assert.match(hasProp.text, /"finalizeConstruction"\s+in\s+arg0/);
+    assert.doesNotMatch(hasProp.text, /arg0\s+in\s+"finalizeConstruction"/);
+    assert.equal(hasProp.fn({ finalizeConstruction() {} }), true);
+    assert.equal(hasProp.fn({}), false);
+
+    const isInst = compileAndRun(sourceKind, 'INSTANCEOF', 'isInstanceOf');
+    assert.match(isInst.text, /arg0\s+instanceof\s+arg1/);
+    assert.doesNotMatch(isInst.text, /arg1\s+instanceof\s+arg0/);
+    assert.equal(isInst.fn(new Date(), Date), true);
+    assert.equal(isInst.fn({}, Date), false);
   }
 });
