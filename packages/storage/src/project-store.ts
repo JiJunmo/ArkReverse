@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
-import { access, cp, mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";
+import { access, cp, mkdir, open, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { atomicWriteJson, syncDirectory } from "./atomic-file.js";
+import { atomicWriteJson, readTextFileWithRetry, syncDirectory } from "./atomic-file.js";
 import { ProjectLockError, StorageError } from "./errors.js";
 import {
   PROJECT_SCHEMA_VERSION,
@@ -444,7 +444,7 @@ async function releaseLockFile(layout: ProjectLayout, sessionId: string): Promis
 
 async function readJson(path: string): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(path, "utf8")) as unknown;
+    return JSON.parse(await readTextFileWithRetry(path)) as unknown;
   } catch (error) {
     throw new StorageError("JSON_READ_FAILED", `Cannot read JSON file: ${path}`, { cause: error });
   }
