@@ -163,7 +163,7 @@ async function hashFile(path: string): Promise<Sha256Hash> {
 }
 
 async function syncFile(path: string): Promise<void> {
-  const file = await open(path, "r+");
+  const file = await open(path, process.platform === "win32" ? "r+" : "r");
   try {
     await file.sync();
   } finally {

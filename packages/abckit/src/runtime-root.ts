@@ -40,7 +40,7 @@ export function resolveNativeInvocation(
   args: readonly string[],
 ): { readonly file: string; readonly args: string[] } {
   const resolved = resolveNativeExecutablePath(executablePath);
-  if (process.platform !== "win32") {
+  if (process.platform !== "win32" || resolved.toLowerCase().endsWith(".exe")) {
     return { file: resolved, args: [...args] };
   }
   try {
@@ -69,11 +69,15 @@ export function resolveNativeInvocation(
 export function nativeSubprocessEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
   if (process.platform === "win32") {
     const env: NodeJS.ProcessEnv = { LANG: "C" };
-    for (const key of ["SystemRoot", "windir", "ComSpec", "TEMP", "TMP", "PATH", "Path"]) {
+    for (const key of ["SystemRoot", "windir", "ComSpec", "TEMP", "TMP"]) {
       const value = process.env[key];
       if (value !== undefined) {
         env[key] = value;
       }
+    }
+    const pathValue = process.env.PATH ?? process.env.Path;
+    if (pathValue !== undefined) {
+      env.PATH = pathValue;
     }
     return { ...env, ...extra };
   }
