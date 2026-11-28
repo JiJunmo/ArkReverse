@@ -557,7 +557,11 @@ export function mount(container, host) {
     const status = await request("runtime.status");
     if (disposed) return;
     $("[data-runtime]").textContent = status.state === "ready" ? "插件就绪" : `插件${labels[status.state] ?? status.state}`;
-    if (status.state !== "ready") message(status.lastError ?? "插件尚未就绪，请检查桌面运行时。", true);
+    if (status.state !== "ready") {
+      message(status.lastError ?? "插件尚未就绪，请检查桌面运行时。", true);
+      if (!settings.models.length) tab("models");
+      return;
+    }
     if (!settings.models.length) { tab("models"); message("先添加 Provider 与模型配置，再测试连接。"); }
     else if (settings.providers.some(provider => !provider.hasApiKey)) {
       const missing = settings.models.find(model => !settings.providers.find(provider => provider.id === model.providerId)?.hasApiKey);

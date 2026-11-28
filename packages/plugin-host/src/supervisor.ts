@@ -173,8 +173,10 @@ export class PluginSupervisor {
       const unsubscribeExit = handle.onExit(info => {
         runtime.exited = true;
         this.#handleExit(runtime, info);
-        fail(new PluginError("PLUGIN_CRASHED", `Plugin ${pluginId} exited before ready`, {
-          details: { pluginId, code: info.code, signal: info.signal },
+        const stderr = (info.stderr ?? handle.getRecentStderr?.() ?? "").trim();
+        const suffix = stderr.length > 0 ? `: ${stderr}` : "";
+        fail(new PluginError("PLUGIN_CRASHED", `Plugin ${pluginId} exited before ready (code ${info.code ?? "null"})${suffix}`, {
+          details: { pluginId, code: info.code, signal: info.signal, ...(stderr ? { stderr } : {}) },
         }));
       });
       runtime.detach = () => {
@@ -196,15 +198,22 @@ export class PluginSupervisor {
         `Plugin ${pluginId} handshake timed out`,
       );
     } catch (error) {
+      const stderr = (handle.getRecentStderr?.() ?? "").trim();
       runtime.detach?.();
       runtime.detach = undefined;
       peer.dispose("Plugin handshake failed");
       handle.kill("SIGTERM");
-      this.#fail(runtime, error);
-      throw error instanceof PluginError
-        ? error
-        : new PluginError("PLUGIN_CRASHED", `Plugin ${pluginId} handshake failed`, {
-            details: { pluginId },
+      const enriched = error instanceof PluginError && stderr.length > 0 && !error.message.includes(stderr)
+        ? new PluginError(error.code, `${error.message}: ${stderr}`, {
+            details: { ...(error.details ?? {}), stderr },
+            cause: error,
+          })
+        : error;
+      this.#fail(runtime, enriched);
+      throw enriched instanceof PluginError
+        ? enriched
+        : new PluginError("PLUGIN_CRASHED", `Plugin ${pluginId} handshake failed${stderr ? `: ${stderr}` : ""}`, {
+            details: { pluginId, ...(stderr ? { stderr } : {}) },
             cause: error,
           });
     }

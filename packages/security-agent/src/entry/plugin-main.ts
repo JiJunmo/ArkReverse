@@ -1,6 +1,6 @@
 import { SECURITY_PLUGIN_METHODS, type RpcMessage, type SecurityProjectContext } from "@arkreverse/plugin-sdk";
 import { SecurityPluginBackend, type PluginTransport } from "./plugin-backend.js";
-import { SecurityAnalysisService } from "../application/security-service.js";
+import type { SecurityAnalysisService } from "../application/security-service.js";
 import { SECURITY_AGENT_VERSION } from "../version.js";
 
 interface ParentPortLike {
@@ -28,16 +28,34 @@ if (parentPort === undefined) {
   const root = process.env.ARKREVERSE_PLUGIN_STORAGE;
   if (!root) throw new Error("Security plugin storage path is missing");
   let backend: SecurityPluginBackend;
-  const service = new SecurityAnalysisService({ storageRoot: root, host: {
-    requestHost: (...args) => backend.requestHost(...args),
-  } });
+  let servicePromise: Promise<SecurityAnalysisService> | undefined;
+  // Defer heavy LangChain/SQLite imports until after the hello/ready handshake so cold starts
+  // on Windows never time out waiting for thousands of files under node_modules.
+  const getService = (): Promise<SecurityAnalysisService> => {
+    servicePromise ??= import("../application/security-service.js")
+      .then(({ SecurityAnalysisService }) => new SecurityAnalysisService({
+        storageRoot: root,
+        host: { requestHost: (...args) => backend.requestHost(...args) },
+      }))
+      .catch(error => {
+        servicePromise = undefined;
+        throw error;
+      });
+    return servicePromise;
+  };
   backend = new SecurityPluginBackend(transport, {
     info: { id: "arkreverse.security-agent", version: SECURITY_AGENT_VERSION },
     methods: Object.fromEntries([...SECURITY_PLUGIN_METHODS, "runs.detach"].map(method => [method, async (payload: unknown) => {
       const request = payload as { input?: Record<string, unknown>; context?: SecurityProjectContext };
+      const service = await getService();
       return service.request(method, request?.input ?? {}, request?.context);
     }])),
-    onShutdown: () => service.close(),
+    onShutdown: async () => {
+      if (servicePromise === undefined) return;
+      try { await (await servicePromise).close(); } catch { /* ignore load error during shutdown */ }
+    },
   });
   backend.start();
+  // Pre-warm the service asynchronously once the IPC listener is active.
+  setTimeout(() => { void getService().catch(() => {}); }, 50).unref?.();
 }

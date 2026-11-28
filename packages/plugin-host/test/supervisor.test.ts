@@ -150,3 +150,38 @@ test("supervisor denies plugin requests when no handler is configured", async ()
   assert.equal(response.error?.code, "CAPABILITY_DENIED");
   await supervisor.stop(manifest.id);
 });
+
+test("supervisor surfaces stderr on early exit and recovers on subsequent start retry", async () => {
+  let attempt = 0;
+  const fallback = new FakeProcessFactory();
+  const supervisor = new PluginSupervisor({
+    handshakeTimeoutMs: 100,
+    processFactory: {
+      async spawn(context) {
+        attempt += 1;
+        if (attempt === 1) {
+          let exitListener: ((info: { code: number | null; signal: NodeJS.Signals | null; stderr?: string }) => void) | undefined;
+          return {
+            postMessage() {
+              setImmediate(() => exitListener?.({ code: 1, signal: null, stderr: "ERR_MODULE_NOT_FOUND: demo" }));
+            },
+            onMessage() { return () => {}; },
+            onExit(listener) { exitListener = listener; return () => { exitListener = undefined; }; },
+            getRecentStderr: () => "ERR_MODULE_NOT_FOUND: demo",
+            kill() {},
+          };
+        }
+        return fallback.spawn(context);
+      },
+    },
+  });
+  await assert.rejects(
+    supervisor.start(registration()),
+    (error: unknown) => error instanceof PluginError && error.code === "PLUGIN_CRASHED" && error.message.includes("ERR_MODULE_NOT_FOUND: demo"),
+  );
+  assert.equal(supervisor.status(manifest.id).state, "failed");
+  const peer = await supervisor.start(registration());
+  assert.equal(supervisor.status(manifest.id).state, "ready");
+  assert.deepEqual(await peer.request("runs.get", { ok: true }, { attachmentEpoch: "epoch" }), { echo: { ok: true } });
+  await supervisor.stop(manifest.id);
+});
