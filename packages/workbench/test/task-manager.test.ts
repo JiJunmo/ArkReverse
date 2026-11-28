@@ -18,10 +18,12 @@ test("workbench tasks import, report persisted progress, and resume to completio
     const imported = await manager.import({ inputPath: fixture.input, throughStage: "inspect", storageMode: "debug" });
     assert.equal(imported.active, true);
     const prepared = await waitForTask(manager, imported.pipelineId, (task) => !task.active);
-    assert.equal(prepared.state, "pending"); assert.equal(prepared.completedStages, 1);
+    assert.equal(prepared.state, "pending", JSON.stringify({ state: prepared.state, failure: prepared.failure, stages: prepared.stages }));
+    assert.equal(prepared.completedStages, 1);
     const resumed = await manager.resume(imported.pipelineId, undefined, "source");
     assert.equal(resumed.active, true);
-    const completed = await waitForTask(manager, imported.pipelineId, (task) => task.state === "completed" && !task.active);
+    const completed = await waitForTask(manager, imported.pipelineId, (task) => !task.active);
+    assert.equal(completed.state, "completed", JSON.stringify({ state: completed.state, failure: completed.failure, stages: completed.stages }));
     assert.equal(completed.overallProgress, 1); assert.equal(completed.completedStages, 10);
     assert.equal(completed.canResume, false); assert.ok(refreshes >= 2);
     const manifest = JSON.parse(await readFile(join(fixture.service.root, "analyses", imported.pipelineId,
