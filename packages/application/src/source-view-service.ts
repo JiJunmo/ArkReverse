@@ -2,13 +2,13 @@ import { assertSourceResult, createSourceViewCacheKey, createSourceViewId, class
   type SourceOutputMode, type SourceResultV1, type SourceViewIdentityV1, type SourceDiagnosticV1,
   type SourceFunctionResultV1, type SourceOriginV1 } from "@arkreverse/protocol";
 import { inspectJavaScriptSyntax, inspectSourceSymbols, type SourceImportTarget, type SourceSpan, type SourceSymbolSeed } from "@arkreverse/printer";
-import { createModuleExportResolver, renderReadableSource, restoreReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { createModuleExportOwnerResolver, createModuleExportResolver, createModuleRequestResolver, renderReadableSource, restoreReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { CodeCacheStore } from "@arkreverse/storage";
 import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v3";
+export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v4";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
@@ -56,7 +56,8 @@ export class SourceViewService {
     const key = createSourceViewCacheKey(identity);
     let view = await this.readCached(input);
     if (view === null) {
-      view = buildSourceView(raw, unit, identity, input.nameOverlays, moduleSymbols(input.catalog, unit));
+      const moduleBindings = moduleSymbols(input.catalog, unit);
+      view = buildSourceView(raw, unit, identity, input.nameOverlays, moduleBindings.imports, moduleBindings.reexports);
       if (input.writeCache !== false) {
         const { text, ...metadata } = view;
         await this.cache.put({ schemaVersion: 1, kind: "final-source-cache-value", cacheKey: key,
@@ -105,7 +106,8 @@ export function sourceViewIdentity(input: Pick<SourceViewInput, "catalog" | "cac
 }
 
 export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUnit, identity: SourceViewIdentityV1,
-  overlays?: Readonly<Record<string, string>>, imports: ReadonlyMap<string, SourceImportTarget> = new Map()): SourceResultV1 {
+  overlays?: Readonly<Record<string, string>>, imports: ReadonlyMap<string, SourceImportTarget> = new Map(),
+  reexports: ReadonlyMap<string, SourceImportTarget> = new Map()): SourceResultV1 {
   const ranges = new Map<string, { start: number; end: number }>();
   const classes: SourceSymbolSeed[] = [];
   const moduleWarnings: string[] = [];
@@ -131,7 +133,7 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
     for(const [key,range]of rendered.functionRanges)ranges.set(key,range);
     for(const [entityKey,range]of rendered.classRanges)classes.push({entityKey,...range,kind:'class'});
     for (const [entityKey, range] of rendered.classRanges) {
-      const name = raw.result.text.slice(range.start, range.end);
+      const name = rendered.text.slice(range.start, range.end);
       if (/^[$_\p{ID_Start}][$\u200c\u200d_\p{ID_Continue}]*$/u.test(name))
         bindings.set(name, { entityKeys: [entityKey], exact: true, localDeclaration: true });
     }
@@ -212,7 +214,7 @@ export function buildSourceView(raw: CachedDecompiledSourceUnit, unit: SourceUni
       ...moduleWarnings.map((message): SourceDiagnosticV1 => ({ code: "SOURCE_MODULE_BINDING_PARTIAL", category: "context",
         stage: "readable-module", severity: "warning", message, functionEntityKey: null, location: null }))],
     symbols: inspectSourceSymbols(text, [...classes, ...[...ranges].map(([entityKey, range]) => ({ entityKey,
-      ...range, kind: "function" as const, aliases: all.filter(fn => fn.entityKey === entityKey).map(fn => fn.displayName) }))], bindings,rendered?.parsed)
+      ...range, kind: "function" as const, aliases: all.filter(fn => fn.entityKey === entityKey).map(fn => fn.displayName) }))], bindings, rendered?.parsed, reexports)
       .map(symbol => ({ range: { sourceId: finalId, start: symbol.start, end: symbol.end }, role: symbol.role,
         target: symbol.exact ? { resolution: "exact" as const, entityKey: symbol.entityKeys[0]! } :
           { resolution: "candidate" as const, entityKeys: symbol.entityKeys, reason: symbol.reason } })),
@@ -238,18 +240,53 @@ function bindingDiagnosticMessage(code: string): string {
   return messages[code] ?? code;
 }
 
-const moduleIndexes = new WeakMap<SourceUnitCatalogV1, ReturnType<typeof createModuleExportResolver>>();
-function moduleSymbols(catalog: SourceUnitCatalogV1, unit: SourceUnit) {
-  let resolve = moduleIndexes.get(catalog);
-  if (!resolve) { resolve = createModuleExportResolver(catalog.units); moduleIndexes.set(catalog, resolve); }
-  const result = new Map<string, SourceImportTarget>();
-  for (const binding of unit.imports) {
-    if (binding.resolvedModuleName === null) continue;
-    const targets = resolve(binding.resolvedModuleName, binding.importedName);
-    if (targets.length) result.set(binding.localName, { entityKeys: targets.map(target => target.entityKey),
-      exact: targets.length === 1 && targets[0]!.certainty === 'exact' });
+const moduleIndexes = new WeakMap<SourceUnitCatalogV1, {
+  readonly resolveExport: ReturnType<typeof createModuleExportResolver>;
+  readonly resolveOwner: ReturnType<typeof createModuleExportOwnerResolver>;
+  readonly resolveRequest: ReturnType<typeof createModuleRequestResolver>;
+}>();
+function moduleSymbols(catalog: SourceUnitCatalogV1, unit: SourceUnit): {
+  readonly imports: ReadonlyMap<string, SourceImportTarget>;
+  readonly reexports: ReadonlyMap<string, SourceImportTarget>;
+} {
+  let index = moduleIndexes.get(catalog);
+  if (!index) {
+    index = {
+      resolveExport: createModuleExportResolver(catalog.units),
+      resolveOwner: createModuleExportOwnerResolver(catalog.units),
+      resolveRequest: createModuleRequestResolver(catalog.units.flatMap(item => item.moduleName ? [item.moduleName] : [])),
+    };
+    moduleIndexes.set(catalog, index);
   }
-  return result;
+  const resolveTarget = (moduleName: string, importedName: string): SourceImportTarget | null => {
+    const targets = importedName === "*" ? [] : index.resolveExport(moduleName, importedName);
+    if (targets.length) {
+      return { entityKeys: targets.map(target => target.entityKey),
+        exact: targets.length === 1 && targets[0]!.certainty === 'exact' };
+    }
+    const owners = index.resolveOwner(moduleName, importedName);
+    if (owners.length) {
+      return { entityKeys: owners, exact: owners.length === 1 };
+    }
+    return null;
+  };
+  const imports = new Map<string, SourceImportTarget>();
+  for (const binding of unit.imports) {
+    const moduleName = binding.resolvedModuleName ?? index.resolveRequest(unit.moduleName, binding.moduleRequest);
+    if (moduleName === null) continue;
+    const target = resolveTarget(moduleName, binding.kind === "namespace" ? "*" : binding.importedName);
+    if (target) imports.set(binding.localName, target);
+  }
+  const reexports = new Map<string, SourceImportTarget>();
+  for (const item of unit.exports) {
+    if (item.kind !== "indirect" || !item.moduleRequest) continue;
+    const moduleName = item.resolvedModuleName ?? index.resolveRequest(unit.moduleName, item.moduleRequest);
+    if (moduleName === null) continue;
+    const importedName = item.importedName ?? item.exportedName;
+    const target = resolveTarget(moduleName, importedName);
+    if (target) reexports.set(`${item.moduleRequest}\0${importedName}`, target);
+  }
+  return { imports, reexports };
 }
 
 export function diagnostic(entityKey: string, message: string, stage: string): SourceDiagnosticV1 {

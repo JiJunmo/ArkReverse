@@ -1,16 +1,47 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createModuleExportResolver, createModuleRequestResolver, type ModuleBindingUnit } from '../src/module-bindings.js';
+import { createModuleExportOwnerResolver, createModuleExportResolver, createModuleRequestResolver, type ModuleBindingUnit } from '../src/module-bindings.js';
 
 test('encoded bundle, normalized and relative requests match actual module records only', () => {
-  const resolve = createModuleRequestResolver(['Lapp/phone@common/index;', 'Lapp/phone/ets/Util;', 'L&pkg/src/entry&1.0;']);
+  const resolve = createModuleRequestResolver([
+    'Lapp/phone@common/index;',
+    'Lapp/phone/ets/Util;',
+    'L&pkg/src/entry&1.0;',
+    'L&pkg/src/sibling&1.0;',
+    'L&entry/src/main/ets/DaoMain&;',
+  ]);
   assert.equal(resolve('Lapp/phone/ets/Entry;', '@bundle:app/phone@common/index'), 'Lapp/phone@common/index;');
   assert.equal(resolve('Lapp/phone/ets/Entry;', '@bundle:app/phone/ets/Util'), 'Lapp/phone/ets/Util;');
   assert.equal(resolve('Lapp/phone/ets/Entry;', './Util'), 'Lapp/phone/ets/Util;');
   assert.equal(resolve('', '@normalized:N&&&pkg/src/entry&1.0'), 'L&pkg/src/entry&1.0;');
+  assert.equal(resolve('', '@normalized:N&entry&&entry/src/main/ets/DaoMain&'), 'L&entry/src/main/ets/DaoMain&;');
+  assert.equal(resolve('L&pkg/src/entry&1.0;', './sibling'), 'L&pkg/src/sibling&1.0;');
   assert.equal(resolve('', '@bundle:other/phone@common/index'), null);
   assert.equal(resolve('', '@ohos:app.ability.UIAbility'), null);
   assert.equal(resolve('', '@bundle:app/phone@common/missing'), null);
+});
+
+test('module export owner resolver reaches defining modules for namespace imports and non-callable exports', () => {
+  const target: ModuleBindingUnit = {
+    sourceUnitKey: 'unit:config',
+    moduleName: 'L&pkg/Config&1.0;',
+    classes: [],
+    functions: [],
+    internalFunctions: [],
+    exports: [{ kind: 'local', exportedName: 'CONFIG_VALUE', localName: 'CONFIG_VALUE', localCellIndex: 0 }],
+  };
+  const barrel: ModuleBindingUnit = {
+    sourceUnitKey: 'unit:barrel',
+    moduleName: 'L&pkg/index&1.0;',
+    classes: [],
+    functions: [],
+    internalFunctions: [],
+    exports: [{ kind: 'indirect', exportedName: 'ConfigValue', importedName: 'CONFIG_VALUE', moduleRequest: '@normalized:N&&&pkg/Config&1.0', resolvedModuleName: null }],
+  };
+  const resolveOwner = createModuleExportOwnerResolver([target, barrel]);
+  assert.deepEqual(resolveOwner('L&pkg/index&1.0;', 'ConfigValue'), ['unit:config']);
+  assert.deepEqual(resolveOwner('L&pkg/Config&1.0;', '*'), ['unit:config']);
+  assert.deepEqual(resolveOwner('L&pkg/index&1.0;', 'missing'), []);
 });
 
 test('bundle barrel re-exports reach namespace initializers with module-scoped candidate identity', () => {

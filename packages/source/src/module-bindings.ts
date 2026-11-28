@@ -6,6 +6,7 @@ export interface ModuleExportTarget {
   readonly certainty: 'exact' | 'candidate';
 }
 export interface ModuleBindingUnit {
+  readonly sourceUnitKey?: string;
   readonly moduleName?: string;
   readonly moduleDeclarations?: SourceUnit['moduleDeclarations'];
   readonly exports: readonly { readonly kind?: string; readonly exportedName: string; readonly localName?: string | null;
@@ -23,16 +24,59 @@ export function createModuleRequestResolver(names: Iterable<string>) {
     if (modules.has(request)) return request;
     let candidate: string | undefined;
     if (request.startsWith('@bundle:')) candidate = `L${request.slice('@bundle:'.length)};`;
-    else if (request.startsWith('@normalized:N&&&')) candidate = `L&${request.slice('@normalized:N&&&'.length)};`;
-    else if (request.startsWith('./') || request.startsWith('../')) {
+    else if (request.startsWith('@normalized:N&')) {
+      const rest = request.slice('@normalized:N&'.length);
+      if (rest.startsWith('&&')) candidate = `L&${rest.slice(2)};`;
+      else {
+        const parts = rest.split('&');
+        if (parts.length >= 4) candidate = `L&${parts.slice(2).join('&')};`;
+      }
+    } else if (request.startsWith('./') || request.startsWith('../')) {
       const body = owner.startsWith('L') && owner.endsWith(';') ? owner.slice(1, -1) : owner;
-      const base = body.slice(0, body.lastIndexOf('/') + 1), parts: string[] = [];
+      const normalizedSuffix = body.startsWith('&') && body.lastIndexOf('&') > 0 ? body.slice(body.lastIndexOf('&')) : '';
+      const pathBody = normalizedSuffix ? body.slice(0, body.length - normalizedSuffix.length) : body;
+      const base = pathBody.slice(0, pathBody.lastIndexOf('/') + 1), parts: string[] = [];
       for (const part of `${base}${request}`.split('/')) {
         if (part === '..') parts.pop(); else if (part && part !== '.') parts.push(part);
       }
-      candidate = `L${parts.join('/')};`;
+      candidate = `L${parts.join('/')}${normalizedSuffix};`;
     }
     return candidate !== undefined && modules.has(candidate) ? candidate : null;
+  };
+}
+
+/** Follow formal export records to the owning module(s) when a non-function/non-class value is exported. */
+export function createModuleExportOwnerResolver(units: readonly ModuleBindingUnit[]) {
+  const modules = new Map<string, ModuleBindingUnit[]>();
+  for (const unit of units) if (unit.moduleName) modules.set(unit.moduleName, [...modules.get(unit.moduleName) ?? [], unit]);
+  const resolveRequest = createModuleRequestResolver(modules.keys());
+  const cache = new Map<string, readonly string[]>();
+  return (moduleName: string, name: string): readonly string[] => {
+    const key = JSON.stringify([moduleName, name]), cached = cache.get(key);
+    if (cached) return cached;
+    if (name === '*') {
+      const owners = [...new Set((modules.get(moduleName) ?? []).flatMap(unit => unit.sourceUnitKey ? [unit.sourceUnitKey] : []))];
+      cache.set(key, owners);
+      return owners;
+    }
+    const queue = [{ moduleName, name }], seen = new Set<string>(), owners = new Set<string>();
+    for (let i = 0; i < queue.length; i++) {
+      const current = queue[i]!, id = JSON.stringify([current.moduleName, current.name]);
+      if (seen.has(id)) continue; seen.add(id);
+      for (const unit of modules.get(current.moduleName) ?? []) {
+        const named = unit.exports.filter(item => item.kind !== 'star' && item.exportedName === current.name);
+        for (const item of named.length ? named : current.name === 'default' ? [] : unit.exports.filter(item => item.kind === 'star')) {
+          if (item.kind === 'indirect' || item.kind === 'star') {
+            const targetModule = item.resolvedModuleName ?? (item.moduleRequest && resolveRequest(current.moduleName, item.moduleRequest));
+            if (targetModule) queue.push({ moduleName: targetModule,
+              name: item.kind === 'star' ? current.name : item.importedName ?? current.name });
+            continue;
+          }
+          if (unit.sourceUnitKey) owners.add(unit.sourceUnitKey);
+        }
+      }
+    }
+    const result = [...owners]; cache.set(key, result); return result;
   };
 }
 

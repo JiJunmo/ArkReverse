@@ -109,3 +109,33 @@ test("nested functions never borrow outer identities or receivers; renamed membe
     !symbols.some((item) => text.slice(item.start, item.end) === "inner"),
   );
 });
+
+test("re-export specifiers and aliased local exports resolve their formal module targets", () => {
+  const text = [
+    'export { DaoMain } from "@normalized:N&&&pkg/DaoMain&1.0";',
+    'export { DaoMain as PublicDao } from "@normalized:N&&&pkg/DaoMain&1.0";',
+    "class p756 { constructor() {} }",
+    "export { p756 as PublicEntry };",
+  ].join("\n");
+  const classStart = text.indexOf("p756");
+  const symbols = inspectSourceSymbols(
+    text,
+    [{ entityKey: "local-class", start: classStart, end: classStart + 4, kind: "class" }],
+    new Map(),
+    undefined,
+    new Map([["@normalized:N&&&pkg/DaoMain&1.0\0DaoMain", { entityKeys: ["dao-main-ctor"], exact: true }]]),
+  );
+  const daoSymbols = symbols.filter((item) => item.entityKeys.includes("dao-main-ctor"));
+  assert.deepEqual(
+    daoSymbols.map((item) => text.slice(item.start, item.end)),
+    ["DaoMain", "DaoMain", "PublicDao"],
+  );
+  assert.ok(daoSymbols.every((item) => item.exact && item.reason === "module-reexport-binding"));
+  const localExportSymbols = symbols.filter(
+    (item) => item.entityKeys.includes("local-class") && item.role === "reference",
+  );
+  assert.deepEqual(
+    localExportSymbols.map((item) => text.slice(item.start, item.end)),
+    ["p756", "PublicEntry"],
+  );
+});

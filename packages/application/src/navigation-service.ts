@@ -54,15 +54,30 @@ export class NavigationService {
           ? symbol.target.entityKeys
           : [];
     const candidates = keys.flatMap((entityKey) =>
-      this.provider.units().flatMap((unit) =>
-        functions(unit)
+      this.provider.units().flatMap((unit) => {
+        if (unit.sourceUnitKey === entityKey) {
+          return [{
+            entityKey,
+            displayName: unit.logicalPath.split("/").at(-1) ?? unit.logicalPath,
+            logicalPath: unit.logicalPath,
+          }];
+        }
+        const matchedClass = unit.classes.find((cls) => cls.classUnitKey === entityKey);
+        if (matchedClass) {
+          return [{
+            entityKey,
+            displayName: matchedClass.displayName,
+            logicalPath: unit.logicalPath,
+          }];
+        }
+        return functions(unit)
           .filter((fn) => fn.entityKey === entityKey)
           .map((fn) => ({
             entityKey,
             displayName: fn.displayName,
             logicalPath: unit.logicalPath,
-          })),
-      ),
+          }));
+      }),
     );
     return {
       sourceId: view.sourceId,

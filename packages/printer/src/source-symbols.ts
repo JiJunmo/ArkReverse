@@ -28,6 +28,7 @@ export function inspectSourceSymbols(
   seeds: readonly SourceSymbolSeed[],
   imports: ReadonlyMap<string, SourceImportTarget> = new Map(),
   parsed?:ts.SourceFile,
+  reexports: ReadonlyMap<string, SourceImportTarget> = new Map(),
 ): readonly PrintedSymbol[] {
   if(parsed&&parsed.text!==text)throw new Error("Source symbol tree belongs to another text revision");
   const file = parsed??ts.createSourceFile(
@@ -209,10 +210,24 @@ export function inspectSourceSymbols(
         reason = "module-import-binding";
       } else if (ts.isExportSpecifier(parent)) {
         const declaration = parent.parent.parent;
-        if (ts.isExportDeclaration(declaration) && declaration.moduleSpecifier === undefined &&
-          (parent.propertyName === node || parent.propertyName === undefined))
-          keys = bindings.get(file)?.get(node.text) ?? [];
-        reason = "module-local-export-binding";
+        if (ts.isExportDeclaration(declaration)) {
+          if (declaration.moduleSpecifier === undefined) {
+            const localName = (parent.propertyName ?? parent.name).text;
+            keys = bindings.get(file)?.get(localName) ?? [];
+            reason = "module-local-export-binding";
+          } else if (ts.isStringLiteral(declaration.moduleSpecifier)) {
+            const importedName = (parent.propertyName ?? parent.name).text;
+            const target = reexports.get(`${declaration.moduleSpecifier.text}\0${importedName}`);
+            if (target !== undefined) {
+              const fact: Exclude<SourceImportTarget, readonly string[]> = Array.isArray(target)
+                ? { entityKeys: target, exact: true }
+                : (target as Exclude<SourceImportTarget, readonly string[]>);
+              keys = fact.entityKeys;
+              exact = fact.exact;
+              reason = "module-reexport-binding";
+            }
+          }
+        }
       } else if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
         if (parent.expression.kind === ts.SyntaxKind.ThisKeyword) {
           let owner: ts.Node | undefined = parent;
@@ -254,7 +269,7 @@ export function inspectSourceSymbols(
           end: node.end,
           role: "reference",
           entityKeys: keys,
-          exact: exact && keys.length === 1 && !uncertain.has(node.text),
+          exact: exact && keys.length === 1 && (reason === "module-reexport-binding" || !uncertain.has(node.text)),
           reason,
         });
     }
