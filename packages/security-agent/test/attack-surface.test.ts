@@ -315,10 +315,14 @@ test("buildAuditWorkflow dynamically dispatches security_propose_followup chain_
     assert.equal(tasks[1]?.state, "converged");
     assert.equal(db.getRun("run:followup")?.state, "completed");
 
-    // Verify duplicate enqueue returns duplicate: true without adding a 3rd row
+    // Verify duplicate enqueue returns duplicate: true without adding a 3rd row,
+    // even when proposed under the alternate follow-up kind (shared_handler vs chain_correlation).
     const dup = db.enqueueFollowup({
       runId: "run:followup",
-      payload: tasks[1]!.followupPayload!,
+      payload: {
+        ...tasks[1]!.followupPayload!,
+        kind: "shared_handler",
+      },
     });
     assert.equal(dup.enqueued, false);
     assert.equal(dup.duplicate, true);
