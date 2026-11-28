@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import test from "node:test";
 import { PluginError } from "@arkreverse/plugin-sdk";
 import { PluginRegistry } from "../src/index.js";
@@ -14,9 +15,10 @@ const manifest = {
 
 test("registry resolves backend and frontend inside the plugin root", () => {
   const registry = new PluginRegistry();
-  const registration = registry.register(manifest, { rootDir: "/opt/arkreverse/plugins/security" });
-  assert.equal(registration.backendPath, "/opt/arkreverse/plugins/security/dist/src/entry/plugin-main.js");
-  assert.equal(registration.frontendPath, "/opt/arkreverse/plugins/security/web/entry.js");
+  const rootDir = resolve("opt", "arkreverse", "plugins", "security");
+  const registration = registry.register(manifest, { rootDir });
+  assert.equal(registration.backendPath, resolve(rootDir, "dist", "src", "entry", "plugin-main.js"));
+  assert.equal(registration.frontendPath, resolve(rootDir, "web", "entry.js"));
   assert.equal(registration.enabled, true);
   assert.equal(registry.get("arkreverse.security-agent")?.manifest.version, "0.1.0");
   assert.equal(registry.list().length, 1);
