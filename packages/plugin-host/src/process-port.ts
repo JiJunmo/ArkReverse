@@ -1,6 +1,7 @@
 export interface PluginExitInfo {
   readonly code: number | null;
   readonly signal: NodeJS.Signals | null;
+  readonly stderr?: string;
 }
 
 export interface PluginProcessHandle {
@@ -8,6 +9,7 @@ export interface PluginProcessHandle {
   postMessage(message: unknown): void;
   onMessage(listener: (message: unknown) => void): () => void;
   onExit(listener: (info: PluginExitInfo) => void): () => void;
+  getRecentStderr?(): string;
   kill(signal?: NodeJS.Signals): void;
 }
 

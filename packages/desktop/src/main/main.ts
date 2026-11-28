@@ -199,7 +199,7 @@ class DesktopApplication {
     if (method === "models.save") return this.#models.save(input as unknown as SecurityModelSave);
     if (method === "models.remove") return this.#models.remove(String(input.modelId ?? ""));
     if (method === "models.default") return this.#models.setDefault(String(input.modelId ?? ""));
-    await this.#pluginStart;
+    await this.#ensureSecurityPlugin();
     if (method === "runtime.status") return { ...this.#securityPlugin.status(), attachment: await this.#service.refreshPluginAttachment() };
     if (!(SECURITY_PLUGIN_METHODS as readonly string[]).includes(method)) throw new PluginError("INVALID_ARGUMENT", "不支持的安全分析操作");
     const peer = this.#securityPlugin.peer();
@@ -220,6 +220,15 @@ class DesktopApplication {
     if (!peer || peer.disposed || !attachment) return;
     await peer.request("runs.detach", { input: {}, context: { ...attachment, storageRoot: join(app.getPath("userData"), "security-agent") } },
       { attachmentEpoch: attachment.attachmentEpoch, timeoutMs: 5_000 }).catch(() => {});
+  }
+
+  async #ensureSecurityPlugin(): Promise<void> {
+    await this.#pluginStart;
+    const state = this.#securityPlugin.status().state;
+    if (state === "ready" && this.#securityPlugin.peer() !== undefined && !this.#securityPlugin.peer()!.disposed) return;
+    if (state === "starting") return;
+    this.#pluginStart = this.#startSecurityPlugin();
+    await this.#pluginStart;
   }
 
   async #startSecurityPlugin(): Promise<void> {
