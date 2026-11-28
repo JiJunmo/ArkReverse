@@ -14,6 +14,7 @@ import {
   type TraceVerdict,
   type VerificationResult,
 } from "../domain/analysis-result.js";
+import { mergeFindings } from "../application/merge-service.js";
 import type { AuditDatabase, ContinuationTarget } from "../storage/database.js";
 import { presentToolData } from "../tools/tool-presentation.js";
 
@@ -534,7 +535,20 @@ export function createAuditToolkit(options: AuditToolkitOptions): AuditToolkitSt
         counterEvidence: [...(raw.counterEvidence ?? [])],
       };
       db.upsertFinding(runId, taskId, finding);
-      return JSON.stringify({ recorded: true, findingId, traceId: verdictRecord.verdictId });
+      const merged = mergeFindings(db.listFindings(runId).map(item => item.finding));
+      const groupId = merged.mapping[findingId];
+      const group = merged.groups.find(g => g.groupId === groupId);
+      const mergedCount = group?.findingIds.length ?? 1;
+      return JSON.stringify({
+        recorded: true,
+        findingId,
+        traceId: verdictRecord.verdictId,
+        ...(mergedCount > 1 ? {
+          mergedIntoGroupId: groupId,
+          mergedCount,
+          note: "Another task already reported a finding ending at this same sink function; both paths will be merged for a single verification. Focus remaining turns on distinct unaudited sinks or actions.",
+        } : {}),
+      });
     }, {
       name: "security_record_finding",
       description: "Persist a concrete, externally-exploitable candidate vulnerability. Strictly validates evidence hashes and exact disassembly PCs on every step.",

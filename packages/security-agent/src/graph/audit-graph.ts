@@ -9,7 +9,7 @@ import {
   type ComponentAttackDossier,
   type GlobalSecurityIndex,
 } from "../application/attack-surface.js";
-import { mergeFindings } from "../application/merge-service.js";
+import { consolidateGroupFinding, mergeFindings, pickGroupRepresentative } from "../application/merge-service.js";
 import { renderReport, type ReportFinding, type ReportInput } from "../application/report-service.js";
 import type { AnalysisFinding, TraceVerdict, VerificationResult } from "../domain/analysis-result.js";
 import { createEntryNormalizationPolicy, type NormalizedEntry } from "../domain/entry-normalization.js";
@@ -424,9 +424,11 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
     db.updateRunState(state.runId, "correlating");
     const findings = db.listFindings(state.runId);
     const merged = mergeFindings(findings.map(f => f.finding));
-    // Verify one representative finding per unique root-cause group (or all unverified findings)
-    const candidateIds = findings.map(f => f.findingId);
-    void merged;
+    // Verify one consolidated representative per unique root-cause group instead of every duplicate.
+    const candidateIds = merged.groups.map(group => {
+      const members = findings.filter(item => group.findingIds.includes(item.findingId));
+      return pickGroupRepresentative(members).findingId;
+    });
     return { candidateFindingIds: candidateIds };
   };
 
@@ -434,16 +436,27 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
     if (signal.aborted) return { cancelled: true };
     db.updateRunState(state.runId, "verifying");
     const storedFindings = db.listFindings(state.runId);
+    const groups = mergeFindings(storedFindings.map(f => f.finding)).groups;
     const verifiedIds: string[] = [];
 
-    for (const item of storedFindings) {
+    for (const group of groups) {
       if (signal.aborted) return { verifiedFindingIds: verifiedIds, cancelled: !(signal.reason instanceof PhasePause), paused: signal.reason instanceof PhasePause };
-      if (item.verification) {
-        verifiedIds.push(item.findingId);
+      const members = storedFindings.filter(item => group.findingIds.includes(item.findingId));
+      const consolidated = consolidateGroupFinding(group, members);
+      const item = consolidated.representative;
+
+      // If any member in this root-cause group is already verified, reuse the strongest verdict across siblings.
+      const existingVerification = item.verification;
+      if (existingVerification) {
+        for (const member of members) {
+          if (!member.verification) db.setFindingVerification(member.findingId, existingVerification);
+          verifiedIds.push(member.findingId);
+        }
         continue;
       }
+
       await deps.assertAttached();
-      const verifyTaskId = `${state.runId}:verify:${sha256Hex(item.findingId).slice(0, 16)}`;
+      const verifyTaskId = `${state.runId}:verify:${sha256Hex(group.groupId).slice(0, 16)}`;
       const journal = new ActivityJournal({
         database: db,
         runId: state.runId,
@@ -453,7 +466,12 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
         phase: "verify",
         formatError: deps.formatError,
       });
-      journal.taskBanner(`独立复核候选漏洞：${item.finding.title}`, { findingId: item.findingId });
+      const dupNote = members.length > 1 ? `（已合并 ${members.length} 条同根因上报）` : "";
+      journal.taskBanner(`独立复核候选漏洞：${item.finding.title}${dupNote}`, { findingId: item.findingId, groupId: group.groupId });
+
+      const persistGroupVerification = (verdict: Parameters<typeof db.setFindingVerification>[1]) => {
+        for (const member of members) db.setFindingVerification(member.findingId, verdict);
+      };
 
       const toolkit = createAuditToolkit({
         role: "verifier",
@@ -463,19 +481,19 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
         runId: state.runId,
         taskId: verifyTaskId,
         signal,
-        onVerificationRecorded: verdict => {
-          db.setFindingVerification(item.findingId, verdict);
-        },
+        onVerificationRecorded: persistGroupVerification,
       });
 
-      const relatedTraces = db.listTracesForTask(state.runId, item.taskId)
-        .filter(t => item.finding.traceIds.includes(t.traceId));
+      const taskIds = new Set(members.map(m => m.taskId));
+      const relatedTraces = [...taskIds]
+        .flatMap(tid => db.listTracesForTask(state.runId, tid))
+        .filter(t => group.traceIds.includes(t.traceId));
 
       const initialPrompt = [
         promptText("verifier"),
         "",
         "### Candidate Finding to Independently Verify",
-        JSON.stringify({ finding: item.finding, traces: relatedTraces }, null, 2),
+        JSON.stringify({ finding: consolidated.finding, mergedFromFindingIds: group.findingIds, traces: relatedTraces }, null, 2),
       ].join("\n");
 
       try {
@@ -504,7 +522,7 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
         });
 
         if (!toolkit.getVerificationResult()) {
-          db.setFindingVerification(item.findingId, {
+          persistGroupVerification({
             status: "needs-evidence",
             reason: "Verifier finished without calling security_record_verification.",
             evidence: [],
@@ -512,7 +530,7 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
             stage: "static",
           });
         }
-        verifiedIds.push(item.findingId);
+        for (const member of members) verifiedIds.push(member.findingId);
       } catch (error) {
         if (error instanceof ProviderConnectionLost) {
           controller.abort(new PhasePause("provider-connection", { taskId: verifyTaskId, componentTaskId: item.taskId, phase: "verify" }));
@@ -521,14 +539,14 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
         if (signal.aborted) {
           return { verifiedFindingIds: verifiedIds, paused: signal.reason instanceof PhasePause, cancelled: !(signal.reason instanceof PhasePause) };
         }
-        db.setFindingVerification(item.findingId, {
+        persistGroupVerification({
           status: "needs-evidence",
           reason: `Verification failed: ${deps.formatError(error)}`,
           evidence: [],
           verifiedAt: new Date().toISOString(),
           stage: "static",
         });
-        verifiedIds.push(item.findingId);
+        for (const member of members) verifiedIds.push(member.findingId);
       }
     }
 
@@ -622,18 +640,14 @@ export function buildReportInput(
   const groups = mergeFindings(rawFindings);
   const merged: ReportFinding[] = groups.groups.map(group => {
     const members = storedFindings.filter(item => group.findingIds.includes(item.findingId));
-    const best = members.find(m => m.verification?.status === "confirmed-dynamic")
-      ?? members.find(m => m.verification?.status === "supported-static")
-      ?? members[0]!;
-    const status = best.verification?.status ?? "candidate";
-    const extraNotes = members.flatMap(m => m.verification?.reason ? [m.verification.reason] : []);
+    const consolidated = consolidateGroupFinding(group, members);
     return {
-      ...best.finding,
+      ...consolidated.finding,
       findingId: group.groupId,
-      status,
+      status: consolidated.status,
       traceIds: group.traceIds,
       preconditions: group.preconditions,
-      counterEvidence: [...new Set([...members.flatMap(m => m.finding.counterEvidence), ...extraNotes])],
+      counterEvidence: consolidated.counterEvidence,
     };
   });
 
