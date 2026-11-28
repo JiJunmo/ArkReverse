@@ -8,7 +8,7 @@ import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
-export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v4";
+export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v5";
 export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
   readonly overlayRevision?: number };
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }

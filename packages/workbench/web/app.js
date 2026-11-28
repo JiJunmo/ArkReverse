@@ -7,6 +7,7 @@ import { installCleanupPanel } from "./cleanup-panel.js";
 import { installProjectLibrary } from "./project-library.js";
 import { installSecurityWorkspace } from "./security-host.js";
 import {scopedChildren,independentFunctions,classPublicNames,ownsFunction} from './source-tree-scopes.js';
+import { createViewCache, viewCacheKey } from "./view-cache.js";
 
 const elements = Object.fromEntries([
   "package-mode-button", "package-switcher", "package-files-button", "summary-task-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-menu-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
@@ -51,6 +52,8 @@ const state = {
   initialized: false,
 };
 
+const viewCache = createViewCache();
+
 const sourceEditor = createSourceEditor(elements["code-panel"], event => {
   workflow.pointer(event);
   if (!event.command && !event.context && (event.event?.detail ?? 0) < 2) void handleCodeMappingClick(event);
@@ -66,14 +69,19 @@ const workflow = createSourceWorkflow({ state, editor: sourceEditor, api, mutate
   },
   details: openIndexedEntity, empty() { state.viewRequest?.abort(); state.selectedFile=null;state.selectedFunction=null;
     state.viewResult=null;renderSelectionHeader();renderEmpty(); },
-  refresh: async () => { await refreshSourceTreeNames(); renderSelectionHeader();
-    if (state.selectedFunction) await loadFunctionView(); else if (state.selectedFile) await loadFileView(); },
+  refresh: async () => { viewCache.invalidateProject(state.project?.id); await refreshSourceTreeNames(); renderSelectionHeader();
+    if (state.selectedFunction) await loadFunctionView(undefined, { bypassCache: true }); else if (state.selectedFile) await loadFileView({ bypassCache: true }); },
   async open(target) {
     const file = state.tree?.files.find(file => file.id === target.file);
     if (!file) throw new Error("当前项目没有该源码文件，请刷新目录");
     setNavigationMode("tree");
     if (target.fn) {
-      const detail = file.lazy ? await api(`/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/files/${enc(file.id)}`) : file;
+      let detail = file;
+      if (file.lazy) {
+        detail = await api(`/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/files/${enc(file.id)}`);
+        const index = state.tree.files.findIndex(item => item.id === detail.id);
+        if (index >= 0) state.tree.files[index] = detail;
+      }
       const fn = sourceFileFunctions(detail).find(fn => fn.id === target.fn); if (!fn) throw new Error("函数已不存在");
       await selectFunction(detail, fn, target.view);
     } else await selectFile(file, false, target.view ?? "source");
@@ -929,6 +937,7 @@ async function performAnnotationMutation(path, body, successMessage) {
   state.annotationBusy = true; renderAnnotationCard(); setAnnotationMessage("正在提交 overlay…", false);
   try {
     state.annotationDetail = await mutationApi(path, body); setAnnotationMessage(successMessage, false);
+    viewCache.invalidateProject(state.project?.id);
     await Promise.all([openIndexedEntity(entityKey), refreshSourceTreeNames()]);
   } catch (error) { setAnnotationMessage(error.message, true); }
   finally { state.annotationBusy = false; renderAnnotationCard(); }
@@ -1204,6 +1213,7 @@ function relationName(value) { return ({ call: "调用", construct: "构造", fu
   import: "导入", export: "导出", "system-api": "系统接口", unknown: "未知" })[value] ?? value; }
 
 async function loadProjects(refresh) {
+  if (refresh) viewCache.clear();
   setTopBusy(true);
   try {
     const response = await api(`/api/projects${refresh ? "?refresh=1" : ""}`);
@@ -1219,6 +1229,7 @@ async function loadProjects(refresh) {
 }
 
 async function loadProject(projectId) {
+  if (state.project?.id !== projectId) viewCache.clear();
   setTopBusy(true);
   try {
     state.project = await api(`/api/projects/${enc(projectId)}`); updateProjectDeleteButton();
@@ -1237,6 +1248,7 @@ async function deleteSelectedProject(desktop) {
     if (!result.deleted) { elements["connection-status"].textContent = "已取消删除"; return; }
     elements["connection-status"].textContent = result.scope === "analysis" ? `“${result.name}”的历史结果已按计划清理` : `“${result.name}”已移到废纸篓`;
     if (result.scope === "analysis") {
+      viewCache.clear();
       state.project = null; state.unit = null; state.tree = null;
       await loadProjects(true);
     }
@@ -1405,7 +1417,11 @@ function appendScopedFunction(parent,file,fn,depth,showAll,seen=new Set()){
 function applyFunctionScopes(){
   const file=state.selectedFile,functions=state.viewResult?.navigation?.functions;if(!file||!functions||state.view!=='source')return;
   const facts=Object.fromEntries(functions.filter(fn=>fn.scope).map(fn=>[fn.entityKey,fn.scope]));if(!Object.keys(facts).length)return;
-  file.functionScopes=facts;file.classNames=state.viewResult.navigation.classNames??[];
+  const classNames=state.viewResult.navigation.classNames??[];
+  const unchanged=file.functionScopes&&JSON.stringify(file.functionScopes)===JSON.stringify(facts)&&
+    JSON.stringify(file.classNames??[])===JSON.stringify(classNames);
+  if(unchanged)return;
+  file.functionScopes=facts;file.classNames=classNames;
   const treeFile=state.tree?.files.find(item=>item.id===file.id);if(treeFile){treeFile.functionScopes=facts;treeFile.classNames=file.classNames;}
   renderSourceTree();
 }
@@ -1468,24 +1484,48 @@ function selectFunction(file, fn, view = state.view, preserveMapping = false, pc
   renderSourceTree(); renderSelectionHeader(); updateTabs(); return loadFunctionView(pc);
 }
 
-async function loadFileView() {
+async function loadFileView({ bypassCache = false } = {}) {
   if (state.project === null || state.unit === null || state.selectedFile === null) return;
+  const projectId = state.project.id, unitId = state.unit.id, fileId = state.selectedFile.id, view = state.view;
+  const key = viewCacheKey({ projectId, unitId, scope: "file", targetId: fileId, view });
+  if (!bypassCache) {
+    const cached = viewCache.get(key);
+    if (cached !== undefined) {
+      state.viewRequest?.abort(); state.viewRequest = null;
+      state.viewResult = cached; applyFunctionScopes(); renderView({ fromCache: true });
+      return;
+    }
+  }
   state.viewRequest?.abort(); state.viewRequest = new AbortController(); showLoading();
   try {
-    const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/files/${enc(state.selectedFile.id)}`;
-    state.viewResult = await api(`${base}/view/${state.view}`, state.viewRequest.signal); applyFunctionScopes(); renderView();
+    const base = `/api/projects/${enc(projectId)}/units/${enc(unitId)}/files/${enc(fileId)}`;
+    const result = await api(`${base}/view/${view}`, state.viewRequest.signal);
+    viewCache.set(key, result, projectId);
+    state.viewResult = result; applyFunctionScopes(); renderView({ fromCache: false });
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
 
-async function loadFunctionView(requestedPc) {
+async function loadFunctionView(requestedPc, { bypassCache = false } = {}) {
   if (state.project === null || state.unit === null || state.selectedFunction === null) return;
+  const projectId = state.project.id, unitId = state.unit.id, fnId = state.selectedFunction.id, view = state.view;
+  const mapping = currentMapping();
+  const pc = requestedPc ?? (view === "bytecode" && mapping?.functionKey === fnId
+    ? mapping.pcRanges[0]?.startPc : undefined);
+  const key = viewCacheKey({ projectId, unitId, scope: "function", targetId: fnId, view, pc: pc ?? null });
+  if (!bypassCache) {
+    const cached = viewCache.get(key);
+    if (cached !== undefined) {
+      state.viewRequest?.abort(); state.viewRequest = null;
+      state.viewResult = cached; applyFunctionScopes(); renderView({ fromCache: true });
+      return;
+    }
+  }
   state.viewRequest?.abort(); state.viewRequest = new AbortController(); showLoading();
   try {
-    const base = `/api/projects/${enc(state.project.id)}/units/${enc(state.unit.id)}/functions/${enc(state.selectedFunction.id)}`;
-    const mapping = currentMapping();
-    const pc = requestedPc ?? (state.view === "bytecode" && mapping?.functionKey === state.selectedFunction.id
-      ? mapping.pcRanges[0]?.startPc : undefined);
-    state.viewResult = await api(`${base}/view/${state.view}${pc === undefined ? "" : `?pc=${enc(pc)}`}`, state.viewRequest.signal); applyFunctionScopes();renderView();
+    const base = `/api/projects/${enc(projectId)}/units/${enc(unitId)}/functions/${enc(fnId)}`;
+    const result = await api(`${base}/view/${view}${pc === undefined ? "" : `?pc=${enc(pc)}`}`, state.viewRequest.signal);
+    viewCache.set(key, result, projectId);
+    state.viewResult = result; applyFunctionScopes(); renderView({ fromCache: false });
   } catch (error) { if (error.name !== "AbortError") renderError(error.message); }
 }
 
@@ -1543,7 +1583,7 @@ function updateTabs() {
   }
 }
 
-function renderView() {
+function renderView({ fromCache = false } = {}) {
   hideContentStates(); const result = state.viewResult; renderMappingPanel(); renderCodeWithMapping(result);
   const lineCount = result.content.length === 0 ? 0 : result.content.split("\n").length - (result.content.endsWith("\n") ? 1 : 0);
   elements["code-panel"].hidden = false;
@@ -1551,7 +1591,7 @@ function renderView() {
   if (result.graph) { elements["graph-panel"].hidden = false; prepareCfgGraph(result.graph); renderCfgGraph(result.graph); }
   elements["view-status"].textContent = `${result.language} · ${lineCount.toLocaleString()} 行 · ${formatBytes(new Blob([result.content]).size)}`;
   elements["content-area"].scrollTo({ top: 0, left: 0 });
-  if (state.unit?.id === "on-demand" && state.project !== null) {
+  if (!fromCache && state.unit?.id === "on-demand" && state.project !== null) {
     const projectId = state.project.id;
     void api(`/api/projects/${enc(projectId)}`).then(project => {
       if (state.project?.id !== projectId) return;
