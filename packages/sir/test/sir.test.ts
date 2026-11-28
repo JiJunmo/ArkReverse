@@ -205,7 +205,16 @@ test("uses the evidenced binary input order for graph and Raw CFG sources", () =
     .find((item) => item.opcode.name === "SUB2")!;
   assert.deepEqual(rawOperation.operandValueIds, [`${leftId}:value`, `${rightId}:value`]);
   assert.deepEqual(rawOperation.operandRoles, ["left", "right"]);
-  for (const name of ["LDOBJBYVALUE", "LDSUPERBYVALUE"]) {
+  for (const name of ["ISIN", "INSTANCEOF"]) {
+    for (const [input, roles] of [[graph, ["right", "left"]], [raw, ["left", "right"]]] as const) {
+      const { importedGraphId: _id, ...base } = input;
+      const changed = { ...base, functions: base.functions.map(fn => ({ ...fn,
+        nodes: fn.nodes.map(node => node.nodeId === binaryId ? { ...node, opcode: { ...node.opcode, name } } : node) })) };
+      const program = lowerSir(buildSir({ ...changed, importedGraphId: canonicalHash(changed) }), catalogFixture());
+      assert.deepEqual(program.functions[0]!.operations.find(op => op.opcode.name === name)!.operandRoles, roles);
+    }
+  }
+  for (const name of ["LDOBJBYVALUE", "LDSUPERBYVALUE", "DELOBJPROP"]) {
     for (const [input, roles] of [[graph, ["key", "receiver"]], [raw, ["receiver", "key"]]] as const) {
       const { importedGraphId: _id, ...base } = input;
       const changed = { ...base, functions: base.functions.map(fn => ({ ...fn,
