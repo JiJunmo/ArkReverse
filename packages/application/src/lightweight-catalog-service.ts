@@ -53,7 +53,7 @@ export interface RecoveryEvidenceSummary {
 export class LightweightCatalogService {
   async build(abcPath: string, options: LightweightCatalogOptions = {},
               onProgress?: (progress: LightweightCatalogProgress) => void): Promise<LightweightCatalogResult> {
-    const pageSize = options.recordPageSize ?? 20;
+    const pageSize = options.recordPageSize ?? 100;
     if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
       throw new Error("recordPageSize must be an integer between 1 and 100");
     }

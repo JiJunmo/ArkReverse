@@ -1401,6 +1401,8 @@ Json ReadFunctionPage(const Json &record, std::size_t instructionOffset,
 
 int ServeRandomAccess(const std::string &path)
 {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     auto file = File::Open(path);
     if (!file) throw std::runtime_error("Unable to open ABC file.");
     const auto recordOffsets = file->GetClasses();

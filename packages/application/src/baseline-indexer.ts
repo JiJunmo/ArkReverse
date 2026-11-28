@@ -94,7 +94,7 @@ interface FunctionOwner {
   readonly recordEntityId: string;
 }
 
-const BASELINE_FUNCTION_BATCH_SIZE = 128;
+const BASELINE_FUNCTION_BATCH_SIZE = 1024;
 const IPC_READ_CONCURRENCY = 16;
 const MAX_UNRESOLVED_MEMBER_CANDIDATES = 8;
 
@@ -181,32 +181,47 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
     let batchStrings: BaselineStringIndexRecord[] = [];
     let batchUsages: BaselineUsageIndexRecord[] = [];
 
-    // Group contiguous slices by SourceUnit (`catalogFunctions` preserves unit contiguity).
-    let unitStart = 0;
-    while (unitStart < functions.length) {
-      const currentUnit = functions[unitStart]!.unit;
-      let unitEnd = unitStart + 1;
-      while (unitEnd < functions.length && functions[unitEnd]!.unit === currentUnit) unitEnd += 1;
-
-      if (unitEnd <= resumedAt) {
-        unitStart = unitEnd;
-        continue;
+    // Group contiguous slices by SourceUnit (`catalogFunctions` preserves unit contiguity)
+    // and prefetch the next unit's IPC reads while analyzing & committing the current unit.
+    const unitRanges: Array<{ readonly unit: BaselineCatalogUnit; readonly start: number; readonly end: number; readonly bodyKeys: readonly string[] }> = [];
+    for (let start = 0; start < functions.length; ) {
+      const unit = functions[start]!.unit;
+      let end = start + 1;
+      while (end < functions.length && functions[end]!.unit === unit) end += 1;
+      if (end > resumedAt) {
+        const bodyKeys: string[] = [];
+        for (let i = start; i < end; i += 1) {
+          if (functions[i]!.fn.hasBody) bodyKeys.push(functions[i]!.fn.entityKey);
+        }
+        unitRanges.push({ unit, start, end, bodyKeys });
       }
-      if (input.signal?.aborted === true) throw input.signal.reason ?? new Error("Baseline indexing cancelled");
+      start = end;
+    }
 
-      // Pipeline raw function reads across the entire SourceUnit (skipping no-body external declarations)
-      // so cross-function lexical environments, async protocols, and class fields are resolved together.
-      const unitSlice = functions.slice(unitStart, unitEnd);
-      const bodyOwners = unitSlice.filter(owner => owner.fn.hasBody);
-      const loadedByKey = await readFunctionsPipelined(session, bodyOwners.map(item => item.fn.entityKey),
-        IPC_READ_CONCURRENCY, input.signal);
+    let prefetched: Promise<Map<string, RawFunctionResult>> | null = unitRanges.length > 0
+      ? readFunctionsPipelined(session, unitRanges[0]!.bodyKeys, IPC_READ_CONCURRENCY, input.signal)
+      : null;
+
+    for (let rangeIndex = 0; rangeIndex < unitRanges.length; rangeIndex += 1) {
+      const { unit: currentUnit, start: unitStart, end: unitEnd, bodyKeys } = unitRanges[rangeIndex]!;
+      if (input.signal?.aborted === true) {
+        prefetched?.catch(() => undefined);
+        throw input.signal.reason ?? new Error("Baseline indexing cancelled");
+      }
+
+      const loadedByKey = await (prefetched ?? readFunctionsPipelined(session, bodyKeys, IPC_READ_CONCURRENCY, input.signal));
+      const nextRange = unitRanges[rangeIndex + 1];
+      prefetched = nextRange !== undefined && !Boolean(input.signal?.aborted)
+        ? readFunctionsPipelined(session, nextRange.bodyKeys, IPC_READ_CONCURRENCY, input.signal)
+        : null;
+      prefetched?.catch(() => undefined);
 
       const unitInputs: SemanticUnitFunctionInput[] = [];
-      for (const owner of bodyOwners) {
-        const loaded = loadedByKey.get(owner.fn.entityKey);
+      for (const key of bodyKeys) {
+        const loaded = loadedByKey.get(key);
         if (loaded?.function.code) {
-          const graph = await programFor(owner.fn.entityKey, loaded);
-          unitInputs.push({ functionKey: owner.fn.entityKey, graph });
+          const graph = await programFor(key, loaded);
+          unitInputs.push({ functionKey: key, graph });
         }
       }
       const analyzedUnit = unitInputs.length > 0
@@ -307,7 +322,6 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
           onProgress?.({ baselineKey, completedFunctions, totalFunctions: functions.length });
         }
       }
-      unitStart = unitEnd;
     }
     index.completeBaseline(baselineKey);
   } catch (error) {
