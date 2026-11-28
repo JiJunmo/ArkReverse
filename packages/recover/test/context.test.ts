@@ -303,3 +303,153 @@ test('module init cleanup requires single-write declarations and preserves early
   assert.equal(runPlan('user-call-before-store').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
   assert.equal(runPlan('cyclic-import').elidedModuleInitByTargetKey?.has(fnKey) ?? false, false);
 });
+
+test('pre-escape TDZ proof eliminates guards in hoisted namespace closures and rejects early escape or exception paths', () => {
+  const artifactId = `sha256:${'e'.repeat(64)}`;
+  const nsKey = `sha256:${'3'.repeat(64)}`;
+  const fnKey = `sha256:${'4'.repeat(64)}`;
+  const pure: EffectSummary = { reads: [], writes: [], mayInvokeUserCode: false, mayThrow: false,
+    maySuspend: false, allocatesIdentity: false, orderBarrier: false };
+  const userCallEff: EffectSummary = { reads: ['unknown'], writes: ['unknown'], mayInvokeUserCode: true, mayThrow: true,
+    maySuspend: false, allocatesIdentity: false, orderBarrier: true };
+
+  const runVariant = (variant: 'clean' | 'escaped-before-store' | 'called-via-slot-before-store' | 'non-readable' | 'exception-edge') => {
+    const pushEnv: SirOperation = {
+      ...operation('Environment.Push'), operationId: 'op_push', sourceNodeId: 'op_push', blockId: 'b0', order: 0,
+      operandValueIds: [], operandRoles: [], resultValueIds: ['v_env'], effects: pure,
+      immediates: [{ index: 0, value: '2', bitWidth: 8 }],
+    };
+    const defFn: SirOperation = {
+      ...operation('Definition.Function'), operationId: 'op_def', sourceNodeId: 'op_def', blockId: 'b0', order: 1,
+      operandValueIds: [], operandRoles: [], resultValueIds: ['v_fn'], effects: pure,
+      payload: { status: 'complete', values: [{ kind: 'function', rawEntityKey: fnKey, backendRawName: 'helper', evidence: 'raw-operand' }], unavailableReason: null },
+    };
+    const storeFnSlot: SirOperation = {
+      ...operation('Binding.LexicalStore'), operationId: 'op_store_fn', sourceNodeId: 'op_store_fn', blockId: 'b0', order: 2,
+      operandValueIds: ['v_fn'], operandRoles: ['value'], resultValueIds: [], effects: pure,
+      immediates: [{ index: 0, value: '0', bitWidth: 8 }, { index: 1, value: '0', bitWidth: 8 }],
+    };
+    const litTag: SirOperation = {
+      ...operation('Literal.String'), operationId: 'op_lit', sourceNodeId: 'op_lit', blockId: 'b0', order: 5,
+      operandValueIds: [], operandRoles: [], resultValueIds: ['v_tag'], effects: pure,
+      payload: { status: 'complete', values: [{ kind: 'string', displayText: 'MainAbilityHelper', rawEntityKey: null, evidence: 'raw-operand' }], unavailableReason: null },
+    };
+    const storeTagSlot: SirOperation = {
+      ...operation('Binding.LexicalStore'), operationId: 'op_store_tag', sourceNodeId: 'op_store_tag', blockId: 'b0', order: 6,
+      operandValueIds: ['v_tag'], operandRoles: ['value'], resultValueIds: [], effects: pure,
+      immediates: [{ index: 0, value: '0', bitWidth: 8 }, { index: 1, value: '1', bitWidth: 8 }],
+    };
+    const escapeOp: SirOperation = {
+      ...operation('Dyn.Stobjbyname'), operationId: 'op_escape', sourceNodeId: 'op_escape', blockId: 'b0',
+      order: variant === 'escaped-before-store' ? 3 : 7,
+      operandValueIds: ['v_arg0', 'v_fn'], operandRoles: ['receiver', 'value'], resultValueIds: [], effects: userCallEff,
+      payload: { status: 'complete', values: [{ kind: 'string', displayText: 'init', rawEntityKey: null, evidence: 'raw-operand' }], unavailableReason: null },
+    };
+    const extraOps: SirOperation[] = variant === 'called-via-slot-before-store' ? [
+      {
+        ...operation('Binding.LexicalLoad'), operationId: 'op_load_fn', sourceNodeId: 'op_load_fn', blockId: 'b0', order: 3,
+        operandValueIds: [], operandRoles: [], resultValueIds: ['v_fn_loaded'], effects: pure,
+        immediates: [{ index: 0, value: '0', bitWidth: 8 }, { index: 1, value: '0', bitWidth: 8 }],
+      },
+      {
+        ...operation('Dyn.Callarg0'), operationId: 'op_call_fn', sourceNodeId: 'op_call_fn', blockId: 'b0', order: 4,
+        operandValueIds: ['v_fn_loaded'], operandRoles: ['callee'], resultValueIds: ['v_call_res'], effects: userCallEff,
+      },
+    ] : [];
+    const retOp: SirOperation = {
+      ...operation('Control.ReturnUndefined'), operationId: 'op_ret', sourceNodeId: 'op_ret', blockId: 'b0', order: 8,
+      operandValueIds: [], operandRoles: [], resultValueIds: [], effects: pure,
+    };
+    const ops = [pushEnv, defFn, storeFnSlot, ...extraOps, litTag, storeTagSlot, escapeOp, retOp].sort((a, b) => a.order - b.order);
+    const nsFn: SirFunction = {
+      functionId: 'fn_ns', graphRevision: 1, rawFunctionEntityKey: nsKey, moduleName: 'L_entry;', name: 'MainAbilityHelper',
+      role: 'top-level', target: 'dynamic', importStatus: 'complete', semantics: 'complete',
+      entryBlockId: 'b0', endBlockId: 'b0', parameterValueIds: ['v_arg0'],
+      operations: ops,
+      values: [
+        { valueId: 'v_arg0', sourceNodeId: 'v_arg0', typeId: 0, definingOperationId: 'param:0', userOperationIds: ['op_escape'] },
+        { valueId: 'v_env', sourceNodeId: 'v_env', typeId: 0, definingOperationId: 'op_push', userOperationIds: [] },
+        { valueId: 'v_fn', sourceNodeId: 'v_fn', typeId: 0, definingOperationId: 'op_def', userOperationIds: ['op_store_fn', 'op_escape'] },
+        { valueId: 'v_tag', sourceNodeId: 'v_tag', typeId: 0, definingOperationId: 'op_lit', userOperationIds: ['op_store_tag'] },
+        ...(variant === 'called-via-slot-before-store' ? [
+          { valueId: 'v_fn_loaded', sourceNodeId: 'v_fn_loaded', typeId: 0, definingOperationId: 'op_load_fn', userOperationIds: ['op_call_fn'] },
+          { valueId: 'v_call_res', sourceNodeId: 'v_call_res', typeId: 0, definingOperationId: 'op_call_fn', userOperationIds: [] },
+        ] : []),
+      ],
+      edges: variant === 'exception-edge' ? [{
+        edgeId: 'e_ex', fromBlockId: 'b0', toBlockId: 'b_catch', successorIndex: 0, kind: 'exception', evidence: 'raw-exception-table',
+      }] : [],
+      blocks: [
+        {
+          blockId: 'b0', rpoIndex: 0, immediateDominatorBlockId: null,
+          flags: { start: true, end: variant !== 'exception-edge', loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: false, catchBody: false },
+          predecessorEdgeIds: [], successorEdgeIds: variant === 'exception-edge' ? ['e_ex'] : [], operationIds: ops.map(o => o.operationId),
+        },
+        ...(variant === 'exception-edge' ? [{
+          blockId: 'b_catch', rpoIndex: 1, immediateDominatorBlockId: 'b0',
+          flags: { start: false, end: true, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: true, catchBody: true },
+          predecessorEdgeIds: ['e_ex'], successorEdgeIds: [], operationIds: ['op_catch_ret'],
+        }] : []),
+      ],
+    };
+    if (variant === 'exception-edge') {
+      (nsFn.operations as SirOperation[]).push({
+        ...retOp, operationId: 'op_catch_ret', sourceNodeId: 'op_catch_ret', blockId: 'b_catch', order: 9,
+      });
+    }
+    const helperLoad: SirOperation = {
+      ...operation('Binding.LexicalLoad'), operationId: 'op_hload', sourceNodeId: 'op_hload', blockId: 'hb0', order: 0,
+      operandValueIds: [], operandRoles: [], resultValueIds: ['v_hval'], effects: pure,
+      immediates: [{ index: 0, value: '0', bitWidth: 8 }, { index: 1, value: '1', bitWidth: 8 }],
+    };
+    const helperGuard: SirOperation = {
+      ...operation('Guard.DefinedLexical'), operationId: 'op_hguard', sourceNodeId: 'op_hguard', blockId: 'hb0', order: 1,
+      operandValueIds: ['v_hval'], operandRoles: ['value'], resultValueIds: ['v_hchecked'], effects: pure,
+      payload: { status: 'complete', values: [{ kind: 'string', displayText: 'TAG', rawEntityKey: null, evidence: 'raw-operand' }], unavailableReason: null },
+    };
+    const helperRet: SirOperation = {
+      ...operation('Control.Return'), operationId: 'op_hret', sourceNodeId: 'op_hret', blockId: 'hb0', order: 2,
+      operandValueIds: ['v_hchecked'], operandRoles: ['value'], resultValueIds: [], effects: pure,
+    };
+    const helperFn: SirFunction = {
+      functionId: 'fn_helper', graphRevision: 1, rawFunctionEntityKey: fnKey, moduleName: 'L_entry;', name: 'helper',
+      role: 'nested', target: 'dynamic', importStatus: 'complete', semantics: 'complete',
+      entryBlockId: 'hb0', endBlockId: 'hb0', parameterValueIds: [],
+      operations: [helperLoad, helperGuard, helperRet],
+      values: [
+        { valueId: 'v_hval', sourceNodeId: 'v_hval', typeId: 0, definingOperationId: 'op_hload', userOperationIds: ['op_hguard'] },
+        { valueId: 'v_hchecked', sourceNodeId: 'v_hchecked', typeId: 0, definingOperationId: 'op_hguard', userOperationIds: ['op_hret'] },
+      ],
+      edges: [],
+      blocks: [{
+        blockId: 'hb0', rpoIndex: 0, immediateDominatorBlockId: null,
+        flags: { start: true, end: true, loopHead: false, loopPreheader: false, tryBegin: false, tryBody: false, tryEnd: false, catchBegin: false, catchBody: false },
+        predecessorEdgeIds: [], successorEdgeIds: [], operationIds: ['op_hload', 'op_hguard', 'op_hret'],
+      }],
+    };
+    const program: SirProgramV1 = {
+      schemaVersion: 1, kind: 'sir-program', canonicalization: 'canonical-json-v1',
+      sirId: 'sir:2', artifactId, sourceKind: 'raw-bytecode-cfg', sourceGraphSnapshotId: null,
+      sourceBytecodeCfgSnapshotId: 'cfg:2', sourceRawSnapshotId: 'raw:2', importedGraphId: 'ig:2',
+      profileId: 'openharmony-7.0-release-p0', status: 'complete', semantics: 'complete',
+      functions: [nsFn, helperFn], originSets: [],
+      coverage: { functions: 2, completeFunctions: 2, partialFunctions: 0, blocks: nsFn.blocks.length + 1, edges: nsFn.edges.length, operations: nsFn.operations.length + 3, values: nsFn.values.length + 2, exactOrigins: 0, boundPhiOperands: 0, totalPhiOperands: 0, loweredOperations: nsFn.operations.length + 3, opaqueOperations: 0, unloweredOperations: 0 },
+    };
+    const context = buildRecoveryContextV1(artifactId, [], [
+      { rawEntityKey: nsKey, entityId: '1', functionId: 'fn_ns', moduleName: 'L_entry;', name: 'MainAbilityHelper',
+        role: 'top-level', target: 'dynamic', parameterCount: 4, definitionSites: [], lexicalAccesses: [], environmentEvents: [] },
+      { rawEntityKey: fnKey, entityId: '2', functionId: 'fn_helper', moduleName: 'L_entry;', name: 'helper',
+        role: 'nested', target: 'dynamic', parameterCount: 3, definitionSites: [{
+          ownerRawEntityKey: nsKey, operationId: 'op_def', kind: 'function',
+        }], lexicalAccesses: [], environmentEvents: [] },
+    ], []);
+    const facts = recoverBindingFacts([program], context, new Set(), undefined, { readable: variant !== 'non-readable' });
+    return facts.functions.get('fn_helper')!.initializedGuards.has('op_hguard');
+  };
+
+  assert.equal(runVariant('clean'), true);
+  assert.equal(runVariant('escaped-before-store'), false);
+  assert.equal(runVariant('called-via-slot-before-store'), false);
+  assert.equal(runVariant('non-readable'), false);
+  assert.equal(runVariant('exception-edge'), false);
+});

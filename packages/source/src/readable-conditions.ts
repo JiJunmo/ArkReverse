@@ -7,6 +7,43 @@ function checkedNullish(expression:ts.Expression,kind:'null'|'undefined',operato
  const matches=(value:ts.Expression)=>kind==='null'?value.kind===ts.SyntaxKind.NullKeyword:ts.isVoidExpression(value)&&ts.isNumericLiteral(value.expression);
  const a=unwrap(test.left),b=unwrap(test.right);return matches(a)&&ts.isIdentifier(b)?b:matches(b)&&ts.isIdentifier(a)?a:undefined;
 }
+function checkedLooseNullish(expression:ts.Expression):ts.Identifier|undefined {
+ return checkedNullish(expression,'null',ts.SyntaxKind.ExclamationEqualsToken)
+  ?? checkedNullish(expression,'undefined',ts.SyntaxKind.ExclamationEqualsToken);
+}
+function constantTruthiness(expression:ts.Expression):boolean|undefined {
+ const expr=unwrap(expression);
+ if(expr.kind===ts.SyntaxKind.FalseKeyword||expr.kind===ts.SyntaxKind.NullKeyword)return false;
+ if(expr.kind===ts.SyntaxKind.TrueKeyword)return true;
+ if(ts.isNumericLiteral(expr)){const n=Number(expr.text);return Number.isNaN(n)?undefined:n!==0;}
+ if(ts.isStringLiteral(expr))return expr.text.length>0;
+ if(ts.isVoidExpression(expr)){
+  const inner=unwrap(expr.expression);
+  if(ts.isNumericLiteral(inner)||ts.isStringLiteral(inner)||
+   inner.kind===ts.SyntaxKind.NullKeyword||inner.kind===ts.SyntaxKind.TrueKeyword||inner.kind===ts.SyntaxKind.FalseKeyword)
+   return false;
+ }
+ return;
+}
+function hasHoistedDeclaration(node:ts.Node):boolean {
+ let found=false;
+ const walk=(current:ts.Node)=>{
+  if(found)return;
+  if(ts.isFunctionDeclaration(current)){found=true;return;}
+  if(ts.isFunctionLike(current)||ts.isClassLike(current))return;
+  if(ts.isVariableDeclarationList(current)&&(current.flags&(ts.NodeFlags.Let|ts.NodeFlags.Const))===0){
+   found=true;return;
+  }
+  ts.forEachChild(current,walk);
+ };
+ walk(node);
+ return found;
+}
+function hasBlockScopedDeclaration(list:readonly ts.Statement[]):boolean {
+ return list.some(stmt=>
+  ts.isClassDeclaration(stmt)||ts.isFunctionDeclaration(stmt)||
+  (ts.isVariableStatement(stmt)&&(stmt.declarationList.flags&(ts.NodeFlags.Let|ts.NodeFlags.Const))!==0));
+}
 function repeatable(node: ts.Expression, bindings: Bindings): boolean {
     node = unwrap(node);
     if (!ts.isIdentifier(node))
@@ -26,19 +63,50 @@ function choice(test: ts.Expression, yes: ts.Expression, no: ts.Expression, bind
 }
 function optionalCallRegion(node:ts.IfStatement,bindings:Bindings,context:ts.TransformationContext):ts.Statement|undefined {
  const empty=(statement:ts.Statement|undefined)=>!statement||ts.isBlock(statement)&&!statement.statements.length;
- const base=checkedNullish(node.expression,'null'),outer=statements(node.thenStatement);
- if(!base||!repeatable(base,bindings)||!empty(node.elseStatement)||outer.length!==1||!ts.isIfStatement(outer[0]!))return;
- const inner=outer[0]!,defined=checkedNullish(inner.expression,'undefined'),body=statements(inner.thenStatement);
- if(!defined||bindings.key(base.text,base)!==bindings.key(defined.text,defined)||!empty(inner.elseStatement)||body.length!==1||!ts.isExpressionStatement(body[0]!))return;
- const call=unwrap(body[0].expression);if(!ts.isCallExpression(call)||ts.isCallChain(call))return;
+ if(!empty(node.elseStatement))return;
+ let base:ts.Identifier|undefined;
+ let body:readonly ts.Statement[]|undefined;
+ const loose=checkedLooseNullish(node.expression);
+ if(loose&&repeatable(loose,bindings)){
+  base=loose;body=statements(node.thenStatement);
+ }else{
+  const outerNull=checkedNullish(node.expression,'null');
+  const outerUndef=outerNull?undefined:checkedNullish(node.expression,'undefined');
+  const candidate=outerNull??outerUndef;
+  const outer=statements(node.thenStatement);
+  if(!candidate||!repeatable(candidate,bindings)||outer.length!==1||!ts.isIfStatement(outer[0]!))return;
+  const inner=outer[0]!,defined=checkedNullish(inner.expression,outerNull?'undefined':'null');
+  if(!defined||bindings.key(candidate.text,candidate)!==bindings.key(defined.text,defined)||!empty(inner.elseStatement))return;
+  base=candidate;body=statements(inner.thenStatement);
+ }
+ if(!base||!body||body.length!==1||!ts.isExpressionStatement(body[0]!))return;
+ const call=unwrap(body[0].expression);if(!ts.isCallExpression(call)||ts.isOptionalChain(call))return;
  const f=context.factory;
+ const baseKey=bindings.key(base.text,base);
+ const isBase=(expr:ts.Expression)=>ts.isIdentifier(expr)&&bindings.key(expr.text,expr)===baseKey;
  const lift=(expression:ts.Expression):ts.Expression|undefined=>{
-  const target=unwrap(expression);if(!ts.isPropertyAccessExpression(target)&&!ts.isElementAccessExpression(target))return;
-  const receiver=unwrap(target.expression),head=ts.isIdentifier(receiver)&&bindings.key(receiver.text,receiver)===bindings.key(base.text,base);
-  const parent=head?copyExpression(base,context):lift(receiver);if(!parent)return;
-  const token=head?f.createToken(ts.SyntaxKind.QuestionDotToken):undefined;
-  return ts.isPropertyAccessExpression(target)?f.createPropertyAccessChain(parent,token,target.name):f.createElementAccessChain(parent,token,target.argumentExpression);
+  const target=unwrap(expression);
+  if(ts.isOptionalChain(target))return;
+  if(ts.isPropertyAccessExpression(target)){
+   const receiver=unwrap(target.expression),head=isBase(receiver);
+   const parent=head?copyExpression(base!,context):lift(receiver);if(!parent)return;
+   return f.createPropertyAccessChain(parent,head?f.createToken(ts.SyntaxKind.QuestionDotToken):undefined,target.name);
+  }
+  if(ts.isElementAccessExpression(target)){
+   const receiver=unwrap(target.expression),head=isBase(receiver);
+   const parent=head?copyExpression(base!,context):lift(receiver);if(!parent)return;
+   return f.createElementAccessChain(parent,head?f.createToken(ts.SyntaxKind.QuestionDotToken):undefined,target.argumentExpression);
+  }
+  if(ts.isCallExpression(target)){
+   const callee=unwrap(target.expression),head=isBase(callee);
+   const parent=head?copyExpression(base!,context):lift(callee);if(!parent)return;
+   return f.createCallChain(parent,head?f.createToken(ts.SyntaxKind.QuestionDotToken):undefined,target.typeArguments,target.arguments);
+  }
+  return;
  };
+ const directCallee=unwrap(call.expression);
+ if(isBase(directCallee))
+  return f.createExpressionStatement(f.createCallChain(copyExpression(base,context),f.createToken(ts.SyntaxKind.QuestionDotToken),call.typeArguments,call.arguments));
  const callee=lift(call.expression);if(!callee)return;
  return f.createExpressionStatement(f.createCallChain(callee,undefined,call.typeArguments,call.arguments));
 }
@@ -154,13 +222,29 @@ export function recoverReadableNullish(node:ts.ConditionalExpression,bindings:Bi
   }
   const unwrappedFallback=unwrap(fallback);
   if(!ts.isVoidExpression(unwrappedFallback)||!ts.isNumericLiteral(unwrappedFallback.expression))return;
-  if((ts.isPropertyAccessExpression(value)||ts.isElementAccessExpression(value))&&ts.isIdentifier(unwrap(value.expression))){
-   const receiver=unwrap(value.expression)as ts.Identifier;
-   if(bindings.key(receiver.text,receiver)!==bindings.key(base.text,base))return;
-   return ts.isPropertyAccessExpression(value)?ts.factory.createPropertyAccessChain(base,ts.factory.createToken(ts.SyntaxKind.QuestionDotToken),value.name):
-    ts.factory.createElementAccessChain(base,ts.factory.createToken(ts.SyntaxKind.QuestionDotToken),value.argumentExpression);
-  }
-  return;
+  const baseKey=bindings.key(base.text,base);
+  const isBase=(expr:ts.Expression)=>ts.isIdentifier(expr)&&bindings.key(expr.text,expr)===baseKey;
+  const liftChain=(expr:ts.Expression):ts.Expression|undefined=>{
+   const target=unwrap(expr);
+   if(ts.isOptionalChain(target))return;
+   if(ts.isPropertyAccessExpression(target)){
+    const receiver=unwrap(target.expression),head=isBase(receiver);
+    const parent=head?base:liftChain(receiver);if(!parent)return;
+    return ts.factory.createPropertyAccessChain(parent,head?ts.factory.createToken(ts.SyntaxKind.QuestionDotToken):undefined,target.name);
+   }
+   if(ts.isElementAccessExpression(target)){
+    const receiver=unwrap(target.expression),head=isBase(receiver);
+    const parent=head?base:liftChain(receiver);if(!parent)return;
+    return ts.factory.createElementAccessChain(parent,head?ts.factory.createToken(ts.SyntaxKind.QuestionDotToken):undefined,target.argumentExpression);
+   }
+   if(ts.isCallExpression(target)){
+    const callee=unwrap(target.expression),head=isBase(callee);
+    const parent=head?base:liftChain(callee);if(!parent)return;
+    return ts.factory.createCallChain(parent,head?ts.factory.createToken(ts.SyntaxKind.QuestionDotToken):undefined,target.typeArguments,target.arguments);
+   }
+   return;
+  };
+  return liftChain(value);
  };
  // Pattern 1: x !== null ? (x !== void 0 ? value : fallback) : fallback
  const neqNull=checkedNullish(node.condition,'null',ts.SyntaxKind.ExclamationEqualsEqualsToken);
@@ -189,26 +273,54 @@ export function recoverReadableNullish(node:ts.ConditionalExpression,bindings:Bi
  return;
 }
 export function recoverReadableConditional(node: ts.IfStatement, bindings: Bindings, context: ts.TransformationContext): ts.Statement | readonly ts.Statement[] | undefined {
+    const f = context.factory, index = bindings.index, parent = index.parent(node);
+    const truthy = constantTruthiness(node.expression);
+    if (truthy !== undefined && (!parent || !ts.isLabeledStatement(parent))) {
+        const live = truthy ? node.thenStatement : node.elseStatement;
+        const dead = truthy ? node.elseStatement : node.thenStatement;
+        if (!dead || !hasHoistedDeclaration(dead)) {
+            const canSplice = !!parent && (ts.isBlock(parent) || ts.isSourceFile(parent) || ts.isCaseClause(parent) || ts.isDefaultClause(parent));
+            if (!live)
+                return canSplice ? [] : f.createEmptyStatement();
+            if (ts.isBlock(live))
+                return canSplice && !hasBlockScopedDeclaration(live.statements) ? [...live.statements] : live;
+            return live;
+        }
+    }
     const optionalCall=optionalCallRegion(node,bindings,context);if(optionalCall)return optionalCall;
     const optional = optionalRegion(node, bindings, context);
     if (optional)
         return optional;
-    const f = context.factory, index = bindings.index, parent = index.parent(node);
     const emptyBranch = (statement: ts.Statement | undefined): boolean =>
         !statement || (ts.isBlock(statement) && !statement.statements.length);
     const outerThen = statements(node.thenStatement);
     if (emptyBranch(node.elseStatement) && outerThen.length === 1 && ts.isIfStatement(outerThen[0]!) &&
         emptyBranch(outerThen[0].elseStatement)) {
         const inner = outerThen[0];
-        const outerNull = checkedNullish(node.expression, 'null'), innerUndef = checkedNullish(inner.expression, 'undefined');
-        const keepForOptionalSelf = !!outerNull && !!innerUndef &&
-            bindings.key(outerNull.text, outerNull) === bindings.key(innerUndef.text, innerUndef);
+        const outerNull = checkedNullish(node.expression, 'null');
+        const outerUndef = outerNull ? undefined : checkedNullish(node.expression, 'undefined');
+        const outerBase = outerNull ?? outerUndef;
+        const innerMatch = outerBase ? checkedNullish(inner.expression, outerNull ? 'undefined' : 'null') : undefined;
+        const keepForOptionalSelf = !!outerBase && !!innerMatch &&
+            bindings.key(outerBase.text, outerBase) === bindings.key(innerMatch.text, innerMatch);
+        if (keepForOptionalSelf && repeatable(outerBase, bindings)) {
+            return f.updateIfStatement(
+                node,
+                f.createBinaryExpression(copyExpression(outerBase, context), ts.SyntaxKind.ExclamationEqualsToken, f.createNull()),
+                inner.thenStatement,
+                undefined,
+            );
+        }
         const innerThen = statements(inner.thenStatement);
         const innerNull = checkedNullish(inner.expression, 'null');
-        const innerChildUndef = innerThen.length === 1 && ts.isIfStatement(innerThen[0]!) ?
-            checkedNullish(innerThen[0].expression, 'undefined') : undefined;
-        const keepForOptionalInner = !!innerNull && !!innerChildUndef &&
-            bindings.key(innerNull.text, innerNull) === bindings.key(innerChildUndef.text, innerChildUndef);
+        const innerUndef = innerNull ? undefined : checkedNullish(inner.expression, 'undefined');
+        const innerBase = innerNull ?? innerUndef;
+        const innerChildMatch = innerBase && innerThen.length === 1 && ts.isIfStatement(innerThen[0]!) ?
+            checkedNullish(innerThen[0].expression, innerNull ? 'undefined' : 'null') : undefined;
+        const innerLoose = checkedLooseNullish(inner.expression);
+        const keepForOptionalInner = (!!innerBase && !!innerChildMatch &&
+            bindings.key(innerBase.text, innerBase) === bindings.key(innerChildMatch.text, innerChildMatch)) ||
+            (!!innerLoose && innerThen.length === 1 && ts.isExpressionStatement(innerThen[0]!));
         if (!keepForOptionalSelf && !keepForOptionalInner) {
             const wrapForAnd = (expr: ts.Expression): ts.Expression => {
                 if (ts.isParenthesizedExpression(expr)) return expr;
