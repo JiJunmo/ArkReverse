@@ -446,3 +446,88 @@ test('local method-call fallback requires matching non-invalidated exception dom
  ]);
  assert.match(runWithFacts('{ return __ark_call(modObj.run, modObj, [1]); }', [], '', '', false, modIdentities), /__ark_call/);
 });
+
+test('nullish double checks fold call chains, optional-call chains, and != null guards soundly', () => {
+ // 1. Nested nullish ternary with method call and chained calls -> optional chain
+ const callTernary = `{ return null !== arg0 ? (void 0 !== arg0 ? arg0.getMainWindowSync() : void 0) : void 0; }`;
+ const callTernaryOut = simplifyReadableAst(callTernary, ['arg0']);
+ assert.match(callTernaryOut, /arg0\?\.getMainWindowSync\(\)/);
+ assert.equal(evaluate(callTernaryOut)(null), undefined);
+ assert.equal(evaluate(callTernaryOut)(undefined), undefined);
+ assert.equal(evaluate(callTernaryOut)({ getMainWindowSync: () => 42 }), 42);
+
+ // Reversed === ternary with multi-step chain + direct optional call
+ const eqChain = `{ return null === arg0 ? void 0 : (void 0 === arg0 ? void 0 : arg0.a.b(arg1()).c); }`;
+ const eqChainOut = simplifyReadableAst(eqChain, ['arg0', 'arg1']);
+ assert.match(eqChainOut, /arg0\?\.a\.b\(arg1\(\)\)\.c/);
+ let argCalls = 0;
+ assert.equal(evaluate(eqChainOut, {}, ['arg0', 'arg1'])(null, () => { argCalls++; return 1; }), undefined);
+ assert.equal(argCalls, 0);
+ assert.equal(evaluate(eqChainOut, {}, ['arg0', 'arg1'])({ a: { b: (x: number) => ({ c: x + 1 }) } }, () => { argCalls++; return 5; }), 6);
+ assert.equal(argCalls, 1);
+
+ const directCall = `{ return null !== arg0 ? (void 0 !== arg0 ? arg0(7) : void 0) : void 0; }`;
+ const directCallOut = simplifyReadableAst(directCall, ['arg0']);
+ assert.match(directCallOut, /arg0\?\.\(7\)/);
+ assert.equal(evaluate(directCallOut)(null), undefined);
+ assert.equal(evaluate(directCallOut)((x: number) => x * 2), 14);
+
+ // 2. Nested nullish if around chained call -> optional call chain
+ const chainedIf = `{ if (null !== arg0) { if (void 0 !== arg0) { arg0.setWindow(arg1).catch(arg2); } } }`;
+ const chainedIfOut = simplifyReadableAst(chainedIf, ['arg0', 'arg1', 'arg2']);
+ assert.match(chainedIfOut, /arg0\?\.setWindow\(arg1\)\.catch\(arg2\)/);
+ const events: string[] = [];
+ evaluate(chainedIfOut, {}, ['arg0', 'arg1', 'arg2'])(null, 1, () => { events.push('catch'); });
+ assert.equal(events.length, 0);
+ evaluate(chainedIfOut, {}, ['arg0', 'arg1', 'arg2'])({ setWindow: (v: number) => ({ catch: (cb: () => void) => { events.push(`set:${v}`); cb(); } }) }, 9, () => { events.push('catch'); });
+ assert.deepEqual(events, ['set:9', 'catch']);
+
+ // 3. Multi-statement nested nullish if collapses into `!= null`
+ const multiStmt = `{ if (null !== arg0) { if (void 0 !== arg0) { arg1(arg0); arg2(arg0); } } }`;
+ const multiStmtOut = simplifyReadableAst(multiStmt, ['arg0', 'arg1', 'arg2']);
+ assert.match(multiStmtOut, /if \(arg0 != null\)/);
+ for (const val of [null, undefined, 0, '', false, 1]) {
+  const a: unknown[] = [], b: unknown[] = [];
+  evaluate(multiStmt, {}, ['arg0', 'arg1', 'arg2'])(val, (x: unknown) => a.push(x), (x: unknown) => a.push(x));
+  evaluate(multiStmtOut, {}, ['arg0', 'arg1', 'arg2'])(val, (x: unknown) => b.push(x), (x: unknown) => b.push(x));
+  assert.deepEqual(b, a);
+ }
+});
+
+test('constant boolean conditions eliminate dead branches while preserving hoisted and block-scoped declarations', () => {
+ // Namespace IIFE pattern: if (void 0) { ... } else { ... }
+ const ns = `{ let phi1; if (void 0) { phi1 = arg0; } else { arg0 = {}; phi1 = arg0; } return phi1; }`;
+ const nsOut = simplifyReadableAst(ns, ['arg0']);
+ assert.doesNotMatch(nsOut, /if\s*\(/);
+ assert.equal(JSON.stringify(evaluate(nsOut)(undefined)), '{}');
+
+ // Empty dead branch removed cleanly
+ const deadOnly = `{ if (false) { arg0(); } return 1; }`;
+ const deadOnlyOut = simplifyReadableAst(deadOnly, ['arg0']);
+ assert.doesNotMatch(deadOnlyOut, /if\s*\(/);
+ assert.equal(evaluate(deadOnlyOut)(() => { throw new Error('dead'); }), 1);
+
+ // Dead branch containing hoisted var/function MUST NOT be dropped
+ const hoistedVar = `{ if (false) { var x = 1; } return typeof x; }`;
+ const hoistedVarOut = simplifyReadableAst(hoistedVar, []);
+ assert.equal(evaluate(hoistedVarOut, {}, [])(), 'undefined');
+ assert.match(hoistedVarOut, /var x/);
+
+ const hoistedFn = `{ if (void 0) { function f() { return 1; } } return typeof f; }`;
+ const hoistedFnOut = simplifyReadableAst(hoistedFn, []);
+ assert.equal(evaluate(hoistedFnOut, {}, [])(), evaluate(hoistedFn, {}, [])());
+ assert.match(hoistedFnOut, /function f/);
+
+ // Live branch with block-scoped let MUST preserve block scope to avoid collision
+ const blockScoped = `{ let x = 1; if (true) { let x = 2; arg0(x); } return x; }`;
+ const blockScopedOut = simplifyReadableAst(blockScoped, ['arg0']);
+ const seen: number[] = [];
+ assert.equal(evaluate(blockScopedOut)((v: number) => seen.push(v)), 1);
+ assert.deepEqual(seen, [2]);
+
+ // Labeled if MUST NOT strip the label target
+ const labeled = `{ lbl: if (true) { if (arg0) break lbl; return 1; } return 2; }`;
+ const labeledOut = simplifyReadableAst(labeled, ['arg0']);
+ assert.equal(evaluate(labeledOut)(true), 2);
+ assert.equal(evaluate(labeledOut)(false), 1);
+});

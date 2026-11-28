@@ -312,6 +312,78 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
     environments.get(accesses[0]!.fn.functionId)!.accesses.find(a => a.operationId === accesses[0]!.op.operationId)!.siteId! : '') &&
     accesses.filter(a => a.kind === 'store').every(a => nonHole.get(a.fn.functionId)!(a.op.operandValueIds[a.op.operandRoles.indexOf('value')]!)))
     .map(([key]) => key));
+  const safePreEscapeCellsByCreationOp = new Map<string, Set<string>>();
+  if (options.readable) {
+    for (const owner of functions) {
+      const entry = owner.blocks.find(block => block.blockId === owner.entryBlockId);
+      if (!entry) continue;
+      if (owner.edges.some(edge => edge.toBlockId === entry.blockId ||
+        edge.fromBlockId === entry.blockId && edge.kind === "exception")) continue;
+      if (protocols.get(owner.functionId)!.reasons.length > 0) continue;
+      const env = environments.get(owner.functionId)!;
+      const entrySites = env.sites.filter(site => site.blockId === entry.blockId && !unsafe.has(site.siteId));
+      if (!entrySites.length) continue;
+      const opsById = new Map(owner.operations.map(op => [op.operationId, op]));
+      const accessByOpId = new Map(env.accesses.map(access => [access.operationId, access]));
+      for (const site of entrySites) {
+        const pushIdx = entry.operationIds.indexOf(site.operationId);
+        if (pushIdx < 0) continue;
+        const containedValues = new Set<string>();
+        const containedSlots = new Set<string>();
+        const creationOpIds: string[] = [];
+        const storedCellsBeforeEscape = new Set<string>();
+        for (let i = pushIdx + 1; i < entry.operationIds.length; i++) {
+          const op = opsById.get(entry.operationIds[i]!);
+          if (!op || op.semanticStatus !== "lowered") break;
+          if (op.kind.includes("Eval") || op.kind.startsWith("Generator.") || op.kind.startsWith("Async.") ||
+            (["Dyn.Tryldglobalbyname", "Dyn.Ldglobalbyname", "Dyn.Ldglobalvar"].includes(op.kind) &&
+              op.payload.values.some(value => value.kind === "string" && value.displayText === "eval"))) break;
+          if (op.kind === "Core.Move" || op.kind === "Guard.DefinedLexical") {
+            const valIdx = op.operandRoles.indexOf("value");
+            const input = valIdx >= 0 ? op.operandValueIds[valIdx] : op.operandValueIds[0];
+            if (input !== undefined && containedValues.has(input))
+              for (const res of op.resultValueIds) containedValues.add(res);
+            continue;
+          }
+          if (op.kind === "Binding.LexicalStore") {
+            const access = accessByOpId.get(op.operationId);
+            const valIdx = op.operandRoles.indexOf("value");
+            const input = valIdx >= 0 ? op.operandValueIds[valIdx] : op.operandValueIds[0];
+            if (input !== undefined && containedValues.has(input)) {
+              if (!access || access.siteId !== site.siteId) break;
+              containedSlots.add(cellKey(site.siteId, access.slot));
+            }
+            if (access?.siteId === site.siteId) {
+              const key = cellKey(site.siteId, access.slot);
+              if (stableCells.has(key)) storedCellsBeforeEscape.add(key);
+            }
+            continue;
+          }
+          if (op.kind === "Binding.LexicalLoad") {
+            const access = accessByOpId.get(op.operationId);
+            if (access?.siteId === site.siteId && containedSlots.has(cellKey(site.siteId, access.slot)))
+              for (const res of op.resultValueIds) containedValues.add(res);
+            continue;
+          }
+          if (op.operandValueIds.some(id => containedValues.has(id))) break;
+          if (creation(op)) {
+            const stacks = env.atOperation.get(op.operationId) ?? [];
+            if (stacks.some(stack => stack === null || stack.includes(site.siteId))) {
+              for (const res of op.resultValueIds) containedValues.add(res);
+              creationOpIds.push(op.operationId);
+            }
+          }
+        }
+        if (storedCellsBeforeEscape.size > 0 && creationOpIds.length > 0) {
+          for (const opId of creationOpIds) {
+            const set = safePreEscapeCellsByCreationOp.get(opId) ?? new Set<string>();
+            for (const key of storedCellsBeforeEscape) set.add(key);
+            safePreEscapeCellsByCreationOp.set(opId, set);
+          }
+        }
+      }
+    }
+  }
   const initializations = new Map<string, InitializationFacts>();
   const initializationPoints = new Map(functions.map(fn => [fn.functionId, new Set(fn.operations.filter(creation).map(op => op.operationId))]));
   let inherited = new Map<string, ReadonlyMap<string, import('@arkreverse/sir').InitializationState>>();
@@ -321,11 +393,20 @@ export function recoverBindingFacts(programs: readonly SirProgramV1[], context: 
     const arrivals = new Map<string, ReadonlyMap<string, import('@arkreverse/sir').InitializationState>[]>();
     for (const fn of functions) {
       const moduleCells = safeModuleInitCells.get(fn.functionId);
-      for (const op of fn.operations.filter(creation)) for (const key of targets(op)) {
-        const target = byKey.get(key); if (!target) continue;
-        const baseState = initializations.get(fn.functionId)!.atOperation.get(op.operationId) ?? new Map();
-        const arrival = moduleCells?.size ? new Map([...baseState, ...[...moduleCells].filter(c => stableCells.has(c)).map(c => [c, 'initialized' as const] as const)]) : baseState;
-        arrivals.set(target.functionId, [...arrivals.get(target.functionId) ?? [], arrival]);
+      for (const op of fn.operations.filter(creation)) {
+        const preEscapeCells = safePreEscapeCellsByCreationOp.get(op.operationId);
+        for (const key of targets(op)) {
+          const target = byKey.get(key); if (!target) continue;
+          const baseState = initializations.get(fn.functionId)!.atOperation.get(op.operationId) ?? new Map();
+          const extraCells = [
+            ...(moduleCells ? [...moduleCells].filter(c => stableCells.has(c)) : []),
+            ...(preEscapeCells ? [...preEscapeCells].filter(c => stableCells.has(c)) : []),
+          ];
+          const arrival = extraCells.length
+            ? new Map([...baseState, ...extraCells.map(c => [c, 'initialized' as const] as const)])
+            : baseState;
+          arrivals.set(target.functionId, [...arrivals.get(target.functionId) ?? [], arrival]);
+        }
       }
     }
     const next = new Map([...arrivals].map(([id, paths]) => [id, new Map([...stableCells].flatMap(key =>
