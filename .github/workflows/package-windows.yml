@@ -179,6 +179,8 @@ jobs:
           pnpm --filter @arkreverse/sir test
           pnpm --filter @arkreverse/printer test
           node --test packages/application/dist/test/navigation-service.test.js
+          pnpm --filter @arkreverse/plugin-host test
+          pnpm --filter @arkreverse/security-agent test
           pnpm --filter @arkreverse/workbench test
           pnpm --filter @arkreverse/desktop test
 

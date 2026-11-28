@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { createReadStream } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -56,6 +57,34 @@ try {
   assert.equal(checked.version, version);
   assert.equal(checked.platform, "win32");
   assert.equal(checked.arch, "x64");
+
+  // Verify the packaged security-agent loads cleanly under the bundled Electron runtime.
+  const securityRoot = join(restored, "resources", "analysis-runtime", "packages", "security-agent");
+  const { stdout: pluginNodeCheck } = await run(
+    join(restored, "ArkReverse.exe"),
+    [
+      "-e",
+      `import(${JSON.stringify("file:///" + join(securityRoot, "dist", "src", "index.js").replaceAll("\\", "/"))}).then(m => console.log(JSON.stringify({ ok: typeof m.SecurityAnalysisService === "function" })))`,
+    ],
+    { cwd: temporary, env: { ...environment, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30000 },
+  );
+  assert.equal(JSON.parse(pluginNodeCheck.trim()).ok, true);
+
+  // Verify Electron utilityProcess.fork handshake and entries.list against the extracted packaged plugin.
+  const desktopRequire = createRequire(join(root, "packages", "desktop", "package.json"));
+  const electronExe = desktopRequire("electron");
+  const { stdout: pluginElectronCheck } = await run(
+    electronExe,
+    [join(root, "packages", "desktop", "scripts", "smoke-security-plugin-electron.mjs")],
+    {
+      cwd: temporary,
+      env: { ...environment, ARKREVERSE_SECURITY_PLUGIN_ROOT: securityRoot },
+      timeout: 45000,
+    },
+  );
+  const pluginSmoke = JSON.parse(pluginElectronCheck.trim().split(/\r?\n/).at(-1));
+  assert.equal(pluginSmoke.ok, true);
+  assert.equal(pluginSmoke.components, 1);
 
   const archive = join(destination, `${name}.zip`);
   const hash = createHash("sha256");

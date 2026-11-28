@@ -51,6 +51,16 @@ try {
     "raw-sir-build-worker.js"), constants.F_OK);
   await access(join(appDir, "resources", "analysis-runtime", "native", "bin",
     "arkr-raw-inspect.exe"), constants.F_OK);
+  await access(join(appDir, "resources", "analysis-runtime", "packages", "security-agent",
+    "plugin.json"), constants.F_OK);
+  await access(join(appDir, "resources", "analysis-runtime", "packages", "security-agent",
+    "dist", "src", "entry", "plugin-main.js"), constants.F_OK);
+  await access(join(appDir, "resources", "analysis-runtime", "packages", "security-agent",
+    "prompts", "system.md"), constants.F_OK);
+  await access(join(appDir, "resources", "analysis-runtime", "packages", "security-agent",
+    "web", "entry.js"), constants.F_OK);
+  await access(join(appDir, "resources", "analysis-runtime", "packages", "security-agent",
+    "web", "styles.css"), constants.F_OK);
 
   const destination = join(desktopRoot, "out", "ArkReverse-win32-x64");
   const backup = join(temporaryRoot, "previous-package");
