@@ -101,6 +101,8 @@ export interface NormalizedEntry {
   readonly permissions: readonly string[] | null;
   readonly permissionState: EntryPermissionState;
   readonly permissionsBasis: string | null;
+  readonly readPermission?: string | null;
+  readonly writePermission?: string | null;
   readonly skills: readonly EntrySkill[];
   readonly attackVectors: readonly string[];
   readonly scopeComplete: boolean;
@@ -155,13 +157,16 @@ export function normalizeComponentEntry(input: NormalizeComponentInput): Normali
   else gaps.push(typeof srcEntryRaw === "string" ? "src-entry-empty" : "src-entry-missing");
 
   const exported = normalizeExported(record["exported"], input.policy, gaps);
-  const permissions = normalizePermissions(record["permissions"], input.policy, gaps);
+  const readPermission = normalizeSinglePermission(record["readPermission"]);
+  const writePermission = normalizeSinglePermission(record["writePermission"]);
+  const permissions = normalizePermissions(record["permissions"], readPermission, writePermission, input.policy, gaps);
   const skills = normalizeSkills(record["skills"]);
 
   let effectiveExposure: EffectiveExposure;
   if (exported.state === "unknown") effectiveExposure = "unknown";
   else if (exported.value === false) effectiveExposure = "internal";
   else if (permissions.state === "unknown") effectiveExposure = "unknown";
+  else if (permissions.partiallyUnprotected) effectiveExposure = "public";
   else effectiveExposure = (permissions.value?.length ?? 0) === 0 ? "public" : "restricted";
 
   const attackVectors = deriveAttackVectors(input.kind, effectiveExposure, skills);
@@ -191,6 +196,8 @@ export function normalizeComponentEntry(input: NormalizeComponentInput): Normali
       permissions: permissions.value,
       permissionState: permissions.state,
       permissionsBasis: permissions.basis,
+      ...(readPermission !== undefined ? { readPermission } : {}),
+      ...(writePermission !== undefined ? { writePermission } : {}),
       skills,
       attackVectors,
       scopeComplete,
@@ -226,12 +233,37 @@ function normalizeExported(
   return { value: null, state: "unknown", basis: null };
 }
 
+function normalizeSinglePermission(raw: unknown): string | undefined {
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
+}
+
 function normalizePermissions(
   raw: unknown,
+  readPermission: string | undefined,
+  writePermission: string | undefined,
   policy: EntryNormalizationPolicy,
   gaps: string[],
-): { readonly value: readonly string[] | null; readonly state: EntryPermissionState; readonly basis: string | null } {
+): {
+  readonly value: readonly string[] | null;
+  readonly state: EntryPermissionState;
+  readonly basis: string | null;
+  readonly partiallyUnprotected?: boolean;
+} {
   if (raw === undefined || raw === null) {
+    if (readPermission !== undefined || writePermission !== undefined) {
+      const merged = [...new Set([readPermission, writePermission].filter((v): v is string => Boolean(v)))].sort();
+      const bothDeclared = readPermission !== undefined && writePermission !== undefined;
+      return {
+        value: merged,
+        state: "declared",
+        basis: bothDeclared
+          ? "Protected by declared readPermission and writePermission"
+          : readPermission !== undefined
+            ? "Declared readPermission only; writePermission is missing (write operations unguarded)"
+            : "Declared writePermission only; readPermission is missing (read operations unguarded)",
+        partiallyUnprotected: !bothDeclared,
+      };
+    }
     if (policy.permissionsDefault !== null) {
       return {
         value: [...policy.permissionsDefault.value].sort(),

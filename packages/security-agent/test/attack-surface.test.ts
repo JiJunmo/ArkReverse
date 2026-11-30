@@ -8,9 +8,11 @@ import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { AnalysisToolPort } from "@arkreverse/plugin-sdk/node";
 import {
   buildComponentAttackDossier,
+  buildFollowupTaskDossier,
   buildGlobalSecurityIndex,
   discoverWebViewBridgeEntries,
 } from "../src/application/attack-surface.js";
+import { selectPatternCards } from "../src/runtime/prompts.js";
 import { createEntryNormalizationPolicy, normalizeComponentEntry } from "../src/domain/entry-normalization.js";
 import { buildAuditWorkflow } from "../src/graph/audit-graph.js";
 import { parseModelProfile } from "../src/models/model-factory.js";
@@ -331,4 +333,123 @@ test("buildAuditWorkflow dynamically dispatches security_propose_followup chain_
     db.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("buildGlobalSecurityIndex, buildComponentAttackDossier, buildFollowupTaskDossier, and selectPatternCards support IPC + privacy/data anchors", async () => {
+  const port: AnalysisToolPort = {
+    async invoke(toolName, args) {
+      const input = args as Record<string, unknown>;
+      if (toolName === "arkreverse_get_app_info") {
+        return ok({
+          modules: [{
+            name: "entry",
+            permissions: [
+              { name: "ohos.permission.INTERNET" },
+              { name: "ohos.permission.READ_PASTEBOARD" },
+              { name: "ohos.permission.NOTIFICATION_CONTROLLER" },
+            ],
+            components: [],
+          }],
+        });
+      }
+      if (toolName === "arkreverse_list_source_files") {
+        return ok({
+          files: [{ fileId: "unit:svc", path: "entry/src/main/ets/DemoServiceExt.ts" }],
+        });
+      }
+      if (toolName === "arkreverse_get_source_file") {
+        return ok({
+          fileId: "unit:svc",
+          logicalPath: "entry/src/main/ets/DemoServiceExt.ts",
+          functions: [
+            { entityKey: "fn:svcOnConnect", displayName: "DemoServiceExt.onConnect" },
+            { entityKey: "fn:svcOnRemote", displayName: "DemoServiceExt.onRemoteRequest" },
+          ],
+        });
+      }
+      if (toolName === "arkreverse_search") {
+        if (input.query === "pasteboard") {
+          return ok({ items: [{ entityKey: "fn:readPaste", name: "pasteboard.getSystemPasteboard", fileId: "unit:paste" }] });
+        }
+        if (input.query === "relationalStore") {
+          return ok({ items: [{ entityKey: "fn:rdbQuery", name: "relationalStore.getRdbStore", fileId: "unit:rdb" }] });
+        }
+        if (input.query === "onRemoteMessageRequest") {
+          return ok({ items: [{ entityKey: "fn:stubDispatch", name: "onRemoteMessageRequest", fileId: "unit:stub" }] });
+        }
+        return ok({ items: [] });
+      }
+      if (toolName === "arkreverse_get_graph") {
+        return ok({ nodes: [], edges: [] });
+      }
+      if (toolName === "arkreverse_get_function") {
+        return ok({
+          sourceId: "unit:handlerA",
+          logicalPath: "data_mod/src/main/ets/HandlerA.ts",
+          content: "function handle() { return pasteboard.getData(); }",
+        });
+      }
+      return ok({});
+    },
+  };
+
+  const globalIndex = await buildGlobalSecurityIndex({ port, scope, snapshotId: "snap:1", policy });
+  assert.ok(globalIndex.appPermissions.includes("ohos.permission.READ_PASTEBOARD"));
+  assert.ok(globalIndex.appPermissions.includes("ohos.permission.NOTIFICATION_CONTROLLER"));
+  assert.ok(globalIndex.anchors.some(a => a.category === "privacy"));
+  assert.ok(globalIndex.anchors.some(a => a.category === "data"));
+  assert.ok(globalIndex.anchors.some(a => a.category === "ipc"));
+
+  const extEntry = normalizeComponentEntry({
+    snapshotId: "snap:1",
+    kind: "extension",
+    extensionType: "service",
+    raw: { name: "DemoServiceExt", srcEntry: "./ets/DemoServiceExt.ts", exported: true, permissions: [] },
+    source: "parsed",
+    jsonPointer: "/module/extensionAbilities/0",
+    contentDigest: "sha256:" + "b".repeat(64),
+    scopeComplete: true,
+    policy,
+  }).entry!;
+
+  const dossier = await buildComponentAttackDossier({
+    port,
+    scope,
+    entry: extEntry,
+    sharedAnchors: globalIndex.anchors,
+    appPermissions: globalIndex.appPermissions,
+  });
+  assert.ok(dossier.appPermissions?.includes("ohos.permission.READ_PASTEBOARD"));
+  assert.equal(dossier.entryFunctions.length, 2, "entry hooks must be harvested directly from entry source file");
+  assert.ok(dossier.unlinkedHighRiskAnchors.some(a => a.category === "privacy"));
+  assert.ok(dossier.unlinkedHighRiskAnchors.some(a => a.category === "data"));
+
+  // Follow-up dossier must harvest entryFiles from arkreverse_get_function metadata even when filePath is omitted
+  const followupDossier = await buildFollowupTaskDossier({
+    port,
+    scope,
+    targetName: "IPC Data Module",
+    continuationTargets: [{ symbol: "HandlerA.handle", functionEntityKey: "fn:handlerA", reason: "Dispatched IPC handler" }],
+    globalIndex,
+  });
+  assert.equal(followupDossier.entryFiles.length, 1);
+  assert.equal(followupDossier.entryFiles[0]?.path, "data_mod/src/main/ets/HandlerA.ts");
+
+  // Pattern card selection must pick extension-ipc for non-WebView IPC follow-ups and webview-jsbridge for WebView follow-ups
+  const ipcCard = selectPatternCards({
+    taskKind: "chain_correlation",
+    entryKind: "extension",
+    hasWebViewContext: false,
+    targetContext: "ipc-module:data_mod ServiceExtension handler",
+  });
+  assert.ok(ipcCard.includes("ExtensionAbility / IPC Boundary"));
+  assert.ok(!ipcCard.includes("JSBridge"));
+
+  const webCard = selectPatternCards({
+    taskKind: "chain_correlation",
+    entryKind: "ability",
+    hasWebViewContext: true,
+    targetContext: "bridge:feature_web registerJavaScriptProxy",
+  });
+  assert.ok(webCard.includes("JSBridge"));
 });

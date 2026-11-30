@@ -277,9 +277,17 @@ export class SecurityAnalysisService {
         const evidence = object(component.evidence);
         const raw = evidence.value;
         const pointer = String(evidence.jsonPointer ?? "");
+        const rawRecord = object(raw);
+        const isExtension = pointer.includes("extensionAbilities");
+        const rawExtensionType = typeof rawRecord.type === "string" && rawRecord.type.trim() !== ""
+          ? rawRecord.type.trim()
+          : typeof component.type === "string" && component.type.trim() !== ""
+            ? component.type.trim()
+            : undefined;
         const normalized = normalizeComponentEntry({
           snapshotId: context.snapshotId,
-          kind: pointer.includes("extensionAbilities") ? "extension" : "ability",
+          kind: isExtension ? "extension" : "ability",
+          ...(isExtension && rawExtensionType ? { extensionType: rawExtensionType } : {}),
           raw,
           source: "parsed",
           jsonPointer: pointer,
