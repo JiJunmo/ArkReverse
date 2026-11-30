@@ -646,6 +646,13 @@ function renderMarkdownInto(container, markdown) {
       }
       container.append(ul); continue;
     }
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const ol = document.createElement("ol");
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        const li = document.createElement("li"); appendInline(li, lines[i].replace(/^\s*\d+\.\s+/, "")); ol.append(li); i++;
+      }
+      container.append(ol); continue;
+    }
     const p = document.createElement("p"); appendInline(p, line); container.append(p); i++;
   }
 }

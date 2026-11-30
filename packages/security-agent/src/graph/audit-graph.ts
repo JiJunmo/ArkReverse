@@ -638,27 +638,84 @@ export function buildReportInput(
   const storedFindings = db.listFindings(runId);
   const rawFindings = storedFindings.map(f => f.finding);
   const groups = mergeFindings(rawFindings);
-  const merged: ReportFinding[] = groups.groups.map(group => {
+  const representativeTraceIds = new Set<string>();
+  const suppressedFindingTraceIds = new Set<string>();
+  const consolidatedGroups = groups.groups.map(group => {
     const members = storedFindings.filter(item => group.findingIds.includes(item.findingId));
     const consolidated = consolidateGroupFinding(group, members);
-    return {
-      ...consolidated.finding,
-      findingId: group.groupId,
-      status: consolidated.status,
-      traceIds: group.traceIds,
-      preconditions: group.preconditions,
-      counterEvidence: consolidated.counterEvidence,
-    };
+    const repTraceId = `trace:${consolidated.representative.findingId}`;
+    representativeTraceIds.add(repTraceId);
+    for (const member of members) {
+      if (member.findingId !== consolidated.representative.findingId) {
+        suppressedFindingTraceIds.add(`trace:${member.findingId}`);
+      }
+    }
+    return { group, consolidated };
   });
 
+  const merged: ReportFinding[] = consolidatedGroups.map(({ group, consolidated }) => ({
+    ...consolidated.finding,
+    findingId: group.groupId,
+    status: consolidated.status,
+    traceIds: group.traceIds,
+    preconditions: group.preconditions,
+    counterEvidence: consolidated.counterEvidence,
+  }));
+
+  const verdicts = db.listVerdicts(runId);
   const traceVerdicts: Record<TraceVerdict, number> = {
     exploitable: 0,
     guarded: 0,
     "expected-behavior": 0,
     "external-gap": 0,
   };
-  for (const v of db.listVerdicts(runId)) {
+  for (const v of verdicts) {
     traceVerdicts[v.verdict] += 1;
+  }
+
+  const componentByTaskId = new Map(components.map(c => [c.taskId, c] as const));
+  const findingByTraceId = new Map<string, (typeof storedFindings)[number]["finding"]>(
+    storedFindings.map(item => [`trace:${item.findingId}`, item.finding] as const),
+  );
+  const tasksWithExplicitExploitable = new Set(
+    verdicts
+      .filter(v => v.verdict === "exploitable" && !v.verdictId.startsWith("trace:finding:"))
+      .map(v => v.taskId),
+  );
+  const seenPathRows = new Set<string>();
+  const analyzedPaths: { component: string; path: string; verdict: string; conclusion: string }[] = [];
+  const tasksWithPaths = new Set<string>();
+  for (const v of verdicts) {
+    if (suppressedFindingTraceIds.has(v.verdictId)) continue;
+    // Avoid listing both an explicit exploitable verdict and the auto-generated trace:finding:* row for the same task.
+    if (v.verdictId.startsWith("trace:finding:") && tasksWithExplicitExploitable.has(v.taskId)) {
+      tasksWithPaths.add(v.taskId);
+      continue;
+    }
+    const componentName = componentByTaskId.get(v.taskId)?.name ?? v.taskId;
+    const matchedFinding = findingByTraceId.get(v.verdictId);
+    const displayPath = matchedFinding ? matchedFinding.sinkOperation || matchedFinding.rootCauseLocation : v.targetKey;
+    const dedupKey = `${componentName.toLowerCase()}|${displayPath.trim().toLowerCase()}|${v.verdict}`;
+    if (seenPathRows.has(dedupKey)) continue;
+    seenPathRows.add(dedupKey);
+    tasksWithPaths.add(v.taskId);
+    analyzedPaths.push({
+      component: componentName,
+      path: displayPath,
+      verdict: v.verdict,
+      conclusion: matchedFinding ? matchedFinding.title : v.conclusion,
+    });
+  }
+  for (const comp of components) {
+    if (tasksWithPaths.has(comp.taskId)) continue;
+    const summaryText = comp.summary?.trim() || "";
+    const looksInconclusive = /inconclusive|external-gap|超时|未能静态证实|未闭环/i.test(summaryText);
+    analyzedPaths.push({
+      component: comp.name,
+      path: comp.followupPayload?.continuationTargets.map(t => t.symbol).join(", ") || "组件入口排查",
+      verdict: comp.state !== "converged" ? comp.state : looksInconclusive ? "external-gap" : "expected-behavior",
+      conclusion: summaryText || comp.error?.trim() || "已完成静态路径排查，未发现新增可利用路径",
+    });
   }
 
   const evidenceRows = db.listEvidenceSummary(runId);
@@ -670,15 +727,15 @@ export function buildReportInput(
     if (cov.truncated === true) gaps.add(`${row.tool}:truncated`);
   }
 
-  const risks = storedFindings.flatMap(item => (item.finding.steps ?? []).slice(0, 1).map(step => ({
-    riskId: `risk:${item.findingId}`,
-    operationKind: item.finding.sinkOperation ?? "other",
+  const risks = consolidatedGroups.flatMap(({ group, consolidated }) => (consolidated.finding.steps ?? []).slice(0, 1).map(step => ({
+    riskId: `risk:${group.groupId}`,
+    operationKind: consolidated.finding.sinkOperation ?? "other",
     dataRole: "write",
     artifactId: step.artifactId,
     functionEntityKey: step.functionEntityKey,
     pc: step.pc ?? 0,
-    status: item.verification?.status ?? "candidate",
-    componentIds: [components.find(c => c.taskId === item.taskId)?.name ?? item.taskId],
+    status: consolidated.status,
+    componentIds: consolidated.taskIds.map(tid => componentByTaskId.get(tid)?.name ?? tid),
   })));
 
   const searchedFunctions = new Set(
@@ -708,6 +765,7 @@ export function buildReportInput(
       perRoundNew: [db.listFindings(runId, c.taskId).length],
       stopReason: c.state,
       coverageGaps: c.error ? [c.error] : [],
+      summary: c.summary,
     })),
     risks,
     findings: merged,
@@ -719,11 +777,15 @@ export function buildReportInput(
       trustVerdict: c.trustVerdict,
       taintSummary: c.taintSummary,
     })),
-    verdictSummaries: db.listVerdicts(runId).map(v => ({
-      targetKey: v.targetKey,
-      verdict: v.verdict,
-      conclusion: v.conclusion,
-    })),
+    verdictSummaries: verdicts
+      .filter(v => !suppressedFindingTraceIds.has(v.verdictId))
+      .map(v => ({
+        component: componentByTaskId.get(v.taskId)?.name ?? v.taskId,
+        targetKey: v.targetKey,
+        verdict: v.verdict,
+        conclusion: v.conclusion,
+      })),
+    analyzedPaths,
     usage: db.usageForRun(runId),
     coverage: {
       searchedFunctions,
