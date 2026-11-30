@@ -1,36 +1,17 @@
 name: package-windows
 
 on:
-  push:
-    branches:
-      - windows
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-  workflow_dispatch:
+  workflow_call:
     inputs:
       native_release_tag:
-        description: "包含 Windows 原生后端（arkr-raw-inspect.exe）的 GitHub Release Tag"
-        required: true
         default: "v0.3.3"
         type: string
       native_asset_pattern:
-        description: "可选：匹配 Release 资产名（留空则自动匹配 Windows 压缩包或 arkr-raw-inspect.exe）"
-        required: false
-        default: ""
-        type: string
-      publish_release_tag:
-        description: "可选：将打包结果上传到指定已存在的 GitHub Release Tag（留空则仅上传 Actions Artifact）"
-        required: false
         default: ""
         type: string
 
 permissions:
-  contents: write
-
-concurrency:
-  group: package-windows-${{ github.ref }}
-  cancel-in-progress: true
+  contents: read
 
 jobs:
   package-windows:
@@ -59,7 +40,7 @@ jobs:
 
       - name: Fetch Windows native backend from GitHub Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           NATIVE_RELEASE_TAG: ${{ inputs.native_release_tag || 'v0.3.3' }}
           NATIVE_ASSET_PATTERN: ${{ inputs.native_asset_pattern || '' }}
         run: |
@@ -176,6 +157,7 @@ jobs:
           pnpm check:release-version
           pnpm check:boundaries
           node -e "import('./packages/abckit/dist/src/index.js').then(m => m.loadBackendProfiles()).then(p => console.log('Validated profiles:', p.map(x => x.manifest.id).join(', ')))"
+          node --test packages/abckit/dist/test/profiles.test.js
           pnpm --filter @arkreverse/sir test
           pnpm --filter @arkreverse/printer test
           node --test packages/application/dist/test/navigation-service.test.js
@@ -221,13 +203,3 @@ jobs:
             ${{ steps.archive.outputs.manifest_path }}
           retention-days: 30
           if-no-files-found: error
-
-      - name: Publish to GitHub Release (optional)
-        if: ${{ inputs.publish_release_tag != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PUBLISH_TAG: ${{ inputs.publish_release_tag }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $PSNativeCommandUseErrorActionPreference = $true
-          gh release upload $env:PUBLISH_TAG "${{ steps.archive.outputs.zip_path }}" "${{ steps.archive.outputs.sha_path }}" "${{ steps.archive.outputs.manifest_path }}" --clobber

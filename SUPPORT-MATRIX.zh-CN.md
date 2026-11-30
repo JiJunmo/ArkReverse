@@ -4,7 +4,7 @@
 
 | 范围 | 当前实现与边界 |
 |---|---|
-| 平台 | macOS arm64 桌面端；Linux x64 / ARM64 提供 glibc 无头构建；Windows 适配单独推进 |
+| 平台 | macOS arm64 和 Windows x64 桌面端 · Linux x64 / ARM64 glibc 无头构建 |
 | 桌面 | Electron、本地网页工作台，包含分析后端和运行依赖 |
 | 无头使用 | CLI、MCP stdio 和 Streamable HTTP，不依赖窗口 |
 | 输入 | HAP、APP、HSP、ZIP、ABC；资源检查还支持相应包/目录形式；加密 ABC 不作解密 |

@@ -64,7 +64,9 @@ node scripts/package-release-macos.mjs --distribution
 
 `ARKREVERSE_MAC_OUT` 可以指定输出目录。打包包含 Electron、Node 运行入口、原生工具、profile 和生产依赖；发行文档只收集当前说明，不附带历史设计与验收报告。当前使用 ad-hoc 签名，没有公证。
 
-GitHub Actions 的 `package-macos` 工作流在 `main` 有代码变更时自动运行，也可以手动触发。成功后可从运行详情的 Artifacts 下载 `ArkReverse-macos-arm64`，其中包含应用 ZIP、SHA-256 校验文件和构建信息。CI 从私有 Release 下载固定的原生 SDK，按 SHA-256 校验后，从当前提交编译 Raw 后端。SDK 中的 AbcKit 检查器和 `ark_disasm` 使用预编译版本。更新 AbcKit 检查器或 SDK 时，上传新的 SDK 资产并更新工作流中的文件名、SHA-256 和对应源码树。
+GitHub Actions 的 **Package all platforms** 在推送 `main` 或手动触发时，同一轮构建 macOS arm64、Windows x64 和 Linux 无头版（x64、ARM64）。仓库内发往 `main` 的合并请求也会触发。构建通过后在同一个运行详情的 Artifacts 下载各平台产物。需要将 Windows 包上传到已有 Release 时，手动触发并填写 `windows_publish_release_tag`。Linux 预览标签继续使用 [Linux 预览发布](docs/LINUX-HEADLESS.zh-CN.md#github-预览发布)流程。
+
+macOS CI 从私有 Release 下载固定的原生 SDK，按 SHA-256 校验后，从当前提交编译 Raw 后端。SDK 中的 AbcKit 检查器和 `ark_disasm` 使用预编译版本。更新 SDK 时同步修改 `package-macos.yml` 中的资产名称、校验值和对应源码树。Windows 默认从 `v0.3.3` 下载已验证的原生后端，可在手动运行时指定其他资产。
 
 ## 文档维护
 
