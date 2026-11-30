@@ -226,6 +226,8 @@ elseif(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$" AND
     -Wall -Wextra -Wpedantic -Werror
     -Wno-unused-parameter ${ARKR_MODERN_CLANG_SUPPRESSIONS}
   )
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  include(cmake/LinuxRaw.cmake)
 endif()
 
 if(BUILD_TESTING)

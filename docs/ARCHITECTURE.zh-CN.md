@@ -21,7 +21,7 @@ flowchart TD
     RAW --> ABC[ABC 文件 / 官方运行时库]
 ```
 
-GUI 不是核心服务的依赖。MCP/CLI 可以在没有 Electron 窗口的进程中工作，但完整分析仍依赖可运行的原生后端和版本配置。当前原生 CMake 目标及发行脚本主要针对 macOS arm64；存在 Linux 工具链准备脚本不等于已经交付 Linux 运行时。
+CLI 和 MCP 独立运行，共用应用服务、项目格式和索引。平台层提供原生读取器和版本配置。macOS arm64 支持 Raw 与 AbcKit Graph；Linux x64 和 ARM64 的无头运行包提供 Raw，按需构建函数 CFG、生成 JS 伪代码及查询 Panda 指令。具体运行方式见 [Linux 无头运行与部署](LINUX-HEADLESS.zh-CN.md)。
 
 ## 2. 仓库结构与包职责
 

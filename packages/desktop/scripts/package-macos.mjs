@@ -1,12 +1,12 @@
 import { execFile } from "node:child_process";
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { packager } from "@electron/packager";
 import { buildMacOSIcon } from "./build-macos-icon.mjs";
-import { copyExternalProductionDependencies } from "./production-dependencies.mjs";
+import { collectWorkspaceDependencyClosure, copyExternalProductionDependencies, validateWorkspaceDependencyClosure } from "./production-dependencies.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -80,7 +80,7 @@ async function prepareProductionStage(target) {
   await writeFile(join(target, "package.json"), `${JSON.stringify(desktopManifest, null, 2)}\n`);
   await copyRuntimeDist(desktopRoot, target);
 
-  const packages = await collectWorkspaceDependencyClosure(workspaceDependencies);
+  const packages = await collectWorkspaceDependencyClosure(workspaceRoot, workspaceDependencies);
   for (const entry of packages)
     await copyRuntimePackage(entry.source, join(target, "node_modules", "@arkreverse", entry.shortName));
   await copyExternalProductionDependencies(packages, join(target, "node_modules"));
@@ -106,7 +106,7 @@ async function prepareAnalysisRuntime(target) {
     "@arkreverse/printer", "@arkreverse/recover", "@arkreverse/result", "@arkreverse/sir", "@arkreverse/storage",
     "@arkreverse/mcp-server", "@arkreverse/plugin-sdk", "@arkreverse/security-agent",
   ];
-  const packages = await collectWorkspaceDependencyClosure(runtimeRoots);
+  const packages = await collectWorkspaceDependencyClosure(workspaceRoot, runtimeRoots);
   for (const entry of packages) {
     await copyRuntimePackage(entry.source, join(target, "packages", entry.directory));
     await copyRuntimePackage(entry.source, join(target, "node_modules", "@arkreverse", entry.shortName));
@@ -176,53 +176,6 @@ async function copyRuntimePackage(source, destination) {
 async function copyRuntimeDist(source, destination) {
   const tests = join(source, "dist", "test");
   await cp(join(source, "dist"), join(destination, "dist"), { recursive: true, filter: input => input !== tests });
-}
-
-async function collectWorkspaceDependencyClosure(rootNames) {
-  const catalog = await readWorkspacePackageCatalog();
-  const selected = new Map();
-  const visit = (name) => {
-    if (selected.has(name)) return;
-    const entry = catalog.get(name);
-    if (entry === undefined) throw new Error(`Workspace package required for desktop runtime was not found: ${name}`);
-    selected.set(name, entry);
-    for (const dependency of Object.keys(entry.manifest.dependencies ?? {})) {
-      if (dependency.startsWith("@arkreverse/")) visit(dependency);
-    }
-  };
-  for (const name of rootNames) visit(name);
-  return [...selected.values()].sort((left, right) => left.manifest.name.localeCompare(right.manifest.name));
-}
-
-async function readWorkspacePackageCatalog() {
-  const packagesRoot = join(workspaceRoot, "packages");
-  const catalog = new Map();
-  for (const entry of await readdir(packagesRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const source = join(packagesRoot, entry.name);
-    let manifest;
-    try { manifest = JSON.parse(await readFile(join(source, "package.json"), "utf8")); }
-    catch (error) { if (error?.code === "ENOENT") continue; throw error; }
-    if (typeof manifest.name !== "string" || !manifest.name.startsWith("@arkreverse/")) continue;
-    catalog.set(manifest.name, {
-      directory: entry.name,
-      manifest,
-      shortName: manifest.name.slice("@arkreverse/".length),
-      source,
-    });
-  }
-  return catalog;
-}
-
-async function validateWorkspaceDependencyClosure(nodeModulesRoot, packages) {
-  const packagedNames = new Set(packages.map((entry) => entry.manifest.name));
-  for (const entry of packages) {
-    for (const dependency of Object.keys(entry.manifest.dependencies ?? {})) {
-      if (dependency.startsWith("@arkreverse/") && !packagedNames.has(dependency))
-        throw new Error(`Packaged runtime dependency is incomplete: ${entry.manifest.name} -> ${dependency}`);
-      await access(join(nodeModulesRoot, ...dependency.split("/"), "package.json"));
-    }
-  }
 }
 
 async function findDisassembler() {

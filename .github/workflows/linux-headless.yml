@@ -1,0 +1,84 @@
+name: Linux headless
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/linux]
+    tags: ['v*-linux-preview.*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: node:24.22.3-bookworm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          node scripts/check-release-version.mjs
+          version=$(node -p 'require("./package.json").version')
+          prefix="v${version}-linux-preview."
+          number=${GITHUB_REF_NAME#"$prefix"}
+          if [[ "$GITHUB_REF_NAME" != "$prefix"* || ! "$number" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Expected ${prefix}<number> for workspace version ${version}" >&2
+            exit 1
+          fi
+      - uses: pnpm/action-setup@v4
+      - name: Install build tools
+        run: apt-get update && apt-get install -y --no-install-recommends clang cmake ruby
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --filter '@arkreverse/cli...' --filter '@arkreverse/mcp-server...' build
+      - run: node scripts/prepare-linux-raw.mjs
+      - run: CC=clang CXX=clang++ cmake --preset release
+      - run: cmake --build --preset release
+      - run: node scripts/package-linux.mjs
+      - run: node scripts/smoke-linux-package.mjs artifacts/releases/ArkReverse-*-linux-${{ matrix.arch }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArkReverse-linux-${{ matrix.arch }}
+          path: artifacts/releases/ArkReverse-*-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish Linux preview
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: runtime
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ArkReverse-linux-*
+          merge-multiple: true
+          path: release-assets
+      - name: Publish both architectures
+        working-directory: release-assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          version=${version%-linux-preview.*}
+          x64="ArkReverse-${version}-linux-x64.tar.gz"
+          arm64="ArkReverse-${version}-linux-arm64.tar.gz"
+          sha256sum "$x64" "$arm64" > SHA256SUMS-linux.txt
+          gh release create "$GITHUB_REF_NAME" "$x64" "$arm64" SHA256SUMS-linux.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "ArkReverse ${GITHUB_REF_NAME#v}" --notes 'Linux 无头预览版。提供 x64 与 ARM64 运行包，内置 Node 和 Raw 读取器，支持 CLI、stdio MCP 和共享 HTTP MCP。构建基线为 Debian 12。解压后参考包内 README.zh-CN.md。'

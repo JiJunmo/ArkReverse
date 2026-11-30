@@ -1,4 +1,4 @@
-import { access, cp, lstat, mkdir, readFile, readlink, symlink } from "node:fs/promises";
+import { access, cp, lstat, mkdir, readFile, readdir, readlink, symlink } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { createRequire } from "node:module";
 
@@ -56,5 +56,52 @@ export async function copyExternalProductionDependencies(packages, nodeModulesRo
     try { await access(join(standalone, "package.json")); }
     catch (error) { if (error?.code === "ENOENT") continue; throw error; }
     await visit(entry.manifest, entry.source, standalone);
+  }
+}
+
+export async function collectWorkspaceDependencyClosure(workspaceRoot, rootNames) {
+  const catalog = await readWorkspacePackageCatalog(workspaceRoot);
+  const selected = new Map();
+  const visit = (name) => {
+    if (selected.has(name)) return;
+    const entry = catalog.get(name);
+    if (entry === undefined) throw new Error(`Workspace package required for packaging was not found: ${name}`);
+    selected.set(name, entry);
+    for (const dependency of Object.keys(entry.manifest.dependencies ?? {})) {
+      if (dependency.startsWith("@arkreverse/")) visit(dependency);
+    }
+  };
+  for (const name of rootNames) visit(name);
+  return [...selected.values()].sort((left, right) => left.manifest.name.localeCompare(right.manifest.name));
+}
+
+async function readWorkspacePackageCatalog(workspaceRoot) {
+  const packagesRoot = join(workspaceRoot, "packages");
+  const catalog = new Map();
+  for (const entry of await readdir(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const source = join(packagesRoot, entry.name);
+    let manifest;
+    try { manifest = JSON.parse(await readFile(join(source, "package.json"), "utf8")); }
+    catch (error) { if (error?.code === "ENOENT") continue; throw error; }
+    if (typeof manifest.name !== "string" || !manifest.name.startsWith("@arkreverse/")) continue;
+    catalog.set(manifest.name, {
+      directory: entry.name,
+      manifest,
+      shortName: manifest.name.slice("@arkreverse/".length),
+      source,
+    });
+  }
+  return catalog;
+}
+
+export async function validateWorkspaceDependencyClosure(nodeModulesRoot, packages) {
+  const packagedNames = new Set(packages.map((entry) => entry.manifest.name));
+  for (const entry of packages) {
+    for (const dependency of Object.keys(entry.manifest.dependencies ?? {})) {
+      if (dependency.startsWith("@arkreverse/") && !packagedNames.has(dependency))
+        throw new Error(`Packaged runtime dependency is incomplete: ${entry.manifest.name} -> ${dependency}`);
+      await access(join(nodeModulesRoot, ...dependency.split("/"), "package.json"));
+    }
   }
 }
