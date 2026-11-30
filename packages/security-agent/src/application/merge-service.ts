@@ -186,17 +186,10 @@ export function consolidateGroupFinding(group: MergeGroup, members: readonly Sto
   const representative = pickGroupRepresentative(members);
   const status = representative.verification?.status ?? "candidate";
 
-  const seenStep = new Set<string>();
-  const steps: TraceStep[] = [];
+  // Keep the strongest representative's ordered entry->sink step chain so merged siblings
+  // do not repeat the same call chain multiple times at slightly different PCs.
   const orderedMembers = [representative, ...members.filter(m => m.findingId !== representative.findingId)];
-  for (const member of orderedMembers) {
-    for (const step of member.finding.steps ?? []) {
-      const key = `${step.artifactId}|${step.functionEntityKey}|${step.pc ?? ""}`;
-      if (seenStep.has(key)) continue;
-      seenStep.add(key);
-      steps.push(step);
-    }
-  }
+  const steps: TraceStep[] = [...(representative.finding.steps ?? [])];
 
   const seenEvidence = new Set<string>();
   const evidence = [];
