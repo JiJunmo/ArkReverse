@@ -33,11 +33,15 @@ set(ARKR_OPENHARMONY_SOURCE
 set(ARKR_OPENHARMONY_OUT "${ARKR_OPENHARMONY_SOURCE}/out/mac_arm64.release")
 
 set(ARKR_MODERN_CLANG_SUPPRESSIONS)
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 16)
-  list(APPEND ARKR_MODERN_CLANG_SUPPRESSIONS
-    -Wno-deprecated-literal-operator
-    -Wno-unnecessary-virtual-specifier
-  )
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  include(CheckCXXCompilerFlag)
+  foreach(warning IN ITEMS deprecated-literal-operator unnecessary-virtual-specifier)
+    string(MAKE_C_IDENTIFIER "ARKR_CLANG_HAS_${warning}" warning_supported)
+    check_cxx_compiler_flag("-W${warning}" ${warning_supported})
+    if(${warning_supported})
+      list(APPEND ARKR_MODERN_CLANG_SUPPRESSIONS "-Wno-${warning}")
+    endif()
+  endforeach()
 endif()
 
 if(APPLE AND EXISTS "${ARKR_ABCKIT_SDK}/include/libabckit/c/abckit.h" AND
