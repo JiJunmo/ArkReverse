@@ -34,7 +34,7 @@ export interface PriorityHub {
 }
 
 export interface BoundaryAnchor {
-  readonly category: "web" | "navigation" | "ipc" | "network" | "file" | "state";
+  readonly category: "web" | "navigation" | "ipc" | "network" | "file" | "state" | "privacy" | "data";
   readonly symbol: string;
   readonly entityKey?: string;
   readonly fileId?: string;
@@ -47,6 +47,7 @@ export interface ComponentAttackDossier {
   readonly srcEntry: string | null;
   readonly attackVectors: readonly string[];
   readonly skills: readonly EntrySkill[];
+  readonly appPermissions?: readonly string[];
   readonly entryFiles: readonly { readonly fileId: string; readonly path?: string }[];
   readonly entryFunctions: readonly AttackEntryFunction[];
   readonly webviewHostCallers?: readonly { readonly entityKey: string; readonly name: string; readonly target: string }[];
@@ -61,6 +62,7 @@ export interface BuildDossierInput {
   readonly scope: Omit<AnalysisToolScope, "requestId" | "signal">;
   readonly entry: NormalizedEntry & { readonly source?: unknown };
   readonly sharedAnchors?: readonly BoundaryAnchor[];
+  readonly appPermissions?: readonly string[];
   readonly signal?: AbortSignal;
 }
 
@@ -70,8 +72,15 @@ const ENTRY_HOOKS = [
   "onWindowStageCreate",
   "onConnect",
   "onRemoteMessageRequest",
+  "onRemoteRequest",
   "onRequest",
   "onReceive",
+  "query",
+  "insert",
+  "update",
+  "delete",
+  "batchInsert",
+  "call",
 ] as const;
 
 const WEBVIEW_BRIDGE_APIS = [
@@ -89,6 +98,23 @@ const BOUNDARY_QUERIES: readonly { readonly category: BoundaryAnchor["category"]
   { category: "web", query: "getLastJavaScriptProxyCallingFrameInfo" },
   { category: "web", query: "loadUrl" },
   { category: "ipc", query: "startAbility" },
+  { category: "ipc", query: "onRemoteMessageRequest" },
+  { category: "ipc", query: "onRemoteRequest" },
+  { category: "ipc", query: "getCallingUid" },
+  { category: "ipc", query: "getCallingTokenId" },
+  { category: "ipc", query: "verifyAccessTokenSync" },
+  { category: "privacy", query: "pasteboard" },
+  { category: "privacy", query: "telephony.sms" },
+  { category: "privacy", query: "notificationManager" },
+  { category: "privacy", query: "notificationSubscribe" },
+  { category: "privacy", query: "contact" },
+  { category: "privacy", query: "calendarManager" },
+  { category: "privacy", query: "screenCapture" },
+  { category: "privacy", query: "geoLocationManager" },
+  { category: "data", query: "relationalStore" },
+  { category: "data", query: "createDataShareHelper" },
+  { category: "data", query: "dataShare" },
+  { category: "data", query: "preferences" },
   { category: "network", query: "http.createHttp" },
   { category: "network", query: "http.request" },
   { category: "network", query: "rcp" },
@@ -272,6 +298,7 @@ export interface GlobalWebViewBridgeSummary {
 export interface GlobalSecurityIndex {
   readonly anchors: readonly BoundaryAnchor[];
   readonly webviewBridges: readonly GlobalWebViewBridgeSummary[];
+  readonly appPermissions: readonly string[];
 }
 
 export async function buildGlobalSecurityIndex(input: {
@@ -281,9 +308,10 @@ export async function buildGlobalSecurityIndex(input: {
   readonly policy: EntryNormalizationPolicy;
   readonly signal?: AbortSignal;
 }): Promise<GlobalSecurityIndex> {
-  const [anchors, bridgeEntries] = await Promise.all([
+  const [anchors, bridgeEntries, appInfo] = await Promise.all([
     prefetchGlobalBoundaryAnchors({ port: input.port, scope: input.scope, ...(input.signal ? { signal: input.signal } : {}) }),
     discoverWebViewBridgeEntries(input),
+    safeInvoke(input.port, "arkreverse_get_app_info", {}, input.scope, input.signal),
   ]);
   const webviewBridges: GlobalWebViewBridgeSummary[] = bridgeEntries.map(entry => ({
     moduleName: entry.moduleName,
@@ -291,7 +319,8 @@ export async function buildGlobalSecurityIndex(input: {
     primaryPath: entry.srcEntry,
     sites: entry.source.sites.slice(0, 8),
   }));
-  return { anchors, webviewBridges };
+  const appPermissions = extractDeclaredAppPermissions(appInfo);
+  return { anchors, webviewBridges, appPermissions };
 }
 
 export async function buildFollowupTaskDossier(input: {
@@ -320,8 +349,22 @@ export async function buildFollowupTaskDossier(input: {
   );
 
   for (const t of continuationTargets) {
-    if (t.filePath && !entryFiles.has(t.filePath)) {
-      entryFiles.set(t.filePath, { fileId: t.filePath, path: t.filePath });
+    if (t.filePath) {
+      if (!entryFiles.has(t.filePath)) {
+        const listed = await safeInvoke(port, "arkreverse_list_source_files", { query: t.filePath, limit: 5 }, scope, signal);
+        const files = Array.isArray(listed?.files) ? listed.files : Array.isArray(listed?.items) ? listed.items : [];
+        let matchedAny = false;
+        for (const raw of files) {
+          const rec = asRecord(raw);
+          const fileId = str(rec?.fileId) ?? str(rec?.id);
+          const path = str(rec?.path) ?? str(rec?.logicalPath) ?? str(rec?.name);
+          if (fileId && !entryFiles.has(fileId)) {
+            entryFiles.set(fileId, path ? { fileId, path } : { fileId });
+            matchedAny = true;
+          }
+        }
+        if (!matchedAny) entryFiles.set(t.filePath, { fileId: t.filePath, path: t.filePath });
+      }
     }
     if (t.functionEntityKey && !targetFns.has(t.functionEntityKey)) {
       targetFns.set(t.functionEntityKey, {
@@ -334,17 +377,19 @@ export async function buildFollowupTaskDossier(input: {
         query: t.symbol,
         kind: "function",
         mode: "substring",
-        limit: 6,
+        limit: 8,
       }, scope, signal);
       for (const item of extractItems(found)) {
         const k = str(item.entityKey);
-        const p = str(item.sourcePath) ?? str(item.logicalPath);
+        const p = str(item.sourcePath) ?? str(item.logicalPath) ?? str(item.path);
+        const fid = str(item.sourceUnitKey) ?? str(item.fileId);
         if (!k) continue;
         if (t.filePath && p && !p.includes(t.filePath)) continue;
+        const entryKey = fid ?? p;
         if (!targetFns.has(k)) {
-          targetFns.set(k, { functionEntityKey: k, name: str(item.displayName) ?? str(item.name) ?? t.symbol, ...(p ? { fileId: p } : {}) });
+          targetFns.set(k, { functionEntityKey: k, name: str(item.displayName) ?? str(item.name) ?? t.symbol, ...(entryKey ? { fileId: entryKey } : {}) });
         }
-        if (p && !entryFiles.has(p)) entryFiles.set(p, { fileId: p, path: p });
+        if (entryKey && !entryFiles.has(entryKey)) entryFiles.set(entryKey, p ? { fileId: entryKey, path: p } : { fileId: entryKey });
         break;
       }
     }
@@ -352,7 +397,8 @@ export async function buildFollowupTaskDossier(input: {
 
   for (const bridge of matchedBridges) {
     for (const site of bridge.sites) {
-      if (site.path && !entryFiles.has(site.path)) entryFiles.set(site.path, { fileId: site.fileId ?? site.path, path: site.path });
+      const entryKey = site.fileId ?? site.path;
+      if (entryKey && !entryFiles.has(entryKey)) entryFiles.set(entryKey, site.path ? { fileId: entryKey, path: site.path } : { fileId: entryKey });
       if (site.functionEntityKey && !targetFns.has(site.functionEntityKey)) {
         targetFns.set(site.functionEntityKey, {
           functionEntityKey: site.functionEntityKey,
@@ -377,6 +423,11 @@ export async function buildFollowupTaskDossier(input: {
       safeInvoke(port, "arkreverse_get_graph", { entityKey: fn.functionEntityKey, direction: "outgoing", depth: 3, maxNodes: 60 }, scope, signal),
       safeInvoke(port, "arkreverse_get_function", { functionEntityKey: fn.functionEntityKey, offset: 0, limit: 3500 }, scope, signal),
     ]);
+    const fnPath = str(fnData?.logicalPath) ?? str(fnData?.sourcePath) ?? str(fnData?.filename);
+    const fnFileId = str(fnData?.sourceUnitKey) ?? str(fnData?.fileId) ?? str(fnData?.sourceId) ?? fn.fileId ?? fnPath;
+    if (fnFileId && !entryFiles.has(fnFileId)) {
+      entryFiles.set(fnFileId, fnPath ? { fileId: fnFileId, path: fnPath } : { fileId: fnFileId });
+    }
     const directCallees = extractDirectCallees(graph, fn.functionEntityKey).slice(0, 10);
     const rawSource = extractFunctionSourceText(fnData);
     let sourcePreview: string | undefined;
@@ -387,6 +438,7 @@ export async function buildFollowupTaskDossier(input: {
     }
     enriched.push({
       ...fn,
+      ...(fnFileId && !fn.fileId ? { fileId: fnFileId } : {}),
       ...(sourcePreview ? { sourcePreview } : {}),
       ...(directCallees.length > 0 ? { directCallees } : {}),
     });
@@ -522,6 +574,7 @@ export async function buildComponentAttackDossier(input: BuildDossierInput): Pro
     srcEntry: entry.srcEntry,
     attackVectors: entry.attackVectors,
     skills: entry.skills,
+    ...(input.appPermissions && input.appPermissions.length > 0 ? { appPermissions: input.appPermissions } : {}),
     entryFiles,
     entryFunctions: enrichedEntries,
     ...(webviewHostCallers.length > 0 ? { webviewHostCallers } : {}),
@@ -587,27 +640,63 @@ async function findEntryFunctions(
   const fileIds = new Set(entryFiles.map(file => file.fileId));
   const byKey = new Map<string, AttackEntryFunction>();
   const needles = [stem.toLowerCase(), componentName.toLowerCase()].filter(Boolean);
+  const hookSet = new Set(ENTRY_HOOKS.map(h => h.toLowerCase()));
 
-  for (const hook of ENTRY_HOOKS) {
-    const data = await safeInvoke(port, "arkreverse_search", {
-      query: hook,
-      kind: "function",
-      mode: "substring",
-      limit: 20,
+  // First harvest entry hook functions directly from the component's own source file(s),
+  // avoiding global top-N truncation in large multi-module apps.
+  for (const file of entryFiles.slice(0, 3)) {
+    const fileData = await safeInvoke(port, "arkreverse_get_source_file", {
+      fileId: file.fileId,
+      offset: 0,
+      limit: 1,
     }, scope, signal);
-    const items = extractItems(data);
-    for (const item of items) {
-      const key = str(item.entityKey) ?? str(item.functionEntityKey);
-      const name = str(item.name) ?? str(item.symbol) ?? hook;
-      const fileId = str(item.fileId);
-      if (!key) continue;
-      const matchesComponent = (fileId !== undefined && fileIds.has(fileId))
-        || needles.some(n => key.toLowerCase().includes(n) || name.toLowerCase().includes(n));
-      if (matchesComponent && !byKey.has(key)) {
-        byKey.set(key, { functionEntityKey: key, name, ...(fileId ? { fileId } : {}) });
+    const functions = Array.isArray(fileData?.functions) ? fileData.functions : [];
+    for (const rawFn of functions) {
+      const rec = asRecord(rawFn);
+      const key = str(rec?.entityKey) ?? str(rec?.functionEntityKey);
+      const name = str(rec?.displayName) ?? str(rec?.name);
+      if (!key || !name) continue;
+      const tail = (name.split(/[.:#]/).pop() ?? name).toLowerCase();
+      if (hookSet.has(tail) && !byKey.has(key)) {
+        byKey.set(key, { functionEntityKey: key, name, fileId: file.fileId });
       }
+      if (byKey.size >= 8) break;
     }
     if (byKey.size >= 8) break;
+  }
+
+  for (const hook of ENTRY_HOOKS) {
+    if (byKey.size >= 8) break;
+    let cursor: string | undefined;
+    for (let page = 0; page < 2 && byKey.size < 8; page++) {
+      const data = await safeInvoke(port, "arkreverse_search", {
+        query: hook,
+        kind: "function",
+        mode: "substring",
+        limit: 40,
+        ...(cursor ? { cursor } : {}),
+      }, scope, signal);
+      const items = extractItems(data);
+      for (const item of items) {
+        const key = str(item.entityKey) ?? str(item.functionEntityKey);
+        const name = str(item.name) ?? str(item.displayName) ?? str(item.symbol) ?? hook;
+        const fileId = str(item.fileId) ?? str(item.sourceUnitKey);
+        const sourcePath = str(item.sourcePath) ?? str(item.logicalPath) ?? str(item.path);
+        if (!key) continue;
+        const matchesComponent = (fileId !== undefined && fileIds.has(fileId))
+          || needles.some(n =>
+            key.toLowerCase().includes(n)
+            || name.toLowerCase().includes(n)
+            || (sourcePath !== undefined && sourcePath.toLowerCase().includes(n)),
+          );
+        if (matchesComponent && !byKey.has(key)) {
+          byKey.set(key, { functionEntityKey: key, name, ...(fileId ? { fileId } : {}) });
+        }
+      }
+      const nextCursor = str(data?.nextCursor);
+      if (!nextCursor || byKey.size > 0) break;
+      cursor = nextCursor;
+    }
   }
   return [...byKey.values()].slice(0, 8);
 }
@@ -741,7 +830,7 @@ function selectBalancedHighRiskAnchors(anchors: readonly BoundaryAnchor[], maxTo
     list.push(anchor);
     byCategory.set(anchor.category, list);
   }
-  const order: BoundaryAnchor["category"][] = ["web", "network", "ipc", "file"];
+  const order: BoundaryAnchor["category"][] = ["privacy", "data", "ipc", "web", "network", "file"];
   const selected: BoundaryAnchor[] = [];
   const cursors = new Map<BoundaryAnchor["category"], number>();
   let progressed = true;
@@ -758,6 +847,28 @@ function selectBalancedHighRiskAnchors(anchors: readonly BoundaryAnchor[], maxTo
     }
   }
   return selected;
+}
+
+const SENSITIVE_PERMISSION_RE = /PASTE|NOTIFICATION|SMS|TELEPHONY|CONTACT|CALENDAR|LOCATION|CAMERA|MICROPHONE|SCREEN|MEDIA|FILE|DATA|READ_|WRITE_|ACCESS_|MANAGE_|GET_|SYSTEM/i;
+
+function extractDeclaredAppPermissions(appInfo: Record<string, unknown> | null): readonly string[] {
+  if (!appInfo || !Array.isArray(appInfo.modules)) return [];
+  const all = new Set<string>();
+  for (const modRaw of appInfo.modules) {
+    const mod = asRecord(modRaw);
+    if (!mod || !Array.isArray(mod.permissions)) continue;
+    for (const permRaw of mod.permissions) {
+      const perm = typeof permRaw === "string" ? permRaw.trim() : str(asRecord(permRaw)?.name);
+      if (perm) all.add(perm);
+    }
+  }
+  return [...all]
+    .sort((a, b) => {
+      const aSensitive = SENSITIVE_PERMISSION_RE.test(a) ? 0 : 1;
+      const bSensitive = SENSITIVE_PERMISSION_RE.test(b) ? 0 : 1;
+      return aSensitive - bSensitive || a.localeCompare(b);
+    })
+    .slice(0, 40);
 }
 
 function extractReferenceItems(data: Record<string, unknown> | null): readonly Record<string, unknown>[] {

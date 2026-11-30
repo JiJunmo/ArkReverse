@@ -158,3 +158,41 @@ test("component ids are stable for identical config occurrences", () => {
   assert.notEqual(first.entry?.componentId, other.entry?.componentId);
   assert.equal(first.entry?.policyHash, policy.hash);
 });
+
+test("extension readPermission and writePermission normalize exposure accurately", () => {
+  const bothGuarded = normalizeComponentEntry({
+    ...base,
+    kind: "extension",
+    extensionType: "dataShare",
+    jsonPointer: "/module/extensionAbilities/0",
+    source: "parsed",
+    raw: {
+      name: "SharedDataExt",
+      srcEntry: "./ets/SharedDataExt.ts",
+      exported: true,
+      readPermission: "ohos.permission.READ_DATA",
+      writePermission: "ohos.permission.WRITE_DATA",
+    },
+  });
+  assert.equal(bothGuarded.entry?.effectiveExposure, "restricted");
+  assert.equal(bothGuarded.entry?.extensionType, "dataShare");
+  assert.equal(bothGuarded.entry?.readPermission, "ohos.permission.READ_DATA");
+  assert.equal(bothGuarded.entry?.writePermission, "ohos.permission.WRITE_DATA");
+  assert.deepEqual(bothGuarded.entry?.permissions, ["ohos.permission.READ_DATA", "ohos.permission.WRITE_DATA"]);
+
+  const readOnlyGuarded = normalizeComponentEntry({
+    ...base,
+    kind: "extension",
+    extensionType: "dataShare",
+    jsonPointer: "/module/extensionAbilities/1",
+    source: "parsed",
+    raw: {
+      name: "HalfGuardedExt",
+      srcEntry: "./ets/HalfGuardedExt.ts",
+      exported: true,
+      readPermission: "ohos.permission.READ_DATA",
+    },
+  });
+  assert.equal(readOnlyGuarded.entry?.effectiveExposure, "public");
+  assert.match(readOnlyGuarded.entry?.permissionsBasis ?? "", /writePermission is missing/i);
+});
