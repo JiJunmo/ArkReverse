@@ -62,6 +62,13 @@ export interface AuditToolkitOptions {
   readonly componentName?: string;
   readonly allowFollowups?: boolean;
   readonly followupDepth?: number;
+  readonly initialVisitedTargets?: readonly string[];
+  readonly initialEvidenceCache?: readonly {
+    readonly tool: string;
+    readonly args: unknown;
+    readonly evidence: EvidenceRef;
+    readonly chars: number;
+  }[];
   readonly signal: AbortSignal;
   readonly onProgress?: (progress: { readonly toolCalls: number; readonly lastTool: string; readonly status: "reading" | "done" | "error" }) => void;
   readonly onVerificationRecorded?: (result: VerificationResult) => void;
@@ -81,8 +88,16 @@ export interface AuditToolkitState {
 
 export function createAuditToolkit(options: AuditToolkitOptions): AuditToolkitState {
   const { port, database: db, context, runId, taskId, signal, role } = options;
-  const visitedTargets = new Set<string>();
+  const visitedTargets = new Set<string>(options.initialVisitedTargets ?? []);
   const readCache = new Map<string, { evidence: EvidenceRef; chars: number }>();
+  for (const cached of options.initialEvidenceCache ?? []) {
+    const cacheKey = `${cached.tool}:${JSON.stringify(cached.args ?? {})}`;
+    if (!readCache.has(cacheKey)) {
+      readCache.set(cacheKey, { evidence: cached.evidence, chars: cached.chars });
+    }
+    const label = extractTargetLabel(cached.tool, (cached.args && typeof cached.args === "object" ? cached.args : {}) as Record<string, unknown>);
+    if (label) visitedTargets.add(label);
+  }
   const disassemblyCache = new Map<string, { artifactId: string; pcs: Set<number> }>();
 
   let toolCalls = 0;
@@ -188,7 +203,8 @@ export function createAuditToolkit(options: AuditToolkitOptions): AuditToolkitSt
 
       try {
         const result = await port.invoke(name, args, { ...context, requestId: randomUUID(), signal });
-        const content = JSON.stringify(result.data ?? {});
+        const persistedData = stripHeavyEvidenceFields(name, result.data);
+        const content = JSON.stringify(persistedData ?? {});
         const hash = digest(content);
         const evidenceId = `ev:${digestOf({ runId, taskId, tool: name, args, hash }).slice(0, 24)}`;
         const evidenceRef: EvidenceRef = { evidenceId, hash };
@@ -245,6 +261,8 @@ export function createAuditToolkit(options: AuditToolkitOptions): AuditToolkitSt
           && isEmptySearchResult(presented)
           ? "0 matches: arkreverse_search performs literal substring matching on symbols/strings. Retry with a SINGLE identifier or constant token (no spaces, no 'new Foo', no 'Class.method')."
           : undefined;
+        const paginationHint = buildPaginationHint(name, presented, result.coverage);
+        const combinedHint = [searchHint, paginationHint].filter(Boolean).join(" ") || undefined;
         if (serialized.length > maxInlineChars) {
           return JSON.stringify({
             evidence: [evidenceRef],
@@ -253,13 +271,14 @@ export function createAuditToolkit(options: AuditToolkitOptions): AuditToolkitSt
             totalChars: serialized.length,
             clipped: true,
             readMore: { tool: "security_read_evidence", evidenceId, offset: 0 },
+            ...(combinedHint ? { hint: combinedHint } : {}),
           });
         }
         return JSON.stringify({
           evidence: [evidenceRef],
           coverage: result.coverage,
           data: presented,
-          ...(searchHint ? { hint: searchHint } : {}),
+          ...(combinedHint ? { hint: combinedHint } : {}),
         });
       } catch (error) {
         options.onProgress?.({ toolCalls, lastTool: name, status: "error" });
@@ -646,7 +665,7 @@ export function createAuditToolkit(options: AuditToolkitOptions): AuditToolkitSt
         return JSON.stringify(res);
       }, {
         name: "security_propose_followup",
-        description: "Enqueue ONE focused follow-up task (shared_handler or chain_correlation) per distinct JSBridge module, Router, or downstream Ability. NEVER bundle multiple unrelated JSBridge modules into one mega follow-up task—call this tool once per module with a distinct sharedKey.",
+        description: "Enqueue ONE focused follow-up task (shared_handler or chain_correlation) per distinct JSBridge module, IPC/service business module, Router, or downstream Ability. NEVER bundle multiple unrelated modules or handlers into one mega follow-up task—call this tool once per module with a canonical sharedKey (e.g. 'bridge:<moduleName>' or 'ipc-module:<moduleOrHandler>').",
         schema: {
           type: "object",
           properties: {
@@ -778,6 +797,49 @@ function extractReadableEvidenceText(toolName: string, rawContent: string): {
     }
   }
   return { text: rawContent, extractedSource: false };
+}
+
+function stripHeavyEvidenceFields(toolName: string, data: unknown): unknown {
+  if ((toolName !== "arkreverse_get_function" && toolName !== "arkreverse_get_source_file") || !data || typeof data !== "object" || Array.isArray(data)) {
+    return data;
+  }
+  const record = data as Record<string, unknown>;
+  if (!("navigation" in record)) return data;
+  const { navigation: _omittedNavigation, ...rest } = record;
+  return rest;
+}
+
+function buildPaginationHint(toolName: string, presented: unknown, coverage: unknown): string | undefined {
+  const cov = (coverage && typeof coverage === "object" ? coverage : {}) as Record<string, unknown>;
+  const data = (presented && typeof presented === "object" ? presented : {}) as Record<string, unknown>;
+  const nextCursor = typeof cov.nextCursor === "string" && cov.nextCursor.trim()
+    ? cov.nextCursor.trim()
+    : typeof data.nextCursor === "string" && data.nextCursor.trim()
+      ? data.nextCursor.trim()
+      : null;
+  const nextOffset = typeof data.nextOffset === "number" && Number.isFinite(data.nextOffset) ? data.nextOffset : null;
+  const truncated = cov.truncated === true;
+
+  if (toolName === "arkreverse_search" || toolName === "arkreverse_find_references" || toolName === "arkreverse_list_resources") {
+    if (nextCursor) {
+      return `Pagination required: more matches exist (nextCursor="${nextCursor}"). Call ${toolName} again with cursor: "${nextCursor}" (or narrow your query) before concluding all handlers/matches have been inspected.`;
+    }
+    if (truncated) {
+      return `Results truncated at page limit. Narrow your query or paginate before concluding full coverage.`;
+    }
+  }
+  if (toolName === "arkreverse_list_source_files") {
+    if (nextOffset !== null) {
+      return `Pagination required: more source files exist (nextOffset=${nextOffset}). Call arkreverse_list_source_files with offset: ${nextOffset} before concluding all module files have been inspected.`;
+    }
+    if (nextCursor) {
+      return `Pagination required: more source files exist (nextCursor="${nextCursor}"). Continue paginating before concluding all module files have been inspected.`;
+    }
+    if (truncated) {
+      return `File list truncated at page limit. Narrow the query prefix or paginate with offset before concluding full coverage.`;
+    }
+  }
+  return undefined;
 }
 
 function isEmptySearchResult(data: unknown): boolean {

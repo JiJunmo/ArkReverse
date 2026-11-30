@@ -716,3 +716,128 @@ test("tools provide multi-word search hints and tolerate verdict/followup schema
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("tools add pagination hint on nextCursor, strip heavy navigation from evidence, and preserve resume cache + max-rounds state", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ark-v2-pagination-"));
+  const db = AuditDatabase.open(join(dir, "security-agent.sqlite"));
+  try {
+    db.createRun({
+      runId: "r-page",
+      projectId: "p1",
+      snapshotId: "s1",
+      metadata: { configHash: "c1" },
+      components: [{ taskId: "r-page:0", componentId: "comp:0", name: "SvcExt" }],
+    });
+    let hostInvocations = 0;
+    const makePort = () => ({
+      invoke: async (tool: string) => {
+        hostInvocations += 1;
+        if (tool === "arkreverse_search") {
+          return {
+            schemaVersion: 1 as const,
+            tool,
+            queryKey: `${tool}:k`,
+            snapshotId: "s1",
+            coverage: { complete: false, truncated: true, nextCursor: "cur_page_2", gaps: [] },
+            evidence: [],
+            data: { items: [{ entityKey: "fn:1", name: "handleRequest" }], nextCursor: "cur_page_2" },
+          };
+        }
+        return {
+          schemaVersion: 1 as const,
+          tool,
+          queryKey: `${tool}:k`,
+          snapshotId: "s1",
+          coverage: { complete: true, truncated: false, nextCursor: null, gaps: [] },
+          evidence: [],
+          data: {
+            sourceId: "unit:1",
+            filename: "Handler.ts",
+            content: "function handleRequest() {}",
+            navigation: { giantBlob: "x".repeat(50_000) },
+          },
+        };
+      },
+    });
+
+    const tk1 = createAuditToolkit({
+      role: "component",
+      database: db,
+      runId: "r-page",
+      taskId: "r-page:0",
+      context: { projectHandle: "p1", snapshotId: "s1", attachmentEpoch: "e1", storageRoot: dir },
+      componentName: "SvcExt",
+      signal: new AbortController().signal,
+      port: makePort(),
+    });
+
+    const searchTool = tk1.tools.find(t => t.name === "arkreverse_search")!;
+    const fnTool = tk1.tools.find(t => t.name === "arkreverse_get_function")!;
+
+    const searchRes = JSON.parse(String(await searchTool.invoke({ query: "handleRequest" })));
+    assert.ok(typeof searchRes.hint === "string" && searchRes.hint.includes("cur_page_2"), "must surface explicit pagination hint");
+
+    const fnRes = JSON.parse(String(await fnTool.invoke({ functionEntityKey: "fn:1" })));
+    const storedEv = db.getEvidence("r-page", fnRes.evidence[0].evidenceId)!;
+    assert.ok(!storedEv.content.includes("giantBlob"), "heavy navigation blob must be stripped before SQLite persistence");
+    assert.ok(storedEv.content.includes("handleRequest"), "function content must remain intact");
+    assert.equal(hostInvocations, 2);
+
+    // Resumed toolkit hydrated from SQLite evidence cache must serve identical reads without re-hitting host
+    const cachedRows = db.listEvidenceCacheForTask("r-page", "r-page:0").map(ev => ({
+      tool: ev.tool,
+      args: ev.args,
+      evidence: { evidenceId: ev.evidenceId, hash: ev.hash },
+      chars: ev.chars,
+    }));
+    const tk2 = createAuditToolkit({
+      role: "component",
+      database: db,
+      runId: "r-page",
+      taskId: "r-page:0",
+      context: { projectHandle: "p1", snapshotId: "s1", attachmentEpoch: "e1", storageRoot: dir },
+      componentName: "SvcExt",
+      initialEvidenceCache: cachedRows,
+      signal: new AbortController().signal,
+      port: makePort(),
+    });
+    const resumedFnTool = tk2.tools.find(t => t.name === "arkreverse_get_function")!;
+    const cachedRead = JSON.parse(String(await resumedFnTool.invoke({ functionEntityKey: "fn:1" })));
+    assert.equal(cachedRead.cached, true);
+    assert.equal(hostInvocations, 2, "resumed read must hit hydrated readCache instead of host");
+
+    // Verify finishedInWrapUp is set when maxTurns ceiling triggers wrap-up finish
+    const wrapModel = new ScriptedModel([
+      new AIMessage({ content: "", tool_calls: [{ id: "t1", name: "arkreverse_search", args: { query: "q1" } }] }),
+      new AIMessage({ content: "", tool_calls: [{ id: "t2", name: "arkreverse_search", args: { query: "q2" } }] }),
+      // Wrap-up turn calls security_finish_component
+      new AIMessage({ content: "", tool_calls: [{ id: "tw", name: "security_finish_component", args: { summary: "达到轮次上限收尾" } }] }),
+    ]);
+    let savedCheckpointTurns = 0;
+    const loopRes = await runReactLoop({
+      model: wrapModel,
+      tools: tk2.tools,
+      systemPrompt: "sys",
+      initialPrompt: "init",
+      contextWindow: 32_000,
+      maxTurns: 2,
+      database: db,
+      runId: "r-page",
+      taskId: "r-page:0",
+      componentTaskId: "r-page:0",
+      role: "component",
+      phase: "audit",
+      signal: new AbortController().signal,
+      getDurableFacts: () => ({ contracts: [], verdicts: [], findings: [], visitedTargets: [] }),
+      isFinished: tk2.isFinished,
+      onCheckpoint: cp => { savedCheckpointTurns = cp.turnsUsed; },
+    });
+    assert.equal(loopRes.finishedByTool, true);
+    assert.equal(loopRes.finishedInWrapUp, true, "finish inside wrap-up must be flagged so task is marked max-rounds rather than converged");
+    assert.equal(loopRes.turnsUsed, 2);
+    assert.equal(savedCheckpointTurns, 0);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -122,6 +122,7 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
           scope: context,
           entry,
           sharedAnchors: globalIndex.anchors,
+          ...(globalIndex.appPermissions?.length ? { appPermissions: globalIndex.appPermissions } : {}),
           signal,
         });
         db.updateComponent(row.taskId, { dossier });
@@ -217,7 +218,15 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
       }
 
       const allowFollowups = row.taskKind === "component_triage"
-        || (row.taskKind === "shared_handler" && (followup?.depth ?? 1) < 2);
+        || ((row.taskKind === "shared_handler" || row.taskKind === "chain_correlation") && (followup?.depth ?? 1) < 2);
+
+      const priorEvidenceCache = db.listEvidenceCacheForTask(state.runId, taskId).map(ev => ({
+        tool: ev.tool,
+        args: ev.args,
+        evidence: { evidenceId: ev.evidenceId, hash: ev.hash },
+        chars: ev.chars,
+      }));
+      const initialVisitedTargets = row.checkpoint?.visitedTargets ?? [];
 
       const toolkit = createAuditToolkit({
         role: "component",
@@ -229,6 +238,8 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
         componentName: row.name,
         allowFollowups,
         followupDepth: followup?.depth ?? 0,
+        initialVisitedTargets,
+        initialEvidenceCache: priorEvidenceCache,
         signal,
         onProgress: progress => db.updateComponent(taskId, { progress }),
       });
@@ -253,15 +264,39 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
         title: f.finding.title,
         rootCauseLocation: f.finding.rootCauseLocation,
       }));
+      const existingFollowups = db.listComponents(state.runId)
+        .filter(c => c.parentTaskId === taskId)
+        .map(c => ({ targetName: c.name, sharedKey: c.followupKey, state: c.state }));
+
+      const parentRow = row.parentTaskId ? db.getComponent(row.parentTaskId) : undefined;
+      const parentEntry = parentRow ? deps.components.find(c => c.componentId === parentRow.componentId) : undefined;
+      const targetContext = followup
+        ? [followup.targetName, followup.sharedKey, followup.entryReachability, ...followup.candidateSinks].join(" ")
+        : undefined;
 
       const patternCards = selectPatternCards({
         taskKind: row.taskKind,
-        ...(entry?.kind ? { entryKind: entry.kind } : {}),
+        ...(entry?.kind ? { entryKind: entry.kind } : parentEntry?.kind ? { entryKind: parentEntry.kind } : {}),
         hasWebViewContext: compactGlobalBridges.length > 0,
+        ...(targetContext ? { targetContext } : {}),
       });
 
       const taskPromptName = row.taskKind === "shared_handler" ? "shared-handler"
         : row.taskKind === "chain_correlation" ? "chain-correlation" : "component";
+
+      const resumeHandoff = row.checkpoint?.handoffSummary ?? db.latestCompactionSummary(state.runId, taskId);
+      const hasResumeState = Boolean(row.checkpoint || priorEvidenceCache.length > 0 || resumeHandoff);
+      const resumeContext = hasResumeState
+        ? {
+            resumedAfterInterrupt: true,
+            previousTurnsUsed: row.checkpoint?.turnsUsed ?? row.turnsUsed,
+            alreadyVisitedCount: toolkit.visitedTargets.size,
+            alreadyVisitedSample: [...toolkit.visitedTargets].slice(-40),
+            ...(resumeHandoff ? { handoffSummary: resumeHandoff } : {}),
+            ...(existingFollowups.length > 0 ? { alreadyProposedFollowups: existingFollowups } : {}),
+            note: "Continue from unexplored branches/handlers instead of re-reading already-visited files or repeating completed searches.",
+          }
+        : undefined;
 
       const briefPayload = isFollowup
         ? {
@@ -273,7 +308,9 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
             continuationTargets: followup!.continuationTargets,
             candidateSinks: followup!.candidateSinks,
             parentEvidence: followup!.evidence,
+            ...(globalIndex?.appPermissions?.length ? { appPermissions: globalIndex.appPermissions } : {}),
             ...(taskDossier ? { targetDossier: taskDossier } : {}),
+            ...(resumeContext ? { resumeContext } : {}),
             ...(existingContracts.length > 0 ? { reusableContracts: existingContracts } : {}),
             ...(existingVerdicts.length > 0 ? { alreadyRecordedVerdicts: existingVerdicts } : {}),
             ...(existingFindings.length > 0 ? { alreadyRecordedFindings: existingFindings } : {}),
@@ -283,15 +320,19 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
               componentId: entry!.componentId,
               name: entry!.name,
               kind: entry!.kind,
+              ...(entry!.extensionType ? { extensionType: entry!.extensionType } : {}),
               moduleName: entry!.moduleName,
               srcEntry: entry!.srcEntry,
               effectiveExposure: entry!.effectiveExposure,
               permissions: entry!.permissions,
+              ...(entry!.readPermission ? { readPermission: entry!.readPermission } : {}),
+              ...(entry!.writePermission ? { writePermission: entry!.writePermission } : {}),
               attackVectors: entry!.attackVectors,
               skills: entry!.skills,
             },
             ...(taskDossier ? { attackDossier: taskDossier as ComponentAttackDossier } : {}),
             ...(compactGlobalBridges.length > 0 ? { globalSharedHandlers: { webviewBridges: compactGlobalBridges } } : {}),
+            ...(resumeContext ? { resumeContext } : {}),
             ...(existingContracts.length > 0 ? { reusableContracts: existingContracts } : {}),
             ...(existingVerdicts.length > 0 ? { alreadyRecordedVerdicts: existingVerdicts } : {}),
             ...(existingFindings.length > 0 ? { alreadyRecordedFindings: existingFindings } : {}),
@@ -316,6 +357,7 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
           initialPrompt,
           contextWindow: profile.contextWindow,
           maxTurns: deps.maxTurnsPerComponent,
+          initialTurnsUsed: row.checkpoint?.turnsUsed ?? row.turnsUsed,
           database: db,
           runId: state.runId,
           taskId,
@@ -342,19 +384,31 @@ export function buildAuditWorkflow(deps: AuditGraphDeps) {
           ].join(":"),
           isFinished: toolkit.isFinished,
           onTurnComplete: turns => db.updateComponent(taskId, { turnsUsed: turns }),
+          onCheckpoint: cp => db.updateComponent(taskId, {
+            turnsUsed: cp.turnsUsed,
+            checkpoint: {
+              turnsUsed: cp.turnsUsed,
+              visitedTargets: [...toolkit.visitedTargets].slice(-120),
+              handoffSummary: cp.handoffSummary,
+              updatedAt: new Date().toISOString(),
+            },
+          }),
           formatError: deps.formatError,
         });
 
         await deps.assertAttached();
-        const finalComponentState = result.finishedByTool || (!result.stoppedByStall && result.turnsUsed < deps.maxTurnsPerComponent)
-          ? "converged"
-          : result.stoppedByStall ? "stalled" : "max-rounds";
+        const finalComponentState = result.stoppedByStall
+          ? "stalled"
+          : (result.finishedInWrapUp || (!result.finishedByTool && result.turnsUsed >= deps.maxTurnsPerComponent))
+            ? "max-rounds"
+            : "converged";
         const synthesizedSummary = toolkit.getFinishSummary()
           ?? (result.finalText.slice(0, 600) || synthesizeFallbackSummary(db, state.runId, taskId, finalComponentState));
         db.updateComponent(taskId, {
           state: finalComponentState,
           turnsUsed: result.turnsUsed,
           summary: synthesizedSummary,
+          checkpoint: null,
           phase: { taskId, componentTaskId: taskId, phase: phaseLabel, startedAt, finishedAt: new Date().toISOString(), outcome: "returned" },
         });
         completed.add(taskId);

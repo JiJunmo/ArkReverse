@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS components (
   error TEXT,
   phase_json TEXT,
   dossier_json TEXT,
-  progress_json TEXT
+  progress_json TEXT,
+  checkpoint_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_components_run ON components(run_id);
 
@@ -189,6 +190,13 @@ export interface RunRow {
   readonly updatedAt: string;
 }
 
+export interface TaskResumeCheckpoint {
+  readonly turnsUsed: number;
+  readonly visitedTargets: readonly string[];
+  readonly handoffSummary: string | null;
+  readonly updatedAt: string;
+}
+
 export interface ComponentRow {
   readonly taskId: string;
   readonly runId: string;
@@ -205,6 +213,7 @@ export interface ComponentRow {
   readonly phase: Record<string, unknown> | null;
   readonly dossier: unknown;
   readonly progress: { readonly toolCalls: number; readonly lastTool: string; readonly status: string } | null;
+  readonly checkpoint: TaskResumeCheckpoint | null;
 }
 
 export interface EvidenceRecord {
@@ -296,6 +305,7 @@ export class AuditDatabase {
     this.#ensureColumn("components", "parent_task_id", "TEXT");
     this.#ensureColumn("components", "followup_key", "TEXT");
     this.#ensureColumn("components", "followup_payload_json", "TEXT");
+    this.#ensureColumn("components", "checkpoint_json", "TEXT");
   }
 
   #ensureColumn(table: string, column: string, definition: string): void {
@@ -481,6 +491,7 @@ export class AuditDatabase {
     readonly phase?: Record<string, unknown> | null;
     readonly dossier?: unknown;
     readonly progress?: { readonly toolCalls: number; readonly lastTool: string; readonly status: string } | null;
+    readonly checkpoint?: TaskResumeCheckpoint | null;
   }): void {
     const sets: string[] = [];
     const values: (string | number | null)[] = [];
@@ -491,6 +502,7 @@ export class AuditDatabase {
     if (patch.phase !== undefined) { sets.push("phase_json = ?"); values.push(patch.phase === null ? null : JSON.stringify(patch.phase)); }
     if (patch.dossier !== undefined) { sets.push("dossier_json = ?"); values.push(JSON.stringify(patch.dossier)); }
     if (patch.progress !== undefined) { sets.push("progress_json = ?"); values.push(patch.progress === null ? null : JSON.stringify(patch.progress)); }
+    if (patch.checkpoint !== undefined) { sets.push("checkpoint_json = ?"); values.push(patch.checkpoint === null ? null : JSON.stringify(patch.checkpoint)); }
     if (sets.length === 0) return;
     values.push(taskId);
     this.#db.prepare(`UPDATE components SET ${sets.join(", ")} WHERE task_id = ?`).run(...values);
@@ -556,6 +568,32 @@ export class AuditDatabase {
       hash: String(row.hash),
       coverage: JSON.parse(String(row.coverage_json)),
     }));
+  }
+
+  listEvidenceCacheForTask(runId: string, taskId: string): Array<{
+    readonly evidenceId: string;
+    readonly tool: string;
+    readonly args: unknown;
+    readonly hash: string;
+    readonly chars: number;
+  }> {
+    const rows = this.#db.prepare(
+      "SELECT evidence_id, tool, args_json, hash, length(content) AS chars FROM evidence WHERE run_id = ? AND task_id = ? ORDER BY rowid ASC",
+    ).all(runId, taskId) as Record<string, unknown>[];
+    return rows.map(row => ({
+      evidenceId: String(row.evidence_id),
+      tool: String(row.tool),
+      args: JSON.parse(String(row.args_json)),
+      hash: String(row.hash),
+      chars: Number(row.chars ?? 0),
+    }));
+  }
+
+  latestCompactionSummary(runId: string, taskId: string): string | null {
+    const row = this.#db.prepare(
+      "SELECT summary_text FROM compactions WHERE run_id = ? AND task_id = ? ORDER BY rowid DESC LIMIT 1",
+    ).get(runId, taskId) as { summary_text?: string } | undefined;
+    return typeof row?.summary_text === "string" && row.summary_text.trim() ? row.summary_text.trim() : null;
   }
 
   upsertContract(input: Omit<FunctionContract, "contractId" | "createdAt">): FunctionContract {
@@ -994,6 +1032,7 @@ function mapComponentRow(row: Record<string, unknown>): ComponentRow {
     phase: row.phase_json ? JSON.parse(String(row.phase_json)) as Record<string, unknown> : null,
     dossier: row.dossier_json ? JSON.parse(String(row.dossier_json)) : null,
     progress: row.progress_json ? JSON.parse(String(row.progress_json)) as ComponentRow["progress"] : null,
+    checkpoint: row.checkpoint_json ? JSON.parse(String(row.checkpoint_json)) as TaskResumeCheckpoint : null,
   };
 }
 

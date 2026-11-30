@@ -16,6 +16,7 @@ export interface ReactLoopOptions {
   readonly initialPrompt: string;
   readonly contextWindow: number;
   readonly maxTurns: number;
+  readonly initialTurnsUsed?: number;
   readonly maxStalledTurns?: number;
   readonly database: AuditDatabase;
   readonly runId: string;
@@ -28,12 +29,14 @@ export interface ReactLoopOptions {
   readonly getProgressSignature?: () => string;
   readonly isFinished: () => boolean;
   readonly onTurnComplete?: (turn: number) => void;
+  readonly onCheckpoint?: (checkpoint: { readonly turnsUsed: number; readonly handoffSummary: string | null }) => void;
   readonly formatError?: (error: unknown) => string;
 }
 
 export interface ReactLoopResult {
   readonly turnsUsed: number;
   readonly finishedByTool: boolean;
+  readonly finishedInWrapUp: boolean;
   readonly stoppedByStall: boolean;
   readonly finalText: string;
 }
@@ -120,6 +123,7 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
       }
     },
     onCompacted: event => {
+      if (event.summaryText.trim()) lastHandoffSummary = event.summaryText.trim();
       db.recordCompaction({
         compactionId: event.compactionId,
         runId,
@@ -129,6 +133,7 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
         afterTokens: event.afterTokens,
         summaryText: event.summaryText,
       });
+      options.onCheckpoint?.({ turnsUsed, handoffSummary: lastHandoffSummary });
     },
   });
 
@@ -137,8 +142,11 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
     new HumanMessage(options.initialPrompt),
   ];
 
-  let turnsUsed = 0;
+  const startTurn = Math.max(0, Math.min(options.initialTurnsUsed ?? 0, Math.max(0, options.maxTurns - 12)));
+  let turnsUsed = startTurn;
   let finalText = "";
+  let finishedInWrapUp = false;
+  let lastHandoffSummary: string | null = null;
   let stalledTurns = 0;
   let stoppedByStall = false;
   let stallNudgeSent = false;
@@ -147,11 +155,12 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
   let lastActualInputTokens: number | null = null;
   let lastUsageMsgCount = 0;
   const maxStalledTurns = options.maxStalledTurns ?? 6;
-  const midPacingTurn = options.maxTurns >= 12 ? Math.floor(options.maxTurns * 0.65) : -1;
-  const latePacingTurn = options.maxTurns >= 12 ? Math.floor(options.maxTurns * 0.85) : -1;
+  const effectiveTurns = Math.max(1, options.maxTurns - startTurn);
+  const midPacingTurn = effectiveTurns >= 12 ? startTurn + Math.floor(effectiveTurns * 0.65) : -1;
+  const latePacingTurn = effectiveTurns >= 12 ? startTurn + Math.floor(effectiveTurns * 0.85) : -1;
   let lastProgressSignature = options.getProgressSignature?.() ?? "";
 
-  for (let turn = 0; turn < options.maxTurns; turn++) {
+  for (let turn = startTurn; turn < options.maxTurns; turn++) {
     signal.throwIfAborted();
 
     const finishToolName = role === "verifier" ? "security_record_verification" : "security_finish_component";
@@ -161,7 +170,7 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
     if (!latePacingNudgeSent && latePacingTurn > 0 && turn >= latePacingTurn) {
       latePacingNudgeSent = true;
       const followupHint = toolMap.has("security_propose_followup")
-        ? "enqueue any pending `security_propose_followup` tasks (one per distinct JSBridge module / downstream target), "
+        ? "enqueue any pending `security_propose_followup` tasks (one per distinct JSBridge module or IPC/service downstream module), "
         : "";
       messages.push(new HumanMessage(
         `Budget checkpoint: only ${remainingTurns} turns remain before wrap-up. `
@@ -171,7 +180,7 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
     } else if (!midPacingNudgeSent && midPacingTurn > 0 && turn >= midPacingTurn) {
       midPacingNudgeSent = true;
       const followupHint = toolMap.has("security_propose_followup")
-        ? "enqueue `security_propose_followup` for any reachable external-WebView JSBridge modules (one per distinct module), "
+        ? "enqueue `security_propose_followup` for any reachable downstream WebView JSBridge modules or IPC/service sub-modules (one per distinct module), "
         : "";
       messages.push(new HumanMessage(
         `Progress checkpoint: ${remainingTurns} turns remaining. `
@@ -242,12 +251,22 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
           lastUsageMsgCount = messages.length;
         }
       } else {
+        options.onCheckpoint?.({
+          turnsUsed,
+          handoffSummary: lastHandoffSummary ?? buildResumeHandoffExcerpt(messages),
+        });
         throw error;
       }
     }
 
     turnsUsed += 1;
     options.onTurnComplete?.(turnsUsed);
+    if (turnsUsed % 5 === 0) {
+      options.onCheckpoint?.({
+        turnsUsed,
+        handoffSummary: lastHandoffSummary ?? buildResumeHandoffExcerpt(messages),
+      });
+    }
     messages.push(aiMessage);
 
     const visible = visibleModelText(aiMessage);
@@ -322,7 +341,7 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
         ? `Audit paused progression after ${stalledTurns} turns without new reads or records.`
         : `Safety ceiling reached (${options.maxTurns} turns).`;
       const wrapFollowupHint = allWrapTools.some(t => t.name === "security_propose_followup")
-        ? " and enqueue any pending `security_propose_followup` tasks (one per distinct JSBridge module or downstream target),"
+        ? " and enqueue any pending `security_propose_followup` tasks (one per distinct JSBridge module or IPC/service downstream module),"
         : "";
       for (let wrapTurn = 0; wrapTurn < 3 && !options.isFinished() && !signal.aborted; wrapTurn++) {
         const activeWrapTools = wrapTurn === 0 ? allWrapTools : (onlyFinishTools.length ? onlyFinishTools : allWrapTools);
@@ -390,15 +409,34 @@ export async function runReactLoop(options: ReactLoopOptions): Promise<ReactLoop
         }));
         messages.push(...wrapResults);
       }
+      if (options.isFinished()) finishedInWrapUp = true;
     }
   }
 
   return {
     turnsUsed,
     finishedByTool: options.isFinished(),
+    finishedInWrapUp,
     stoppedByStall,
     finalText,
   };
+}
+
+function buildResumeHandoffExcerpt(messages: readonly BaseMessage[]): string | null {
+  const recentAssistant = messages
+    .filter(m => m._getType() === "ai")
+    .slice(-4)
+    .map(m => {
+      const visible = visibleModelText(m);
+      const calls = Array.isArray((m as AIMessage).tool_calls)
+        ? ((m as AIMessage).tool_calls ?? []).map(c => `${c.name}(${JSON.stringify(c.args ?? {}).slice(0, 120)})`).join(", ")
+        : "";
+      const body = visible.assistant.trim() || visible.reasoning.trim().slice(-400);
+      return [body.slice(0, 400), calls ? `Tools: ${calls}` : ""].filter(Boolean).join(" | ");
+    })
+    .filter(Boolean);
+  if (recentAssistant.length === 0) return null;
+  return recentAssistant.join("\n").slice(0, 2400);
 }
 
 async function invokeStreamingTurn(params: {
