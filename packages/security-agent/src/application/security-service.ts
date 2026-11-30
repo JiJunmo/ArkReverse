@@ -217,9 +217,10 @@ export class SecurityAnalysisService {
     }
     if (method === "runs.report") {
       if (!run.report) throw new PluginError("NOT_READY", "报告尚未生成，等待任务结束后重试");
+      const rendered = renderReport(buildReportInput(db, runId, run.state, run.error, metadata.entryGaps ?? [], metadata.profile));
       return {
         format: input.format === "json" ? "json" : "markdown",
-        content: input.format === "json" ? run.report.json : run.report.markdown,
+        content: input.format === "json" ? rendered.json : rendered.markdown,
       };
     }
     throw new PluginError("INVALID_ARGUMENT", `Unknown security method ${method}`);
