@@ -64,6 +64,8 @@ node scripts/package-release-macos.mjs --distribution
 
 `ARKREVERSE_MAC_OUT` 可以指定输出目录。打包包含 Electron、Node 运行入口、原生工具、profile 和生产依赖；发行文档只收集当前说明，不附带历史设计与验收报告。当前使用 ad-hoc 签名，没有公证。
 
+GitHub Actions 的 `package-macos` 工作流在 `main` 有代码变更时自动运行，也可以手动触发。成功后可从运行详情的 Artifacts 下载 `ArkReverse-macos-arm64`，其中包含应用 ZIP、SHA-256 校验文件和构建信息。CI 从私有 Release 下载固定的原生 SDK，按 SHA-256 校验后，从当前提交编译 Raw 后端。SDK 中的 AbcKit 检查器和 `ark_disasm` 使用预编译版本。更新 AbcKit 检查器或 SDK 时，上传新的 SDK 资产并更新工作流中的文件名、SHA-256 和对应源码树。
+
 ## 文档维护
 
 当前实现主干为 `docs/ARCHITECTURE.zh-CN.md`。代码职责或执行链改变时直接更新对应章节，不为每个小改动再建立一份路标/验收文档。验证结果写在提交说明或必要的简短变更说明中；本机日志进入 `reports/`。

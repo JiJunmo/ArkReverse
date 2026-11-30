@@ -1,0 +1,83 @@
+name: package-macos
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.4"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.3.0"
+          cache: pnpm
+
+      - name: Restore the pinned macOS native SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SDK_RELEASE: v0.3.3
+          SDK_ARCHIVE: ArkReverse-macos-arm64-native-sdk-openharmony-7.0-release-p0.tar.gz
+          SDK_SHA256: ac0b2f23908d9d8c6206432a17c5526921982ba90f3e65018e8734967b535d90
+          ABCKIT_INSPECTOR_SOURCE_TREE: c3e3e5335a97ab0fe50c8af73a0080901cb52503
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          if [[ "$(git rev-parse HEAD:native/src/abckit-inspect)" != "$ABCKIT_INSPECTOR_SOURCE_TREE" ]]; then
+            echo "The AbcKit inspector source changed. Rebuild the SDK archive and update its pins." >&2
+            exit 1
+          fi
+          gh release download "$SDK_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "$SDK_ARCHIVE" --dir "$RUNNER_TEMP"
+          archive="$RUNNER_TEMP/$SDK_ARCHIVE"
+          printf '%s  %s\n' "$SDK_SHA256" "$archive" | shasum -a 256 -c -
+          sdk_path=artifacts/sdk/openharmony-7.0-release-p0/darwin-arm64
+          mkdir -p "$sdk_path"
+          tar -xzf "$archive" -C "$sdk_path"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the app and verify the release archive
+        shell: bash
+        run: |
+          export ARKREVERSE_RELEASE_LABEL="ci-${GITHUB_SHA:0:7}"
+          pnpm release:mac
+          native_bin=packages/desktop/out/ArkReverse-darwin-arm64/ArkReverse.app/Contents/Resources/analysis-runtime/native/bin
+          "$native_bin/arkr-raw-inspect" --api-check
+          "$native_bin/arkr-abckit-inspect" --api-check
+          # ark_disasm prints its version and returns 1 without positional arguments.
+          version_status=0
+          version=$("$native_bin/ark_disasm" --version) || version_status=$?
+          test "$version_status" -le 1
+          printf '%s\n' "$version" | grep '^Bytecode version '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArkReverse-macos-arm64
+          path: |
+            packages/desktop/out/releases/*-macos-arm64.zip
+            packages/desktop/out/releases/*-macos-arm64.sha256
+            packages/desktop/out/releases/*-macos-arm64.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
