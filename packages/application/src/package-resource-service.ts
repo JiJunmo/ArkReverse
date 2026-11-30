@@ -3,6 +3,7 @@ import { inspectResourceReferences } from "@arkreverse/printer";
 import type { PackageFileV1, ResourceEntryV1, ResourceIndexV1, SourceResultV1 } from "@arkreverse/protocol";
 import { AppInfoService } from "./app-info-service.js";
 import { PackageContentError, PackageFileService } from "./package-file-service.js";
+import { jsonValueAtPointer } from "./package-json.js";
 import { queryIdentity, readQueryCursor, writeQueryCursor } from "./query-cursor.js";
 
 interface ResourceIndexFile { readonly file: PackageFileV1; readonly parsed: ResourceIndexV1; readonly containerName: string }
@@ -11,20 +12,23 @@ export class PackageResourceService {
   private readonly cache = new Map<string, ResourceIndexV1>();
   constructor(readonly files: PackageFileService, readonly appInfo = new AppInfoService(files)) {}
 
-  async indexes(rootId?: string) {
-    const roots = (await this.files.roots()).filter(root => rootId === undefined || root.rootId === rootId);
-    if (rootId !== undefined && roots.length === 0) throw new PackageContentError("PACKAGE_ROOT_NOT_FOUND", "当前项目没有该原包", 404);
-    const containers = roots.map(root => this.files.rootContainerId(root.rootId));
+  async indexes(rootId?: string, containerId?: string) {
+    const roots = containerId === undefined ? (await this.files.roots()).filter(root => rootId === undefined || root.rootId === rootId) : [];
+    if (containerId === undefined && rootId !== undefined && roots.length === 0)
+      throw new PackageContentError("PACKAGE_ROOT_NOT_FOUND", "当前项目没有该原包", 404);
+    const containers = containerId === undefined ? roots.map(root => this.files.rootContainerId(root.rootId)) : [containerId];
     const indexes: ResourceIndexFile[] = []; const diagnostics: string[] = [];
     let scopeComplete = true, totalBytes = 0;
     for (let current = 0; current < containers.length; current++) {
       if (current >= 32) { scopeComplete = false; diagnostics.push("资源扫描最多展开 32 个容器"); break; }
-      const containerId = containers[current]!;
+      const currentId = containers[current]!;
       try {
-        const children = await this.files.list({ containerId, kind: "container", recursive: true, limit: 500 });
-        for (const item of children.items) if (item.childContainerId !== null) containers.push(item.childContainerId);
-        if (children.hasMore) { scopeComplete = false; diagnostics.push("容器清单超出摘要预算"); }
-        const page = await this.files.list({ containerId, kind: "resource-index", recursive: true, limit: 500 });
+        if (containerId === undefined) {
+          const children = await this.files.list({ containerId: currentId, kind: "container", recursive: true, limit: 500 });
+          for (const item of children.items) if (item.childContainerId !== null) containers.push(item.childContainerId);
+          if (children.hasMore) { scopeComplete = false; diagnostics.push("容器清单超出摘要预算"); }
+        }
+        const page = await this.files.list({ containerId: currentId, kind: "resource-index", recursive: true, limit: 500 });
         if (page.hasMore) scopeComplete = false;
         for (const file of page.items) {
           totalBytes += file.size ?? 0;
@@ -36,7 +40,7 @@ export class PackageResourceService {
             this.cache.set(file.fileId, parsed); while (this.cache.size > 2) this.cache.delete(this.cache.keys().next().value!);
           }
           if (parsed.status !== "decoded" || parsed.entries.some(entry => entry.values.some(value => value.status !== "decoded"))) scopeComplete = false;
-          indexes.push({ file, parsed, containerName: (await this.files.describeContainer(containerId)).name });
+          indexes.push({ file, parsed, containerName: page.container.name });
         }
       } catch (error) { scopeComplete = false; diagnostics.push(error instanceof Error ? error.message : String(error)); }
     }
@@ -103,6 +107,24 @@ export class PackageResourceService {
       walk(config.data, "", 0);
     }
     return { items: references, returned: references.length, truncated, scopeComplete: info.scopeComplete && inventory.scopeComplete && !truncated };
+  }
+
+  async configurationReference(fileId: string, pointer: string) {
+    const preview = await this.files.preview(fileId);
+    let value: unknown;
+    if (preview.file.kind === "configuration" && preview.status === "text" && preview.text !== null) {
+      try { value = jsonValueAtPointer(JSON.parse(preview.text), pointer); }
+      catch { /* Invalid configuration has no structured resource references. */ }
+    }
+    const declaration = typeof value === "string" ? parseDeclaration(value) : null;
+    if (declaration === null) throw new PackageContentError("PACKAGE_RESOURCE_REFERENCE_NOT_FOUND", "此字段没有可识别的资源引用", 404);
+    const inventory = declaration.namespace === "sys" ? { indexes: [], scopeComplete: true } :
+      await this.indexes(undefined, preview.file.containerId);
+    const resolution = resolveDeclaration(declaration, inventory.indexes);
+    // An incomplete inventory cannot establish a unique match.
+    if (!inventory.scopeComplete) return { ...resolution, status: resolution.targets.length ? "candidate" : "unresolved",
+      reason: "当前容器资源表未完整解析" };
+    return resolution;
   }
 
   async sourceReferences(view: SourceResultV1) {

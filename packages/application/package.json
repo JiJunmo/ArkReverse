@@ -20,6 +20,7 @@
     "@arkreverse/recover": "workspace:*",
     "@arkreverse/sir": "workspace:*",
     "@arkreverse/source": "workspace:*",
-    "@arkreverse/storage": "workspace:*"
+    "@arkreverse/storage": "workspace:*",
+    "typescript": "5.9.2"
   }
 }

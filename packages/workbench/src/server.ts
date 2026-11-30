@@ -6,7 +6,7 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AnnotationError, AnnotationService, HeadlessProjectSession, PROJECT_ANALYSIS_STAGES, ProjectExportService,
   ProjectQueryError, ProjectQueryService, ProjectService,
-  PackageFileService, PackageResourceService, AppInfoService, PackageContentError, imageMime,
+  PackageFileService, PackageResourceService, AppInfoService, PackageContentError, imageMime, jsonLocation,
   SourceSearchTaskService, NavigationError, ProjectCleanupService, ProjectCleanupError, ProjectImportError,
   verifyProjectExport, verifyStreamingSourceExport, type ProjectAnalysisStageName,
   type ProjectExportContents, type StreamingSourceExportVerification } from "@arkreverse/application";
@@ -181,7 +181,20 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
             ...(url.searchParams.has("cursor") ? { cursor: url.searchParams.get("cursor")! } : {}) }));
         }
         if (parts[1] === "package" && parts[2] === "files" && parts.length === 5) {
-          if (parts[4] === "preview") return json(response, 200, await packageFiles.preview(parts[3]!));
+          if (parts[4] === "preview") {
+            const preview = await packageFiles.preview(parts[3]!);
+            return json(response, 200, preview.file.name === "module.json" && preview.status === "text" && preview.text !== null ?
+              { ...preview, manifest: await appInfo.modulePreview(preview.file, preview.text) } : preview);
+          }
+          if (parts[4] === "json-location" || parts[4] === "resource-reference") {
+            const pointer = url.searchParams.get("pointer");
+            if (pointer === null) throw new PackageContentError("INVALID_JSON_POINTER", "需要指定配置字段路径");
+            if (parts[4] === "resource-reference")
+              return json(response, 200, await packageResources.configurationReference(parts[3]!, pointer));
+            const preview = await packageFiles.preview(parts[3]!);
+            return json(response, 200, { range: preview.status === "text" && preview.language === "json" && preview.text !== null ?
+              jsonLocation(preview.text, pointer) : null });
+          }
           if (["image", "content"].includes(parts[4]!)) {
             const value = await packageFiles.read(parts[3]!, parts[4] === "image" ? 2 * 1024 * 1024 : undefined);
             const mime = parts[4] === "image" ? imageMime(value.bytes) : "application/octet-stream";

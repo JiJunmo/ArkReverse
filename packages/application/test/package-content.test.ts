@@ -55,8 +55,12 @@ test("app evidence and resource variants resolve within their container; ordinar
       mediaKind: "application/vnd.ark.abc", parentOccurrenceId: imported.occurrence.occurrenceId });
     const files = new PackageFileService(project);
     const unit = { sourceUnitKey: "controlled-unit", logicalPath: "entry/src/main/ets/entryability/EntryAbility.ts" } as unknown as SourceUnit;
-    const info = new AppInfoService(files, () => [{ artifactId: abc.artifact.artifactId, unit }]);
+    const stage = { sourceUnitKey: "stage-unit", logicalPath: "entry/src/main/ets/EntryStage.ts" } as unknown as SourceUnit;
+    const info = new AppInfoService(files, () => [{ artifactId: abc.artifact.artifactId, unit }, { artifactId: abc.artifact.artifactId, unit: stage }]);
     const summary = await info.get(); assert.equal(summary.modules[0]!.components[0]!.source.status, "exact");
+    assert.equal(summary.modules[0]!.source.candidates[0]!.sourceUnitKey, stage.sourceUnitKey);
+    assert.equal(summary.modules[0]!.components[0]!.source.candidates[0]!.sourceUnitKey, unit.sourceUnitKey);
+    assert.equal((await info.modulePreview((await files.entry(summary.modules[0]!.fileId)).file, "{")).module, null);
     assert.equal(summary.modules[0]!.components[0]!.evidence.jsonPointer, "/module/abilities/0");
     assert.equal(summary.modules[0]!.components[1]!.source.status, "unresolved"); assert.equal(summary.modules[0]!.components[2]!.source.status, "unresolved");
     assert.equal(summary.routes[0]!.path, "pages/Index"); assert.equal(summary.routes[0]!.evidence.jsonPointer, "/src/0");
