@@ -74,6 +74,9 @@ importers:
       '@arkreverse/storage':
         specifier: workspace:*
         version: link:../storage
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
 
   packages/cli:
     dependencies:

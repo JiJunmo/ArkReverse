@@ -22,6 +22,7 @@ export * from "./source-view-service.js";
 export * from "./diagnostic-service.js";
 export * from "./recovery-gap-report.js";
 export * from "./package-file-service.js";
+export { jsonLocation } from "./package-json.js";
 export * from "./app-info-service.js";
 export * from "./package-resource-service.js";
 export * from "./navigation-service.js";

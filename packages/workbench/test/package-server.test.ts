@@ -23,6 +23,18 @@ test("package HTTP browsing works before source generation and after removing th
     const page = await get(`api/package/files?root=${encodeURIComponent(roots[0].rootId)}`);
     const config = page.items.find((file: { name: string }) => file.name === "module.json");
     const preview = await get(`api/package/files/${config.fileId}/preview`); assert.equal(preview.status, "text");
+    const manifest = preview.manifest.module;
+    assert.equal(manifest.mainElement, "EntryAbility");
+    assert.equal(manifest.srcEntry, "./ets/EntryStage.ets");
+    assert.deepEqual(manifest.components.map((item: { exported: unknown }) => item.exported), [true, null, false]);
+    const location = await get(`api/package/files/${config.fileId}/json-location?pointer=/module/abilities/2/exported`);
+    assert.equal(preview.text.slice(location.range.start, location.range.end), '"exported": false');
+    assert.equal(location.range.line, preview.text.slice(0, location.range.start).split("\n").length);
+    assert.equal((await get(`api/package/files/${config.fileId}/json-location?pointer=/module/abilities/1/exported`)).range, null);
+    const reference = await get(`api/package/files/${config.fileId}/resource-reference?pointer=/module/pages`);
+    assert.equal(reference.status, "exact");
+    const profile = await get(`api/resources/${reference.targets[0].resourceKey}`);
+    assert.equal(profile.values[0].mediaFiles[0].path, "resources/base/profile/main_pages.json");
     const content = await fetch(new URL(`api/package/files/${config.fileId}/content`, server!.url));
     assert.match(content.headers.get("content-disposition")!, /attachment/); assert.equal(await content.text(), preview.text);
     const app = await get("api/app-info"); assert.equal(app.modules[0].app.bundleName, "org.arkreverse.resources");
@@ -34,7 +46,9 @@ test("package HTTP browsing works before source generation and after removing th
     const references = await get("api/resources/references"); assert.ok(references.items.some((ref: { resolution: { status: string } }) => ref.resolution.status === "exact"));
     assert.equal((await fetch(new URL("api/package/files/host-path/preview", server!.url))).status, 400);
     assert.equal((await fetch(new URL("api/package/files?container=forged", server!.url))).status, 400);
-    const staticFile = await fetch(new URL("package-browser.js", server!.url)); assert.equal(staticFile.status, 200);
+    for (const file of ["package-browser.js", "module-manifest.js", "package-elements.js"]) {
+      const staticFile: Response = await fetch(new URL(file, server!.url)); assert.equal(staticFile.status, 200);
+    }
     const pluginModule = await fetch(new URL("plugins/security-agent/entry.js", server!.url));
     assert.equal(pluginModule.status, 200); assert.match(await pluginModule.text(), /export function mount/);
     const pluginStyle = await fetch(new URL("plugins/security-agent/styles.css", server!.url));

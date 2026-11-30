@@ -1,3 +1,6 @@
+import { renderModuleManifest } from "./module-manifest.js";
+import { button, metadata, node, note, section } from "./package-elements.js";
+
 const enc = encodeURIComponent;
 const kindNames = { directory: "目录", container: "嵌套包", configuration: "配置", "resource-index": "资源表",
   "native-library": "本地库", abc: "字节码", image: "图片", text: "文本", binary: "二进制" };
@@ -84,29 +87,104 @@ export function createPackageBrowser({ api, panel, sidebar, count, enter, resetS
       const file = result.file; controls.append(node("strong", "", file.path));
       if (file.readable && file.size <= 64 * 1024 * 1024 && file.compressedSize <= 64 * 1024 * 1024)
         controls.append(link("导出原文件", `/api/package/files/${enc(fileId)}/content`, true));
-      body.replaceChildren(metadata({ 类型: kindNames[file.kind], 字节数: file.size, 压缩字节数: file.compressedSize,
-        CRC32: file.crc32, 内容摘要: file.contentHash ?? "未读取", 路径架构: file.architecture ?? "—" }));
-      if (jsonPointer !== undefined) {
-        const evidence = section(`配置位置 ${jsonPointer || "/"}`);
-        try {
-          let value = JSON.parse(result.text);
-          for (const key of jsonPointer.split("/").slice(1)) value = value[key.replaceAll("~1", "/").replaceAll("~0", "~")];
-          evidence.append(node("pre", "package-text", JSON.stringify(value, null, 2)));
-        } catch { evidence.append(note("当前配置无法读取该位置；完整原文仍保留在下方。")); }
-        body.append(evidence);
+      const fileMetadata = metadata({ 类型: kindNames[file.kind], 字节数: file.size, 压缩字节数: file.compressedSize,
+        CRC32: file.crc32, 内容摘要: file.contentHash ?? "未读取", 路径架构: file.architecture ?? "—" });
+      body.replaceChildren(fileMetadata);
+      const manifest = result.manifest;
+      let manifestView;
+      let structuredButton, rawButton;
+      if (manifest?.module) {
+        structuredButton = button("结构视图", showStructure);
+        rawButton = button("JSON 原文", () => showJson());
+        const views = node("div", "segmented module-views");
+        views.setAttribute("role", "group");
+        views.setAttribute("aria-label", "模块配置视图");
+        views.append(structuredButton, rawButton);
+        controls.append(views, button("组件与权限", () => open("app")));
+        if (jsonPointer === undefined) showStructure();
+        else await showJson(jsonPointer);
+        return;
       }
+      if (manifest?.message) body.append(note(manifest.message, "package-error"));
       if (file.architecture) body.append(note("架构来自包内目录名，尚未核验库文件头。"));
       if (result.message) body.append(note(result.message));
       if (result.status === "image") {
         const image = node("img", "package-image"); image.alt = file.path;
         image.src = `/api/package/files/${enc(fileId)}/image`; body.append(image);
       } else if (result.text !== null) {
-        let text = result.text;
-        if (result.language === "json") { try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* Preserve raw text. */ } }
-        body.append(node("pre", "package-text", text));
+        const raw = node("pre", result.language === "json" ? "package-text module-json" : "package-text", result.text);
+        if (jsonPointer !== undefined) {
+          const location = note(`配置位置 ${jsonPointer || "/"}`);
+          body.append(location, raw);
+          await highlightJson(raw, location, jsonPointer);
+        } else body.append(raw);
       }
       if (file.kind === "resource-index") body.append(button("打开资源表", async () => { state.index = fileId; await open("resources"); }));
+
+      function showStructure() {
+        manifestView ??= renderModuleManifest(manifest.module, JSON.parse(result.text), {
+          showJson,
+          openSource: openPackageSource,
+          async resolveResource(pointer, output) {
+            output.replaceChildren(note("正在查找资源…"));
+            try {
+              const resolution = await api(`/api/package/files/${enc(fileId)}/resource-reference?pointer=${enc(pointer)}`);
+              if (!state.active || request !== state.request) return;
+              output.replaceChildren();
+              renderResolution(output, resolution);
+              for (const target of resolution.targets) {
+                if (target.type !== "profile") continue;
+                const resource = await api(`/api/resources/${enc(target.resourceKey)}`);
+                if (!state.active || request !== state.request) return;
+                const profiles = new Map(resource.values.flatMap(value => value.mediaFiles).map(item => [item.fileId, item]));
+                for (const item of profiles.values()) output.append(button(`打开 ${item.path}`, () => preview(item.fileId)));
+              }
+            } catch (error) {
+              if (state.active && request === state.request) output.append(note(error.message, "package-error"));
+            }
+          },
+        });
+        setModuleView(true);
+        body.replaceChildren(manifestView);
+      }
+
+      async function showJson(pointer) {
+        setModuleView(false);
+        const raw = node("pre", "package-text module-json", result.text);
+        body.replaceChildren(fileMetadata);
+        const location = note(`配置位置 ${pointer || "/"}`);
+        if (pointer !== undefined) body.append(location);
+        body.append(raw);
+        if (pointer !== undefined) await highlightJson(raw, location, pointer);
+      }
+
+      function setModuleView(structured) {
+        for (const [toggle, active] of [[structuredButton, structured], [rawButton, !structured]]) {
+          toggle.classList.toggle("active", active);
+          toggle.setAttribute("aria-pressed", String(active));
+        }
+        panel.scrollTop = 0;
+      }
+
+      async function highlightJson(raw, location, pointer) {
+        try {
+          const { range } = await api(`/api/package/files/${enc(fileId)}/json-location?pointer=${enc(pointer)}`);
+          if (!raw.isConnected) return;
+          if (range === null) { location.append(" · 未能定位到原文"); return; }
+          const mark = node("mark", "package-json-selection", result.text.slice(range.start, range.end));
+          raw.replaceChildren(result.text.slice(0, range.start), mark, result.text.slice(range.end));
+          location.append(` · 第 ${range.line} 行`);
+          mark.scrollIntoView({ block: "nearest" });
+        } catch {
+          if (raw.isConnected) location.append(" · 未能定位到原文");
+        }
+      }
     } catch (error) { if (state.active && request === state.request) fail(error); }
+  }
+  function openPackageSource(sourceUnitKey) {
+    const mode = state.mode;
+    try { suspend(); openSource(sourceUnitKey); }
+    catch (error) { activate(mode); fail(error); }
   }
   async function appInfo() {
     resetPanel(); const request = ++state.request;
@@ -119,7 +197,7 @@ export function createPackageBrowser({ api, panel, sidebar, count, enter, resetS
         const card = section(`模块 ${module.name ?? "未声明"}`);
         card.append(metadata({ 包名: module.app.bundleName, 版本名: module.app.versionName, 版本号: module.app.versionCode,
           模块类型: module.type, 主组件: module.mainElement, 页面声明: module.pages }));
-        card.append(button("查看原始配置", () => preview(module.fileId)));
+        card.append(button("查看模块配置", () => preview(module.fileId)));
         card.append(node("h3", "", "权限"), node("pre", "package-text", JSON.stringify(module.permissions, null, 2)),
           node("h3", "", "定义的权限"), node("pre", "package-text", JSON.stringify(module.definedPermissions, null, 2)));
         for (const component of module.components) {
@@ -127,9 +205,7 @@ export function createPackageBrowser({ api, panel, sidebar, count, enter, resetS
           item.append(metadata({ 类型: component.type, 导出: component.exported, 源入口: component.srcEntry,
             配置位置: component.evidence.jsonPointer, 入口关联: resolutionNames[component.source.status] }));
           item.append(note(component.source.reason));
-          for (const target of component.source.candidates) item.append(button(`打开源码 ${target.logicalPath}`, () => {
-            try { suspend(); openSource(target.sourceUnitKey); } catch (error) { activate("app"); fail(error); }
-          }));
+          for (const target of component.source.candidates) item.append(button(`打开源码 ${target.logicalPath}`, () => openPackageSource(target.sourceUnitKey)));
           item.append(button("查看组件配置", () => preview(component.evidence.fileId, component.evidence.jsonPointer)));
           const raw = node("details", "package-raw-fields"); raw.append(node("summary", "", "原始字段与 skills"),
             node("pre", "package-text", JSON.stringify(component.evidence.value, null, 2))); item.append(raw); card.append(item);
@@ -249,18 +325,10 @@ export function createPackageBrowser({ api, panel, sidebar, count, enter, resetS
     }, async search(query) { state.query = query; if (state.root) await files(false); } };
 }
 
-function node(tag, className = "", text) { const value = document.createElement(tag); value.className = className;
-  if (text !== undefined) value.textContent = String(text); return value; }
-function note(text, className = "muted") { return node("p", className, text); }
-function button(text, action) { const value = node("button", "small-button", text); value.type = "button";
-  value.addEventListener("click", () => { void action(); }); return value; }
 function link(text, href, download = false) { const value = node("a", "package-link", text); value.href = href;
   if (download) value.download = ""; return value; }
 function select(options, selected, action, label) { const value = node("select"); value.setAttribute("aria-label", label);
   for (const [key, text] of options) { const option = node("option", "", text); option.value = key; value.append(option); }
   value.value = selected; value.addEventListener("change", () => { void action(value.value); }); return value; }
-function section(title) { const value = node("section", "package-card"); value.append(node("h2", "", title)); return value; }
-function metadata(values) { const list = node("dl", "package-metadata"); for (const [key, value] of Object.entries(values))
-  list.append(node("dt", "", key), node("dd", "", value === undefined || value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : value)); return list; }
 function size(value) { return value === null ? "—" : value >= 1024 * 1024 ? `${(value / 1024 / 1024).toFixed(1)} MiB` : `${value} B`; }
 function qualifiers(value) { return value.qualifiers.map(qualifier => qualifier.label).join(" · ") || "base"; }

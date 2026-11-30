@@ -20,10 +20,11 @@ export function zipFixture(entries: readonly { name: string; content: string | B
 export async function resourceFixture(format = "v2") {
   const golden = JSON.parse(await readFile(new URL("../../../../fixtures/resources/compiled.json", import.meta.url), "utf8"));
   const config = { app: { bundleName: "org.arkreverse.resources", versionCode: 1, versionName: "1.0", label: "$string:app_name" },
-    module: { name: "entry", mainElement: "EntryAbility", pages: "$profile:main_pages", requestPermissions: [{ name: "ohos.permission.INTERNET" }],
+    module: { name: "entry", mainElement: "EntryAbility", srcEntry: "./ets/EntryStage.ets", pages: "$profile:main_pages",
+      requestPermissions: [{ name: "ohos.permission.INTERNET", reason: "$string:app_name" }],
       abilities: [{ name: "EntryAbility", srcEntry: "./ets/entryability/EntryAbility.ets", exported: true, label: "$string:16777216" },
-        { name: "NoEntry" }, { name: "Unsafe", srcEntry: "../../host.ets" }] } };
-  const zip = zipFixture([{ name: "module.json", content: JSON.stringify(config) },
+        { name: "NoEntry" }, { name: "Unsafe", srcEntry: "../../host.ets", exported: false }] } };
+  const zip = zipFixture([{ name: "module.json", content: JSON.stringify(config, null, 2) + "\n" },
     { name: "resources.index", content: Buffer.from(golden.formats[format].base64, "base64") },
     { name: "resources/base/media/mark.svg", content: '<svg xmlns="http://www.w3.org/2000/svg"><script>bad()</script></svg>' },
     { name: "resources/dark/media/mark.svg", content: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' },
