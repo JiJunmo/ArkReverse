@@ -3,13 +3,14 @@ import {access,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import {HeadlessProjectSession,ProjectService,LightweightProjectPreparationService} from '../src/index.js';
 import {sourceScript} from './source-script-helper.js';
 
 test('official ABC keeps property names, literal contents, effect order and optional getter counts in both source modes',async t=>{
- const workspace=new URL('../../../../',import.meta.url).pathname,workerPath=join(workspace,'build/dev/native/arkr-raw-inspect');
+ const workspace=fileURLToPath(new URL('../../../../',import.meta.url)),workerPath=join(workspace,'build/dev/native/arkr-raw-inspect');
  try{await access(workerPath)}catch{t.skip('Native worker unavailable; pinned fixtures need no compiler');return;}
  const manifest=JSON.parse(await readFile(join(workspace,'fixtures/readable-ast/compiled.json'),'utf8'));
  const source=await readFile(join(workspace,manifest.source),'utf8'),sha=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');

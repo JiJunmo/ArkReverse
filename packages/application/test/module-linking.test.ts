@@ -3,12 +3,12 @@ import {createHash} from 'node:crypto';
 import {access,mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import test from 'node:test';
 import {HeadlessProjectSession,ProjectService,LightweightProjectPreparationService} from '../src/index.js';
 
 test('actual release/debug module tables link readable exports, imports, aliases and live snapshots',async t=>{
- const workspace=new URL('../../../../',import.meta.url).pathname,worker=join(workspace,'build/dev/native/arkr-raw-inspect');
+ const workspace=fileURLToPath(new URL('../../../../',import.meta.url)),worker=join(workspace,'build/dev/native/arkr-raw-inspect');
  try{await access(worker)}catch{t.skip('Native worker unavailable; pinned fixture needs no compiler');return}
  const manifest=JSON.parse(await readFile(join(workspace,'fixtures/v022-m3/compiled.json'),'utf8'));
  const sha=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');

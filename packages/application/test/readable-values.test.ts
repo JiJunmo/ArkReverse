@@ -4,12 +4,13 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectService } from '../src/index.js';
 import { sourceScript } from './source-script-helper.js';
 
 test('official release/debug ABC preserve snapshots, effects, partial literals, captures and suspension in both views', async t => {
-  const workspace = new URL('../../../../', import.meta.url).pathname;
+  const workspace = fileURLToPath(new URL('../../../../', import.meta.url));
   const workerPath = join(workspace, 'build/dev/native/arkr-raw-inspect');
   try { await access(workerPath); } catch { t.skip('Native worker unavailable'); return; }
   const manifest = JSON.parse(await readFile(join(workspace, 'fixtures/readable-values/compiled.json'), 'utf8'));

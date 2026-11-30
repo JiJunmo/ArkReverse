@@ -17,5 +17,5 @@ export * from "./raw-model.js";
 export * from "./raw-snapshot.js";
 export * from "./raw-snapshot-model.js";
 export * from "./raw-shards.js";
-export { resolveRuntimeRoot } from "./runtime-root.js";
+export * from "./runtime-root.js";
 export * from "./semantics.js";

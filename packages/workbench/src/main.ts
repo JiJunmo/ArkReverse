@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { startWorkbenchServer } from "./server.js";
 
@@ -13,15 +13,16 @@ export interface WorkbenchCliOptions {
 }
 
 export function parseWorkbenchArgs(args: readonly string[], cwd = process.cwd()): WorkbenchCliOptions {
-  let analysesRoot = resolve(cwd, "artifacts/analyses");
+  const pathOps = cwd.startsWith("/") ? posix : { join, resolve };
+  let analysesRoot = pathOps.resolve(cwd, "artifacts/analyses");
   let projectRoot: string | undefined; let analysesRootExplicit = false;
   let host = "127.0.0.1";
   let port = 4310;
   let open = true;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]!;
-    if (arg === "--analyses-root") { analysesRoot = resolve(cwd, requireValue(args, ++index, arg)); analysesRootExplicit = true; }
-    else if (arg === "--project") projectRoot = resolve(cwd, requireValue(args, ++index, arg));
+    if (arg === "--analyses-root") { analysesRoot = pathOps.resolve(cwd, requireValue(args, ++index, arg)); analysesRootExplicit = true; }
+    else if (arg === "--project") projectRoot = pathOps.resolve(cwd, requireValue(args, ++index, arg));
     else if (arg === "--host") host = requireValue(args, ++index, arg);
     else if (arg === "--port") {
       const value = requireValue(args, ++index, arg);
@@ -33,7 +34,7 @@ export function parseWorkbenchArgs(args: readonly string[], cwd = process.cwd())
       process.exit(0);
     } else throw new Error(`Unknown option: ${arg}`);
   }
-  if (projectRoot !== undefined && !analysesRootExplicit) analysesRoot = join(projectRoot, "analyses");
+  if (projectRoot !== undefined && !analysesRootExplicit) analysesRoot = pathOps.join(projectRoot, "analyses");
   return { analysesRoot, host, port, open, ...(projectRoot === undefined ? {} : { projectRoot }) };
 }
 
@@ -43,7 +44,9 @@ async function main(): Promise<void> {
   process.stdout.write(`ArkReverse 工作台已启动：${workbench.url}\n分析目录：${options.analysesRoot}\n` +
     `${options.projectRoot === undefined ? "" : `项目：${options.projectRoot}\n`}`);
   if (options.open) {
-    const child = spawn("open", [workbench.url], { detached: true, stdio: "ignore" });
+    const child = process.platform === "win32"
+      ? spawn("cmd.exe", ["/c", "start", "", workbench.url], { detached: true, stdio: "ignore", windowsHide: true })
+      : spawn("open", [workbench.url], { detached: true, stdio: "ignore" });
     child.unref();
   }
   const close = async () => { await workbench.close(); process.exit(0); };

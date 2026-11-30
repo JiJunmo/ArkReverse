@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { DiagnosticService, HeadlessProjectSession, LightweightProjectPreparationService, ProjectService, recoveryGapReport } from "../src/index.js";
 import { assertSourceResult } from "@arkreverse/protocol";
 
 // Package tests run with cwd=packages/application; direct node --test may run at workspace root.
-const rootPath = resolve(new URL("../../../../", import.meta.url).pathname);
+const rootPath = resolve(fileURLToPath(new URL("../../../../", import.meta.url)));
 const input = join(rootPath, "artifacts/fixtures/p1/basic-control-flow.abc");
 const native = join(rootPath, "build/dev/native/arkr-raw-inspect");
 

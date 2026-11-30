@@ -4,13 +4,14 @@ import {createHash} from 'node:crypto';
 import {access,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import {AbcRandomAccessSession} from '@arkreverse/abckit';
 import {HeadlessProjectSession,ProjectService,LightweightProjectPreparationService,DecompilerSessionService} from '../src/index.js';
 
 test('actual release/debug ABC preserve nested exceptions, cleanup, object methods and old namespace metadata', async t=>{
- const workspace=new URL('../../../../',import.meta.url).pathname,worker=join(workspace,'build/dev/native/arkr-raw-inspect');
+ const workspace=fileURLToPath(new URL('../../../../',import.meta.url)),worker=join(workspace,'build/dev/native/arkr-raw-inspect');
  try{await access(worker)}catch{t.skip('Native worker unavailable; pinned fixtures do not need compiler');return}
  const manifest=JSON.parse(await readFile(join(workspace,'fixtures/v022-m2/compiled.json'),'utf8'));
  const source=await readFile(join(workspace,manifest.source),'utf8');

@@ -27,6 +27,28 @@
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "BUILD_TESTING": "OFF"
       }
+    },
+    {
+      "name": "win-dev",
+      "displayName": "ArkReverse Windows development",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "win-release",
+      "displayName": "ArkReverse Windows release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUILD_TESTING": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -39,12 +61,28 @@
       "name": "release",
       "configurePreset": "release",
       "jobs": 4
+    },
+    {
+      "name": "win-dev",
+      "configurePreset": "win-dev",
+      "jobs": 4
+    },
+    {
+      "name": "win-release",
+      "configurePreset": "win-release",
+      "jobs": 4
     }
   ],
   "testPresets": [
     {
       "name": "dev",
       "configurePreset": "dev",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "win-dev",
+      "configurePreset": "win-dev",
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
     }

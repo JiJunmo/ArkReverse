@@ -10,10 +10,14 @@ import type { RawSnapshotFunction, RawSnapshotInstruction, RawSnapshotV1 } from 
 import type { GraphCoverage, GraphFunctionBinding, GraphSnapshotDiagnostic, GraphSnapshotFunction,
   GraphNodeOrigin, GraphNodePayload, GraphPhiInputBinding, GraphSnapshotEdge, GraphSnapshotProducer,
   GraphSnapshotV1 } from "./graph-snapshot-model.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  resolveNativeExecutablePath,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultGraphWorker = resolve(workspace, "build/dev/native/arkr-abckit-inspect");
+const defaultGraphWorker = resolve(workspace, nativeExecutableName("build/dev/native/arkr-abckit-inspect"));
 
 export interface GraphSnapshotOptions {
   readonly graph?: AbcWorkerOptions;
@@ -21,7 +25,7 @@ export interface GraphSnapshotOptions {
 }
 
 export async function analyzeGraphAbcSnapshot(path: string, options: GraphSnapshotOptions = {}): Promise<GraphSnapshotV1> {
-  const worker = options.graph?.workerPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? defaultGraphWorker;
+  const worker = resolveNativeExecutablePath(options.graph?.workerPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? defaultGraphWorker);
   const [analysis, rawSnapshot, workerBytes, sourceBytes] = await Promise.all([
     analyzeAbcFile(path, options.graph),
     analyzeRawAbcSnapshot(path, options.raw),

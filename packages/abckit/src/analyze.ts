@@ -7,11 +7,16 @@ import { inspectPackage, readArtifact, type AnalysisSession } from "@arkreverse/
 import type { AbcAnalysis, AbcArtifactAnalysis, AbcBasicBlock, AbcFunction } from "./model.js";
 import { readAbcHeader, requireAbcProfile } from "./abc-header.js";
 import { loadBytecodeSemanticsCatalog, loadBytecodeSemanticsCatalogForVersion } from "./semantics.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const execFileAsync = promisify(execFile);
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultWorker = join(workspace, "build", "dev", "native", "arkr-abckit-inspect");
+const defaultWorker = join(workspace, "build", "dev", "native", nativeExecutableName("arkr-abckit-inspect"));
 
 export interface AbcWorkerOptions {
   readonly workerPath?: string;
@@ -29,14 +34,12 @@ export async function analyzeAbcFile(path: string, options: AbcWorkerOptions = {
   const worker = options.workerPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? defaultWorker;
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(worker, [absolutePath], {
+    const invocation = resolveNativeInvocation(worker, [absolutePath]);
+    ({ stdout } = await execFileAsync(invocation.file, invocation.args, {
       encoding: "utf8",
       timeout: options.timeoutMs ?? 30_000,
       maxBuffer: options.maxOutputBytes ?? 64 * 1024 * 1024,
-      env: {
-        PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-        LANG: "C",
-      },
+      env: nativeSubprocessEnv(),
     }));
   } catch (error) {
     const output = getErrorOutput(error);

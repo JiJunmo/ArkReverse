@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { link, mkdir, readFile, rm } from "node:fs/promises";
+import { copyFile, link, mkdir, readFile, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, extname, join, resolve } from "node:path";
-import { AbcHeaderError, assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile } from "@arkreverse/abckit";
+import { AbcHeaderError, assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile,
+  resolveNativeExecutablePath } from "@arkreverse/abckit";
 import { inspectPackage, readArtifact, type PackageKind } from "@arkreverse/ingest";
 import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
@@ -108,7 +109,8 @@ export class LightweightProjectPreparationService {
         await this.project.artifacts.verify(artifact);
         temporary = join(this.project.root, "tmp", `retry-${randomUUID()}`); await mkdir(temporary, { recursive: true });
         const path = join(temporary, basename(occurrence.sourcePath));
-        await link(this.project.artifacts.objectPath(input.inputArtifactId), path);
+        const sourceObjectPath = this.project.artifacts.objectPath(input.inputArtifactId);
+        try { await link(sourceObjectPath, path); } catch { await copyFile(sourceObjectPath, path); }
         input = { ...input, inputPath: path, recordedInputPath: input.inputPath };
       }
       return await this.prepareExclusive(input, onProgress);
@@ -123,7 +125,7 @@ export class LightweightProjectPreparationService {
     const release = this.project.beginMutation("project reindex");
     preparing.add(this.project);
     try {
-      const workerPath = resolve(input.workerPath);
+      const workerPath = resolveNativeExecutablePath(resolve(input.workerPath));
       const parserBuildId = await hashParser(workerPath);
       const context = JSON.parse(await readFile(join(this.project.root, ".arkreverse", "headless-context.json"), "utf8")) as HeadlessProjectContextV1;
       const database = await this.project.openIndex();
@@ -169,7 +171,7 @@ export class LightweightProjectPreparationService {
 
   private async prepareExclusive(input: LightweightProjectPreparationInput,
     onProgress?: (value: LightweightProjectPreparationProgress) => void): Promise<LightweightProjectPreparationResult> {
-    const inputPath = resolve(input.inputPath); const workerPath = resolve(input.workerPath);
+    const inputPath = resolve(input.inputPath); const workerPath = resolveNativeExecutablePath(resolve(input.workerPath));
     const decision = await new ProjectImportService(this.project).assertInput(inputPath, input.signal);
     const run = await this.project.beginRun({ kind: "lightweight-baseline-v1",
       config: { inputPath: input.recordedInputPath ?? inputPath, inputSourcePath: input.inputSourcePath ?? input.recordedInputPath ?? inputPath,

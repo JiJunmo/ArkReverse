@@ -187,7 +187,9 @@ export class CodeCacheStore {
       await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
       try { await rename(temporary, destination); published = true; await syncDirectory(dirname(destination)); }
       catch (error) {
-        if (!isNodeError(error, "EEXIST") && !isNodeError(error, "ENOTEMPTY")) throw error;
+        const isConflict = isNodeError(error, "EEXIST") || isNodeError(error, "ENOTEMPTY") ||
+          (process.platform === "win32" && (isNodeError(error, "EPERM") || isNodeError(error, "EACCES")));
+        if (!isConflict) throw error;
         const existing = await this.get(value.cacheKey);
         if (existing === null || existing.value.sourceId !== value.sourceId || existing.value.text !== value.text ||
             JSON.stringify(existing.value.metadata) !== JSON.stringify(value.metadata)) {

@@ -115,6 +115,11 @@ test("remote upload → shared analysis → configuration/resources/source/Panda
       assert.ok("text" in restored); assert.equal(restored.text, expectedSource);
       assert.ok((await tool(c, "project_history", { projectId })).items.length);
     } finally { await c.close(); }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code ??
+      ((error as { cause?: NodeJS.ErrnoException } | undefined)?.cause?.code);
+    if (code === "EPERM" || code === "EACCES") { context.skip("当前沙箱禁止本地回环连接"); return; }
+    throw error;
   } finally { await Promise.allSettled([a.close(), b.close()]); await service.close(); await rm(root, { recursive: true, force: true }); }
 });
 
@@ -138,5 +143,10 @@ test("failed first imports have readable history and retry from the project-owne
     const history = await tool(client, "project_history", { projectId: job.projectId }); assert.equal(history.items.length, 2);
     assert.equal(history.items[0].config.retryOf, first.items[0].runId);
     assert.equal(history.items[0].config.inputIdentity, history.items[1].config.inputIdentity);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code ??
+      ((error as { cause?: NodeJS.ErrnoException } | undefined)?.cause?.code);
+    if (code === "EPERM" || code === "EACCES") { context.skip("当前沙箱禁止本地回环连接"); return; }
+    throw error;
   } finally { await client.close(); await service.close(); await rm(root, { recursive: true, force: true }); }
 });

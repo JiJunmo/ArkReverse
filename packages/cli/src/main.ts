@@ -8,6 +8,8 @@ import {
   AbcHeaderError,
   doctorAbcProfile,
   loadBackendProfiles,
+  nativeExecutableName,
+  resolveNativeExecutablePath,
   resolveRuntimeRoot,
   type AbcAnalysis,
   type AbcArtifactAnalysis,
@@ -37,6 +39,7 @@ import { analyzeSir, buildSirAst, graphSnapshotToSir, lowerSirWithDefaultCatalog
   type SirAnalysisV1, type SirAstV1, type SirProgramV1, type SirScheduleV1, type SirStructureV1 } from "@arkreverse/sir";
 import { access } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const workspaceRoot = resolveRuntimeRoot(import.meta.url);
 
@@ -1104,7 +1107,9 @@ function formatDisassembly(result: PandaInstructionPageV1): string {
 }
 
 function defaultRawWorkerPath(): string {
-  return resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? join(workspaceRoot, "build/dev/native/arkr-raw-inspect"));
+  return resolveNativeExecutablePath(
+    resolve(process.env.ARKREVERSE_RAW_INSPECTOR ?? join(workspaceRoot, nativeExecutableName("build/dev/native/arkr-raw-inspect"))),
+  );
 }
 
 function extnameForName(name: string): string {
@@ -1588,7 +1593,7 @@ function qualified(scope: string, name: string): string {
 }
 
 const isEntryPoint = process.argv[1] !== undefined &&
-  import.meta.url === new URL(process.argv[1], "file:").href;
+  import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntryPoint) {
   process.exitCode = await runCli(process.argv.slice(2));
 }

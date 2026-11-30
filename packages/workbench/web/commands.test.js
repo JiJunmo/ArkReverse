@@ -34,3 +34,23 @@ test('search, tab closing and displayed modifiers agree across platforms without
   assert.equal(shortcutLabel('Mod+N', 'Win32'), 'Ctrl+N');
   assert.equal(shortcutLabel('Alt+Right', 'Linux x86_64'), 'Alt+→');
 });
+
+test('Windows Chinese IME Process/keyCode=229 and full-width punctuation still dispatch inside read-only code editor but never in forms', () => {
+  const formTarget = { closest: () => ({}) };
+  for (const [event, expected] of [
+    [{ key: 'Process', code: 'KeyD', keyCode: 229 }, 'definition'],
+    [{ key: 'Process', code: 'KeyX', keyCode: 229, isComposing: true }, 'references'],
+    [{ key: 'Process', code: 'KeyN', keyCode: 229 }, 'rename'],
+    [{ key: '；', code: 'Semicolon' }, 'comment'],
+    [{ key: 'Process', code: 'Semicolon', keyCode: 229 }, 'comment'],
+    [{ key: 'Process', code: 'Tab', keyCode: 229 }, 'toggle-code'],
+    [{ key: 'Process', code: 'Escape', keyCode: 229 }, 'back'],
+    [{ key: 'Process', code: 'KeyF', keyCode: 229, ctrlKey: true }, 'find'],
+    [{ key: 'Process', code: 'KeyF', keyCode: 229, ctrlKey: true, shiftKey: true }, 'search'],
+    [{ key: 'Process', code: 'ArrowLeft', keyCode: 229, altKey: true }, 'back'],
+    [{ key: 'Process', code: 'ArrowRight', keyCode: 229, altKey: true }, 'forward'],
+  ]) {
+    assert.equal(sourceCommand(event, { sourceFocused: true }), expected);
+    assert.equal(sourceCommand({ ...event, target: formTarget }, { sourceFocused: false }), null);
+  }
+});

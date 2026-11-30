@@ -29,6 +29,17 @@ test("navigation checks source identity and returns explicit unresolved rather t
     ).target.resolution,
     "exact",
   );
+  // Caret placed right at the end of `foo` before `(` (`foo|()`) should still resolve to `foo`.
+  assert.equal(
+    (
+      await service.resolve({
+        sourceUnitKey: "unit",
+        sourceId: view.sourceId,
+        offset: 3,
+      })
+    ).target.resolution,
+    "exact",
+  );
   assert.equal(
     (
       await service.resolve({

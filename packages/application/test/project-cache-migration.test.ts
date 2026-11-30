@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createCodeCacheKey } from '@arkreverse/protocol';
 import type { SourceUnitCatalogV1 } from '@arkreverse/source';
@@ -11,7 +12,7 @@ import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectSe
 // Simulates stale catalog presentation and an old final-code entry, not an old
 // executable engine. Original immutable artifacts and user annotations survive.
 test('old project refreshes member facts, rejects stale readable cache and retains annotations and PC navigation',async()=>{
- const root=new URL('../../../../',import.meta.url).pathname,workerPath=join(root,'build/dev/native/arkr-raw-inspect');
+ const root=fileURLToPath(new URL('../../../../',import.meta.url)),workerPath=join(root,'build/dev/native/arkr-raw-inspect');
  const manifest=JSON.parse(await readFile(join(root,'fixtures/creation-d1/compiled.json'),'utf8'));
  const fixture=manifest.fixtures.find((f:any)=>!f.id.startsWith('dynamic'));
  const temporary=await mkdtemp(join(tmpdir(),'arkreverse-d7-')),path=join(temporary,'old.arkr'),inputPath=join(temporary,'owned.abc');

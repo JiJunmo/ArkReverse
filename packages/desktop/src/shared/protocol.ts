@@ -17,6 +17,8 @@ export const DESKTOP_CHANNELS = {
   takePendingImport: "desktop:take-pending-import",
   sourceCommand: "desktop:source-command",
   securityRequest: "desktop:security-request",
+  showMenu: "desktop:show-menu",
+  setTheme: "desktop:set-theme",
 } as const;
 
 export interface DesktopState {

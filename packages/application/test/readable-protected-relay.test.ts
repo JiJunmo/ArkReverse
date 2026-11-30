@@ -3,13 +3,14 @@ import { createHash } from 'node:crypto';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { HeadlessProjectSession, LightweightProjectPreparationService, ProjectService } from '../src/index.js';
 import { sourceScript } from './source-script-helper.js';
 
 test('protected exits and nested cleanup preserve their behavior in release and debug', async t => {
-  const workspace = new URL('../../../../', import.meta.url).pathname;
+  const workspace = fileURLToPath(new URL('../../../../', import.meta.url));
   const workerPath = join(workspace, 'build/dev/native/arkr-raw-inspect');
   try { await access(workerPath); } catch { t.skip('Native worker unavailable'); return; }
   const manifest = JSON.parse(await readFile(join(workspace, 'fixtures/readable-protected-relay/compiled.json'), 'utf8'));

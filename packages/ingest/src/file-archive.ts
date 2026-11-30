@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { lstat, open } from "node:fs/promises";
 import { inflateRawSync } from "node:zlib";
 import { ArchiveError, crc32, DEFAULT_ARCHIVE_LIMITS, ZipArchive, type ZipEntry } from "./zip.js";
 
@@ -8,7 +8,9 @@ export class FileArchive {
   private constructor(readonly path: string, readonly entries: readonly ZipEntry[], private readonly centralOffset: number) {}
 
   static async open(path: string): Promise<FileArchive> {
-    const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const linkInfo = await lstat(path);
+    if (linkInfo.isSymbolicLink()) throw new ArchiveError("ARCHIVE_SYMLINK_REJECTED", "Archive path must not be a symbolic link");
+    const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {
       const info = await file.stat();
       if (!info.isFile() || info.size < 22 || info.size > DEFAULT_ARCHIVE_LIMITS.maxArchiveBytes)
@@ -37,7 +39,9 @@ export class FileArchive {
     if (entry.symbolicLink || entry.encrypted) throw new ArchiveError("ARCHIVE_ENTRY_BLOCKED", "Encrypted entries and symbolic links cannot be read");
     if (entry.uncompressedSize > maximumBytes || entry.compressedSize > maximumBytes)
       throw new ArchiveError("PACKAGE_READ_LIMIT", `Entry exceeds the ${maximumBytes} byte read budget`);
-    const file = await open(this.path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const linkInfo = await lstat(this.path);
+    if (linkInfo.isSymbolicLink()) throw new ArchiveError("ARCHIVE_SYMLINK_REJECTED", "Archive path must not be a symbolic link");
+    const file = await open(this.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {
       const header = Buffer.alloc(30); await exactRead(file, header, entry.localHeaderOffset);
       if (header.readUInt32LE() !== 0x04034b50 || header.readUInt16LE(8) !== entry.compressionMethod ||

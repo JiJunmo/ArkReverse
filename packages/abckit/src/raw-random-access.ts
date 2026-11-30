@@ -7,11 +7,16 @@ import { createRawMethodEnricher } from "./raw.js";
 import type { RawAbcCode, RawAbcDiagnostic, RawAbcInstruction, RawAbcLiteralArray, RawAbcMethod,
   RawAbcString } from "./raw-model.js";
 import { loadBytecodeSemanticsCatalog, loadBytecodeSemanticsCatalogForVersion } from "./semantics.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 import { StrictLfLineReader } from "./strict-lf-lines.js";
 
 const workspace = resolveRuntimeRoot(import.meta.url);
-const defaultRawWorker = resolve(workspace, "build/dev/native/arkr-raw-inspect");
+const defaultRawWorker = resolve(workspace, nativeExecutableName("build/dev/native/arkr-raw-inspect"));
 
 export interface RawFunctionLocator {
   readonly entityKey: string;
@@ -171,9 +176,10 @@ export class AbcRandomAccessSession {
       throw new Error(`No matching bytecode semantics profile for ABC ${header.versionText}`);
     }
     const worker = options.workerPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? defaultRawWorker;
-    const child = spawn(worker, ["--serve", inputPath], {
+    const invocation = resolveNativeInvocation(worker, ["--serve", inputPath]);
+    const child = spawn(invocation.file, invocation.args, {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" },
+      env: nativeSubprocessEnv(),
     });
     const lines = new StrictLfLineReader(child.stdout, options.maxResponseBytes ?? 32 * 1024 * 1024);
     const ready = await waitForReady(child, lines, options.requestTimeoutMs ?? 30_000);

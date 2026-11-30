@@ -29,6 +29,8 @@ test("formal profiles have verified component digests and distinct exact epochs"
     assert.deepEqual(profileBackendsForHost(manifest, "linux", "x64"), ["raw"]);
     assert.deepEqual(profileBackendsForHost(manifest, "linux", "arm64"), ["raw"]);
     assert.deepEqual(profileBackendsForHost(manifest, "linux", "arm"), []);
+    assert.deepEqual(profileBackendsForHost(manifest, "win32", "x64"), ["raw"]);
+    assert.deepEqual(profileBackendsForHost(manifest, "win32", "arm64"), []);
   }
   assert.equal(new Set(profiles.map(profile => profile.manifest.components.recoveryRules.sha256)).size, 1);
   assert.notEqual(abc12?.manifest.components.semantics.sha256, abc24?.manifest.components.semantics.sha256);

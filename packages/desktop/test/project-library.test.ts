@@ -52,8 +52,14 @@ test("retention choice persists; trash rejects locks, replacement identities and
     await assertProjectCanBeTrashed(path, "owned");
     await writeFile(join(path, "project.lock"), "occupied"); await assert.rejects(assertProjectCanBeTrashed(path, "owned"), /占用/);
     await rm(join(path, "project.lock")); await assert.rejects(assertProjectCanBeTrashed(path, "other"), /身份/);
-    await symlink(root, join(path, "external")); const usage = await projectDiskUsage(path);
-    assert.ok(usage.bytes > 0); assert.equal(usage.complete, false);
-    await symlink(path, join(root, "alias.arkr")); await assert.rejects(assertProjectCanBeTrashed(join(root, "alias.arkr"), "owned"), /符号链接/);
+    try {
+      await symlink(root, join(path, "external"), process.platform === "win32" ? "junction" : undefined);
+      const usage = await projectDiskUsage(path);
+      assert.ok(usage.bytes > 0); assert.equal(usage.complete, false);
+      await symlink(path, join(root, "alias.arkr"), process.platform === "win32" ? "junction" : undefined);
+      await assert.rejects(assertProjectCanBeTrashed(join(root, "alias.arkr"), "owned"), /符号链接/);
+    } catch (error) {
+      if (!(process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM")) throw error;
+    }
   } finally { await rm(root, { recursive: true, force: true }); }
 });

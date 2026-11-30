@@ -1,0 +1,233 @@
+name: package-windows
+
+on:
+  push:
+    branches:
+      - windows
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      native_release_tag:
+        description: "包含 Windows 原生后端（arkr-raw-inspect.exe）的 GitHub Release Tag"
+        required: true
+        default: "v0.3.3"
+        type: string
+      native_asset_pattern:
+        description: "可选：匹配 Release 资产名（留空则自动匹配 Windows 压缩包或 arkr-raw-inspect.exe）"
+        required: false
+        default: ""
+        type: string
+      publish_release_tag:
+        description: "可选：将打包结果上传到指定已存在的 GitHub Release Tag（留空则仅上传 Actions Artifact）"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve LF line endings on Windows checkout
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.3.0
+          cache: pnpm
+
+      - name: Fetch Windows native backend from GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NATIVE_RELEASE_TAG: ${{ inputs.native_release_tag || 'v0.3.3' }}
+          NATIVE_ASSET_PATTERN: ${{ inputs.native_asset_pattern || '' }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:NATIVE_RELEASE_TAG
+          $pattern = $env:NATIVE_ASSET_PATTERN.Trim()
+
+          Write-Host "Inspecting GitHub Release '$tag' for Windows native backend..."
+          $releaseJson = gh release view $tag --repo "${{ github.repository }}" --json assets | ConvertFrom-Json
+          $assets = @($releaseJson.assets)
+          if ($assets.Count -eq 0) {
+            throw "Release '$tag' has no assets."
+          }
+          Write-Host "Available assets in ${tag}: $(($assets | ForEach-Object { $_.name }) -join ', ')"
+
+          $selected = $null
+          if ($pattern) {
+            $selected = $assets | Where-Object { $_.name -like $pattern } | Select-Object -First 1
+          }
+          if (-not $selected) {
+            $selected = $assets | Where-Object { $_.name -ieq "arkr-raw-inspect.exe" } | Select-Object -First 1
+          }
+          if (-not $selected) {
+            $selected = $assets | Where-Object { $_.name -match '(?i)(win32|windows|win-x64|win_x64)' -and $_.name -match '(?i)\.(zip|7z|tar\.gz|tgz)$' } | Select-Object -First 1
+          }
+          if (-not $selected) {
+            $selected = $assets | Where-Object { $_.name -match '(?i)\.zip$' -and $_.name -notmatch '(?i)(mac|darwin|dmg|linux|appimage)' } | Select-Object -First 1
+          }
+          if (-not $selected) {
+            throw "Could not find a Windows release asset or arkr-raw-inspect.exe in Release '$tag'."
+          }
+
+          $downloadDir = Join-Path $env:RUNNER_TEMP "arkreverse-native-release"
+          New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
+          Write-Host "Downloading asset '$($selected.name)' from '$tag'..."
+          gh release download $tag --repo "${{ github.repository }}" --pattern $selected.name --dir $downloadDir --clobber
+          $assetPath = Join-Path $downloadDir $selected.name
+
+          $releaseBinDir = Join-Path (Get-Location) "build\release\native"
+          $devBinDir = Join-Path (Get-Location) "build\dev\native"
+          New-Item -ItemType Directory -Force -Path $releaseBinDir, $devBinDir | Out-Null
+
+          $wantedBinaries = @("arkr-raw-inspect.exe", "arkr-abckit-inspect.exe", "ark_disasm.exe")
+          $extracted = @{}
+
+          if ($assetPath -match '(?i)\.exe$') {
+            $targetName = Split-Path -Leaf $assetPath
+            Copy-Item -Force $assetPath (Join-Path $releaseBinDir $targetName)
+            Copy-Item -Force $assetPath (Join-Path $devBinDir $targetName)
+            $extracted[$targetName.ToLowerInvariant()] = Join-Path $releaseBinDir $targetName
+          } elseif ($assetPath -match '(?i)\.zip$') {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($assetPath)
+            try {
+              foreach ($entry in $zip.Entries) {
+                $leaf = [System.IO.Path]::GetFileName($entry.FullName)
+                if ($wantedBinaries -contains $leaf) {
+                  $destRelease = Join-Path $releaseBinDir $leaf
+                  $destDev = Join-Path $devBinDir $leaf
+                  [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $destRelease, $true)
+                  Copy-Item -Force $destRelease $destDev
+                  $extracted[$leaf.ToLowerInvariant()] = $destRelease
+                  Write-Host "Extracted $leaf from $($entry.FullName)"
+                }
+              }
+            } finally {
+              $zip.Dispose()
+            }
+          } elseif ($assetPath -match '(?i)\.(7z|tar\.gz|tgz)$') {
+            $extractDir = Join-Path $downloadDir "extracted"
+            New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
+            if ($assetPath -match '(?i)\.7z$') {
+              & 7z x $assetPath "-o$extractDir" -y | Out-Null
+            } else {
+              & tar.exe -xf $assetPath -C $extractDir
+            }
+            foreach ($binName in $wantedBinaries) {
+              $found = Get-ChildItem -Path $extractDir -Recurse -Filter $binName -File | Select-Object -First 1
+              if ($found) {
+                $destRelease = Join-Path $releaseBinDir $binName
+                $destDev = Join-Path $devBinDir $binName
+                Copy-Item -Force $found.FullName $destRelease
+                Copy-Item -Force $found.FullName $destDev
+                $extracted[$binName.ToLowerInvariant()] = $destRelease
+                Write-Host "Extracted $binName from $($found.FullName)"
+              }
+            }
+          } else {
+            throw "Unsupported asset format: $($selected.name)"
+          }
+
+          if (-not $extracted.ContainsKey("arkr-raw-inspect.exe")) {
+            throw "arkr-raw-inspect.exe was not found inside '$($selected.name)'."
+          }
+
+          $rawExe = $extracted["arkr-raw-inspect.exe"]
+          $hash = (Get-FileHash -Algorithm SHA256 $rawExe).Hash.ToLowerInvariant()
+          Write-Host "arkr-raw-inspect.exe SHA-256: $hash"
+          Write-Host "Running arkr-raw-inspect.exe --api-check..."
+          & $rawExe --api-check
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Run Windows validation and unit tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:ARKREVERSE_RAW_INSPECTOR = (Resolve-Path "build\dev\native\arkr-raw-inspect.exe").Path
+          pnpm check:release-version
+          pnpm check:boundaries
+          node -e "import('./packages/abckit/dist/src/index.js').then(m => m.loadBackendProfiles()).then(p => console.log('Validated profiles:', p.map(x => x.manifest.id).join(', ')))"
+          pnpm --filter @arkreverse/sir test
+          pnpm --filter @arkreverse/printer test
+          node --test packages/application/dist/test/navigation-service.test.js
+          pnpm --filter @arkreverse/plugin-host test
+          pnpm --filter @arkreverse/security-agent test
+          pnpm --filter @arkreverse/workbench test
+          pnpm --filter @arkreverse/desktop test
+
+      - name: Package Windows desktop application
+        run: pnpm --filter @arkreverse/desktop package:windows
+
+      - name: Smoke check packaged Windows app and create release archive
+        id: archive
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $shortSha = ($env:GITHUB_SHA).Substring(0, 7)
+          $env:ARKREVERSE_RELEASE_LABEL = "ci-$shortSha"
+          node scripts/package-release-windows.mjs
+
+          $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+          $version = $pkg.version
+          $baseName = "ArkReverse-$version-ci-$shortSha-windows-x64"
+          $releaseDir = Join-Path (Get-Location) "packages\desktop\out\releases"
+          $zipPath = Join-Path $releaseDir "$baseName.zip"
+          $shaPath = Join-Path $releaseDir "$baseName.sha256"
+          $manifestPath = Join-Path $releaseDir "$baseName.json"
+          foreach ($f in @($zipPath, $shaPath, $manifestPath)) {
+            if (-not (Test-Path $f)) { throw "Expected release file missing: $f" }
+          }
+
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "sha_path=$shaPath" >> $env:GITHUB_OUTPUT
+          "manifest_path=$manifestPath" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArkReverse-win32-x64
+          path: |
+            ${{ steps.archive.outputs.zip_path }}
+            ${{ steps.archive.outputs.sha_path }}
+            ${{ steps.archive.outputs.manifest_path }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish to GitHub Release (optional)
+        if: ${{ inputs.publish_release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_TAG: ${{ inputs.publish_release_tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh release upload $env:PUBLISH_TAG "${{ steps.archive.outputs.zip_path }}" "${{ steps.archive.outputs.sha_path }}" "${{ steps.archive.outputs.manifest_path }}" --clobber

@@ -41,6 +41,7 @@ export function inspectSourceSymbols(
   const symbols: PrintedSymbol[] = [];
   const bindings = new Map<ts.Node, Map<string, string[]>>();
   const members = new Map<ts.Node, Map<string, string[]>>();
+  const classNodes = new Map<string, ts.Node[]>();
   const definitions = new Set<ts.Node>();
   const uncertain = new Set<string>();
   const scopes: { node: ts.Node; locals: Set<string> }[] = [];
@@ -141,6 +142,9 @@ export function inspectSourceSymbols(
       if (seed) {
         definitions.add(node.name);
         addBinding(bindings, ts.isClassExpression(node) ? node : scopeFor(node), node.name.text, seed.entityKey);
+        const nodes = classNodes.get(seed.entityKey) ?? [];
+        if (!nodes.includes(node)) nodes.push(node);
+        classNodes.set(seed.entityKey, nodes);
         symbols.push({
           start: seed.start,
           end: seed.end,
@@ -243,6 +247,28 @@ export function inspectSourceSymbols(
             owner = owner.parent;
           }
           keys = owner ? (members.get(owner)?.get(node.text) ?? []) : [];
+          exact = false;
+          reason = "class-member-dynamic-dispatch";
+        } else if (ts.isIdentifier(parent.expression)) {
+          let receiverKeys: readonly string[] = [];
+          for (let i = scopes.length - 1; i >= 0; i--) {
+            const scope = scopes[i]!;
+            if (scope.locals.has(parent.expression.text)) break;
+            const found = bindings.get(scope.node)?.get(parent.expression.text);
+            if (found) {
+              receiverKeys = found;
+              break;
+            }
+          }
+          const matched: string[] = [];
+          for (const receiverKey of receiverKeys) {
+            for (const owner of classNodes.get(receiverKey) ?? []) {
+              for (const memberKey of members.get(owner)?.get(node.text) ?? []) {
+                if (!matched.includes(memberKey)) matched.push(memberKey);
+              }
+            }
+          }
+          keys = matched;
           exact = false;
           reason = "class-member-dynamic-dispatch";
         }

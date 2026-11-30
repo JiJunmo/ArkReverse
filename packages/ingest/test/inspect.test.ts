@@ -94,12 +94,15 @@ test("reports bytecode encryption only in the HAP with a recognized marker", asy
   }
 });
 
-test("inspects directories without following symbolic links", async () => {
+test("inspects directories without following symbolic links", async (context) => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-directory-"));
   try {
     await mkdir(join(root, "ets"));
     await writeFile(join(root, "ets/modules.abc"), "abc");
-    await symlink("/etc/passwd", join(root, "outside"));
+    if (!(await trySymlink(process.platform === "win32" ? root : "/etc/passwd", join(root, "outside")))) {
+      context.skip("当前 Windows 环境禁止创建符号链接或目录联接");
+      return;
+    }
     const session = await inspectPackage(root);
     assert.equal(session.package.kind, "directory");
     assert.equal(session.package.entryCount, 1);
@@ -109,13 +112,16 @@ test("inspects directories without following symbolic links", async () => {
   }
 });
 
-test("rejects a symbolic link supplied as the input root", async () => {
+test("rejects a symbolic link supplied as the input root", async (context) => {
   const root = await mkdtemp(join(tmpdir(), "arkreverse-root-link-"));
   try {
     const target = join(root, "target");
     await mkdir(target);
     const link = join(root, "input");
-    await symlink(target, link);
+    if (!(await trySymlink(target, link))) {
+      context.skip("当前 Windows 环境禁止创建符号链接或目录联接");
+      return;
+    }
     await assert.rejects(inspectPackage(link), /must not be a symbolic link/);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -176,9 +182,20 @@ test("rejects changed directory artifacts and symbolic links during artifact rea
     await assert.rejects(readArtifact(root, artifact), /hash changed/);
 
     await rm(abc);
-    await symlink("/etc/passwd", abc);
-    await assert.rejects(readArtifact(root, artifact), /symbolic link/);
+    if (await trySymlink(process.platform === "win32" ? root : "/etc/passwd", abc)) {
+      await assert.rejects(readArtifact(root, artifact), /symbolic link/);
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+async function trySymlink(target: string, path: string): Promise<boolean> {
+  try {
+    await symlink(target, path, process.platform === "win32" ? "junction" : undefined);
+    return true;
+  } catch (error) {
+    if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") return false;
+    throw error;
+  }
+}

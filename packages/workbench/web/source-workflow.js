@@ -44,8 +44,9 @@ export function createSourceWorkflow({
       event.returnValue = "";
     }
   });
-  const message = (text) => {
+  const message = (text, isError = false) => {
     status.textContent = text;
+    status.classList?.toggle?.("error", Boolean(isError));
   };
   const resetSearch = () => {
     clearTimeout(searchTimer);
@@ -104,7 +105,7 @@ export function createSourceWorkflow({
       await open(target);
       restoreSelection(target);
     } catch (error) {
-      message(error.message);
+      message(error.message, true);
     } finally {
       replay = null;
       renderTabs();
@@ -187,20 +188,25 @@ export function createSourceWorkflow({
     input.focus();
     input.select();
   }
-  async function targetAtCaret() {
+  async function targetAtCaret(explicitOffset) {
     const view = state.viewResult?.navigation;
     if (!view) throw new Error("当前视图尚无语义位置，先打开源码文件");
+    const selection = editor.selection();
+    const localOffset = explicitOffset ?? selection.anchor ?? selection.start;
+    const offset = view.offset + localOffset;
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw new Error("请将光标放到源码标识符上");
     return api(
       `/api/navigation/resolve?${new URLSearchParams({
         file: view.sourceUnitKey,
         sourceId: view.sourceId,
-        offset: String(view.offset + editor.selection().start),
+        offset: String(offset),
         mode: view.mode,
       })}`,
     );
   }
-  async function chooseTarget(action, exact = false) {
-    const resolved = await targetAtCaret(),
+  async function chooseTarget(action, exact = false, explicitOffset) {
+    const resolved = await targetAtCaret(explicitOffset),
       target = resolved.target;
     if (target.resolution === "unresolved") throw new Error(target.reason);
     if (target.resolution === "exact") return action(target.entityKey);
@@ -269,7 +275,7 @@ export function createSourceWorkflow({
           })),
         );
     } catch (error) {
-      message(error.message);
+      message(error.message, true);
     }
   }
   function recordDestination(previousIndex) {
@@ -279,7 +285,7 @@ export function createSourceWorkflow({
     tabs.set(activeKey, value);
     renderTabs();
   }
-  async function annotate(kind) {
+  async function annotate(kind, explicitOffset) {
     await chooseTarget(async (entityKey) => {
       const detail = await api(
         `/api/annotations?entity=${encodeURIComponent(entityKey)}`,
@@ -301,31 +307,31 @@ export function createSourceWorkflow({
             await refresh();
             message("已保存，源码身份已更新");
           } catch (error) {
-            message(error.message);
+            message(error.message, true);
             results.replaceChildren(note(error.message));
           }
         },
       );
       draft = current;
-    }, true);
+    }, true, explicitOffset);
   }
-  async function run(command) {
+  async function run(command, explicitOffset) {
     try {
       if (dialog.open && draft !== null) {
         if (!discardDraft()) return;
         draft = null;
         dialog.close();
       }
-      if (command === "definition") return await chooseTarget(navigateEntity);
-      if (command === "references") return await chooseTarget(details);
+      if (command === "definition") return await chooseTarget(navigateEntity, false, explicitOffset);
+      if (command === "references") return await chooseTarget(details, false, explicitOffset);
       if (command === "rename" || command === "comment")
-        return await annotate(command);
+        return await annotate(command, explicitOffset);
       if (command === "undo-annotation")
         return await chooseTarget(async (entityKey) => {
           await mutate("/api/annotations/undo", { entityKey });
           await refresh();
           message("已撤销");
-        }, true);
+        }, true, explicitOffset);
       if (command === "back") return await travel(-1);
       if (command === "forward") return await travel(1);
       if (command === "search") return search();
@@ -387,7 +393,7 @@ export function createSourceWorkflow({
           );
         });
     } catch (error) {
-      message(error.message);
+      message(error.message, true);
     }
   }
   document.addEventListener("keydown", (event) => {
@@ -432,7 +438,7 @@ export function createSourceWorkflow({
       searchTask = await mutate("/api/source-search/start", { query, scope });
       await pollSearch();
     } catch (error) {
-      message(error.message);
+      message(error.message, true);
     }
   }
   async function pollSearch() {
@@ -445,7 +451,7 @@ export function createSourceWorkflow({
           void pollSearch();
         }, 400);
     } catch (error) {
-      message(error.message);
+      message(error.message, true);
     }
   }
   function renderSearch() {
@@ -542,9 +548,9 @@ export function createSourceWorkflow({
       if (!replay) history.push({ ...current, ...editor.selection() });
       renderTabs();
     },
-    pointer({ command, context }) {
+    pointer({ offset, command, context }) {
       if (command) {
-        void run("definition");
+        void run("definition", offset);
         return;
       }
       if (context)
@@ -553,7 +559,7 @@ export function createSourceWorkflow({
           "",
           SOURCE_COMMANDS.map((item) => ({
             label: `${item.label}${item.key ? ` · ${shortcutLabel(item.key)}` : ""}`,
-            run: () => run(item.id),
+            run: () => run(item.id, offset),
           })),
         );
     },

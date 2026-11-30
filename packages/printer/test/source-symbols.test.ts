@@ -110,6 +110,25 @@ test("nested functions never borrow outer identities or receivers; renamed membe
   );
 });
 
+test("same-file static class method calls resolve as class-member candidates unless class identifier is shadowed", () => {
+  const text =
+    "class Helper { static run() { return 1; } }\nfunction caller() { return Helper.run(); }\nfunction shadowed(Helper) { return Helper.run(); }";
+  const classNameStart = text.indexOf("Helper");
+  const runStart = text.indexOf("static run()");
+  const runEnd = text.indexOf(" }", runStart) + 2;
+  const symbols = inspectSourceSymbols(text, [
+    { entityKey: "cls:Helper", start: classNameStart, end: classNameStart + "Helper".length, kind: "class" },
+    { entityKey: "fn:Helper.run", start: runStart, end: runEnd, kind: "function", aliases: ["run"] },
+  ]);
+  const callStart = text.indexOf("Helper.run()") + "Helper.".length;
+  const shadowedStart = text.lastIndexOf("Helper.run()") + "Helper.".length;
+  const ref = symbols.find((item) => item.start === callStart && item.role === "reference");
+  assert.ok(ref);
+  assert.deepEqual(ref.entityKeys, ["fn:Helper.run"]);
+  assert.equal(ref.exact, false);
+  assert.ok(!symbols.some((item) => item.start === shadowedStart));
+});
+
 test("re-export specifiers and aliased local exports resolve their formal module targets", () => {
   const text = [
     'export { DaoMain } from "@normalized:N&&&pkg/DaoMain&1.0";',

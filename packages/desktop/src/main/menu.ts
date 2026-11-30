@@ -32,22 +32,30 @@ export function installApplicationMenu(actions: MenuActions): void {
           { type: "separator" as const },
           { label: "清除菜单", click: actions.clearRecentProjects },
         ];
+  const isMac = process.platform === "darwin";
+  const revealLabel = isMac
+    ? "在 Finder 中显示当前项目"
+    : process.platform === "win32"
+      ? "在资源管理器中显示当前项目"
+      : "在文件管理器中显示当前项目";
   const template: MenuItemConstructorOptions[] = [
-    {
-      label: app.name,
-      submenu: [
-        { role: "about" },
-        { label: "AI / MCP 设置…", accelerator: "CmdOrCtrl+,", click: command("mcp-settings") },
-        { type: "separator" },
-        { role: "services" },
-        { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
-        { type: "separator" },
-        { role: "quit" },
-      ],
-    },
+    ...(isMac
+      ? [{
+          label: app.name,
+          submenu: [
+            { role: "about" as const },
+            { label: "AI / MCP 设置…", accelerator: "CmdOrCtrl+,", click: command("mcp-settings") },
+            { type: "separator" as const },
+            { role: "services" as const },
+            { type: "separator" as const },
+            { role: "hide" as const },
+            { role: "hideOthers" as const },
+            { role: "unhide" as const },
+            { type: "separator" as const },
+            { role: "quit" as const },
+          ],
+        }]
+      : []),
     {
       label: "文件",
       submenu: [
@@ -65,7 +73,10 @@ export function installApplicationMenu(actions: MenuActions): void {
         { label: "项目管理…", click: command("project-library") },
         { label: "导出项目…", click: command("export-project") },
         { label: "清理项目产物…", click: command("cleanup") },
-        { label: "在 Finder 中显示当前项目", click: actions.revealProject },
+        ...(!isMac
+          ? [{ label: "AI / MCP 设置…", accelerator: "CmdOrCtrl+,", click: command("mcp-settings") }]
+          : []),
+        { label: revealLabel, click: actions.revealProject },
         { label: "关闭项目", click: actions.closeProject },
         { type: "separator" },
         {
@@ -84,7 +95,7 @@ export function installApplicationMenu(actions: MenuActions): void {
           accelerator: "CmdOrCtrl+Shift+T",
           click: command("reopen-tab"),
         },
-        { role: "close", accelerator: "CmdOrCtrl+Shift+W" },
+        { role: isMac ? "close" : "quit", accelerator: "CmdOrCtrl+Shift+W" },
       ],
     },
     {
@@ -155,12 +166,17 @@ export function installApplicationMenu(actions: MenuActions): void {
     },
     {
       label: "窗口",
-      submenu: [
-        { role: "minimize" },
-        { role: "zoom" },
-        { type: "separator" },
-        { role: "front" },
-      ],
+      submenu: isMac
+        ? [
+            { role: "minimize" },
+            { role: "zoom" },
+            { type: "separator" },
+            { role: "front" },
+          ]
+        : [
+            { role: "minimize" },
+            { role: "close" },
+          ],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

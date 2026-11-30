@@ -2,11 +2,17 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { classifyAbcCompatibility, readAbcHeader, type AbcHeaderProbe } from "./abc-header.js";
-import { resolveRuntimeRoot } from "./runtime-root.js";
+import {
+  nativeExecutableName,
+  nativeSubprocessEnv,
+  resolveNativeExecutablePath,
+  resolveNativeInvocation,
+  resolveRuntimeRoot,
+} from "./runtime-root.js";
 
 const execFileAsync = promisify(execFile);
 const workspace = resolveRuntimeRoot(import.meta.url);
@@ -65,7 +71,10 @@ export interface BackendProfile {
   readonly buildId: string;
   readonly host: { readonly os: "darwin"; readonly arch: "arm64"; readonly abi: string;
     readonly minimumVersion: string | null };
-  readonly additionalRawHosts?: readonly { readonly os: "linux"; readonly arch: "x64" | "arm64" }[];
+  readonly additionalRawHosts?: readonly (
+    { readonly os: "linux"; readonly arch: "x64" | "arm64" } |
+    { readonly os: "win32"; readonly arch: "x64" }
+  )[];
   readonly upstream: Readonly<Record<string, string>>;
   readonly targets: readonly ("dynamic-js" | "dynamic-arkts" | "static-arkts")[];
   readonly versionPolicy: {
@@ -220,11 +229,13 @@ export async function doctorAbcProfile(path: string, options: { readonly profile
   if (selected.profile !== null) {
     for (const declaration of Object.values(selected.profile.capabilities.capabilities)) counts[declaration.status] += 1;
     const requiredBackends = new Set(options.requiredBackends ?? profileBackendsForHost(selected.profile.manifest));
+    if (options.requiredBackends === undefined && process.platform === "win32" &&
+        (options.graphBackendPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR)) requiredBackends.add("graph");
     for (const requirement of selected.profile.manifest.backendRequirements) {
       if (!requiredBackends.has(requirement.backend)) continue;
       const backendPath = requirement.backend === "raw"
-        ? resolve(options.rawBackendPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? joinWorkspace("build/dev/native/arkr-raw-inspect"))
-        : resolve(options.graphBackendPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? joinWorkspace("build/dev/native/arkr-abckit-inspect"));
+        ? resolve(options.rawBackendPath ?? process.env.ARKREVERSE_RAW_INSPECTOR ?? joinWorkspace(nativeExecutableName("build/dev/native/arkr-raw-inspect")))
+        : resolve(options.graphBackendPath ?? process.env.ARKREVERSE_ABCKIT_INSPECTOR ?? joinWorkspace(nativeExecutableName("build/dev/native/arkr-abckit-inspect")));
       const handshake = await probeBackend(backendPath, requirement);
       backends.push(handshake);
       if (handshake.status !== "ready") diagnostics.push({ code: `BACKEND_${handshake.status.toUpperCase()}`,
@@ -283,8 +294,9 @@ function validateManifest(value: BackendProfile, path: string): void {
       !isRecord(value.host) || !isRecord(value.versionPolicy) || !Array.isArray(value.versionPolicy.analysisEpochs) ||
       !isRecord(value.components) || !Array.isArray(value.backendRequirements)) throw new Error(`Invalid backend profile: ${path}`);
   if (value.additionalRawHosts !== undefined && (!Array.isArray(value.additionalRawHosts) ||
-      value.additionalRawHosts.some(host => !isRecord(host) || host.os !== "linux" ||
-        (host.arch !== "x64" && host.arch !== "arm64")))) throw new Error(`Invalid Raw backend hosts: ${path}`);
+      value.additionalRawHosts.some(host => !isRecord(host) ||
+        !((host.os === "linux" && (host.arch === "x64" || host.arch === "arm64")) ||
+          (host.os === "win32" && host.arch === "x64"))))) throw new Error(`Invalid Raw backend hosts: ${path}`);
   for (const component of [value.components.semantics, value.components.capabilities, value.components.compatibility]) {
     if (!isRecord(component) || typeof component.path !== "string" || typeof component.sha256 !== "string" ||
         !SHA256.test(component.sha256)) throw new Error(`Invalid component in backend profile: ${path}`);
@@ -320,12 +332,14 @@ function validateCompanions(manifest: BackendProfile, semantics: Record<string, 
 }
 
 async function probeBackend(path: string, requirement: BackendRequirement): Promise<BackendHandshake> {
-  try { await access(path, constants.X_OK); } catch {
+  const resolvedPath = resolveNativeExecutablePath(path);
+  try { await access(resolvedPath, constants.X_OK); } catch {
     return handshake(requirement.backend, path, "missing", null, null, [], "executable is missing or not executable");
   }
   try {
-    const { stdout } = await execFileAsync(path, ["--api-check"], { encoding: "utf8", timeout: 2_000,
-      maxBuffer: 1024 * 1024, env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "C" } });
+    const invocation = resolveNativeInvocation(resolvedPath, ["--api-check"]);
+    const { stdout } = await execFileAsync(invocation.file, invocation.args, { encoding: "utf8", timeout: 2_000,
+      maxBuffer: 1024 * 1024, env: nativeSubprocessEnv() });
     const value = parseObject(stdout, `${path} --api-check`);
     const capabilities = Array.isArray(value.capabilities) && value.capabilities.every((item) => typeof item === "string")
       ? value.capabilities as string[] : [];
@@ -366,7 +380,7 @@ function handshake(backend: BackendHandshake["backend"], path: string, status: B
 
 function controlledPath(root: string, relative: string): string {
   const target = resolve(root, relative);
-  if (target !== root && !target.startsWith(`${root}/`)) throw new Error(`Profile path escapes its root: ${relative}`);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) throw new Error(`Profile path escapes its root: ${relative}`);
   return target;
 }
 
@@ -387,14 +401,19 @@ function isRecord(value: unknown): value is Record<string, any> {
 
 function verifyDigest(bytes: Uint8Array, expected: string, component: string, profileId: string): void {
   const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== expected) throw new Error(`Profile ${profileId} ${component} digest is stale: expected ${expected}, got ${actual}`);
+  if (actual === expected) return;
+  const normalized = Buffer.from(Buffer.from(bytes).toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+  if (createHash("sha256").update(normalized).digest("hex") === expected) return;
+  throw new Error(`Profile ${profileId} ${component} digest is stale: expected ${expected}, got ${actual}`);
 }
 
 async function hashPathBundle(paths: readonly string[]): Promise<string> {
   const digest = createHash("sha256");
   for (const relative of paths) {
     const path = controlledPath(workspace, relative);
-    digest.update(relative); digest.update("\0"); digest.update(await readFile(path)); digest.update("\0");
+    const raw = await readFile(path);
+    const bytes = raw.includes(13) ? Buffer.from(raw.toString("utf8").replace(/\r\n/g, "\n"), "utf8") : raw;
+    digest.update(relative); digest.update("\0"); digest.update(bytes); digest.update("\0");
   }
   return digest.digest("hex");
 }

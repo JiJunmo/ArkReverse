@@ -347,12 +347,13 @@ class DesktopApplication {
       ? this.#options.analysesRoot ?? join(app.getPath("userData"), "analyses")
       : join(projectRoot, "analyses");
     const runtimeRoot = join(process.resourcesPath, "analysis-runtime");
+    const exe = (name: string) => process.platform === "win32" ? `${name}.exe` : name;
     const analysisRuntime = app.isPackaged ? {
       rootPath: runtimeRoot,
       stageWorkerPath: join(runtimeRoot, "scripts", "workers", "project-analysis-stage-worker.mjs"),
-      rawInspectorPath: join(runtimeRoot, "native", "bin", "arkr-raw-inspect"),
-      graphInspectorPath: join(runtimeRoot, "native", "bin", "arkr-abckit-inspect"),
-      disassemblerPath: join(runtimeRoot, "native", "bin", "ark_disasm"),
+      rawInspectorPath: join(runtimeRoot, "native", "bin", exe("arkr-raw-inspect")),
+      graphInspectorPath: join(runtimeRoot, "native", "bin", exe("arkr-abckit-inspect")),
+      disassemblerPath: join(runtimeRoot, "native", "bin", exe("ark_disasm")),
     } : undefined;
     return { analysesRoot, webRoot, apiAssetsStateRoot: app.getPath("userData"), ...(projectRoot === null ? {} : { projectRoot }),
       ...(createProjectName === undefined ? {} : { createProjectName }),

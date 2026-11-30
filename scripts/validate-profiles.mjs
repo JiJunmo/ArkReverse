@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doctorAbcProfile, loadBackendProfiles, loadBytecodeSemanticsCatalogForProfile,
   probeAbcHeader, resolveBackendProfile } from "../packages/abckit/dist/src/index.js";
@@ -11,7 +12,10 @@ const outputPath = resolve(process.argv[2] ?? joinWorkspace("artifacts/validatio
 const temporary = await mkdtemp(join(tmpdir(), "arkreverse-profile-validation-"));
 const abc12Path = join(temporary, "basic-control-flow-abc12.abc");
 const abc13Path = join(temporary, "basic-control-flow-abc13.abc");
-const fixtureBytes = await readFile(joinWorkspace("artifacts/fixtures/p1/basic-control-flow-api12.abc"));
+const api12FixturePath = joinWorkspace("artifacts/fixtures/p1/basic-control-flow-api12.abc");
+const fixtureBytes = await readFile(existsSync(api12FixturePath)
+  ? api12FixturePath
+  : joinWorkspace("artifacts/fixtures/p1/basic-control-flow.abc"));
 const abc12Bytes = Buffer.from(fixtureBytes);
 abc12Bytes.set([12, 0, 6, 0], 12); await writeFile(abc12Path, abc12Bytes);
 const abc13Bytes = Buffer.from(fixtureBytes);
@@ -27,7 +31,8 @@ const samples = [
 const profiles = await loadBackendProfiles();
 const results = [];
 for (const sample of samples) {
-  const report = await doctorAbcProfile(sample.path);
+  const report = await doctorAbcProfile(sample.path,
+    process.platform === "win32" ? { requiredBackends: ["raw"] } : {});
   assert.equal(report.header.versionText, sample.expectedVersion);
   assert.equal(report.resolution.selectedProfileId, sample.expectedProfile);
   assert.equal(report.status, "ready");
@@ -73,6 +78,6 @@ process.stdout.write(`${JSON.stringify({ outputPath, profiles: catalogs.map((ite
 
 function joinWorkspace(relative) {
   const path = resolve(workspace, relative);
-  if (!path.startsWith(`${workspace}/`)) throw new Error(`Path escapes workspace: ${relative}`);
+  if (!path.startsWith(`${workspace}${sep}`)) throw new Error(`Path escapes workspace: ${relative}`);
   return path;
 }

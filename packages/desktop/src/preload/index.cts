@@ -18,6 +18,8 @@ const channels = {
   takePendingImport: "desktop:take-pending-import",
   sourceCommand: "desktop:source-command",
   securityRequest: "desktop:security-request",
+  showMenu: "desktop:show-menu",
+  setTheme: "desktop:set-theme",
 } as const;
 
 const bridge: ArkReverseDesktopBridge = {
@@ -36,6 +38,8 @@ const bridge: ArkReverseDesktopBridge = {
   projectAction: input => ipcRenderer.invoke(channels.projectAction, input),
   closeProject: () => ipcRenderer.invoke(channels.closeProject),
   takePendingImport: () => ipcRenderer.invoke(channels.takePendingImport),
+  showMenu: (position) => ipcRenderer.invoke(channels.showMenu, position),
+  setTheme: (theme) => ipcRenderer.invoke(channels.setTheme, theme),
   onImportReady(callback) {
     const listener = () => { callback(); };
     ipcRenderer.on(channels.importReady, listener);

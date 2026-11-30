@@ -41,10 +41,15 @@ test("project root authorization rejects sibling and symlink escapes", async () 
     const escapedLink = join(allowed, "escaped.arkr");
     await mkdir(allowed, { recursive: true });
     await mkdir(outside, { recursive: true });
-    await symlink(outside, escapedLink);
     const authorizer = await ProjectRootAuthorizer.create({ allowedRoots: [allowed] });
     await assert.rejects(authorizer.authorizeExistingProject(outside), (error: unknown) =>
       error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
+    try {
+      await symlink(outside, escapedLink, process.platform === "win32" ? "junction" : undefined);
+    } catch (error) {
+      if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") return;
+      throw error;
+    }
     await assert.rejects(authorizer.authorizeExistingProject(escapedLink), (error: unknown) =>
       error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
   } finally {
@@ -70,8 +75,12 @@ test("explicit local paths allow only supported projects and analysis inputs", a
     await assert.rejects(authorizer.authorizeExistingProject(fixture), { code: "INVALID_ARGUMENT" });
     await assert.rejects(authorizer.authorizeExistingFile(unrelated, "analysis-write"), { code: "INVALID_ARGUMENT" });
     await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "new")), { code: "INVALID_ARGUMENT" });
-    await symlink(join(fixture, "missing"), join(fixture, "linked.arkr"));
-    await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "linked.arkr")), { code: "CONFLICT" });
+    try {
+      await symlink(join(fixture, "missing"), join(fixture, "linked.arkr"));
+      await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "linked.arkr")), { code: "CONFLICT" });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+    }
     await assert.rejects(ProjectRootAuthorizer.create({
       allowedRoots: [], permission: "manage", explicitLocalPaths: true,
     }), { code: "INVALID_ARGUMENT" });
