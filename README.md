@@ -1,8 +1,8 @@
 # ArkReverse
 
-鸿蒙应用静态分析与反编译工具。支持从 HAP、APP、HSP、ZIP 或 ABC 建立项目，浏览源码目录、JS 伪代码和 Panda 指令，查询引用、资源及配置。提供 macOS 桌面端、CLI 和独立 MCP 服务。
+鸿蒙应用静态分析与反编译工具。支持从 HAP、APP、HSP、ZIP 或 ABC 建立项目，浏览源码目录、JS 伪代码和 Panda 指令，查询引用、资源及配置。提供 macOS Apple Silicon 和 Windows x64 桌面端，以及 Linux x64、ARM64 的 CLI 和 MCP。
 
-当前代码版本 **0.3.3**。反编译结果仍可能包含辅助调用、临时变量和状态机；已生成不等于完整还原原源码。当前支持范围见[支持矩阵](SUPPORT-MATRIX.zh-CN.md)。
+当前代码版本 **0.3.4**。反编译结果仍可能包含辅助调用、临时变量和状态机；已生成不等于完整还原原源码。当前支持范围见[支持矩阵](SUPPORT-MATRIX.zh-CN.md)。
 
 ## 从这里开始
 
@@ -14,11 +14,11 @@
 
 ## 桌面端
 
-解压发行 ZIP 后运行 `ArkReverse.app`。选择“文件 → 导入并分析应用或 ABC…”，打开原 HAP；默认在输入文件旁建立同名 `.arkr` 项目目录。目录先开放，索引继续建立，打开文件时生成源码。
+解压发行 ZIP 后，macOS 运行 `ArkReverse.app`，Windows 运行 `ArkReverse.exe`。选择“文件 → 导入并分析应用或 ABC…”，打开原 HAP；默认在输入文件旁建立同名 `.arkr` 项目目录。目录先开放，索引继续建立，打开文件时生成源码。
 
 通过“文件 → 打开项目…”重新打开 `.arkr`。项目管理、保留/删除数据的边界见[项目管理](PROJECT-MANAGEMENT.zh-CN.md)。应用内置分析运行时，不要求使用者安装 Node 或开发工具链。
 
-当前发行构建针对 macOS arm64，采用 ad-hoc 签名；没有 Developer ID 签名与 Apple 公证。可以把 App 放入 `/Applications`。
+macOS arm64 发行包采用 ad-hoc 签名。可以把 App 放入 `/Applications`。
 
 源码操作参考 [JADX 的默认快捷键](https://github.com/skylot/jadx/wiki/JADX-GUI-Key-bindings)：`D` 跳转定义、`X` 查找引用、`N` 重命名、`;` 添加批注、`Esc` 返回、`Alt+→` 前进、`Tab` 切换当前函数源码与字节码。支持双击或 Ctrl/Cmd+点击跳定义、鼠标侧键前进后退、中键关闭标签。单键操作仅在代码区焦点下生效；弹窗中 Esc 优先关闭弹窗。
 

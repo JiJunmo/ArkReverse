@@ -26,7 +26,7 @@ class FakeTransport implements PluginTransport {
   }
 }
 
-const info = { id: "arkreverse.security-agent", version: "0.3.3" };
+const info = { id: "arkreverse.security-agent", version: "0.3.4" };
 
 function backend(transport: FakeTransport) {
   return new SecurityPluginBackend(transport, { info });

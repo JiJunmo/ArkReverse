@@ -1,6 +1,6 @@
 {
   "name": "arkreverse",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "description": "HarmonyOS application static analysis and decompilation workspace",
   "license": "UNLICENSED",
