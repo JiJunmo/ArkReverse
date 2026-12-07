@@ -17,6 +17,30 @@ export interface ProjectRootAuthorizerOptions {
   readonly explicitLocalPaths?: boolean;
 }
 
+export const SUPPORTED_HARMONY_EXTENSIONS = new Set([".abc", ".hap", ".app", ".hsp", ".zip"]);
+
+const UNSUPPORTED_NON_HARMONY_EXTENSIONS = new Set([
+  ".apk", ".aab", ".xapk", ".apks", ".dex", ".odex", ".vdex", ".art", ".smali", ".jar", ".aar", ".ipa",
+]);
+
+export function assertSupportedHarmonyArtifactExtension(filePath: string, label = "Input file"): void {
+  const extension = extname(filePath).toLowerCase();
+  if (UNSUPPORTED_NON_HARMONY_EXTENSIONS.has(extension)) {
+    throw new McpAdapterError(
+      "INVALID_ARGUMENT",
+      `Unsupported platform artifact (${extension}): ArkReverse ONLY analyzes HarmonyOS / OpenHarmony ArkTS & Panda bytecode (.hap, .hsp, .app, .abc), NOT Android (.apk/.aab/.dex/.smali/.jar) or iOS (.ipa). Do not rename to .zip or retry with ArkReverse; use dedicated Android/iOS reverse-engineering tools (e.g. jadx, apktool, ghidra) instead.`,
+      {
+        details: {
+          reasonCode: "UNSUPPORTED_PLATFORM",
+          extension,
+          targetPlatform: "HarmonyOS / OpenHarmony (ArkTS / Panda ABC)",
+          supportedFormats: [".hap", ".hsp", ".app", ".abc", ".zip"],
+        },
+      },
+    );
+  }
+}
+
 export class ProjectRootAuthorizer {
   readonly permission: McpPermissionMode;
   readonly #allowedRoots: readonly string[];
@@ -118,11 +142,21 @@ export class ProjectRootAuthorizer {
       if (error instanceof McpAdapterError) throw error;
       throw new McpAdapterError("NOT_FOUND", `${label} path cannot be resolved: ${path}`, { cause: error });
     }
+    if (expected === "file") {
+      assertSupportedHarmonyArtifactExtension(canonical, label);
+    }
     if (this.explicitLocalPaths) {
-      const extension = extname(canonical);
+      const extension = extname(canonical).toLowerCase();
       const supported = expected === "directory" ? extension === ".arkr" :
-        [".abc", ".hap", ".app", ".hsp", ".zip"].includes(extension.toLowerCase());
-      if (!supported) throw new McpAdapterError("INVALID_ARGUMENT", `${label} must be a supported ArkReverse path`);
+        SUPPORTED_HARMONY_EXTENSIONS.has(extension);
+      if (!supported) {
+        throw new McpAdapterError(
+          "INVALID_ARGUMENT",
+          expected === "directory"
+            ? `${label} must be an ArkReverse HarmonyOS project directory ending in .arkr`
+            : `${label} must be a supported HarmonyOS/OpenHarmony artifact (.hap, .hsp, .app, .abc, or .zip containing HarmonyOS modules.abc); Android (.apk/.aab/.dex) and iOS (.ipa) are not supported`,
+        );
+      }
       return { requestedPath: path, realPath: canonical, permission: this.permission };
     }
     const allowedRoot = this.#allowedRoots.find(root => isContainedPath(root, canonical));

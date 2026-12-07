@@ -3,7 +3,7 @@ import { mkdir, open, readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { archiveSourceExport, type HeadlessProjectSession, LightweightProjectPreparationService, ProjectService, TaskScheduler, type WorkSchedule } from "@arkreverse/application";
-import { ProjectRootAuthorizer, type McpPermissionMode } from "./authorization.js";
+import { assertSupportedHarmonyArtifactExtension, ProjectRootAuthorizer, type McpPermissionMode } from "./authorization.js";
 import { McpArtifactStore } from "./artifact-store.js";
 import { McpAdapterError } from "./errors.js";
 import { McpJobRegistry } from "./jobs.js";
@@ -180,6 +180,7 @@ export class McpServiceRuntime {
       throw new McpAdapterError("INVALID_ARGUMENT", "Provide exactly one of inputPath/inputPaths or artifactId");
     const record = input.artifactId === undefined ? undefined : await this.artifacts?.get(input.artifactId);
     if (input.artifactId !== undefined && record === undefined) throw new McpAdapterError("INVALID_ARGUMENT", "Managed uploads require --data-dir");
+    if (record !== undefined) assertSupportedHarmonyArtifactExtension(record.name, "Uploaded artifact");
     const resolvedInputs = hasLocal
       ? await Promise.all(rawInputs.map(async item => (await this.authorizer.authorizeExistingFile(item, "analysis-write")).realPath))
       : [await this.artifacts!.path(input.artifactId!)];

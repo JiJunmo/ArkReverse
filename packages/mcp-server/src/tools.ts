@@ -63,8 +63,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   const { projects, jobs, resources, runtime } = dependencies;
 
   server.registerTool("arkreverse_artifact_import", {
-    title: "Import HarmonyOS artifact(s)",
-    description: "Create and open (or append to, with append=true) an authorized ArkReverse project from one or more ABC/HAP/APP/HSP/ZIP packages with cross-package HAP/HSP linking. Set buildIndex=false for sub-second open and run arkreverse_reindex in the background if needed. Waits up to waitMs (default 5000ms) to return the opened summary directly when fast.",
+    title: "Import HarmonyOS / OpenHarmony package(s)",
+    description: "[HarmonyOS / OpenHarmony ONLY — NOT for Android .apk/.aab/.dex or iOS .ipa] Create and open (or append to, with append=true) an authorized ArkReverse project from one or more HarmonyOS/OpenHarmony ArkTS packages (.hap, .hsp, .app, .abc, or .zip containing HarmonyOS modules.abc) with cross-package HAP/HSP linking. Set buildIndex=false for sub-second open and run arkreverse_reindex in the background if needed. Waits up to waitMs (default 5000ms) to return the opened summary directly when fast.",
     inputSchema: z.object({ inputPath: z.string().min(1).max(4096).optional(),
       inputPaths: z.array(z.string().min(1).max(4096)).min(1).max(64).optional(),
       artifactId: z.string().max(128).optional(),
@@ -107,8 +107,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_project_open", {
-    title: "Open ArkReverse project",
-    description: "Open an ArkReverse project by absolute .arkr path or by a project ID available to this service.",
+    title: "Open ArkReverse HarmonyOS project",
+    description: "[HarmonyOS / OpenHarmony] Open an existing ArkReverse HarmonyOS analysis project (.arkr directory) by absolute .arkr path or by a project ID available to this service.",
     inputSchema: z.object({ projectPath: z.string().min(1).max(4096).optional(), projectId: projectId.optional() }).strict(),
   }, async ({ projectPath, projectId: id }) => toolResult(async () => {
     if ((projectPath === undefined) === (id === undefined)) {
@@ -121,8 +121,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_list_source_files", {
-    title: "List recovered source files",
-    description: "Page through recovered source paths, classes, inheritance summaries, and function counts without decompiling source. Optional query filters by path or class name.",
+    title: "List recovered HarmonyOS source files",
+    description: "[HarmonyOS / OpenHarmony] Page through recovered HarmonyOS ArkTS/JS source paths, classes, inheritance summaries, and function counts in an open .arkr project without decompiling source. Optional query filters by path or class name.",
     inputSchema: z.object({ projectId, projectPath: projectPathOpt,
       query: z.string().max(4096).optional(),
       cursor: z.string().max(1024).optional(),
@@ -170,8 +170,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_get_source", {
-    title: "Get decompiled JavaScript",
-    description: "[Read Decompiled File JS] Generate/read decompiled JavaScript code for one sourceUnitKey (returns inline text by default + resourceUri). Decision guide: get_source = full file JS code; get_function = single function JS code; get_source_file = class/function symbol catalog without decompiling; read_package_file = raw HAP/ZIP archive entry (module.json/rawfile/.so); get_resource = decoded HarmonyOS resources.index entry.",
+    title: "Get decompiled HarmonyOS ArkTS/JS source",
+    description: "[HarmonyOS / OpenHarmony — Read Decompiled File JS] Generate/read decompiled JavaScript code from HarmonyOS Panda bytecode (.abc) for one sourceUnitKey (returns inline text by default + resourceUri). Decision guide: get_source = full file JS code; get_function = single function JS code; get_source_file = class/function symbol catalog without decompiling; read_package_file = raw HarmonyOS HAP/HSP/APP archive entry (module.json/rawfile/.so); get_resource = decoded HarmonyOS resources.index entry.",
     inputSchema: z.object({ projectId, projectPath: projectPathOpt, sourceUnitKey: identity,
       mode: z.enum(["readable-js", "low-level-js"]).default("readable-js"),
       includeContent: z.boolean().default(true),
@@ -214,8 +214,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_get_disassembly", {
-    title: "Get Panda disassembly page",
-    description: "Decode one bounded page of Panda instructions by functionEntityKey or symbol (e.g. 'ClassName.methodName'). Returns instructions inline by default plus resourceUri.",
+    title: "Get HarmonyOS Panda disassembly page",
+    description: "[HarmonyOS / OpenHarmony] Decode one bounded page of ArkTS/Panda bytecode instructions (NOT Android Dalvik/Smali) by functionEntityKey or symbol (e.g. 'ClassName.methodName'). Returns instructions inline by default plus resourceUri.",
     inputSchema: z.object({ projectId, projectPath: projectPathOpt,
       functionEntityKey: identity.optional(),
       symbol: z.string().min(1).max(1024).optional(),
@@ -255,8 +255,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_search", {
-    title: "Search ArkReverse project",
-    description: "Search the baseline index (supports ClassName, methodName, or ClassName.methodName), cached final JavaScript, or start a progressive full-source search job.",
+    title: "Search ArkReverse HarmonyOS project",
+    description: "[HarmonyOS / OpenHarmony] Search an open HarmonyOS (.arkr) project's baseline index (supports ClassName, methodName, or ClassName.methodName), cached final JavaScript, or start a progressive full-source search job.",
     inputSchema: z.object({ projectId, projectPath: projectPathOpt, query: z.string().min(1).max(4096),
       scope: z.enum(["index", "cached-source", "full-source"]).default("index"),
       kind: z.string().min(1).max(64).optional(), caseSensitive: z.boolean().optional(),
@@ -287,8 +287,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_find_references", {
-    title: "Find references",
-    description: "Read bounded incoming/outgoing references for an exact entityKey OR by symbol name (e.g. 'BridgeJsInvoker.allowSamePageHost' + optional sourcePath). scopeComplete denotes index scan coverage, not complete dynamic dispatch resolution.",
+    title: "Find HarmonyOS symbol references",
+    description: "[HarmonyOS / OpenHarmony] Read bounded incoming/outgoing references inside an open HarmonyOS (.arkr) project for an exact entityKey OR by symbol name (e.g. 'BridgeJsInvoker.allowSamePageHost' + optional sourcePath). scopeComplete denotes index scan coverage, not complete dynamic dispatch resolution.",
     inputSchema: z.object({ projectId, projectPath: projectPathOpt,
       entityKey: identity.optional(),
       symbol: z.string().min(1).max(1024).optional(),
@@ -315,8 +315,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_get_graph", {
-    title: "Get control-flow or call graph",
-    description: "Get a bounded call/constructor graph (graph='call') or control-flow graph slice (graph='cfg') by functionEntityKey or symbol (e.g. 'ClassName.methodName').",
+    title: "Get HarmonyOS CFG or call graph",
+    description: "[HarmonyOS / OpenHarmony] Get a bounded call/constructor graph (graph='call') or control-flow graph slice (graph='cfg') from an open HarmonyOS (.arkr) project by functionEntityKey or symbol (e.g. 'ClassName.methodName').",
     inputSchema: z.object({
       graph: z.enum(["call", "cfg"]),
       projectId,
@@ -374,8 +374,8 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   }));
 
   server.registerTool("arkreverse_export_sources", {
-    title: "Export all sources",
-    description: "Start a resumable streaming full-source export job. Requires manage access and an existing authorized destination directory.",
+    title: "Export all HarmonyOS decompiled sources",
+    description: "[HarmonyOS / OpenHarmony] Start a resumable streaming full-source export job for an open HarmonyOS (.arkr) project. Requires manage access and an existing authorized destination directory.",
     inputSchema: z.object({ projectId, projectPath: projectPathOpt, destination: z.string().min(1).max(4096).optional(),
       mode: z.enum(["readable-js", "low-level-js"]).default("readable-js"),
       concurrency: z.number().int().min(1).max(16).optional(), resume: z.boolean().optional() }).strict(),

@@ -20,11 +20,25 @@ test("official client initializes and lists/calls the minimal MCP contract", asy
   await client.connect(clientTransport);
   try {
     assert.equal(client.getServerVersion()?.name, "arkreverse");
+    const instructions = client.getInstructions() ?? "";
+    assert.match(instructions, /HarmonyOS/i);
+    assert.match(instructions, /DO NOT use ArkReverse for Android/i);
     const { tools } = await client.listTools();
     for (const name of expectedTools) assert.ok(tools.some(tool => tool.name === name), name);
+    const importTool = tools.find(tool => tool.name === "arkreverse_artifact_import");
+    assert.match(importTool?.description ?? "", /HarmonyOS.*NOT for Android/i);
     const result = await client.callTool({ name: "arkreverse_server_info", arguments: {} });
     assert.equal(result.isError, undefined);
-    assert.equal((result.structuredContent as { kind?: string } | undefined)?.kind, "arkreverse-server-info");
+    const info = result.structuredContent as {
+      kind?: string;
+      targetPlatform?: string;
+      supportedFormats?: string[];
+      unsupportedFormats?: string[];
+    } | undefined;
+    assert.equal(info?.kind, "arkreverse-server-info");
+    assert.equal(info?.targetPlatform, "HarmonyOS / OpenHarmony (ArkTS / Panda ABC)");
+    assert.ok(info?.supportedFormats?.includes(".hap"));
+    assert.ok(info?.unsupportedFormats?.includes(".apk"));
 
     const { resources } = await client.listResources();
     assert.deepEqual(resources.map(resource => resource.uri), [ARKREVERSE_SERVER_INFO_URI]);

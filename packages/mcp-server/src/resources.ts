@@ -29,13 +29,13 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
         name: `${summary.name} manifest`, mimeType: "application/json",
       })),
     }) }),
-    { title: "ArkReverse project manifest", description: "Compact project identity and baseline coverage.",
+    { title: "ArkReverse HarmonyOS project manifest", description: "Compact HarmonyOS/OpenHarmony project identity and baseline coverage.",
       mimeType: "application/json" },
     async (uri, { projectId }) => resourceResult(uri.href, async () => JSON.stringify((await runtime.ensureProject(String(projectId))).summary)));
 
   server.registerResource("arkreverse-source",
     new ResourceTemplate("arkreverse://project/{projectId}/source/{sourceUnitKey}", { list: undefined }),
-    { title: "ArkReverse JavaScript source", description: "Final JavaScript pseudocode for one source unit.",
+    { title: "ArkReverse HarmonyOS ArkTS/JS source", description: "Decompiled JavaScript pseudocode from HarmonyOS Panda bytecode for one source unit.",
       mimeType: "text/javascript" },
     async (uri, { projectId, sourceUnitKey }, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href);
@@ -65,7 +65,7 @@ export function registerArkReverseResources(server: McpServer, dependencies: {
   server.registerResource("arkreverse-disassembly",
     new ResourceTemplate("arkreverse://project/{projectId}/function/{functionKey}/disassembly/{offset}/{limit}",
       { list: undefined }),
-    { title: "ArkReverse Panda disassembly", description: "Bounded Panda instruction page.",
+    { title: "ArkReverse HarmonyOS Panda disassembly", description: "Bounded HarmonyOS Panda bytecode instruction page (NOT Dalvik/Smali).",
       mimeType: "application/json" },
     async (uri, values, context) => resourceResult(uri.href, async () => {
       const cached = resources.get(uri.href); if (cached !== null) return cached.text;

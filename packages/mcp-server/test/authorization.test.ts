@@ -22,6 +22,12 @@ test("project root authorization accepts contained projects and enforces permiss
       error instanceof McpAdapterError && error.code === "PERMISSION_DENIED");
     const input = join(allowed, "entry.hap"); await writeFile(input, "fixture");
     assert.equal((await authorizer.authorizeExistingFile(input, "analysis-write")).realPath, await realpath(input));
+    const androidApk = join(allowed, "sample.apk"); await writeFile(androidApk, "fixture");
+    await assert.rejects(authorizer.authorizeExistingFile(androidApk, "analysis-write"), (error: unknown) =>
+      error instanceof McpAdapterError
+      && error.code === "INVALID_ARGUMENT"
+      && /HarmonyOS.*NOT Android/i.test(error.message)
+      && error.details?.reasonCode === "UNSUPPORTED_PLATFORM");
     const destination = join(allowed, "new.arkr");
     assert.equal((await authorizer.authorizeCreatableProject(destination)).realPath,
       join(await realpath(allowed), "new.arkr"));
@@ -63,9 +69,13 @@ test("explicit local paths allow only supported projects and analysis inputs", a
     const project = join(fixture, "example.arkr");
     const input = join(fixture, "entry.hap");
     const unrelated = join(fixture, "data.txt");
+    const androidDex = join(fixture, "classes.dex");
+    const iosIpa = join(fixture, "sample.ipa");
     await mkdir(project);
     await writeFile(input, "fixture");
     await writeFile(unrelated, "fixture");
+    await writeFile(androidDex, "fixture");
+    await writeFile(iosIpa, "fixture");
     const authorizer = await ProjectRootAuthorizer.create({
       allowedRoots: [], permission: "analysis-write", explicitLocalPaths: true,
     });
@@ -74,6 +84,8 @@ test("explicit local paths allow only supported projects and analysis inputs", a
     assert.equal((await authorizer.authorizeExistingFile(input, "analysis-write")).realPath, await realpath(input));
     await assert.rejects(authorizer.authorizeExistingProject(fixture), { code: "INVALID_ARGUMENT" });
     await assert.rejects(authorizer.authorizeExistingFile(unrelated, "analysis-write"), { code: "INVALID_ARGUMENT" });
+    await assert.rejects(authorizer.authorizeExistingFile(androidDex, "analysis-write"), /NOT Android/i);
+    await assert.rejects(authorizer.authorizeExistingFile(iosIpa, "analysis-write"), /NOT Android.*iOS/i);
     await assert.rejects(authorizer.authorizeCreatableProject(join(fixture, "new")), { code: "INVALID_ARGUMENT" });
     try {
       await symlink(join(fixture, "missing"), join(fixture, "linked.arkr"));

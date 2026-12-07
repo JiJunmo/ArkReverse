@@ -44,7 +44,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   };
 
   server.registerTool("arkreverse_list_package_files", {
-    description: "List original package roots (when called with only projectId) or list/filter files inside a container. If containerId is omitted while prefix/query/kind/recursive/cursor/limit is passed, automatically targets the sole package root (or errors if multiple roots exist).",
+    description: "[HarmonyOS / OpenHarmony] List original HarmonyOS HAP/HSP/APP package roots (when called with only projectId) or list/filter files inside a container. If containerId is omitted while prefix/query/kind/recursive/cursor/limit is passed, automatically targets the sole package root (or errors if multiple roots exist).",
     inputSchema: z.object({ ...project, containerId: id.optional(), prefix: z.string().max(4096).optional(),
       recursive: z.boolean().optional(), query: z.string().max(4096).optional(),
       kind: z.enum(["directory", "container", "configuration", "text", "image", "native-library", "abc", "resource-index", "binary"]).optional(), ...paging }).strict(),
@@ -74,7 +74,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_read_package_file", {
-    description: "[Read Raw Package File] Read a bounded byte range from an original HAP/APP/ZIP archive entry (e.g. module.json, rawfile, .so) by fileId from list_package_files. Returns inline UTF-8 text (for text/config) + base64 bytes + resourceUri. Use get_source for decompiled JS code.",
+    description: "[HarmonyOS / OpenHarmony — Read Raw Package File] Read a bounded byte range from an original HarmonyOS HAP/HSP/APP archive entry (e.g. module.json, rawfile, .so) by fileId from list_package_files. Returns inline UTF-8 text (for text/config) + base64 bytes + resourceUri. Use get_source for decompiled JS code.",
     inputSchema: z.object({ ...project, fileId: id, offset: z.number().int().min(0).default(0),
       limit: z.number().int().min(1).max(2 * 1024 ** 2).default(256 * 1024),
       includeContent: z.boolean().default(true) }).strict(),
@@ -94,7 +94,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_get_app_info", {
-    description: "Get application/module/component/permission summary with original configuration evidence (inline + resourceUri). Read-only.",
+    description: "[HarmonyOS / OpenHarmony ONLY] Get HarmonyOS module.json / pack.info application, module, Ability/ExtensionAbility component, and ohos permission summary (NOT AndroidManifest.xml) with original configuration evidence (inline + resourceUri). Read-only.",
     inputSchema: z.object({ ...project, rootId: id.optional(), includeContent: z.boolean().default(true) }).strict(),
   }, input => toolResult(async () => {
     const session = await runtime.ensureProject(input.projectId, input.projectPath);
@@ -102,7 +102,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_list_packages", {
-    description: "List all HAP/HSP/APP/ABC packages explicitly imported in this project, including module metadata and read-only missingDependencies declared in module.json. Read-only.",
+    description: "[HarmonyOS / OpenHarmony] List all HarmonyOS HAP/HSP/APP/ABC packages explicitly imported in this project, including module.json metadata and read-only missingDependencies declared in module.json. Read-only.",
     inputSchema: z.object({ ...project }).strict(),
   }, input => toolResult(async () => {
     const session = await runtime.ensureProject(input.projectId, input.projectPath);
@@ -110,7 +110,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_list_resources", {
-    description: "Page decoded HarmonyOS resources.index values by name, type and qualifier; unknown formats retain diagnostics. Read-only.",
+    description: "[HarmonyOS / OpenHarmony] Page decoded HarmonyOS resources.index values (NOT Android resources.arsc) by name, type and qualifier; unknown formats retain diagnostics. Read-only.",
     inputSchema: z.object({ ...project, rootId: id.optional(), indexFileId: id.optional(), query: z.string().max(4096).optional(),
       type: z.string().max(128).optional(), qualifier: z.string().max(256).optional(), ...paging }).strict(),
   }, input => toolResult(async () => {
@@ -120,7 +120,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_get_resource", {
-    description: "[Read Compiled HarmonyOS Resource] Read decoded resources.index entries (language/density variants and media refs) by resourceKey from list_resources (inline + resourceUri). Use read_package_file for raw archive files.",
+    description: "[HarmonyOS / OpenHarmony — Read Compiled Resource] Read decoded HarmonyOS resources.index entries (NOT Android resources.arsc; includes language/density variants and media refs) by resourceKey from list_resources (inline + resourceUri). Use read_package_file for raw archive files.",
     inputSchema: z.object({ ...project, resourceKey: id, includeContent: z.boolean().default(true) }).strict(),
   }, input => toolResult(async () => {
     const session = await runtime.ensureProject(input.projectId, input.projectPath);
@@ -128,7 +128,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_get_source_file", {
-    description: "[Read File Symbol Catalog] Read catalog metadata, classes, inheritance and function entityKeys for one sourceUnitKey WITHOUT decompiling JS code (inline + resourceUri). Use get_source if you want decompiled JS code.",
+    description: "[HarmonyOS / OpenHarmony — Read File Symbol Catalog] Read HarmonyOS ArkTS catalog metadata, classes, inheritance and function entityKeys for one sourceUnitKey WITHOUT decompiling JS code (inline + resourceUri). Use get_source if you want decompiled JS code.",
     inputSchema: z.object({ ...project, sourceUnitKey: id, includeContent: z.boolean().default(true) }).strict(),
   }, input => toolResult(async () => {
     const session = await runtime.ensureProject(input.projectId, input.projectPath);
@@ -136,7 +136,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_get_function", {
-    description: "[Read Single Function JS] Get one function's verified identity, decompiled JS body, quality and diagnostics by functionEntityKey or symbol (inline + resourceUri). Use get_source for an entire file.",
+    description: "[HarmonyOS / OpenHarmony — Read Single Function JS] Get one HarmonyOS ArkTS function's verified identity, decompiled JS body, quality and diagnostics by functionEntityKey or symbol (inline + resourceUri). Use get_source for an entire file.",
     inputSchema: z.object({ ...project,
       functionEntityKey: id.optional(),
       symbol: z.string().min(1).max(1024).optional(),
@@ -164,7 +164,7 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
   }));
 
   server.registerTool("arkreverse_resolve_symbol", {
-    description: "Resolve symbols in 3 modes: (1) by name/qualified name (symbol='ClassName.methodName' + optional sourcePath/kind) -> returns matching entityKeys; (2) by entityKey -> returns entity metadata + source locations; (3) by versioned UTF-16 offset (sourceUnitKey + sourceId + offset). Read-only.",
+    description: "[HarmonyOS / OpenHarmony] Resolve HarmonyOS ArkTS symbols in 3 modes: (1) by name/qualified name (symbol='ClassName.methodName' + optional sourcePath/kind) -> returns matching entityKeys; (2) by entityKey -> returns entity metadata + source locations; (3) by versioned UTF-16 offset (sourceUnitKey + sourceId + offset). Read-only.",
     inputSchema: z.object({ ...project,
       symbol: z.string().min(1).max(1024).optional(),
       sourcePath: z.string().min(1).max(4096).optional(),
