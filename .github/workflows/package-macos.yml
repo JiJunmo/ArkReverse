@@ -2,6 +2,10 @@ name: package-macos
 
 on:
   workflow_call:
+    inputs:
+      upload_artifacts:
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -62,7 +66,9 @@ jobs:
           test "$version_status" -le 1
           printf '%s\n' "$version" | grep '^Bytecode version '
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload macOS release artifact
+        if: inputs.upload_artifacts
+        uses: actions/upload-artifact@v4
         with:
           name: ArkReverse-macos-arm64
           path: |
@@ -71,4 +77,4 @@ jobs:
             packages/desktop/out/releases/*-macos-arm64.json
           if-no-files-found: error
           compression-level: 0
-          retention-days: 30
+          retention-days: 3

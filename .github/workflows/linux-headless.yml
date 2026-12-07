@@ -2,6 +2,10 @@ name: Linux headless
 
 on:
   workflow_call:
+    inputs:
+      upload_artifacts:
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -44,8 +48,11 @@ jobs:
       - run: cmake --build --preset release
       - run: node scripts/package-linux.mjs
       - run: node scripts/smoke-linux-package.mjs artifacts/releases/ArkReverse-*-linux-${{ matrix.arch }}.tar.gz
-      - uses: actions/upload-artifact@v4
+      - name: Upload Linux release artifact
+        if: inputs.upload_artifacts
+        uses: actions/upload-artifact@v4
         with:
           name: ArkReverse-linux-${{ matrix.arch }}
           path: artifacts/releases/ArkReverse-*-linux-${{ matrix.arch }}.tar.gz
+          retention-days: 3
           if-no-files-found: error

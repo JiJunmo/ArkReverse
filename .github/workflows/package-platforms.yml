@@ -26,6 +26,10 @@ on:
         description: "将 Windows 包上传到已有 Release 的标签（可选）"
         default: ""
         type: string
+      upload_artifacts:
+        description: "上传构建产物 Artifact（默认手动触发开启，普通 push 关闭以节省存储配额）"
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -39,6 +43,8 @@ jobs:
     name: macOS
     if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/package-macos.yml
+    with:
+      upload_artifacts: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_artifacts }}
 
   windows:
     name: Windows
@@ -47,11 +53,14 @@ jobs:
     with:
       native_release_tag: ${{ inputs.windows_native_release_tag || 'v0.3.3' }}
       native_asset_pattern: ${{ inputs.windows_native_asset_pattern || '' }}
+      upload_artifacts: ${{ github.event_name == 'workflow_dispatch' && (inputs.upload_artifacts || inputs.windows_publish_release_tag != '') }}
 
   linux:
     name: Linux
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/linux-headless.yml
+    with:
+      upload_artifacts: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.upload_artifacts) }}
 
   publish-windows:
     name: Publish Windows archive

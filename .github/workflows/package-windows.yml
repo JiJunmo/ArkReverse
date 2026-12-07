@@ -9,6 +9,9 @@ on:
       native_asset_pattern:
         default: ""
         type: string
+      upload_artifacts:
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -194,6 +197,7 @@ jobs:
           "manifest_path=$manifestPath" >> $env:GITHUB_OUTPUT
 
       - name: Upload Windows release artifact
+        if: inputs.upload_artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ArkReverse-win32-x64
@@ -201,5 +205,5 @@ jobs:
             ${{ steps.archive.outputs.zip_path }}
             ${{ steps.archive.outputs.sha_path }}
             ${{ steps.archive.outputs.manifest_path }}
-          retention-days: 30
+          retention-days: 3
           if-no-files-found: error
