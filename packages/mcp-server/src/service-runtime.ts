@@ -165,39 +165,71 @@ export class McpServiceRuntime {
     }, onProgress);
     await this.jobs.flush(); return job;
   }
-  async importArtifact(input: { inputPath?: string; artifactId?: string; projectPath?: string;
-    projectName?: string; buildIndex?: boolean }, onProgress?: (progress: unknown) => void) {
+  async importArtifact(input: { inputPath?: string; inputPaths?: readonly string[]; artifactId?: string; projectPath?: string;
+    projectName?: string; buildIndex?: boolean; append?: boolean }, onProgress?: (progress: unknown) => void) {
     this.assertRunning();
     this.authorizer.assertPermission("analysis-write");
     const workerPath = this.projects.rawWorkerPath;
     if (workerPath === undefined) throw new McpAdapterError("INVALID_ARGUMENT", "Import requires a configured native worker");
-    if ((input.inputPath === undefined) === (input.artifactId === undefined))
-      throw new McpAdapterError("INVALID_ARGUMENT", "Provide exactly one of inputPath or artifactId");
+    const rawInputs = input.inputPaths && input.inputPaths.length > 0
+      ? [...input.inputPaths]
+      : input.inputPath !== undefined ? [input.inputPath] : [];
+    const hasLocal = rawInputs.length > 0;
+    const hasUpload = input.artifactId !== undefined;
+    if (hasLocal === hasUpload)
+      throw new McpAdapterError("INVALID_ARGUMENT", "Provide exactly one of inputPath/inputPaths or artifactId");
     const record = input.artifactId === undefined ? undefined : await this.artifacts?.get(input.artifactId);
     if (input.artifactId !== undefined && record === undefined) throw new McpAdapterError("INVALID_ARGUMENT", "Managed uploads require --data-dir");
-    const inputPath = input.inputPath === undefined ? await this.artifacts!.path(input.artifactId!) :
-      (await this.authorizer.authorizeExistingFile(input.inputPath, "analysis-write")).realPath;
-    const name = input.projectName ?? basename(record?.name ?? inputPath, extname(record?.name ?? inputPath));
+    const resolvedInputs = hasLocal
+      ? await Promise.all(rawInputs.map(async item => (await this.authorizer.authorizeExistingFile(item, "analysis-write")).realPath))
+      : [await this.artifacts!.path(input.artifactId!)];
+    const primary = resolvedInputs.find(item => /\.(hap|app)$/i.test(item)) ?? resolvedInputs[0]!;
+    const orderedInputs = resolvedInputs.length > 1
+      ? [primary, ...resolvedInputs.filter(item => item !== primary)]
+      : resolvedInputs;
+    const inputPath = primary;
     const path = input.projectPath ?? (this.options.dataDirectory === undefined ? undefined :
       join(this.options.dataDirectory, "projects", `${randomUUID()}.arkr`));
     if (path === undefined) throw new McpAdapterError("INVALID_ARGUMENT", "projectPath is required without --data-dir");
-    const destination = await this.authorizer.authorizeCreatableProject(path, "analysis-write");
-    const project = await ProjectService.create(destination.realPath, { name, createdBy: "arkreverse-mcp",
-      settings: { initialInputPath: inputPath, uploadedArtifactId: input.artifactId ?? null } });
-    await project.close();
+
+    let targetRoot: string;
+    let id: string;
+    if (input.append === true) {
+      const existing = await this.authorizer.authorizeExistingProject(path, "analysis-write");
+      targetRoot = existing.realPath;
+      const reader = await ProjectService.open(targetRoot, { readOnly: true });
+      try { id = reader.manifest.projectId; } finally { await reader.close(); }
+      this.assertIdle(id);
+      if (this.projects.has(id)) await this.projects.closeProject(id, false);
+    } else {
+      const name = input.projectName ?? basename(record?.name ?? inputPath, extname(record?.name ?? inputPath));
+      const destination = await this.authorizer.authorizeCreatableProject(path, "analysis-write");
+      const project = await ProjectService.create(destination.realPath, { name, createdBy: "arkreverse-mcp",
+        settings: { initialInputPath: inputPath, uploadedArtifactId: input.artifactId ?? null } });
+      await project.close();
+      targetRoot = destination.realPath;
+      id = project.manifest.projectId;
+    }
+
     this.assertRunning();
-    const id = project.manifest.projectId;
+    const shouldAppend = input.append === true || orderedInputs.length > 1;
     const job = this.jobs.start(id, "project-import", async (signal, progress) => {
-      const writer = await ProjectService.open(destination.realPath);
+      const writer = await ProjectService.openForAnalysis(targetRoot);
       try {
-        const result = await new LightweightProjectPreparationService(writer).prepare({ inputPath, workerPath,
-          buildIndex: input.buildIndex !== false, signal,
-          ...(record === undefined ? {} : { inputSourcePath: `arkreverse-upload://artifact/${record.sha256.slice(7)}/${record.name}` }) }, progress);
-        await writer.close(); const summary = await this.projects.open(destination.realPath);
-        return { ...result, summary, projectPath: destination.realPath };
+        const result = await new LightweightProjectPreparationService(writer).prepare({
+          inputPath,
+          ...(orderedInputs.length > 1 ? { inputPaths: orderedInputs } : {}),
+          ...(shouldAppend ? { append: true } : {}),
+          workerPath,
+          buildIndex: input.buildIndex !== false,
+          signal,
+          ...(record === undefined ? {} : { inputSourcePath: `arkreverse-upload://artifact/${record.sha256.slice(7)}/${record.name}` }),
+        }, progress);
+        await writer.close(); const summary = await this.projects.open(targetRoot);
+        return { ...result, summary, projectPath: targetRoot };
       } finally { await writer.close(); }
     }, onProgress);
-    await this.jobs.flush(); return { ...job, projectPath: destination.realPath };
+    await this.jobs.flush(); return { ...job, projectPath: targetRoot };
   }
   async reindexProject(projectId: string, projectPath?: string, onProgress?: (progress: unknown) => void) {
     this.assertRunning();

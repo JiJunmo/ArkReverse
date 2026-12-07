@@ -123,7 +123,10 @@ export async function runCli(args: readonly string[]): Promise<number> {
       process.once("SIGINT", onInterrupt);
       try {
         const result = await new LightweightProjectPreparationService(service).prepare({
-          inputPath: options.input, workerPath: options.workerPath,
+          inputPath: options.input,
+          ...(options.inputs.length > 1 ? { inputPaths: options.inputs } : {}),
+          ...(options.append || options.inputs.length > 1 ? { append: true } : {}),
+          workerPath: options.workerPath,
           buildIndex: options.buildIndex, signal: abort.signal,
         });
         process.stdout.write(options.format === "json" ? `${JSON.stringify(result, null, 2)}\n` :
@@ -132,6 +135,52 @@ export async function runCli(args: readonly string[]): Promise<number> {
       return 0;
     } catch (error) {
       process.stderr.write(`arkreverse import: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
+    }
+  }
+
+  if (commandArgs[0] === "packages") {
+    try {
+      const options = parseHeadlessProjectArgs(commandArgs.slice(1), false);
+      const session = await HeadlessProjectSession.open(options.project, { readOnly: true, workerPath: options.workerPath });
+      try {
+        const packages = session.packages();
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify({ projectId: session.summary.projectId, packages }, null, 2)}\n`);
+        } else {
+          for (const pkg of packages) {
+            const missing = pkg.missingDependencies.length > 0
+              ? ` missing=[${pkg.missingDependencies.map(dep => dep.bundleName ? `${dep.bundleName}/${dep.moduleName}` : dep.moduleName).join(", ")}]`
+              : "";
+            process.stdout.write(`${pkg.name} [${pkg.kind}] module=${pkg.moduleName ?? "-"} bundle=${pkg.bundleName ?? "-"} files=${pkg.fileCount} functions=${pkg.functionCount} id=${pkg.id}${missing}\n`);
+          }
+        }
+      } finally { await session.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse packages: ${error instanceof Error ? error.message : String(error)}\n`);
+      return projectErrorExitCode(error);
+    }
+  }
+
+  if (commandArgs[0] === "remove-package") {
+    try {
+      const options = parseHeadlessProjectArgs(commandArgs.slice(1), true);
+      const service = await ProjectService.openForAnalysis(options.project);
+      const abort = new AbortController(); const onInterrupt = () => abort.abort(new Error("Interrupted"));
+      process.once("SIGINT", onInterrupt);
+      try {
+        const result = await new LightweightProjectPreparationService(service).removePackage({
+          rootArtifactId: options.value as `sha256:${string}`,
+          workerPath: options.workerPath,
+          signal: abort.signal,
+        });
+        process.stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` :
+          `Removed package ${options.value}; remaining packages: ${result.artifacts.length}, cross-package edges: ${result.workspaceLink?.edgeCount ?? 0}\n`);
+      } finally { process.off("SIGINT", onInterrupt); await service.close(); }
+      return 0;
+    } catch (error) {
+      process.stderr.write(`arkreverse remove-package: ${error instanceof Error ? error.message : String(error)}\n`);
       return projectErrorExitCode(error);
     }
   }
@@ -566,6 +615,8 @@ class CliUsageError extends Error {}
 
 interface LightweightImportCliOptions {
   readonly input: string;
+  readonly inputs: readonly string[];
+  readonly append: boolean;
   readonly project: string;
   readonly workerPath: string;
   readonly buildIndex: boolean;
@@ -624,7 +675,7 @@ interface ExportCliOptions {
 }
 
 function parseLightweightImportArgs(args: readonly string[]): LightweightImportCliOptions {
-  let input: string | undefined; let project: string | undefined;
+  const inputs: string[] = []; let project: string | undefined; let append = false;
   let workerPath = defaultRawWorkerPath(); let buildIndex = true; let format: "text" | "json" = "text";
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
@@ -634,18 +685,20 @@ function parseLightweightImportArgs(args: readonly string[]): LightweightImportC
     } else if (argument === "--worker") {
       const value = args[++index]; if (value === undefined) throw new CliUsageError("--worker expects a path");
       workerPath = resolve(value);
-    } else if (argument === "--no-index") buildIndex = false;
+    } else if (argument === "--append") append = true;
+    else if (argument === "--no-index") buildIndex = false;
     else if (argument === "--json") format = "json";
     else if (argument === "--format" && args[index + 1] === "json") { format = "json"; index += 1; }
     else if (["--storage-mode", "--min-free-gib", "--max-project-gib", "--through"].includes(argument ?? "")) {
       throw new CliUsageError(`${argument} belongs to the legacy full pipeline; use arkreverse analyze-debug`);
     } else if (argument?.startsWith("-")) throw new CliUsageError(`unknown option ${argument}`);
-    else if (input === undefined && argument !== undefined) input = resolve(argument);
-    else if (argument !== undefined) throw new CliUsageError(`unexpected argument ${argument}`);
+    else if (argument !== undefined) inputs.push(resolve(argument));
   }
-  if (input === undefined || project === undefined) throw new CliUsageError(
-    "usage: arkreverse import <abc|hap|app|hsp|zip> --project <project.arkr> [--worker PATH] [--no-index] [--format json]");
-  return { input, project, workerPath, buildIndex, format };
+  if (inputs.length === 0 || project === undefined) throw new CliUsageError(
+    "usage: arkreverse import <abc|hap|app|hsp|zip> [more-packages...] --project <project.arkr> [--append] [--worker PATH] [--no-index] [--format json]");
+  const primary = inputs.find(item => /\.(hap|app)$/i.test(item)) ?? inputs[0]!;
+  const ordered = inputs.length > 1 ? [primary, ...inputs.filter(item => item !== primary)] : inputs;
+  return { input: primary, inputs: ordered, append, project, workerPath, buildIndex, format };
 }
 
 function parseHeadlessProjectArgs(args: readonly string[], requiresValue: boolean): HeadlessProjectCliOptions {

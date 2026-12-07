@@ -63,10 +63,13 @@ export function registerArkReverseTools(server: McpServer, dependencies: {
   const { projects, jobs, resources, runtime } = dependencies;
 
   server.registerTool("arkreverse_artifact_import", {
-    title: "Import HarmonyOS artifact",
-    description: "Create and open an authorized ArkReverse project from ABC/HAP/APP/HSP/ZIP. Set buildIndex=false for sub-second open and run arkreverse_reindex in the background if needed. Waits up to waitMs (default 5000ms) to return the opened summary directly when fast.",
-    inputSchema: z.object({ inputPath: z.string().min(1).max(4096).optional(), artifactId: z.string().max(128).optional(),
+    title: "Import HarmonyOS artifact(s)",
+    description: "Create and open (or append to, with append=true) an authorized ArkReverse project from one or more ABC/HAP/APP/HSP/ZIP packages with cross-package HAP/HSP linking. Set buildIndex=false for sub-second open and run arkreverse_reindex in the background if needed. Waits up to waitMs (default 5000ms) to return the opened summary directly when fast.",
+    inputSchema: z.object({ inputPath: z.string().min(1).max(4096).optional(),
+      inputPaths: z.array(z.string().min(1).max(4096)).min(1).max(64).optional(),
+      artifactId: z.string().max(128).optional(),
       projectPath: z.string().min(1).max(4096).optional(), projectName: z.string().min(1).max(256).optional(),
+      append: z.boolean().optional(),
       buildIndex: z.boolean().default(true),
       waitMs: z.number().int().min(0).max(120_000).default(5_000) }).strict(),
   }, async ({ waitMs, ...input }, context) => toolResult(async () => {

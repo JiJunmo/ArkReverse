@@ -101,6 +101,14 @@ export function registerInvestigationTools(server: McpServer, runtime: McpServic
     return data(input.projectId, await session.appInfo.get(input.rootId), "Application information", input.includeContent);
   }));
 
+  server.registerTool("arkreverse_list_packages", {
+    description: "List all HAP/HSP/APP/ABC packages explicitly imported in this project, including module metadata and read-only missingDependencies declared in module.json. Read-only.",
+    inputSchema: z.object({ ...project }).strict(),
+  }, input => toolResult(async () => {
+    const session = await runtime.ensureProject(input.projectId, input.projectPath);
+    return jsonResult({ projectId: session.summary.projectId, workspaceContextHash: session.workspaceContextHash(), packages: session.packages() });
+  }));
+
   server.registerTool("arkreverse_list_resources", {
     description: "Page decoded HarmonyOS resources.index values by name, type and qualifier; unknown formats retain diagnostics. Read-only.",
     inputSchema: z.object({ ...project, rootId: id.optional(), indexFileId: id.optional(), query: z.string().max(4096).optional(),
