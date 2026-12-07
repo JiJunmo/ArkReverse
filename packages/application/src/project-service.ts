@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { IndexService } from "@arkreverse/index";
 import { projectInputIdentities } from "./project-import-service.js";
@@ -62,9 +63,14 @@ export class ProjectService {
   static async openForAnalysis(directory: string, options: OpenProjectOptions = {}): Promise<ProjectService> {
     if (options.readOnly === true) return this.open(directory, options);
     const probe = await this.open(directory, { readOnly: true });
-    let mixed: boolean;
-    try { mixed = projectInputIdentities(await probe.state()).length > 1; } finally { await probe.close(); }
-    return this.open(directory, { ...options, readOnly: mixed });
+    let legacyMixed = false;
+    try {
+      const inputs = projectInputIdentities(await probe.state());
+      if (inputs.length > 1) {
+        legacyMixed = !(await isManagedMultiPackageProject(probe.root));
+      }
+    } finally { await probe.close(); }
+    return this.open(directory, { ...options, readOnly: legacyMixed });
   }
 
   get manifest(): ProjectManifest {
@@ -183,5 +189,17 @@ export class ProjectService {
 
   private assertWritable(): void {
     if (this.readOnly) throw new Error("PROJECT_READ_ONLY: Project session is read-only");
+  }
+}
+
+async function isManagedMultiPackageProject(root: string): Promise<boolean> {
+  try {
+    const raw = JSON.parse(await readFile(join(root, ".arkreverse", "headless-context.json"), "utf8")) as {
+      readonly workspaceLink?: unknown;
+      readonly artifacts?: readonly { readonly packageMeta?: unknown }[];
+    };
+    return raw.workspaceLink !== undefined || (Array.isArray(raw.artifacts) && raw.artifacts.some(item => item.packageMeta !== undefined));
+  } catch {
+    return false;
   }
 }

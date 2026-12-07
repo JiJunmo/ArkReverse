@@ -15,11 +15,11 @@ import { INDEX_SCHEMA_VERSION, type AnalysisIndexCounts, type AnalysisRunIndexRe
   type RawSnapshotIndexRecord, type ReferenceIndexRecord, type ReferenceQueryResult,
   type BaselineEntityIndexRecord, type BaselineIndexCounts, type BaselineIndexRecord, type BaselineReferenceResult,
   type BaselineSearchResult, type BaselineStringIndexRecord, type BaselineUsageIndexRecord,
-  type SearchResult, type StringIndexRecord } from "./model.js";
+  type SearchResult, type StringIndexRecord, type WorkspaceLinkRecord, type WorkspaceLinkRevisionRecord } from "./model.js";
 import { decodeSourceMappingPack, type DecodedSourceMappingPack } from "./mapping-pack.js";
 import { decodeUsageSites, encodeUsageSites } from "./usage-pack.js";
 import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7,
-  SCHEMA_V8, SCHEMA_V9 } from "./schema.js";
+  SCHEMA_V8, SCHEMA_V9, SCHEMA_V10 } from "./schema.js";
 
 export interface OpenIndexOptions {
   readonly projectId: string;
@@ -79,7 +79,7 @@ export class IndexService {
     readonly updateBaseline: ReturnType<DatabaseSync["prepare"]>;
   } | null = null;
   private constructor(readonly path: string, private readonly database: DatabaseSync,
-                      private readonly readOnly = false) {}
+                      private readonly readOnly = false, private readonly schemaVersion: number = INDEX_SCHEMA_VERSION) {}
 
   static async open(path: string, options: OpenIndexOptions): Promise<IndexService> {
     const target = resolve(path);
@@ -92,20 +92,20 @@ export class IndexService {
         try {
           migrate(empty, 0);
           empty.exec("PRAGMA query_only=ON");
-          return new IndexService(target, empty, true);
+          return new IndexService(target, empty, true, INDEX_SCHEMA_VERSION);
         } catch (error) { empty.close(); throw error; }
       }
       const database = new DatabaseSync(target, { readOnly: true });
       try {
         configureReadOnly(database);
         const version = pragmaVersion(database);
-        if (version !== INDEX_SCHEMA_VERSION)
+        if (version !== INDEX_SCHEMA_VERSION && version !== 9)
           throw new Error(`Index schema ${version} requires a writable migration to ${INDEX_SCHEMA_VERSION}`);
         const identity = database.prepare("SELECT value FROM project_meta WHERE key='project_id'")
           .get() as { value: string } | undefined;
         if (identity !== undefined && identity.value !== options.projectId)
           throw new Error("Index belongs to another project identity");
-        return new IndexService(target, database, true);
+        return new IndexService(target, database, true, version);
       } catch (error) { database.close(); throw error; }
     }
     await mkdir(dirname(target), { recursive: true, mode: 0o700 });
@@ -1430,6 +1430,173 @@ export class IndexService {
       .run(documentKey);
   }
 
+  replaceWorkspaceLinks(
+    revision: {
+      readonly linkRevision: string;
+      readonly packageContextHash: string;
+      readonly linkPolicyVersion: number;
+      readonly sourceBaselines: readonly string[];
+    },
+    links: readonly WorkspaceLinkRecord[],
+  ): WorkspaceLinkRevisionRecord {
+    if (this.readOnly) throw new Error("Index is read-only");
+    const now = new Date().toISOString();
+    this.transaction(() => {
+      this.database.prepare("DELETE FROM workspace_link_revisions WHERE package_context_hash=? OR link_revision=?")
+        .run(revision.packageContextHash, revision.linkRevision);
+      this.database.prepare(`INSERT INTO workspace_link_revisions(
+        link_revision, package_context_hash, link_policy_version, state, source_baselines_json, edge_count, created_at, updated_at
+      ) VALUES(?, ?, ?, 'complete', ?, ?, ?, ?)`).run(
+        revision.linkRevision,
+        revision.packageContextHash,
+        revision.linkPolicyVersion,
+        JSON.stringify([...revision.sourceBaselines]),
+        links.length,
+        now,
+        now,
+      );
+      const insert = this.database.prepare(`INSERT OR REPLACE INTO workspace_links(
+        link_revision, source_baseline_key, source_entity_key, target_baseline_key, target_entity_key,
+        target_text, relation, certainty, site_count, site_pack
+      ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      for (const link of links) {
+        const sortedSites = [...new Set(link.sites)]
+          .filter(pc => Number.isSafeInteger(pc) && pc >= 0)
+          .sort((a, b) => a - b)
+          .map(pc => ({ pc, operandIndex: -1 }));
+        const pack = encodeUsageSites(sortedSites);
+        insert.run(
+          revision.linkRevision,
+          link.sourceBaselineKey,
+          link.sourceEntityKey,
+          link.targetBaselineKey,
+          link.targetEntityKey,
+          link.targetText,
+          link.relation,
+          link.certainty,
+          sortedSites.length,
+          pack,
+        );
+      }
+    });
+    return {
+      linkRevision: revision.linkRevision,
+      packageContextHash: revision.packageContextHash,
+      linkPolicyVersion: revision.linkPolicyVersion,
+      state: "complete",
+      sourceBaselines: [...revision.sourceBaselines],
+      edgeCount: links.length,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  workspaceLinkRevision(packageContextHash: string): WorkspaceLinkRevisionRecord | null {
+    if (this.schemaVersion < 10) return null;
+    const row = this.database.prepare(`SELECT link_revision AS linkRevision, package_context_hash AS packageContextHash,
+      link_policy_version AS linkPolicyVersion, state, source_baselines_json AS sourceBaselinesJson,
+      edge_count AS edgeCount, created_at AS createdAt, updated_at AS updatedAt
+      FROM workspace_link_revisions WHERE package_context_hash=? AND state='complete'
+      ORDER BY updated_at DESC LIMIT 1`).get(packageContextHash) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      linkRevision: String(row.linkRevision),
+      packageContextHash: String(row.packageContextHash),
+      linkPolicyVersion: Number(row.linkPolicyVersion),
+      state: row.state as WorkspaceLinkRevisionRecord["state"],
+      sourceBaselines: JSON.parse(String(row.sourceBaselinesJson)) as string[],
+      edgeCount: Number(row.edgeCount),
+      createdAt: String(row.createdAt),
+      updatedAt: String(row.updatedAt),
+    };
+  }
+
+  workspaceLinks(
+    linkRevision: string,
+    entityKey: string,
+    direction: "incoming" | "outgoing" | "both" = "both",
+    limit = 200,
+    options: { readonly offset?: number; readonly relation?: string; readonly relations?: readonly string[];
+      readonly certainty?: string } = {},
+  ): readonly BaselineReferenceResult[] {
+    if (this.schemaVersion < 10 || !linkRevision) return [];
+    const offset = options.offset ?? 0;
+    const dirClause = direction === "incoming"
+      ? "l.target_entity_key=?"
+      : direction === "outgoing"
+        ? "l.source_entity_key=?"
+        : "(l.source_entity_key=? OR l.target_entity_key=?)";
+    const params: (string | number)[] = direction === "both"
+      ? [linkRevision, entityKey, entityKey]
+      : [linkRevision, entityKey];
+    const filters: string[] = [];
+    if (options.relation !== undefined) { filters.push("l.relation=?"); params.push(options.relation); }
+    if (options.relations !== undefined && options.relations.length > 0) {
+      filters.push(`l.relation IN (${options.relations.map(() => "?").join(",")})`);
+      params.push(...options.relations);
+    }
+    if (options.certainty !== undefined) { filters.push("l.certainty=?"); params.push(options.certainty); }
+    const filterSql = filters.length > 0 ? ` AND ${filters.join(" AND ")}` : "";
+    const rows = this.database.prepare(`SELECT
+      0 AS sourceId,
+      l.source_entity_key AS sourceKey,
+      coalesce(sa.value, se.display_name) AS sourceName,
+      0 AS targetId,
+      l.target_entity_key AS targetKey,
+      coalesce(ta.value, te.display_name) AS targetName,
+      l.target_text AS targetText,
+      l.relation,
+      l.certainty,
+      l.site_count AS siteCount,
+      l.site_pack AS sitePack
+      FROM workspace_links l
+      LEFT JOIN baselines sb ON sb.baseline_key=l.source_baseline_key
+      LEFT JOIN baseline_entities se ON se.baseline_id=sb.baseline_id AND se.entity_key=l.source_entity_key
+      LEFT JOIN annotation_state sa ON sa.entity_key=l.source_entity_key AND sa.kind='rename'
+      LEFT JOIN baselines tb ON tb.baseline_key=l.target_baseline_key
+      LEFT JOIN baseline_entities te ON te.baseline_id=tb.baseline_id AND te.entity_key=l.target_entity_key
+      LEFT JOIN annotation_state ta ON ta.entity_key=l.target_entity_key AND ta.kind='rename'
+      WHERE l.link_revision=? AND ${dirClause}${filterSql}
+      ORDER BY l.source_entity_key, l.target_entity_key, l.relation, l.certainty
+      LIMIT ? OFFSET ?`).all(...params, boundedLimit(limit), Math.max(0, offset)) as Record<string, unknown>[];
+    return rows.map(mapBaselineReference);
+  }
+
+  workspaceLinkCounts(linkRevision: string, entityKey: string): { readonly incoming: number; readonly outgoing: number } {
+    if (this.schemaVersion < 10 || !linkRevision) return { incoming: 0, outgoing: 0 };
+    const inc = Number((this.database.prepare(
+      "SELECT coalesce(sum(site_count), 0) AS value FROM workspace_links WHERE link_revision=? AND target_entity_key=?",
+    ).get(linkRevision, entityKey) as { value: number }).value);
+    const out = Number((this.database.prepare(
+      "SELECT coalesce(sum(site_count), 0) AS value FROM workspace_links WHERE link_revision=? AND source_entity_key=?",
+    ).get(linkRevision, entityKey) as { value: number }).value);
+    return { incoming: inc, outgoing: out };
+  }
+
+  workspaceLinkSiteCount(
+    linkRevision: string,
+    entityKey: string,
+    direction: "incoming" | "outgoing" | "both" = "both",
+    options: { readonly relation?: string; readonly certainty?: string } = {},
+  ): number {
+    if (this.schemaVersion < 10 || !linkRevision) return 0;
+    const dirClause = direction === "incoming"
+      ? "target_entity_key=?"
+      : direction === "outgoing"
+        ? "source_entity_key=?"
+        : "(source_entity_key=? OR target_entity_key=?)";
+    const params: string[] = direction === "both"
+      ? [linkRevision, entityKey, entityKey]
+      : [linkRevision, entityKey];
+    const filters: string[] = [];
+    if (options.relation !== undefined) { filters.push("relation=?"); params.push(options.relation); }
+    if (options.certainty !== undefined) { filters.push("certainty=?"); params.push(options.certainty); }
+    const filterSql = filters.length > 0 ? ` AND ${filters.join(" AND ")}` : "";
+    return Number((this.database.prepare(
+      `SELECT coalesce(sum(site_count), 0) AS value FROM workspace_links WHERE link_revision=? AND ${dirClause}${filterSql}`,
+    ).get(...params) as { value: number }).value);
+  }
+
   private baselineId(baselineKey: string): number | null {
     const row = this.database.prepare("SELECT baseline_id AS baselineId FROM baselines WHERE baseline_key=?")
       .get(baselineKey) as { baselineId: number } | undefined;
@@ -1600,6 +1767,7 @@ function migrate(database: DatabaseSync, version: number): void {
     if (current === 6) { database.exec(SCHEMA_V7); current = 7; }
     if (current === 7) { database.exec(SCHEMA_V8); current = 8; }
     if (current === 8) { database.exec(SCHEMA_V9); current = 9; }
+    if (current === 9) { database.exec(SCHEMA_V10); current = 10; }
     if (current !== INDEX_SCHEMA_VERSION) throw new Error(`No index migration is defined from schema ${version}`);
     database.exec(`PRAGMA user_version=${INDEX_SCHEMA_VERSION}`);
     database.exec("COMMIT");

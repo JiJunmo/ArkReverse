@@ -145,6 +145,26 @@ function renamedFunction(fn: SourceFunctionSummary, value: string | undefined,
     originalSymbolName: fn.symbolName, userRenamed: true };
 }
 
+export interface SourcePackageDependency {
+  readonly bundleName?: string;
+  readonly moduleName: string;
+  readonly versionCode?: number;
+}
+
+export interface SourcePackageSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "hap" | "hsp" | "app" | "abc" | "zip";
+  readonly moduleName: string | null;
+  readonly bundleName: string | null;
+  readonly moduleType: string | null;
+  readonly artifactIds: readonly string[];
+  readonly fileCount: number;
+  readonly functionCount: number;
+  readonly dependencies: readonly SourcePackageDependency[];
+  readonly missingDependencies: readonly { readonly bundleName?: string; readonly moduleName: string }[];
+}
+
 export interface SourceFileSummary {
   /** Per-file final-source facts, populated on demand; never a global recovery graph. */
   readonly functionScopes?: Readonly<Record<string,import("@arkreverse/protocol").SourceFunctionScopeV1>>;
@@ -153,6 +173,8 @@ export interface SourceFileSummary {
   readonly path: string;
   readonly name: string;
   readonly moduleName: string;
+  readonly packageId?: string;
+  readonly packageName?: string;
   readonly pathEvidence: "debug" | "module" | "synthetic";
   readonly moduleRequests?: readonly string[];
   readonly imports: readonly RecoveryModuleInput["imports"][number][];
@@ -167,6 +189,7 @@ export interface SourceFileSummary {
 
 export interface SourceProjectTree {
   readonly files: readonly SourceFileSummary[];
+  readonly packages?: readonly SourcePackageSummary[];
   readonly functionCount: number;
   readonly classCount: number;
   readonly unassignedFunctions: number;

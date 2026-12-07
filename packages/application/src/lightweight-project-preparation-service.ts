@@ -6,17 +6,19 @@ import { basename, extname, join, resolve } from "node:path";
 import { AbcHeaderError, assertAbcFileNotEncrypted, assertAbcNotEncrypted, doctorAbcProfile,
   resolveNativeExecutablePath } from "@arkreverse/abckit";
 import { inspectPackage, readArtifact, type PackageKind } from "@arkreverse/ingest";
-import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
+import { BASELINE_INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
 import { restoreRecoveryContextOrderV1, type RecoveryContextV1 } from "@arkreverse/recover";
 import { canonicalHash } from "@arkreverse/sir";
+import type { SourcePackageDependency } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
 import { BASELINE_POLICY_VERSION, indexBaselineV2, type BaselineIndexSummary } from "./baseline-indexer.js";
-import { publishHeadlessProjectContext, type HeadlessProjectArtifactV1,
-  type HeadlessProjectContextV1 } from "./headless-application-service.js";
+import { publishHeadlessProjectContext, type HeadlessPackageMetaV1, type HeadlessProjectArtifactV1,
+  type HeadlessProjectContextV1, type HeadlessWorkspaceLinkV1 } from "./headless-application-service.js";
 import { LightweightCatalogService } from "./lightweight-catalog-service.js";
 import type { ImportedArtifact, ProjectService } from "./project-service.js";
 import { ProjectImportError, ProjectImportService } from "./project-import-service.js";
+import { linkWorkspacePackages, type WorkspaceLinkArtifactInput } from "./workspace-link-service.js";
 
 const CORE_BUILD_ID = "arkreverse-core@0.4-t68";
 const PARSER_PROTOCOL_ID = "raw-random-access-catalog@3";
@@ -24,10 +26,12 @@ const PRINTER_BUILD_ID = "arkreverse-printer@0.4-t68";
 const PASS_CONFIG_HASH = canonicalHash({ kind: "on-demand-pass-config", version: 1, mode: "readable-js" });
 const preparing = new WeakSet<ProjectService>();
 
-export type LightweightPreparationStage = "inspect" | "import" | "catalog" | "ready" | "index" | "complete";
+export type LightweightPreparationStage = "inspect" | "import" | "catalog" | "ready" | "index" | "link" | "complete";
 
 export interface LightweightProjectPreparationInput {
   readonly inputPath: string;
+  readonly inputPaths?: readonly string[];
+  readonly append?: boolean;
   readonly workerPath: string;
   readonly buildIndex?: boolean;
   readonly signal?: AbortSignal;
@@ -71,6 +75,7 @@ export interface LightweightProjectPreparationResult {
 interface AbcInput {
   readonly occurrencePath: string;
   readonly imported: ImportedArtifact;
+  readonly packageMeta: HeadlessPackageMetaV1;
 }
 
 interface PendingArtifact {
@@ -162,27 +167,184 @@ export class LightweightProjectPreparationService {
           });
         }
       } finally { database.close(); }
-      await publishHeadlessProjectContext(this.project, nextDescriptors);
+      const workspaceLink = await this.relinkWorkspace(nextDescriptors, workerPath, input.signal, onProgress);
+      await publishHeadlessProjectContext(this.project, nextDescriptors,
+        workspaceLink === undefined ? {} : { workspaceLink });
       onProgress?.(progress("complete", context.artifacts.length, context.artifacts.length,
         context.artifacts.length, context.artifacts.length, "Baseline index complete"));
       return { projectId: this.project.manifest.projectId, baselines: summaries };
     } finally { preparing.delete(this.project); release(); }
   }
 
+  async removePackage(input: {
+    readonly rootArtifactId: string;
+    readonly workerPath: string;
+    readonly signal?: AbortSignal;
+  }, onProgress?: (value: LightweightProjectPreparationProgress) => void): Promise<HeadlessProjectContextV1> {
+    if (this.project.readOnly) throw new Error("PROJECT_READ_ONLY: Cannot modify a read-only project");
+    if (preparing.has(this.project)) throw new ProjectImportError("IMPORT_BUSY", "Project preparation is already running");
+    const release = this.project.beginMutation("remove package");
+    preparing.add(this.project);
+    try {
+      const workerPath = resolveNativeExecutablePath(resolve(input.workerPath));
+      const existing = await this.readExistingContext();
+      if (existing === null) throw new Error("Project headless context is missing");
+      const remaining = existing.artifacts.filter(item =>
+        (item.packageMeta?.rootArtifactId ?? item.abcArtifactId) !== input.rootArtifactId,
+      );
+      if (remaining.length === existing.artifacts.length) {
+        throw new Error(`PACKAGE_NOT_FOUND: 当前项目中不存在该包 (${input.rootArtifactId})`);
+      }
+      if (remaining.length === 0) {
+        throw new Error("PACKAGE_REMOVE_LAST: 项目中至少需要保留一个包；如需清空整个项目，请删除项目。");
+      }
+      const workspaceLink = await this.relinkWorkspace(remaining, workerPath, input.signal, onProgress);
+      const published = await publishHeadlessProjectContext(this.project, remaining,
+        workspaceLink === undefined ? {} : { workspaceLink });
+      onProgress?.(progress("complete", remaining.length, remaining.length, remaining.length, remaining.length, "Package removed and workspace relinked"));
+      return published;
+    } finally { preparing.delete(this.project); release(); }
+  }
+
+  private async readExistingContext(): Promise<HeadlessProjectContextV1 | null> {
+    try {
+      const raw = JSON.parse(await readFile(join(this.project.root, ".arkreverse", "headless-context.json"), "utf8")) as HeadlessProjectContextV1;
+      if (raw.projectId === this.project.manifest.projectId && Array.isArray(raw.artifacts) && raw.artifacts.length > 0) {
+        return raw;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async relinkWorkspace(
+    descriptors: readonly HeadlessProjectArtifactV1[],
+    workerPath: string,
+    signal: AbortSignal | undefined,
+    onProgress?: (value: LightweightProjectPreparationProgress) => void,
+  ): Promise<HeadlessWorkspaceLinkV1 | undefined> {
+    const workspaceContextHash = canonicalHash({
+      kind: "headless-workspace-context",
+      version: 1,
+      artifacts: descriptors.map(item => ({
+        artifactId: item.abcArtifactId,
+        catalogId: item.catalogArtifactId,
+        recoveryContextArtifactId: item.recoveryContextArtifactId ?? null,
+      })),
+    });
+    const linkInputs: WorkspaceLinkArtifactInput[] = await Promise.all(descriptors.map(async descriptor => {
+      const catalog = JSON.parse(await readFile(this.project.artifacts.objectPath(descriptor.catalogArtifactId), "utf8")) as PendingArtifact["catalog"];
+      const recoveryContext = descriptor.recoveryContextArtifactId === undefined
+        ? undefined
+        : restoreRecoveryContextOrderV1(
+          JSON.parse(await readFile(this.project.artifacts.objectPath(descriptor.recoveryContextArtifactId), "utf8")) as RecoveryContextV1,
+        );
+      return {
+        abcPath: this.project.artifacts.objectPath(descriptor.abcArtifactId),
+        abcArtifactId: descriptor.abcArtifactId,
+        baselineKey: descriptor.cacheIdentity.baselineKey,
+        catalog,
+        ...(recoveryContext === undefined ? {} : { recoveryContext }),
+        ...(descriptor.packageMeta === undefined ? {} : {
+          packageInfo: {
+            bundleName: descriptor.packageMeta.bundleName,
+            moduleName: descriptor.packageMeta.moduleName,
+          },
+        }),
+      };
+    }));
+    const database = await this.project.openIndex();
+    try {
+      const linked = await linkWorkspacePackages(
+        database,
+        { packageContextHash: workspaceContextHash, artifacts: linkInputs, workerPath, ...(signal === undefined ? {} : { signal }) },
+        p => onProgress?.(progress("link", descriptors.length, descriptors.length, p.completedUnits, Math.max(1, p.totalUnits), p.message)),
+      );
+      return {
+        packageContextHash: workspaceContextHash,
+        linkRevision: linked.revision.linkRevision,
+        linkPolicyVersion: linked.revision.linkPolicyVersion,
+        edgeCount: linked.edgeCount,
+      };
+    } finally {
+      database.close();
+    }
+  }
+
   private async prepareExclusive(input: LightweightProjectPreparationInput,
     onProgress?: (value: LightweightProjectPreparationProgress) => void): Promise<LightweightProjectPreparationResult> {
-    const inputPath = resolve(input.inputPath); const workerPath = resolveNativeExecutablePath(resolve(input.workerPath));
-    const decision = await new ProjectImportService(this.project).assertInput(inputPath, input.signal);
+    const rawInputPaths = (input.inputPaths && input.inputPaths.length > 0 ? input.inputPaths : [input.inputPath])
+      .map(item => resolve(item));
+    const uniqueInputPaths = [...new Set(rawInputPaths)];
+    const primaryInputPath = uniqueInputPaths[0]!;
+    const workerPath = resolveNativeExecutablePath(resolve(input.workerPath));
+    const existingContext = await this.readExistingContext();
+    const allowAppend = input.append === true || uniqueInputPaths.length > 1;
+    const importService = new ProjectImportService(this.project);
+    const decisions = [];
+    for (const candidatePath of uniqueInputPaths) {
+      const decision = await importService.assertInput(candidatePath, input.signal, { allowAppend });
+      decisions.push({ path: candidatePath, decision });
+    }
+    const primaryDecision = decisions[0]!.decision;
     const run = await this.project.beginRun({ kind: "lightweight-baseline-v1",
-      config: { inputPath: input.recordedInputPath ?? inputPath, inputSourcePath: input.inputSourcePath ?? input.recordedInputPath ?? inputPath,
-        inputIdentity: decision.inputIdentity, buildIndex: input.buildIndex !== false,
+      config: { inputPath: input.recordedInputPath ?? primaryInputPath,
+        inputPaths: uniqueInputPaths,
+        append: allowAppend,
+        inputSourcePath: input.inputSourcePath ?? input.recordedInputPath ?? primaryInputPath,
+        inputIdentity: primaryDecision.inputIdentity, buildIndex: input.buildIndex !== false,
         retryKind: "restart-preparation-with-index-checkpoints", taskId: input.taskId ?? null, retryOf: input.retryOf ?? null } });
     try {
       onProgress?.(progress("inspect", 0, 0, 0, 1, "Inspecting package"));
       throwIfAborted(input.signal);
-      const abcs = await this.importAbcs(inputPath, decision.inputIdentity,
-        input.inputSourcePath ?? input.recordedInputPath ?? inputPath, input.signal, onProgress);
-      if (abcs.length === 0) throw new Error("Imported package contains no ABC artifacts");
+      const abcs: AbcInput[] = [];
+      const existingDescriptors = allowAppend && existingContext !== null ? [...existingContext.artifacts] : [];
+      const existingAbcIds = new Set<string>(existingDescriptors.map(item => item.abcArtifactId));
+      const activeModules = new Map<string, { readonly abcArtifactId: string; readonly packageName: string }>();
+      for (const desc of existingDescriptors) {
+        const meta = desc.packageMeta;
+        if (meta?.bundleName && meta?.moduleName) {
+          activeModules.set(`${meta.bundleName}\0${meta.moduleName}`, {
+            abcArtifactId: desc.abcArtifactId,
+            packageName: meta.packageName,
+          });
+        }
+      }
+
+      for (const item of decisions) {
+        throwIfAborted(input.signal);
+        const sourcePath = decisions.length === 1
+          ? (input.inputSourcePath ?? input.recordedInputPath ?? item.path)
+          : item.path;
+        const imported = await this.importAbcs(item.path, item.decision.inputIdentity, sourcePath, input.signal, onProgress);
+        for (const abc of imported) {
+          const abcId = abc.imported.artifact.artifactId;
+          const modKey = abc.packageMeta.bundleName && abc.packageMeta.moduleName
+            ? `${abc.packageMeta.bundleName}\0${abc.packageMeta.moduleName}`
+            : null;
+          if (modKey) {
+            const conflict = activeModules.get(modKey);
+            if (conflict && conflict.abcArtifactId !== abcId) {
+              throw new Error(
+                `PACKAGE_CONFLICT: 当前项目已包含模块 ${abc.packageMeta.bundleName}/${abc.packageMeta.moduleName}（来自 ${conflict.packageName}），请先移除旧包后再导入新版本。`,
+              );
+            }
+          }
+          if (existingAbcIds.has(abcId)) {
+            // Backfill packageMeta on legacy descriptors that lacked it
+            const idx = existingDescriptors.findIndex(desc => desc.abcArtifactId === abcId);
+            if (idx >= 0 && existingDescriptors[idx]!.packageMeta === undefined) {
+              existingDescriptors[idx] = { ...existingDescriptors[idx]!, packageMeta: abc.packageMeta };
+            }
+            continue;
+          }
+          existingAbcIds.add(abcId);
+          if (modKey) activeModules.set(modKey, { abcArtifactId: abcId, packageName: abc.packageMeta.packageName });
+          abcs.push(abc);
+        }
+      }
+      if (abcs.length === 0 && existingDescriptors.length === 0) throw new Error("Imported package contains no ABC artifacts");
       const parserBuildId = await hashParser(workerPath);
       const pending: PendingArtifact[] = [];
       for (let index = 0; index < abcs.length; index += 1) {
@@ -210,7 +372,16 @@ export class LightweightProjectPreparationService {
         ];
         const baselineKey = createBaselineKey({ artifactId: built.catalog.artifactId,
           profileBuildId: doctor.profileBuildId, parserBuildId, catalogSchemaVersion: built.catalog.schemaVersion,
-          indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
+          indexSchemaVersion: BASELINE_INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
+        const artifactContextHash = canonicalHash({
+          kind: "headless-package-context",
+          version: 1,
+          artifacts: [{
+            artifactId: abc.imported.artifact.artifactId,
+            catalogId: built.catalog.catalogId,
+            recoveryContextArtifactId: recoveryImport.artifact.artifactId,
+          }],
+        });
         pending.push({ input: abc, catalog: built.catalog, recoveryContext: built.recoveryContext,
           catalogArtifactId: catalogImport.artifact.artifactId,
           recoveryContextArtifactId: recoveryImport.artifact.artifactId,
@@ -219,38 +390,46 @@ export class LightweightProjectPreparationService {
           descriptor: { abcArtifactId: abc.imported.artifact.artifactId,
             baselinePolicyVersion: BASELINE_POLICY_VERSION,
             recoveryEvidence: built.recoveryEvidence,
+            packageMeta: abc.packageMeta,
             catalogArtifactId: catalogImport.artifact.artifactId,
             recoveryContextArtifactId: recoveryImport.artifact.artifactId,
             cacheIdentity: { baselineKey,
-              packageContextHash: "sha256:" + "0".repeat(64), coreBuildId: CORE_BUILD_ID,
+              packageContextHash: artifactContextHash, coreBuildId: CORE_BUILD_ID,
               semanticsBuildId: doctor.profileBuildId, recoveryRulesBuildId: doctor.profileBuildId,
               passConfigHash: PASS_CONFIG_HASH, printerBuildId: PRINTER_BUILD_ID, sourceMode: "readable-js" } } });
       }
-      const packageContextHash = canonicalHash({ kind: "headless-package-context", version: 1,
-        artifacts: pending.map(item => ({ artifactId: item.descriptor.abcArtifactId,
-          catalogId: item.catalog.catalogId, recoveryContextArtifactId: item.recoveryContextArtifactId })) });
-      const descriptors = pending.map(item => ({ ...item.descriptor,
-        cacheIdentity: { ...item.descriptor.cacheIdentity, packageContextHash } }));
-      const context = await publishHeadlessProjectContext(this.project, descriptors);
-      onProgress?.(progress("ready", pending.length, pending.length, pending.length, pending.length,
+      const allDescriptors: HeadlessProjectArtifactV1[] = [
+        ...existingDescriptors,
+        ...pending.map(item => item.descriptor),
+      ];
+      let context = await publishHeadlessProjectContext(this.project, allDescriptors);
+      onProgress?.(progress("ready", allDescriptors.length, allDescriptors.length, allDescriptors.length, allDescriptors.length,
         "Source directory is ready; global index can continue independently"));
 
       const baselines = new Map<string, BaselineIndexSummary>();
       if (input.buildIndex !== false) {
-        const database = await this.project.openIndex();
-        try {
-          for (let index = 0; index < pending.length; index += 1) {
-            const item = pending[index]!; throwIfAborted(input.signal);
-            const summary = await indexBaselineV2(database, {
-              abcPath: this.project.artifacts.objectPath(item.input.imported.artifact.artifactId),
-              catalog: item.catalog, recoveryContext: item.recoveryContext,
-              profileBuildId: item.profileBuildId, parserBuildId: item.parserBuildId,
-              workerPath, resume: true, ...(input.signal === undefined ? {} : { signal: input.signal }),
-            }, value => onProgress?.(progress("index", index + 1, pending.length,
-              value.completedFunctions, value.totalFunctions, `Indexing ${item.input.occurrencePath}`)));
-            baselines.set(item.descriptor.abcArtifactId, summary);
+        if (pending.length > 0) {
+          const database = await this.project.openIndex();
+          try {
+            for (let index = 0; index < pending.length; index += 1) {
+              const item = pending[index]!; throwIfAborted(input.signal);
+              const summary = await indexBaselineV2(database, {
+                abcPath: this.project.artifacts.objectPath(item.input.imported.artifact.artifactId),
+                catalog: item.catalog, recoveryContext: item.recoveryContext,
+                profileBuildId: item.profileBuildId, parserBuildId: item.parserBuildId,
+                workerPath, resume: true, ...(input.signal === undefined ? {} : { signal: input.signal }),
+              }, value => onProgress?.(progress("index", index + 1, pending.length,
+                value.completedFunctions, value.totalFunctions, `Indexing ${item.input.occurrencePath}`)));
+              baselines.set(item.descriptor.abcArtifactId, summary);
+            }
+          } finally { database.close(); }
+        }
+        if (allDescriptors.length >= 2) {
+          const workspaceLink = await this.relinkWorkspace(allDescriptors, workerPath, input.signal, onProgress);
+          if (workspaceLink !== undefined) {
+            context = await publishHeadlessProjectContext(this.project, allDescriptors, { workspaceLink });
           }
-        } finally { database.close(); }
+        }
       }
       const artifacts = pending.map((item): LightweightPreparedArtifact => ({
         occurrencePath: item.input.occurrencePath, abcArtifactId: item.descriptor.abcArtifactId,
@@ -260,7 +439,7 @@ export class LightweightProjectPreparationService {
       }));
       await this.project.completeRun(run.runId, artifacts.flatMap(item =>
         [item.catalogArtifactId, item.recoveryContextArtifactId]));
-      onProgress?.(progress("complete", artifacts.length, artifacts.length, artifacts.length, artifacts.length,
+      onProgress?.(progress("complete", allDescriptors.length, allDescriptors.length, allDescriptors.length, allDescriptors.length,
         "Lightweight preparation complete"));
       return { schemaVersion: 1, kind: "lightweight-project-preparation",
         projectId: this.project.manifest.projectId, context, artifacts,
@@ -286,7 +465,19 @@ export class LightweightProjectPreparationService {
       await assertAbcFileNotEncrypted(immutablePath, basename(sourcePath));
       const imported = await this.project.registerStoredArtifact(staged, sourcePath, { mediaKind: "application/vnd.ark.abc" });
       onProgress?.(progress("import", 1, 1, 1, 1, "Imported ABC"));
-      return [{ occurrencePath: basename(sourcePath), imported }];
+      return [{
+        occurrencePath: basename(sourcePath),
+        imported,
+        packageMeta: {
+          rootArtifactId: staged.artifactId,
+          packageName: basename(sourcePath),
+          packageKind: "abc",
+          bundleName: null,
+          moduleName: null,
+          moduleType: null,
+          dependencies: [],
+        },
+      }];
     }
     const packageKind = inputPackageKind(extension);
     const inspection = await inspectPackage(immutablePath, { packageKind });
@@ -301,6 +492,26 @@ export class LightweightProjectPreparationService {
         : `分析所需的条目已加密（${protectedEntry.path}）`;
       throw new AbcHeaderError("ABC_ENCRYPTED", `${reason}，已停止逆向分析。请使用未加密的安装包。`);
     }
+    // Parse module.json / config.json per containerPath so each ABC records accurate packageMeta
+    const moduleMetaByContainer = new Map<string, {
+      readonly bundleName: string | null;
+      readonly moduleName: string | null;
+      readonly moduleType: string | null;
+      readonly dependencies: readonly SourcePackageDependency[];
+    }>();
+    for (const cfg of inspection.package.artifacts) {
+      if (cfg.kind !== "configuration") continue;
+      const lower = cfg.entryPath.toLowerCase();
+      if (lower !== "module.json" && lower !== "config.json" && !lower.endsWith("/module.json") && !lower.endsWith("/config.json")) continue;
+      if (moduleMetaByContainer.has(cfg.containerPath)) continue;
+      try {
+        const cfgBytes = await readArtifact(immutablePath, cfg);
+        const parsed = parsePackageModuleMetadata(cfgBytes);
+        if (parsed !== null) moduleMetaByContainer.set(cfg.containerPath, parsed);
+      } catch {
+        // Ignore malformed or oversized config files; ABC import continues normally.
+      }
+    }
     const root = await this.project.registerStoredArtifact(staged, sourcePath, { mediaKind: mediaKind(packageKind) });
     const output: AbcInput[] = [];
     for (let index = 0; index < descriptors.length; index += 1) {
@@ -311,11 +522,68 @@ export class LightweightProjectPreparationService {
         parentOccurrenceId: root.occurrence.occurrenceId, entryOrdinal: index,
         mediaKind: "application/vnd.ark.abc",
       });
-      output.push({ occurrencePath: descriptor.path, imported });
+      const modMeta = moduleMetaByContainer.get(descriptor.containerPath);
+      const nestedName = descriptor.containerChain.length > 0 ? basename(descriptor.containerChain.at(-1)!) : basename(sourcePath);
+      const effectiveKind: HeadlessPackageMetaV1["packageKind"] = descriptor.containerChain.length > 0
+        ? (nestedName.toLowerCase().endsWith(".hsp") ? "hsp" : nestedName.toLowerCase().endsWith(".hap") ? "hap" : packageKind)
+        : packageKind;
+      output.push({
+        occurrencePath: descriptor.path,
+        imported,
+        packageMeta: {
+          rootArtifactId: staged.artifactId,
+          packageName: nestedName,
+          packageKind: effectiveKind,
+          ...(descriptor.containerPath ? { containerPath: descriptor.containerPath } : {}),
+          bundleName: modMeta?.bundleName ?? null,
+          moduleName: modMeta?.moduleName ?? null,
+          moduleType: modMeta?.moduleType ?? null,
+          dependencies: modMeta?.dependencies ?? [],
+        },
+      });
       onProgress?.(progress("import", index + 1, descriptors.length, index + 1, descriptors.length,
         `Imported ${descriptor.path}`));
     }
     return output;
+  }
+}
+
+function parsePackageModuleMetadata(bytes: Buffer): {
+  readonly bundleName: string | null;
+  readonly moduleName: string | null;
+  readonly moduleType: string | null;
+  readonly dependencies: readonly SourcePackageDependency[];
+} | null {
+  try {
+    const raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as Record<string, unknown>;
+    const app = raw.app && typeof raw.app === "object" && !Array.isArray(raw.app) ? raw.app as Record<string, unknown> : {};
+    const mod = raw.module && typeof raw.module === "object" && !Array.isArray(raw.module) ? raw.module as Record<string, unknown> : {};
+    const bundleName = typeof app.bundleName === "string" && app.bundleName.trim() ? app.bundleName.trim() : null;
+    const moduleName = typeof mod.name === "string" && mod.name.trim()
+      ? mod.name.trim()
+      : typeof mod.moduleName === "string" && mod.moduleName.trim()
+        ? mod.moduleName.trim()
+        : null;
+    const moduleType = typeof mod.type === "string" && mod.type.trim() ? mod.type.trim() : null;
+    const dependencies: SourcePackageDependency[] = [];
+    if (Array.isArray(mod.dependencies)) {
+      for (const item of mod.dependencies) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        const rec = item as Record<string, unknown>;
+        const depMod = typeof rec.moduleName === "string" && rec.moduleName.trim() ? rec.moduleName.trim() : null;
+        if (!depMod) continue;
+        const depBundle = typeof rec.bundleName === "string" && rec.bundleName.trim() ? rec.bundleName.trim() : undefined;
+        const versionCode = typeof rec.versionCode === "number" && Number.isSafeInteger(rec.versionCode) ? rec.versionCode : undefined;
+        dependencies.push({
+          ...(depBundle ? { bundleName: depBundle } : {}),
+          moduleName: depMod,
+          ...(versionCode !== undefined ? { versionCode } : {}),
+        });
+      }
+    }
+    return { bundleName, moduleName, moduleType, dependencies };
+  } catch {
+    return null;
   }
 }
 

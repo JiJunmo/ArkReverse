@@ -8,7 +8,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { analyzeRawAbcFile } from "@arkreverse/abckit";
 import { BASELINE_POLICY_VERSION, HeadlessProjectSession, indexBaselineV2, ProjectService,
   publishHeadlessProjectContext, type DecompilerCacheIdentity } from "@arkreverse/application";
-import { INDEX_SCHEMA_VERSION } from "@arkreverse/index";
+import { BASELINE_INDEX_SCHEMA_VERSION } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
 import { buildRecoveryContextV1 } from "@arkreverse/recover";
 import { canonicalHash } from "@arkreverse/sir";
@@ -49,7 +49,7 @@ test("MCP tools use the real on-demand core and source resources match direct de
       context: recovery });
     const identity: DecompilerCacheIdentity = { baselineKey: createBaselineKey({ artifactId,
       profileBuildId: "mcp-profile@1", parserBuildId: "mcp-parser@1", catalogSchemaVersion: 1,
-      indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION }),
+      indexSchemaVersion: BASELINE_INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION }),
       packageContextHash: catalog.catalogId, coreBuildId: "mcp-core@1", semanticsBuildId: "mcp-semantics@1",
       recoveryRulesBuildId: "mcp-recovery@1", passConfigHash: canonicalHash({ passes: "default" }),
       printerBuildId: "mcp-printer@1", sourceMode: "readable-js" };

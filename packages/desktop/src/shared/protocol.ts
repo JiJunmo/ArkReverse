@@ -8,6 +8,7 @@ export const DESKTOP_CHANNELS = {
   createProject: "desktop:create-project",
   importApplication: "desktop:import-application",
   chooseImport: "desktop:choose-import",
+  chooseImportFiles: "desktop:choose-import-files",
   chooseExportDirectory: "desktop:choose-export-directory",
   deleteProject: "desktop:delete-project",
   listProjects: "desktop:list-projects",

@@ -41,6 +41,16 @@ export async function chooseImportFile(window: BrowserWindow): Promise<string | 
   return result.canceled ? null : result.filePaths[0] ?? null;
 }
 
+export async function chooseImportFiles(window: BrowserWindow): Promise<readonly string[]> {
+  const result = await dialog.showOpenDialog(window, {
+    title: "选择要添加到当前项目的 HAP / HSP / APP 或 ABC",
+    buttonLabel: "添加到项目",
+    filters: APPLICATION_FILTERS,
+    properties: ["openFile", "multiSelections"],
+  });
+  return result.canceled ? [] : result.filePaths;
+}
+
 export async function chooseExportDirectory(window: BrowserWindow): Promise<string | null> {
   const result = await dialog.showOpenDialog(window, {
     title: "选择导出位置",

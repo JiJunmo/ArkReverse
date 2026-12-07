@@ -61,7 +61,8 @@ export class HeadlessWorkbenchCatalog {
 
   hasProject(projectId: string): boolean { return this.session?.summary.projectId === projectId; }
 
-  projectSnapshot(): { projectId: string; baselines: readonly string[]; inputArtifacts: readonly string[]; annotationsRevision: number } | null {
+  projectSnapshot(): { projectId: string; baselines: readonly string[]; inputArtifacts: readonly string[];
+    annotationsRevision: number; workspaceContextHash: string } | null {
     const session = this.session;
     if (session === null) return null;
     return {
@@ -69,7 +70,12 @@ export class HeadlessWorkbenchCatalog {
       baselines: [...session.summary.baselines],
       inputArtifacts: this.inputArtifacts,
       annotationsRevision: session.annotations.snapshot().revision,
+      workspaceContextHash: session.workspaceContextHash(),
     };
+  }
+
+  listPackages() {
+    return this.session?.packages() ?? [];
   }
 
   queryEntity(entityKey: string): EntityQueryResult | null {
@@ -105,10 +111,31 @@ export class HeadlessWorkbenchCatalog {
     readonly mode?: "exact" | "prefix" | "substring" | "fulltext" } = {}) {
     const session = this.requireSession(), result = session.searchPage(query, options);
     const files = new Map<string, string[]>();
-    for (const unit of session.sourceUnits()) files.set(unit.logicalPath, [...(files.get(unit.logicalPath) ?? []), unit.sourceUnitKey]);
+    const byArtifactPath = new Map<string, string[]>();
+    const baselineToArtifact = new Map<string, string>();
+    for (const { artifactId, unit } of session.sourceDirectory()) {
+      files.set(unit.logicalPath, [...(files.get(unit.logicalPath) ?? []), unit.sourceUnitKey]);
+      const artKey = `${artifactId}\0${unit.logicalPath}`;
+      byArtifactPath.set(artKey, [...(byArtifactPath.get(artKey) ?? []), unit.sourceUnitKey]);
+    }
+    for (const summaryItem of session.listSourceUnits({ limit: 200 }).items) {
+      // baselineToArtifact resolved lazily below via indexedEntity when needed
+      void summaryItem;
+    }
     return { ...result, items: result.items.map(item => {
-      const candidates = item.sourcePath ? files.get(item.sourcePath) : undefined;
-      return candidates?.length === 1 ? { ...item, fileId: candidates[0], sourceUnitKey: candidates[0] } : item;
+      if (!item.sourcePath) return item;
+      const candidates = files.get(item.sourcePath);
+      if (candidates?.length === 1) return { ...item, fileId: candidates[0], sourceUnitKey: candidates[0] };
+      let artifactId = baselineToArtifact.get(item.baselineKey);
+      if (artifactId === undefined) {
+        const found = session.indexedEntity(item.entityKey);
+        if (found) {
+          artifactId = found.artifactId;
+          baselineToArtifact.set(item.baselineKey, artifactId);
+        }
+      }
+      const scoped = artifactId ? byArtifactPath.get(`${artifactId}\0${item.sourcePath}`) : undefined;
+      return scoped?.length === 1 ? { ...item, fileId: scoped[0], sourceUnitKey: scoped[0] } : item;
     }) };
   }
 
@@ -181,14 +208,30 @@ export class HeadlessWorkbenchCatalog {
   async getSourceTree(projectId: string, unitId: string,
                       overlayNames: ReadonlyMap<string, string> = new Map()): Promise<SourceProjectTree> {
     const session = this.requireUnit(projectId, unitId);
-    const units = session.sourceUnits();
+    const entries = session.sourceDirectory();
+    const packages = session.packages();
     const tree: SourceProjectTree = {
-      files: units.map(unit => ({ id: unit.sourceUnitKey, path: unit.logicalPath, name: basename(unit.logicalPath),
-        moduleName: unit.moduleName, pathEvidence: unit.pathEvidence, imports: unit.imports, exports: unit.exports,
-        classes: [], functions: [], internalFunctions: [], functionCount: unit.functionCount, lazy: true }))
-        .sort((left, right) => left.path.localeCompare(right.path)),
-      functionCount: units.reduce((sum, unit) => sum + unit.functionCount, 0),
-      classCount: units.reduce((sum, unit) => sum + unit.classes.length, 0),
+      files: entries.map(({ artifactId, unit }) => {
+        const pkg = session.packageForArtifact(artifactId);
+        return {
+          id: unit.sourceUnitKey,
+          path: unit.logicalPath,
+          name: basename(unit.logicalPath),
+          moduleName: unit.moduleName,
+          ...(pkg ? { packageId: pkg.id, packageName: pkg.name } : {}),
+          pathEvidence: unit.pathEvidence,
+          imports: unit.imports,
+          exports: unit.exports,
+          classes: [],
+          functions: [],
+          internalFunctions: [],
+          functionCount: unit.functionCount,
+          lazy: true,
+        };
+      }).sort((left, right) => left.path.localeCompare(right.path) || left.id.localeCompare(right.id)),
+      packages,
+      functionCount: entries.reduce((sum, { unit }) => sum + unit.functionCount, 0),
+      classCount: entries.reduce((sum, { unit }) => sum + unit.classes.length, 0),
       unassignedFunctions: 0,
       lazyFiles: true,
     };

@@ -446,3 +446,38 @@ CREATE TABLE baseline_usages (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX baseline_usages_target ON baseline_usages(baseline_id,target_id,relation,source_id);
 `;
+
+/**
+ * Cross-package (HAP <-> HSP) workspace link edges. Stored separately from per-ABC baselines
+ * so adding/removing packages never invalidates immutable per-ABC baseline indexes.
+ */
+export const SCHEMA_V10 = `
+CREATE TABLE workspace_link_revisions (
+  link_revision TEXT PRIMARY KEY,
+  package_context_hash TEXT NOT NULL,
+  link_policy_version INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('linking','complete','failed')),
+  source_baselines_json TEXT NOT NULL,
+  edge_count INTEGER NOT NULL DEFAULT 0 CHECK(edge_count >= 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX workspace_link_revisions_context ON workspace_link_revisions(package_context_hash, state, updated_at);
+
+CREATE TABLE workspace_links (
+  link_revision TEXT NOT NULL,
+  source_baseline_key TEXT NOT NULL,
+  source_entity_key TEXT NOT NULL,
+  target_baseline_key TEXT NOT NULL,
+  target_entity_key TEXT NOT NULL,
+  target_text TEXT NOT NULL DEFAULT '',
+  relation TEXT NOT NULL,
+  certainty TEXT NOT NULL CHECK(certainty IN ('exact','candidate','unresolved')),
+  site_count INTEGER NOT NULL CHECK(site_count >= 0),
+  site_pack BLOB NOT NULL,
+  PRIMARY KEY(link_revision, source_entity_key, target_entity_key, relation, certainty),
+  FOREIGN KEY(link_revision) REFERENCES workspace_link_revisions(link_revision) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE INDEX workspace_links_source ON workspace_links(link_revision, source_entity_key, relation);
+CREATE INDEX workspace_links_target ON workspace_links(link_revision, target_entity_key, relation);
+`;

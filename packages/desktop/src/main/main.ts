@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, shell } from "electron";
 import { PluginError, SECURITY_PLUGIN_METHODS, type PluginCapability, type RpcRequest, type SecurityModelSave } from "@arkreverse/plugin-sdk";
 import { ModelSettingsStore } from "./model-settings.js";
-import { chooseImportFile, chooseNewProject, chooseProject } from "./file-access.js";
+import { chooseImportFiles, chooseNewProject, chooseProject } from "./file-access.js";
 import { registerDesktopIpc } from "./ipc-router.js";
 import { installApplicationMenu } from "./menu.js";
 import { parseDesktopArgs, type DesktopCliOptions } from "./options.js";
@@ -56,7 +56,7 @@ class DesktopApplication {
   #window: BrowserWindow | null = null;
   #projectRoot: string | null = null;
   #recentProjects: readonly string[] = [];
-  #pendingImportPath: string | null = null;
+  #pendingImportPath: string | readonly string[] | null = null;
   #switchQueue: Promise<void> = Promise.resolve();
   #disposeIpc: (() => void) | null = null;
   #closingApp = false;
@@ -118,7 +118,7 @@ class DesktopApplication {
     return { projectRoot: this.#projectRoot, serviceUrl: this.#service.url, platform: process.platform };
   }
 
-  takePendingImport(): string | null {
+  takePendingImport(): string | readonly string[] | null {
     const path = this.#pendingImportPath;
     this.#pendingImportPath = null;
     return path;
@@ -389,8 +389,13 @@ class DesktopApplication {
 
   async #chooseImport(): Promise<void> {
     if (this.#window === null) return;
-    const path = await chooseImportFile(this.#window);
-    if (path === null) return;
+    const paths = await chooseImportFiles(this.#window);
+    if (paths.length === 0) return;
+    const primary = paths.find(p => /\.(hap|app)$/i.test(p)) ?? paths[0]!;
+    const orderedPaths = paths.length > 1
+      ? [primary, ...paths.filter(p => p !== primary)]
+      : paths;
+    const path = primary;
     void this.#enqueue(async () => {
       let plan: Awaited<ReturnType<typeof automaticProjectForImport>>;
       try { plan = await automaticProjectForImport(path, join(homedir(), "Documents"), (await this.#library.list()).map(item => item.path)); }
@@ -414,8 +419,9 @@ class DesktopApplication {
           if (!target || !await this.#switch(target.path, target.name, path)) return;
         }
       }
-      this.#pendingImportPath = plan.analyze ? path : null;
-      if (plan.analyze && this.#window !== null && !this.#window.isDestroyed())
+      const shouldAnalyze = plan.analyze || orderedPaths.length > 1;
+      this.#pendingImportPath = shouldAnalyze ? (orderedPaths.length > 1 ? orderedPaths : path) : null;
+      if (shouldAnalyze && this.#window !== null && !this.#window.isDestroyed())
         this.#window.webContents.send(DESKTOP_CHANNELS.importReady);
       else this.#window?.webContents.send(DESKTOP_CHANNELS.sourceCommand, "project-reused");
     }).catch((error: unknown) => dialog.showErrorBox("无法导入应用", messageOf(error)));

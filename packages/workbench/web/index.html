@@ -69,7 +69,13 @@
         </button>
       </nav>
       <aside class="navigator">
-        <div class="sidebar-title"><span id="navigator-heading">源码目录</span><span id="function-count" class="muted">0</span></div>
+        <div class="sidebar-title">
+          <span id="navigator-heading">源码目录</span>
+          <div class="sidebar-title-actions">
+            <span id="function-count" class="muted">0</span>
+            <button id="add-packages-button" class="small-button" title="向当前项目添加更多 HAP / HSP / APP" hidden>+ 添加包</button>
+          </div>
+        </div>
         <div class="search-wrap">
           <span class="search-icon">⌕</span>
           <input id="function-search" type="search" autocomplete="off" spellcheck="false"

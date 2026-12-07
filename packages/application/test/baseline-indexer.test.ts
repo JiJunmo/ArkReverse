@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { analyzeRawAbcFile } from "@arkreverse/abckit";
-import { INDEX_SCHEMA_VERSION, IndexService } from "@arkreverse/index";
+import { BASELINE_INDEX_SCHEMA_VERSION, IndexService } from "@arkreverse/index";
 import { createBaselineKey, createSourceUnitKey } from "@arkreverse/protocol";
 import { BASELINE_POLICY_VERSION, indexBaselineV2, type BaselineCatalogInput } from "../src/index.js";
 
@@ -51,7 +51,7 @@ test("baseline indexer resumes by function and serves symbol, string and xref qu
       }],
     };
     const baselineKey = createBaselineKey({ artifactId, profileBuildId: "profile-test", parserBuildId: "parser-test",
-      catalogSchemaVersion: 1, indexSchemaVersion: INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
+      catalogSchemaVersion: 1, indexSchemaVersion: BASELINE_INDEX_SCHEMA_VERSION, baselinePolicyVersion: BASELINE_POLICY_VERSION });
     const abort = new AbortController();
     await assert.rejects(indexBaselineV2(index, {
       abcPath: fixture, catalog, profileBuildId: "profile-test", parserBuildId: "parser-test",

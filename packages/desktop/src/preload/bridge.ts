@@ -12,10 +12,11 @@ export interface ArkReverseDesktopBridge {
   closeProject(): Promise<void>;
   importApplication(): Promise<void>;
   chooseImport(): Promise<string | null>;
+  chooseImportFiles(): Promise<readonly string[]>;
   chooseExportDirectory(): Promise<string | null>;
   deleteProject(projectId: string): Promise<{ readonly deleted: boolean;
     readonly scope: "analysis" | "workspace"; readonly name: string }>;
-  takePendingImport(): Promise<string | null>;
+  takePendingImport(): Promise<string | readonly string[] | null>;
   showMenu(position?: { readonly x?: number; readonly y?: number }): Promise<void>;
   setTheme(theme: "light" | "dark"): Promise<void>;
   onImportReady(callback: () => void): () => void;

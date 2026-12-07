@@ -2,15 +2,20 @@ import { assertSourceResult, createSourceViewCacheKey, createSourceViewId, class
   type SourceOutputMode, type SourceResultV1, type SourceViewIdentityV1, type SourceDiagnosticV1,
   type SourceFunctionResultV1, type SourceOriginV1 } from "@arkreverse/protocol";
 import { inspectJavaScriptSyntax, inspectSourceSymbols, type SourceImportTarget, type SourceSpan, type SourceSymbolSeed } from "@arkreverse/printer";
-import { createModuleExportOwnerResolver, createModuleExportResolver, createModuleRequestResolver, renderReadableSource, restoreReadableSource, sourceUnitFile, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { createModuleExportOwnerResolver, createModuleExportResolver, createModuleRequestResolver, renderReadableSource, restoreReadableSource, sourceUnitFile, type ModulePackageHint, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import { CodeCacheStore } from "@arkreverse/storage";
 import { canonicalHash } from "@arkreverse/sir";
 import { DecompilerCodeCacheService, createNameOverlayId, type CachedDecompileSourceUnitInput,
   type CachedDecompiledSourceUnit } from "./decompiler-code-cache-service.js";
 
 export const SOURCE_VIEW_BUILD = "source-view@recovery-convergence-v5";
-export type SourceViewInput = CachedDecompileSourceUnitInput & { readonly mode?: SourceOutputMode;
-  readonly overlayRevision?: number };
+export type SourceViewInput = CachedDecompileSourceUnitInput & {
+  readonly mode?: SourceOutputMode;
+  readonly overlayRevision?: number;
+  readonly workspaceUnits?: readonly SourceUnit[];
+  readonly workspaceModuleHints?: readonly ModulePackageHint[];
+  readonly workspaceContextHash?: string;
+};
 export interface ViewedSource extends CachedDecompiledSourceUnit { readonly view: SourceResultV1 }
 export type FinalSource = Pick<ViewedSource, "view" | "cacheStatus" | "overlayId">;
 
@@ -56,7 +61,7 @@ export class SourceViewService {
     const key = createSourceViewCacheKey(identity);
     let view = await this.readCached(input);
     if (view === null) {
-      const moduleBindings = moduleSymbols(input.catalog, unit);
+      const moduleBindings = moduleSymbols(input.catalog, unit, input.workspaceUnits, input.workspaceModuleHints);
       view = buildSourceView(raw, unit, identity, input.nameOverlays, moduleBindings.imports, moduleBindings.reexports);
       if (input.writeCache !== false) {
         const { text, ...metadata } = view;
@@ -96,11 +101,15 @@ export class SourceViewService {
 }
 
 export function sourceViewIdentity(input: Pick<SourceViewInput, "catalog" | "cacheIdentity" | "sourceUnitKey" |
-  "mode" | "nameOverlays" | "overlayRevision" | "bindingEngine">): SourceViewIdentityV1 {
+  "mode" | "nameOverlays" | "overlayRevision" | "bindingEngine" | "workspaceContextHash">): SourceViewIdentityV1 {
   return { ...input.cacheIdentity, artifactId: input.catalog.artifactId as `sha256:${string}`,
     sourceUnitKey: input.sourceUnitKey, sourceMode: input.mode ?? "readable-js",
     viewBuildId: SOURCE_VIEW_BUILD + (input.bindingEngine === "legacy" ? "/legacy" : ""),
-    projectRevision: canonicalHash({ catalog: input.catalog.catalogId, context: input.catalog.recoveryContextId }),
+    projectRevision: canonicalHash({
+      catalog: input.catalog.catalogId,
+      context: input.catalog.recoveryContextId,
+      ...(input.workspaceContextHash ? { workspace: input.workspaceContextHash } : {}),
+    }),
     overlayId: createNameOverlayId(input.nameOverlays) as `sha256:${string}` | null,
     overlayRevision: input.overlayRevision ?? 0 };
 }
@@ -240,23 +249,31 @@ function bindingDiagnosticMessage(code: string): string {
   return messages[code] ?? code;
 }
 
-const moduleIndexes = new WeakMap<SourceUnitCatalogV1, {
+const moduleIndexes = new WeakMap<object, {
   readonly resolveExport: ReturnType<typeof createModuleExportResolver>;
   readonly resolveOwner: ReturnType<typeof createModuleExportOwnerResolver>;
   readonly resolveRequest: ReturnType<typeof createModuleRequestResolver>;
 }>();
-function moduleSymbols(catalog: SourceUnitCatalogV1, unit: SourceUnit): {
+function moduleSymbols(
+  catalog: SourceUnitCatalogV1,
+  unit: SourceUnit,
+  workspaceUnits?: readonly SourceUnit[],
+  workspaceModuleHints?: readonly ModulePackageHint[],
+): {
   readonly imports: ReadonlyMap<string, SourceImportTarget>;
   readonly reexports: ReadonlyMap<string, SourceImportTarget>;
 } {
-  let index = moduleIndexes.get(catalog);
+  const cacheKey: object = workspaceUnits ?? catalog;
+  let index = moduleIndexes.get(cacheKey);
   if (!index) {
+    const units = workspaceUnits ?? catalog.units;
+    const hints = workspaceModuleHints ?? [];
     index = {
-      resolveExport: createModuleExportResolver(catalog.units),
-      resolveOwner: createModuleExportOwnerResolver(catalog.units),
-      resolveRequest: createModuleRequestResolver(catalog.units.flatMap(item => item.moduleName ? [item.moduleName] : [])),
+      resolveExport: createModuleExportResolver(units, hints),
+      resolveOwner: createModuleExportOwnerResolver(units, hints),
+      resolveRequest: createModuleRequestResolver(units.flatMap(item => item.moduleName ? [item.moduleName] : []), hints),
     };
-    moduleIndexes.set(catalog, index);
+    moduleIndexes.set(cacheKey, index);
   }
   const resolveTarget = (moduleName: string, importedName: string): SourceImportTarget | null => {
     const targets = importedName === "*" ? [] : index.resolveExport(moduleName, importedName);

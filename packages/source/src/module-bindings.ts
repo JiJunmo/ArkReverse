@@ -1,5 +1,11 @@
 import type { SourceUnit } from './source-unit-catalog.js';
 
+export interface ModulePackageHint {
+  readonly moduleName: string;
+  readonly bundleName?: string | null;
+  readonly packageModuleName?: string | null;
+}
+
 export interface ModuleExportTarget {
   readonly entityKey: string;
   readonly classUnitKey: string | null;
@@ -17,21 +23,150 @@ export interface ModuleBindingUnit {
   readonly internalFunctions: readonly { readonly displayName: string; readonly entityKey: string; readonly originalName?: string }[];
 }
 
-/** Resolve encoded requests against actual record names, without path suffix or symbol-name guesses. */
-export function createModuleRequestResolver(names: Iterable<string>) {
+export type UnresolvedModuleRequestKind = 'external-sdk' | 'external-package' | 'unresolved';
+
+export function classifyUnresolvedModuleRequest(request: string): {
+  readonly kind: UnresolvedModuleRequestKind;
+  readonly targetBundleName: string | null;
+  readonly targetModuleName: string | null;
+} {
+  if (/^@(?:ohos|hms|system|arkts|app):/i.test(request) || request.startsWith('@system.')) {
+    return { kind: 'external-sdk', targetBundleName: null, targetModuleName: null };
+  }
+  if (request.startsWith('@normalized:N&')) {
+    const parts = request.slice('@normalized:N&'.length).split('&');
+    const targetModuleName = parts[0]?.trim() || null;
+    const targetBundleName = parts[1]?.trim() || null;
+    if (targetModuleName !== null) {
+      return { kind: 'external-package', targetBundleName, targetModuleName };
+    }
+  }
+  if (request.startsWith('@bundle:')) {
+    const parts = request.slice('@bundle:'.length).split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      return { kind: 'external-package', targetBundleName: parts[0]!, targetModuleName: parts[1]! };
+    }
+  }
+  return { kind: 'unresolved', targetBundleName: null, targetModuleName: null };
+}
+
+function normalizedBodyPath(moduleName: string): string | null {
+  const body = moduleName.startsWith('L') && moduleName.endsWith(';') ? moduleName.slice(1, -1) : moduleName;
+  if (!body.startsWith('&')) return null;
+  const lastAmp = body.lastIndexOf('&');
+  if (lastAmp <= 0) return null;
+  return body.slice(1, lastAmp);
+}
+
+/** Resolve encoded requests against actual record names, supporting same-package and cross-HSP normalized/bundle requests without fuzzy guessing. */
+export function createModuleRequestResolver(names: Iterable<string>, hints: readonly ModulePackageHint[] = []) {
   const modules = new Set(names);
+  const hintByModule = new Map<string, ModulePackageHint>();
+  const byNormalizedPath = new Map<string, { readonly moduleName: string; readonly bundleName: string | null; readonly packageModuleName: string | null }[]>();
+  const addPath = (path: string, entry: { readonly moduleName: string; readonly bundleName: string | null; readonly packageModuleName: string | null }) => {
+    const bucket = byNormalizedPath.get(path);
+    if (bucket) {
+      if (!bucket.some(item => item.moduleName === entry.moduleName)) bucket.push(entry);
+    } else {
+      byNormalizedPath.set(path, [entry]);
+    }
+  };
+  for (const hint of hints) {
+    modules.add(hint.moduleName);
+    hintByModule.set(hint.moduleName, hint);
+  }
+  for (const moduleName of modules) {
+    const hint = hintByModule.get(moduleName);
+    const entry = {
+      moduleName,
+      bundleName: hint?.bundleName ?? null,
+      packageModuleName: hint?.packageModuleName ?? null,
+    };
+    const path = normalizedBodyPath(moduleName);
+    if (path) {
+      addPath(path, entry);
+      if (path.endsWith('/Index')) addPath(path.slice(0, -'/Index'.length), entry);
+      if (path.endsWith('/src/main/ets/Index')) {
+        const modPrefix = path.slice(0, -'/src/main/ets/Index'.length);
+        addPath(modPrefix, entry);
+        addPath(`${modPrefix}/Index`, entry);
+      }
+    }
+  }
+
+  const pickByPackage = (
+    candidates: readonly { readonly moduleName: string; readonly bundleName: string | null; readonly packageModuleName: string | null }[] | undefined,
+    ownerBundle: string | null,
+    targetBundle: string | null,
+    targetModule: string | null,
+  ): string | null => {
+    if (!candidates || candidates.length === 0) return null;
+    let filtered = candidates;
+    if (targetBundle) {
+      const exactBundle = filtered.filter(item => item.bundleName === targetBundle);
+      if (exactBundle.length === 1) return exactBundle[0]!.moduleName;
+      if (exactBundle.length > 1) filtered = exactBundle;
+      else return null;
+    } else if (ownerBundle) {
+      const sameBundle = filtered.filter(item => item.bundleName === ownerBundle);
+      if (sameBundle.length === 1) return sameBundle[0]!.moduleName;
+      if (sameBundle.length > 1) filtered = sameBundle;
+    }
+    if (targetModule) {
+      const exactMod = filtered.filter(item => item.packageModuleName === targetModule);
+      if (exactMod.length === 1) return exactMod[0]!.moduleName;
+      if (exactMod.length > 1) filtered = exactMod;
+    }
+    return filtered.length === 1 ? filtered[0]!.moduleName : null;
+  };
+
   return (owner: string, request: string): string | null => {
     if (modules.has(request)) return request;
+    const ownerBundle = hintByModule.get(owner)?.bundleName ?? null;
     let candidate: string | undefined;
-    if (request.startsWith('@bundle:')) candidate = `L${request.slice('@bundle:'.length)};`;
-    else if (request.startsWith('@normalized:N&')) {
-      const rest = request.slice('@normalized:N&'.length);
-      if (rest.startsWith('&&')) candidate = `L&${rest.slice(2)};`;
-      else {
-        const parts = rest.split('&');
-        if (parts.length >= 4) candidate = `L&${parts.slice(2).join('&')};`;
+    if (request.startsWith('@bundle:')) {
+      const stripped = request.slice('@bundle:'.length);
+      candidate = `L${stripped};`;
+      if (modules.has(candidate)) return candidate;
+      const parts = stripped.split('/').filter(Boolean);
+      if (parts.length >= 3) {
+        const targetBundle = parts[0]!;
+        const targetModule = parts[1]!;
+        const tail = parts.slice(2).join('/');
+        const directMatch = pickByPackage(byNormalizedPath.get(`${targetModule}/${tail}`), ownerBundle, targetBundle, targetModule)
+          ?? pickByPackage(byNormalizedPath.get(`${targetModule}/src/main/${tail}`), ownerBundle, targetBundle, targetModule);
+        if (directMatch) return directMatch;
       }
-    } else if (request.startsWith('./') || request.startsWith('../')) {
+      return null;
+    }
+    if (request.startsWith('@normalized:N&')) {
+      const rest = request.slice('@normalized:N&'.length);
+      if (rest.startsWith('&&')) {
+        candidate = `L&${rest.slice(2)};`;
+        if (modules.has(candidate)) return candidate;
+        const inner = rest.slice(2);
+        const lastAmp = inner.lastIndexOf('&');
+        const pathOnly = lastAmp > 0 ? inner.slice(0, lastAmp) : inner;
+        return pickByPackage(byNormalizedPath.get(pathOnly), ownerBundle, null, null);
+      }
+      const parts = rest.split('&');
+      if (parts.length >= 4) {
+        const targetModule = parts[0] || null;
+        const targetBundle = parts[1] || null;
+        const pathOnly = parts[2] || '';
+        candidate = `L&${parts.slice(2).join('&')};`;
+        if (modules.has(candidate)) {
+          // If bundleName disambiguation is available and multiple packages share the exact record name, honor bundleName.
+          const hint = hintByModule.get(candidate);
+          if (!targetBundle || !hint?.bundleName || hint.bundleName === targetBundle) return candidate;
+        }
+        if (pathOnly) {
+          return pickByPackage(byNormalizedPath.get(pathOnly), ownerBundle, targetBundle, targetModule);
+        }
+      }
+      return null;
+    }
+    if (request.startsWith('./') || request.startsWith('../')) {
       const body = owner.startsWith('L') && owner.endsWith(';') ? owner.slice(1, -1) : owner;
       const normalizedSuffix = body.startsWith('&') && body.lastIndexOf('&') > 0 ? body.slice(body.lastIndexOf('&')) : '';
       const pathBody = normalizedSuffix ? body.slice(0, body.length - normalizedSuffix.length) : body;
@@ -40,16 +175,21 @@ export function createModuleRequestResolver(names: Iterable<string>) {
         if (part === '..') parts.pop(); else if (part && part !== '.') parts.push(part);
       }
       candidate = `L${parts.join('/')}${normalizedSuffix};`;
+      return modules.has(candidate) ? candidate : null;
     }
-    return candidate !== undefined && modules.has(candidate) ? candidate : null;
+    // Bare HSP package name import (e.g. `import { Foo } from 'common'`) when uniquely registered as an HSP entry module.
+    if (/^[A-Za-z0-9_@.-]+$/.test(request)) {
+      return pickByPackage(byNormalizedPath.get(request), ownerBundle, null, request);
+    }
+    return null;
   };
 }
 
 /** Follow formal export records to the owning module(s) when a non-function/non-class value is exported. */
-export function createModuleExportOwnerResolver(units: readonly ModuleBindingUnit[]) {
+export function createModuleExportOwnerResolver(units: readonly ModuleBindingUnit[], hints: readonly ModulePackageHint[] = []) {
   const modules = new Map<string, ModuleBindingUnit[]>();
   for (const unit of units) if (unit.moduleName) modules.set(unit.moduleName, [...modules.get(unit.moduleName) ?? [], unit]);
-  const resolveRequest = createModuleRequestResolver(modules.keys());
+  const resolveRequest = createModuleRequestResolver(modules.keys(), hints);
   const cache = new Map<string, readonly string[]>();
   return (moduleName: string, name: string): readonly string[] => {
     const key = JSON.stringify([moduleName, name]), cached = cache.get(key);
@@ -82,10 +222,10 @@ export function createModuleExportOwnerResolver(units: readonly ModuleBindingUni
 
 /** Follow formal export records, including aliases and cyclic re-exports.
  * Declaration slots provide identity; legacy name-only evidence stays candidate. */
-export function createModuleExportResolver(units: readonly ModuleBindingUnit[]) {
+export function createModuleExportResolver(units: readonly ModuleBindingUnit[], hints: readonly ModulePackageHint[] = []) {
   const modules = new Map<string, ModuleBindingUnit[]>();
   for (const unit of units) if (unit.moduleName) modules.set(unit.moduleName, [...modules.get(unit.moduleName) ?? [], unit]);
-  const resolveRequest = createModuleRequestResolver(modules.keys());
+  const resolveRequest = createModuleRequestResolver(modules.keys(), hints);
   const cache = new Map<string, readonly ModuleExportTarget[]>();
   return (moduleName: string, name: string): readonly ModuleExportTarget[] => {
     const key = JSON.stringify([moduleName, name]), cached = cache.get(key);
@@ -124,8 +264,8 @@ export function createModuleExportResolver(units: readonly ModuleBindingUnit[]) 
   };
 }
 
-export function linkCatalogBaseClasses(units: readonly SourceUnit[]): readonly SourceUnit[] {
-  const resolveRequest = createModuleRequestResolver(units.map(unit => unit.moduleName));
+export function linkCatalogBaseClasses(units: readonly SourceUnit[], hints: readonly ModulePackageHint[] = []): readonly SourceUnit[] {
+  const resolveRequest = createModuleRequestResolver(units.map(unit => unit.moduleName), hints);
   units = units.map(unit => {
     const imports = unit.imports.map(item => {
       const resolvedModuleName = item.resolvedModuleName ?? resolveRequest(unit.moduleName, item.moduleRequest);
@@ -138,7 +278,7 @@ export function linkCatalogBaseClasses(units: readonly SourceUnit[]): readonly S
     return { ...unit, imports: imports.every((item, i) => item === unit.imports[i]) ? unit.imports : imports,
       exports: exports.every((item, i) => item === unit.exports[i]) ? unit.exports : exports };
   });
-  const resolve = createModuleExportResolver(units);
+  const resolve = createModuleExportResolver(units, hints);
   return units.map(unit => ({ ...unit, classes: unit.classes.map(cls => {
     const base = cls.baseClass;
     if (!base || base.targetConstructorKey || !base.displayName || base.kind !== 'named') return cls;

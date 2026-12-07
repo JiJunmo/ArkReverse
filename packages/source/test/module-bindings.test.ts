@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createModuleExportOwnerResolver, createModuleExportResolver, createModuleRequestResolver, type ModuleBindingUnit } from '../src/module-bindings.js';
+import {
+  classifyUnresolvedModuleRequest,
+  createModuleExportOwnerResolver,
+  createModuleExportResolver,
+  createModuleRequestResolver,
+  type ModuleBindingUnit,
+} from '../src/module-bindings.js';
 
 test('encoded bundle, normalized and relative requests match actual module records only', () => {
   const resolve = createModuleRequestResolver([
@@ -72,4 +78,50 @@ test('module identities follow export cells, aliases and cyclic re-exports witho
   assert.deepEqual(resolve('cycle', 'default'), []);
   const legacy = { ...base, moduleDeclarations: undefined, exports: [{ kind: 'local', exportedName: 'Base', localName: 'obfuscated' }] };
   assert.equal(createModuleExportResolver([legacy])('base', 'Base')[0]?.certainty, 'candidate');
+});
+
+test('cross-package HSP normalized and bundle requests disambiguate by bundleName and handle versionless/index forms', () => {
+  const hints = [
+    { moduleName: 'L&entry/src/main/ets/Main&;', bundleName: 'com.demo.app', packageModuleName: 'entry' },
+    { moduleName: 'L&common/src/main/ets/utils/LogUtil&1.0.0;', bundleName: 'com.demo.app', packageModuleName: 'common' },
+    { moduleName: 'L&common/src/main/ets/Index&;', bundleName: 'com.demo.app', packageModuleName: 'common' },
+    { moduleName: 'L&common/src/main/ets/utils/LogUtil&2.0.0;', bundleName: 'com.other.shared', packageModuleName: 'common' },
+  ];
+  const resolve = createModuleRequestResolver(hints.map(h => h.moduleName), hints);
+
+  // Empty bundleName prefers caller's same bundleName (app-internal HSP)
+  assert.equal(
+    resolve('L&entry/src/main/ets/Main&;', '@normalized:N&common&&common/src/main/ets/utils/LogUtil&'),
+    'L&common/src/main/ets/utils/LogUtil&1.0.0;',
+  );
+  // Explicit external bundleName strictly selects cross-app shared HSP
+  assert.equal(
+    resolve('L&entry/src/main/ets/Main&;', '@normalized:N&common&com.other.shared&common/src/main/ets/utils/LogUtil&'),
+    'L&common/src/main/ets/utils/LogUtil&2.0.0;',
+  );
+  // Legacy @bundle format maps into normalized HSP module
+  assert.equal(
+    resolve('L&entry/src/main/ets/Main&;', '@bundle:com.demo.app/common/ets/utils/LogUtil'),
+    'L&common/src/main/ets/utils/LogUtil&1.0.0;',
+  );
+  // Bare HSP module import resolves to HSP Index entry
+  assert.equal(
+    resolve('L&entry/src/main/ets/Main&;', 'common'),
+    'L&common/src/main/ets/Index&;',
+  );
+  // Non-existent bundle must never guess
+  assert.equal(
+    resolve('L&entry/src/main/ets/Main&;', '@normalized:N&common&com.missing.bundle&common/src/main/ets/utils/LogUtil&'),
+    null,
+  );
+
+  assert.deepEqual(classifyUnresolvedModuleRequest('@ohos:app.ability.ServiceExtensionAbility'), {
+    kind: 'external-sdk', targetBundleName: null, targetModuleName: null,
+  });
+  assert.deepEqual(classifyUnresolvedModuleRequest('@normalized:N&common&&common/src/main/ets/utils/LogUtil&'), {
+    kind: 'external-package', targetBundleName: null, targetModuleName: 'common',
+  });
+  assert.deepEqual(classifyUnresolvedModuleRequest('@bundle:com.other/shared/ets/Foo'), {
+    kind: 'external-package', targetBundleName: 'com.other', targetModuleName: 'shared',
+  });
 });

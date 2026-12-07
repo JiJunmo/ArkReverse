@@ -1,4 +1,6 @@
-export const INDEX_SCHEMA_VERSION = 9 as const;
+/** Per-ABC baseline schema version; preserved at 9 so SCHEMA_V10 workspace_links does not invalidate existing ABC baselines. */
+export const BASELINE_INDEX_SCHEMA_VERSION = 9 as const;
+export const INDEX_SCHEMA_VERSION = 10 as const;
 
 export type EntityKind = "module" | "module-record" | "class" | "function" | "field" | "string" | "literal-array";
 export type ReferenceCertainty = "exact" | "candidate" | "unresolved";
@@ -408,4 +410,26 @@ export interface JobAttemptRecord {
   readonly finishedAt: string | null;
   readonly peakRssBytes: number;
   readonly error: Readonly<Record<string, unknown>> | null;
+}
+
+export interface WorkspaceLinkRevisionRecord {
+  readonly linkRevision: string;
+  readonly packageContextHash: string;
+  readonly linkPolicyVersion: number;
+  readonly state: "linking" | "complete" | "failed";
+  readonly sourceBaselines: readonly string[];
+  readonly edgeCount: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface WorkspaceLinkRecord {
+  readonly sourceBaselineKey: string;
+  readonly sourceEntityKey: string;
+  readonly targetBaselineKey: string;
+  readonly targetEntityKey: string;
+  readonly targetText: string;
+  readonly relation: ReferenceRelation;
+  readonly certainty: ReferenceCertainty;
+  readonly sites: readonly number[];
 }

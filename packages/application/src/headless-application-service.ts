@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { IndexService, BaselineEntityIndexRecord, BaselineReferenceResult,
   BaselineSearchResult, EntityQueryResult } from "@arkreverse/index";
 import { restoreRecoveryContextOrderV1, type RecoveryContextV1 } from "@arkreverse/recover";
-import { refreshCatalogMemberEvidence, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
+import { refreshCatalogMemberEvidence, type ModulePackageHint, type SourcePackageDependency, type SourcePackageSummary, type SourceUnit, type SourceUnitCatalogV1 } from "@arkreverse/source";
 import type { Sha256Hash } from "@arkreverse/storage";
 import { DecompilerCodeCacheService,
   type DecompilerCacheIdentity } from "./decompiler-code-cache-service.js";
@@ -31,9 +31,28 @@ import { StreamingSourceExportService, type StreamingSourceExportInput,
 
 const CONTEXT_PATH = ".arkreverse/headless-context.json";
 
+export interface HeadlessPackageMetaV1 {
+  readonly rootArtifactId: Sha256Hash;
+  readonly packageName: string;
+  readonly packageKind: "hap" | "hsp" | "app" | "abc" | "zip";
+  readonly containerPath?: string;
+  readonly bundleName: string | null;
+  readonly moduleName: string | null;
+  readonly moduleType: string | null;
+  readonly dependencies: readonly SourcePackageDependency[];
+}
+
+export interface HeadlessWorkspaceLinkV1 {
+  readonly packageContextHash: string;
+  readonly linkRevision: string;
+  readonly linkPolicyVersion: number;
+  readonly edgeCount: number;
+}
+
 export interface HeadlessProjectArtifactV1 {
   readonly baselinePolicyVersion?: number;
   readonly recoveryEvidence?: import("./lightweight-catalog-service.js").RecoveryEvidenceSummary;
+  readonly packageMeta?: HeadlessPackageMetaV1;
   readonly abcArtifactId: Sha256Hash;
   readonly catalogArtifactId: Sha256Hash;
   readonly recoveryContextArtifactId?: Sha256Hash;
@@ -45,6 +64,7 @@ export interface HeadlessProjectContextV1 {
   readonly kind: "headless-project-context";
   readonly projectId: string;
   readonly artifacts: readonly HeadlessProjectArtifactV1[];
+  readonly workspaceLink?: HeadlessWorkspaceLinkV1;
   readonly createdAt: string;
 }
 
@@ -154,9 +174,11 @@ export interface HeadlessIndexedEntity {
  * Persists only stable object identities needed by the on-demand core. It never stores host paths or
  * materialized Raw/CFG/SIR/AST values.
  */
-export async function publishHeadlessProjectContext(project: ProjectService,
-                                                    artifacts: readonly HeadlessProjectArtifactV1[]):
-Promise<HeadlessProjectContextV1> {
+export async function publishHeadlessProjectContext(
+  project: ProjectService,
+  artifacts: readonly HeadlessProjectArtifactV1[],
+  options: { readonly workspaceLink?: HeadlessWorkspaceLinkV1 } = {},
+): Promise<HeadlessProjectContextV1> {
   if (project.readOnly) throw new Error("PROJECT_READ_ONLY: Cannot publish headless context");
   if (artifacts.length === 0) throw new Error("Headless project context requires at least one ABC artifact");
   const state = await project.state();
@@ -167,8 +189,14 @@ Promise<HeadlessProjectContextV1> {
     }
     if (descriptor.cacheIdentity.baselineKey.length === 0) throw new Error("Context baseline key is empty");
   }
-  const context: HeadlessProjectContextV1 = { schemaVersion: 1, kind: "headless-project-context",
-    projectId: project.manifest.projectId, artifacts, createdAt: new Date().toISOString() };
+  const context: HeadlessProjectContextV1 = {
+    schemaVersion: 1,
+    kind: "headless-project-context",
+    projectId: project.manifest.projectId,
+    artifacts,
+    ...(options.workspaceLink === undefined ? {} : { workspaceLink: options.workspaceLink }),
+    createdAt: new Date().toISOString(),
+  };
   await atomicWriteJson(join(project.root, CONTEXT_PATH), context);
   return context;
 }
@@ -181,6 +209,10 @@ export class HeadlessProjectSession {
   readonly #sourceSearch: SourceSearchService;
   readonly #views: SourceViewService;
   readonly #quality: DiagnosticService;
+  readonly #workspaceUnits: readonly SourceUnit[];
+  readonly #workspaceModuleHints: readonly ModulePackageHint[];
+  readonly #workspaceContextHash: string;
+  readonly #activeLinkRevision: string | null;
   readonly files: PackageFileService;
   readonly appInfo: AppInfoService;
   readonly packageResources: PackageResourceService;
@@ -190,10 +222,31 @@ export class HeadlessProjectSession {
 
   private constructor(readonly project: ProjectService, private readonly index: IndexService,
                       private readonly artifacts: readonly LoadedArtifact[],
-                      private readonly ownsResources: boolean) {
+                      private readonly ownsResources: boolean,
+                      workspaceLink?: HeadlessWorkspaceLinkV1) {
     this.#decompiler = new DecompilerCodeCacheService(project.codeCache);
     this.#views = new SourceViewService(project.codeCache, this.#decompiler);
     this.#quality = new DiagnosticService(project);
+    this.#workspaceUnits = artifacts.flatMap(artifact => artifact.catalog.units);
+    this.#workspaceModuleHints = artifacts.flatMap(artifact => artifact.catalog.units
+      .filter(unit => Boolean(unit.moduleName))
+      .map(unit => ({
+        moduleName: unit.moduleName,
+        bundleName: artifact.descriptor.packageMeta?.bundleName ?? null,
+        packageModuleName: artifact.descriptor.packageMeta?.moduleName ?? null,
+      })));
+    this.#workspaceContextHash = workspaceLink?.packageContextHash ?? canonicalHash({
+      kind: "headless-workspace-context",
+      version: 1,
+      artifacts: artifacts.map(item => ({
+        artifactId: item.descriptor.abcArtifactId,
+        catalogId: item.catalog.catalogId,
+        recoveryContextArtifactId: item.descriptor.recoveryContextArtifactId ?? null,
+      })),
+    });
+    this.#activeLinkRevision = workspaceLink?.linkRevision
+      ?? index.workspaceLinkRevision(this.#workspaceContextHash)?.linkRevision
+      ?? null;
     this.files = new PackageFileService(project);
     this.appInfo = new AppInfoService(this.files, () => this.sourceDirectory());
     this.packageResources = new PackageResourceService(this.files, this.appInfo);
@@ -209,9 +262,9 @@ export class HeadlessProjectSession {
     const project = await ProjectService.openForAnalysis(root, { readOnly: options.readOnly ?? false });
     let index: IndexService | undefined;
     try {
-      const artifacts = await loadArtifacts(project, options.workerPath);
+      const loaded = await loadArtifacts(project, options.workerPath);
       index = await project.openIndex();
-      return new HeadlessProjectSession(project, index, artifacts, true);
+      return new HeadlessProjectSession(project, index, loaded.artifacts, true, loaded.workspaceLink);
     } catch (error) {
       index?.close();
       await project.close();
@@ -222,8 +275,79 @@ export class HeadlessProjectSession {
   /** Shares an already-open project/index owned by a host such as the desktop workbench. */
   static async attach(project: ProjectService, index: IndexService,
                       options: Omit<HeadlessProjectOpenOptions, "readOnly"> = {}): Promise<HeadlessProjectSession> {
-    const artifacts = await loadArtifacts(project, options.workerPath);
-    return new HeadlessProjectSession(project, index, artifacts, false);
+    const loaded = await loadArtifacts(project, options.workerPath);
+    return new HeadlessProjectSession(project, index, loaded.artifacts, false, loaded.workspaceLink);
+  }
+
+  workspaceContextHash(): string { return this.#workspaceContextHash; }
+
+  packages(): readonly SourcePackageSummary[] {
+    const groups = new Map<string, {
+      id: string;
+      name: string;
+      kind: SourcePackageSummary["kind"];
+      moduleName: string | null;
+      bundleName: string | null;
+      moduleType: string | null;
+      artifactIds: string[];
+      fileCount: number;
+      functionCount: number;
+      dependencies: SourcePackageDependency[];
+    }>();
+    for (const artifact of this.artifacts) {
+      const meta = artifact.descriptor.packageMeta;
+      const id = meta?.rootArtifactId ?? artifact.descriptor.abcArtifactId;
+      const key = meta?.containerPath ? `${id}:${meta.containerPath}` : id;
+      const existing = groups.get(key);
+      const unitCount = artifact.catalog.units.length;
+      const fnCount = artifact.catalog.counts.functions;
+      if (existing) {
+        existing.artifactIds.push(artifact.descriptor.abcArtifactId);
+        existing.fileCount += unitCount;
+        existing.functionCount += fnCount;
+      } else {
+        groups.set(key, {
+          id,
+          name: meta?.packageName ?? (meta?.moduleName ? `${meta.moduleName}.${meta.packageKind}` : artifact.descriptor.abcArtifactId.slice(0, 18)),
+          kind: meta?.packageKind ?? "abc",
+          moduleName: meta?.moduleName ?? null,
+          bundleName: meta?.bundleName ?? null,
+          moduleType: meta?.moduleType ?? null,
+          artifactIds: [artifact.descriptor.abcArtifactId],
+          fileCount: unitCount,
+          functionCount: fnCount,
+          dependencies: [...(meta?.dependencies ?? [])],
+        });
+      }
+    }
+    const present = [...groups.values()];
+    return present.map(pkg => {
+      const missingDependencies = pkg.dependencies
+        .filter(dep => {
+          const expectedBundle = dep.bundleName ?? pkg.bundleName;
+          return !present.some(other =>
+            other.moduleName === dep.moduleName
+            && (!expectedBundle || !other.bundleName || other.bundleName === expectedBundle),
+          );
+        })
+        .map(dep => ({
+          ...(dep.bundleName ? { bundleName: dep.bundleName } : {}),
+          moduleName: dep.moduleName,
+        }));
+      return {
+        ...pkg,
+        missingDependencies,
+      };
+    });
+  }
+
+  packageForArtifact(artifactId: string): { readonly id: string; readonly name: string } | null {
+    const artifact = this.artifacts.find(item => item.descriptor.abcArtifactId === artifactId);
+    if (!artifact) return null;
+    const meta = artifact.descriptor.packageMeta;
+    const id = meta?.rootArtifactId ?? artifact.descriptor.abcArtifactId;
+    const name = meta?.packageName ?? (meta?.moduleName ? `${meta.moduleName}.${meta.packageKind}` : artifact.descriptor.abcArtifactId.slice(0, 18));
+    return { id, name };
   }
 
   listSourceUnits(input: { readonly cursor?: string; readonly limit?: number } = {}): HeadlessSourceUnitPage {
@@ -307,6 +431,11 @@ export class HeadlessProjectSession {
     const generated = await generate({ abcPath: target.artifact.abcPath, catalog: target.artifact.catalog,
       sourceUnitKey: target.unit.sourceUnitKey, cacheIdentity: target.artifact.cacheIdentity,
       writeCache: !this.project.readOnly,
+      ...(this.artifacts.length > 1 ? {
+        workspaceUnits: this.#workspaceUnits,
+        workspaceModuleHints: this.#workspaceModuleHints,
+        workspaceContextHash: this.#workspaceContextHash,
+      } : {}),
       ...(input.signal === undefined ? {} : { signal: input.signal }),
       ...(target.artifact.recoveryContext === undefined ? {} : { recoveryContext: target.artifact.recoveryContext }),
       ...(target.artifact.workerPath === undefined ? {} : { workerPath: target.artifact.workerPath }),
@@ -575,28 +704,50 @@ export class HeadlessProjectSession {
     let { artifact, offset, site } = readQueryCursor(options.cursor, queryId, snapshotRevision);
     const items: Array<Omit<BaselineReferenceResult, "sites"> & { baselineKey: string;
       sites: BaselineReferenceResult["sites"]; siteCount: number; sitesTruncated: boolean }> = [];
-    const next = (): BaselineReferenceResult | null => {
+    const next = (): { readonly row: BaselineReferenceResult; readonly baselineKey: string } | null => {
       while (artifact < this.artifacts.length) {
-        const rows = this.index.baselineReferences(this.artifacts[artifact]!.cacheIdentity.baselineKey,
+        const baselineKey = this.artifacts[artifact]!.cacheIdentity.baselineKey;
+        const rows = this.index.baselineReferences(baselineKey,
           entityKey, direction, 1, { offset, ...(options.relation === undefined ? {} : { relation: options.relation }),
             ...(options.certainty === undefined ? {} : { certainty: options.certainty }) });
-        if (rows[0] !== undefined && rows[0].sites.length > site) return rows[0];
+        if (rows[0] !== undefined && rows[0].sites.length > site) return { row: rows[0], baselineKey };
         if (rows[0] !== undefined) { offset++; site = 0; continue; }
         artifact++; offset = 0; site = 0;
       }
+      if (artifact === this.artifacts.length && this.#activeLinkRevision !== null) {
+        while (true) {
+          const rows = this.index.workspaceLinks(this.#activeLinkRevision, entityKey, direction, 1, {
+            offset,
+            ...(options.relation === undefined ? {} : { relation: options.relation }),
+            ...(options.certainty === undefined ? {} : { certainty: options.certainty }),
+          });
+          if (rows[0] !== undefined && rows[0].sites.length > site) {
+            return { row: rows[0], baselineKey: `workspace-link:${this.#activeLinkRevision}` };
+          }
+          if (rows[0] !== undefined) { offset++; site = 0; continue; }
+          artifact++; offset = 0; site = 0;
+          break;
+        }
+      }
       return null;
     };
-    let returnedSites = 0; let row = next();
-    while (row !== null && returnedSites < limit) {
-      const sites = row.sites.slice(site, site + limit - returnedSites);
-      items.push({ ...row, baselineKey: this.artifacts[artifact]!.cacheIdentity.baselineKey,
-        sites, siteCount: row.sites.length, sitesTruncated: false });
+    let returnedSites = 0; let current = next();
+    while (current !== null && returnedSites < limit) {
+      const sites = current.row.sites.slice(site, site + limit - returnedSites);
+      items.push({ ...current.row, baselineKey: current.baselineKey,
+        sites, siteCount: current.row.sites.length, sitesTruncated: false });
       returnedSites += sites.length; site += sites.length;
-      if (site === row.sites.length) { offset++; site = 0; }
-      row = next();
+      if (site === current.row.sites.length) { offset++; site = 0; }
+      current = next();
     }
-    const hasMore = row !== null;
-    const total = this.artifacts.reduce((sum, item) =>
+    const hasMore = current !== null;
+    const crossSites = this.#activeLinkRevision === null ? 0 : this.index.workspaceLinkSiteCount(
+      this.#activeLinkRevision, entityKey, direction, {
+        ...(options.relation === undefined ? {} : { relation: options.relation }),
+        ...(options.certainty === undefined ? {} : { certainty: options.certainty }),
+      },
+    );
+    const total = crossSites + this.artifacts.reduce((sum, item) =>
       sum + this.index.baselineReferenceSiteCount(item.cacheIdentity.baselineKey, entityKey, direction, {
         ...(options.relation === undefined ? {} : { relation: options.relation }),
         ...(options.certainty === undefined ? {} : { certainty: options.certainty }),
@@ -610,10 +761,15 @@ export class HeadlessProjectSession {
   }
 
   referenceCounts(entityKey: string) {
-    return this.index.readSnapshot(() => this.summary.baselines.reduce((total, key) => {
-      const counts = this.index.baselineReferenceCounts(key, entityKey);
-      return { incoming: total.incoming + counts.incoming, outgoing: total.outgoing + counts.outgoing };
-    }, { incoming: 0, outgoing: 0 }));
+    return this.index.readSnapshot(() => {
+      const base = this.summary.baselines.reduce((total, key) => {
+        const counts = this.index.baselineReferenceCounts(key, entityKey);
+        return { incoming: total.incoming + counts.incoming, outgoing: total.outgoing + counts.outgoing };
+      }, { incoming: 0, outgoing: 0 });
+      if (this.#activeLinkRevision === null) return base;
+      const cross = this.index.workspaceLinkCounts(this.#activeLinkRevision, entityKey);
+      return { incoming: base.incoming + cross.incoming, outgoing: base.outgoing + cross.outgoing };
+    });
   }
 
   findReferences(entityKey: string, direction: "incoming" | "outgoing" | "both" = "both",
@@ -631,6 +787,18 @@ export class HeadlessProjectSession {
       values.push(...items.slice(0, remaining).map(item => ({ ...item,
         sites: item.sites.slice(0, 50), siteCount: item.sites.length,
         sitesTruncated: item.sites.length > 50, baselineKey: artifact.cacheIdentity.baselineKey })));
+    }
+    if (this.#activeLinkRevision !== null) {
+      const remaining = limit - values.length;
+      if (remaining <= 0) {
+        if (this.index.workspaceLinks(this.#activeLinkRevision, entityKey, direction, 1).length > 0) truncated = true;
+      } else {
+        const cross = this.index.workspaceLinks(this.#activeLinkRevision, entityKey, direction, remaining + 1);
+        if (cross.length > remaining) truncated = true;
+        values.push(...cross.slice(0, remaining).map(item => ({ ...item,
+          sites: item.sites.slice(0, 50), siteCount: item.sites.length,
+          sitesTruncated: item.sites.length > 50, baselineKey: `workspace-link:${this.#activeLinkRevision}` })));
+      }
     }
     return { schemaVersion: 1, kind: "headless-reference-result", projectId: this.project.manifest.projectId,
       entityKey, direction, items: values, truncated };
@@ -654,9 +822,14 @@ export class HeadlessProjectSession {
     for (let index = 0; index < queue.length; index += 1) {
       const current = queue[index]!;
       if (current.distance >= depth) continue;
-      const references = this.artifacts.flatMap(artifact => this.index.baselineReferences(
-        artifact.cacheIdentity.baselineKey, current.key, direction, 501, { relations: ['call', 'construct'], resolvedOnly: true,
-          ...(options.certainty === undefined ? {} : { certainty: options.certainty }) }));
+      const references = [
+        ...this.artifacts.flatMap(artifact => this.index.baselineReferences(
+          artifact.cacheIdentity.baselineKey, current.key, direction, 501, { relations: ['call', 'construct'], resolvedOnly: true,
+            ...(options.certainty === undefined ? {} : { certainty: options.certainty }) })),
+        ...(this.#activeLinkRevision === null ? [] : this.index.workspaceLinks(
+          this.#activeLinkRevision, current.key, direction, 501, { relations: ['call', 'construct'],
+            ...(options.certainty === undefined ? {} : { certainty: options.certainty }) })),
+      ];
       if (references.length > 500) truncated = true;
       for (const reference of references.slice(0, 500)) {
         const targetKey = reference.targetKey!;
@@ -754,10 +927,13 @@ export class HeadlessProjectSession {
   }
 }
 
-async function loadArtifacts(project: ProjectService, workerPath?: string): Promise<readonly LoadedArtifact[]> {
+async function loadArtifacts(project: ProjectService, workerPath?: string): Promise<{
+  readonly artifacts: readonly LoadedArtifact[];
+  readonly workspaceLink?: HeadlessWorkspaceLinkV1;
+}> {
   const context = validateContext(JSON.parse(await readFile(join(project.root, CONTEXT_PATH), "utf8")),
     project.manifest.projectId);
-  return Promise.all(context.artifacts.map(async descriptor => {
+  const artifacts = await Promise.all(context.artifacts.map(async descriptor => {
     const catalogPath = project.artifacts.objectPath(descriptor.catalogArtifactId);
     const recoveryContextPath = descriptor.recoveryContextArtifactId === undefined ? undefined :
       project.artifacts.objectPath(descriptor.recoveryContextArtifactId);
@@ -781,6 +957,7 @@ async function loadArtifacts(project: ProjectService, workerPath?: string): Prom
       ...(recoveryContextPath === undefined ? {} : { recoveryContextPath }),
       ...(workerPath === undefined ? {} : { workerPath }) };
   }));
+  return { artifacts, ...(context.workspaceLink === undefined ? {} : { workspaceLink: context.workspaceLink }) };
 }
 
 function summarize(project: ProjectService, artifacts: readonly LoadedArtifact[]): HeadlessProjectSummary {

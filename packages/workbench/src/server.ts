@@ -229,9 +229,16 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           "请使用 --project 打开 .arkr 项目后再管理分析任务");
         requireMutationToken(request, mutationToken);
         if (parts[2] === "import" && parts.length === 3) {
-          const body = await readJsonRequest(request); const inputPath = stringBody(body, "inputPath");
+          const body = await readJsonRequest(request);
+          const inputPaths = Array.isArray(body.inputPaths)
+            ? body.inputPaths.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+            : undefined;
+          const inputPath = inputPaths && inputPaths.length > 0 ? inputPaths[0]! : stringBody(body, "inputPath");
+          const append = body.append === true;
           const throughStage = optionalTaskStage(body.throughStage); const storageMode = optionalStorageMode(body.storageMode);
           return json(response, 202, { task: await taskManager.import({ inputPath,
+            ...(inputPaths && inputPaths.length > 0 ? { inputPaths } : {}),
+            ...(append ? { append: true } : {}),
             ...(throughStage === undefined ? {} : { throughStage }),
             ...(storageMode === undefined ? {} : { storageMode }) }) });
         }
@@ -245,6 +252,21 @@ export async function startWorkbenchServer(options: WorkbenchServerOptions): Pro
           return json(response, 200, await taskManager.cancel(parts[2]!));
         }
         throw new CatalogError(404, "API_NOT_FOUND", "任务接口不存在");
+      }
+      if (parts[0] === "api" && parts[1] === "project" && parts[2] === "packages") {
+        if (project === null) throw new CatalogError(409, "PROJECT_REQUIRED", "请先打开 .arkr 项目");
+        if (request.method === "GET" && parts.length === 3) {
+          return json(response, 200, { packages: headless?.listPackages() ?? [] });
+        }
+        if (request.method === "POST" && parts[3] === "remove" && parts.length === 4) {
+          if (taskManager === null || mutationToken === null) throw new CatalogError(409, "TASK_CONTROL_UNAVAILABLE", "当前项目不可修改");
+          requireMutationToken(request, mutationToken);
+          const body = await readJsonRequest(request);
+          const rootArtifactId = stringBody(body, "rootArtifactId");
+          await taskManager.removePackage(rootArtifactId);
+          return json(response, 200, { removed: true, packages: headless?.listPackages() ?? [] });
+        }
+        throw new CatalogError(404, "API_NOT_FOUND", "项目包接口不存在");
       }
       if (request.method === "POST" && parts[0] === "api" && parts[1] === "exports") {
         if (project === null || mutationToken === null)

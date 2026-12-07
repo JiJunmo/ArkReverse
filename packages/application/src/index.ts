@@ -31,3 +31,4 @@ export * from "./project-import-service.js";
 export * from "./task-scheduler.js";
 export * from "./source-export-archive.js";
 export * from "./project-cleanup-service.js";
+export * from "./workspace-link-service.js";

@@ -607,3 +607,14 @@ html[data-desktop="true"] .browser-utility { display: none; }
 }
 .function-header .segmented[hidden] { display: none; }
 .inspector:has(#package-switcher:not([hidden]), #task-switcher:not([hidden])) { grid-template-rows: minmax(44px, auto) 30px auto minmax(0, 1fr); }
+
+.sidebar-title-actions { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#add-packages-button { padding: 1px 6px; font-size: 11px; line-height: 1.5; white-space: nowrap; }
+.tree-group.package-root { margin-bottom: 4px; border-bottom: 1px solid var(--border); padding-bottom: 3px; }
+.package-summary { display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 4px 6px; cursor: pointer; }
+.pkg-badge { display: inline-block; padding: 0 4px; border-radius: 3px; font-size: 10px; font-weight: 600; line-height: 1.5; border: 1px solid var(--border); color: var(--muted); background: var(--panel-subtle); flex: none; }
+.pkg-kind-hsp { color: var(--accent, #2563eb); border-color: color-mix(in srgb, var(--accent, #2563eb) 35%, var(--border)); }
+.pkg-trailing { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pkg-missing-badge { font-size: 10px; padding: 0 4px; border-radius: 3px; color: var(--warning, #b45309); background: color-mix(in srgb, var(--warning, #b45309) 12%, transparent); }
+.pkg-remove-button { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; border-radius: 3px; opacity: 0.65; }
+.pkg-remove-button:hover { opacity: 1; background: var(--hover); color: var(--text); }

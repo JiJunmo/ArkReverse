@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { AbcRandomAccessSession, createEntityKey, loadBytecodeSemanticsCatalogForVersion,
   readAbcHeader, toRawSnapshotFunction, type RawAbcInstruction, type RawAbcString, type RawFunctionResult } from "@arkreverse/abckit";
-import { INDEX_SCHEMA_VERSION, type BaselineEntityIndexRecord, type BaselineStringIndexRecord,
+import { BASELINE_INDEX_SCHEMA_VERSION, type BaselineEntityIndexRecord, type BaselineStringIndexRecord,
   type BaselineUsageIndexRecord, type IndexService, type ReferenceRelation } from "@arkreverse/index";
 import { createBaselineKey } from "@arkreverse/protocol";
 import type { RecoveryContextV1 } from "@arkreverse/recover";
@@ -114,7 +114,7 @@ export async function indexBaselineV2(index: IndexService, input: BaselineIndexI
   }
   const baselineKey = createBaselineKey({ artifactId: catalog.artifactId,
     profileBuildId: input.profileBuildId, parserBuildId: input.parserBuildId,
-    catalogSchemaVersion: catalog.schemaVersion, indexSchemaVersion: INDEX_SCHEMA_VERSION,
+    catalogSchemaVersion: catalog.schemaVersion, indexSchemaVersion: BASELINE_INDEX_SCHEMA_VERSION,
     baselinePolicyVersion: input.baselinePolicyVersion ?? BASELINE_POLICY_VERSION });
   const previous = index.baseline(baselineKey);
   if (previous !== null && (previous.catalogId !== catalog.catalogId || previous.expectedFunctions !== functions.length)) {

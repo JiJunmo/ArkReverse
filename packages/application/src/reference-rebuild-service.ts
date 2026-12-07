@@ -27,12 +27,31 @@ export async function rebuildProjectReferenceIndex(project: ProjectService, opti
     }
     return item;
   };
-  const roots = context.artifacts.map(artifact => new Map(state.occurrences.filter(item => item.artifactId === artifact.abcArtifactId)
-    .map(item => { const root = rootOf(item); return [root.artifactId, root] as const; })));
-  const candidates = [...roots[0]!.values()].filter(root => roots.every(values => values.has(root.artifactId)));
-  if (candidates.length !== 1) throw new Error('REINDEX_INPUT_AMBIGUOUS: Cannot identify one stored package for all active ABC artifacts');
-  const source = candidates[0]!;
-  return new LightweightProjectPreparationService(project).prepare({ inputPath: source.sourcePath,
-    inputArtifactId: source.artifactId, recordedInputPath: source.sourcePath, inputSourcePath: source.sourcePath,
-    workerPath: options.workerPath, ...(options.signal === undefined ? {} : { signal: options.signal }) }, onProgress);
+  const rootByArtifact = new Map<string, ArtifactOccurrence>();
+  for (const artifact of context.artifacts) {
+    const matches = state.occurrences.filter(item => item.artifactId === artifact.abcArtifactId);
+    const distinctRoots = new Map(matches.map(item => { const root = rootOf(item); return [root.artifactId, root] as const; }));
+    if (distinctRoots.size !== 1) {
+      throw new Error('REINDEX_INPUT_AMBIGUOUS: Cannot identify one stored package for an active ABC artifact');
+    }
+    const [rootId, root] = [...distinctRoots.entries()][0]!;
+    rootByArtifact.set(rootId, root);
+  }
+  const sources = [...rootByArtifact.values()];
+  if (sources.length === 0) throw new Error('REINDEX_INPUT_AMBIGUOUS: Cannot identify any stored package for active ABC artifacts');
+  const prep = new LightweightProjectPreparationService(project);
+  let lastResult!: Awaited<ReturnType<LightweightProjectPreparationService["prepare"]>>;
+  for (let i = 0; i < sources.length; i += 1) {
+    const source = sources[i]!;
+    lastResult = await prep.prepare({
+      inputPath: source.sourcePath,
+      inputArtifactId: source.artifactId,
+      recordedInputPath: source.sourcePath,
+      inputSourcePath: source.sourcePath,
+      append: i > 0,
+      workerPath: options.workerPath,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    }, onProgress);
+  }
+  return lastResult;
 }

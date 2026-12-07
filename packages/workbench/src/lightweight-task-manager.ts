@@ -6,7 +6,7 @@ import type { ImportWorkbenchTaskInput, WorkbenchTaskList, WorkbenchTaskStage,
   WorkbenchTaskSummary } from "./task-manager.js";
 import { WorkbenchTaskError } from "./task-manager.js";
 
-const STAGES: readonly LightweightPreparationStage[] = ["inspect", "import", "catalog", "ready", "index", "complete"];
+const STAGES: readonly LightweightPreparationStage[] = ["inspect", "import", "catalog", "ready", "index", "link", "complete"];
 
 interface ActiveTask {
   readonly taskId: string;
@@ -56,10 +56,25 @@ export class LightweightWorkbenchTaskManager {
         startedAt: run.createdAt, completedAt: run.completedAt ?? null, error: failure !== undefined && name === "inspect" ? failure : null })) };
   }
 
-  async import(input: ImportWorkbenchTaskInput): Promise<WorkbenchTaskSummary> {
-    const inputPath = validateInputPath(input.inputPath); await this.ensureAvailable();
-    await new ProjectImportService(this.project).assertInput(inputPath);
-    return this.start(inputPath);
+  async import(input: ImportWorkbenchTaskInput & { readonly inputPaths?: readonly string[]; readonly append?: boolean }): Promise<WorkbenchTaskSummary> {
+    const rawList = input.inputPaths && input.inputPaths.length > 0 ? input.inputPaths : [input.inputPath];
+    const paths = [...new Set(rawList.map(validateInputPath))];
+    await this.ensureAvailable();
+    const allowAppend = input.append === true || paths.length > 1;
+    const importService = new ProjectImportService(this.project);
+    for (const candidate of paths) {
+      await importService.assertInput(candidate, undefined, { allowAppend });
+    }
+    return this.start(paths[0]!, undefined, undefined, paths, allowAppend);
+  }
+
+  async removePackage(rootArtifactId: string): Promise<void> {
+    await this.ensureAvailable();
+    await new LightweightProjectPreparationService(this.project).removePackage({
+      rootArtifactId,
+      workerPath: this.workerPath,
+    });
+    await this.refreshCatalog();
   }
 
   async resume(pipelineId: string, _throughStage?: unknown, _storageMode?: unknown): Promise<WorkbenchTaskSummary> {
@@ -101,25 +116,44 @@ export class LightweightWorkbenchTaskManager {
     await active.completion;
   }
 
-  private start(inputPath: string, retryOf?: string, inputArtifactId?: `sha256:${string}`): WorkbenchTaskSummary {
-    const active: ActiveTask = { taskId: randomUUID(), inputPath, createdAt: new Date().toISOString(), abort: new AbortController(),
+  private start(
+    inputPath: string,
+    retryOf?: string,
+    inputArtifactId?: `sha256:${string}`,
+    inputPaths?: readonly string[],
+    append?: boolean,
+  ): WorkbenchTaskSummary {
+    const displayInput = inputPaths && inputPaths.length > 1
+      ? `${basename(inputPaths[0]!)} 等 ${inputPaths.length} 个包`
+      : inputPath;
+    const active: ActiveTask = { taskId: randomUUID(), inputPath: displayInput, createdAt: new Date().toISOString(), abort: new AbortController(),
       stage: "inspect", progress: 0, artifacts: 0, sourceReady: false, cancelling: false, completion: Promise.resolve() };
     let sourceRefresh: Promise<void> | undefined;
-    active.completion = new LightweightProjectPreparationService(this.project).prepare({ inputPath,
+    let shouldRefreshOnFinish = false;
+    active.completion = new LightweightProjectPreparationService(this.project).prepare({
+      inputPath,
+      ...(inputPaths && inputPaths.length > 0 ? { inputPaths } : {}),
+      ...(append === true ? { append: true } : {}),
       workerPath: this.workerPath, buildIndex: true, signal: active.abort.signal, taskId: active.taskId,
-      ...(retryOf === undefined ? {} : { retryOf }), ...(inputArtifactId === undefined ? {} : { inputArtifactId }) }, progress => {
-        this.update(active, progress);
-        if (progress.stage === "ready" && !this.closing) {
-          sourceRefresh = this.refreshCatalog().then(() => { active.sourceReady = true; }, () => undefined);
+      ...(retryOf === undefined ? {} : { retryOf }), ...(inputArtifactId === undefined ? {} : { inputArtifactId }),
+    }, progress => {
+      this.update(active, progress);
+      if (progress.stage === "link") shouldRefreshOnFinish = true;
+      if (progress.stage === "ready" && !this.closing) {
+        sourceRefresh = this.refreshCatalog().then(() => { active.sourceReady = true; }, () => undefined);
+      }
+    }).then(() => undefined, () => undefined).finally(async () => {
+      try {
+        await sourceRefresh;
+        // Refresh on finish if the initial catalog refresh did not succeed yet,
+        // or if cross-package linking / multi-package append updated workspace links.
+        if (!this.closing && (!active.sourceReady || shouldRefreshOnFinish || append === true || (inputPaths && inputPaths.length > 1))) {
+          await this.refreshCatalog();
         }
-      }).then(() => undefined, () => undefined).finally(async () => {
-        try {
-          await sourceRefresh;
-          if (!active.sourceReady && !this.closing) await this.refreshCatalog();
-        } finally {
-          if (this.active === active) this.active = null;
-        }
-      }).then(() => undefined, () => undefined);
+      } finally {
+        if (this.active === active) this.active = null;
+      }
+    }).then(() => undefined, () => undefined);
     this.active = active;
     return this.activeSummary(active);
   }

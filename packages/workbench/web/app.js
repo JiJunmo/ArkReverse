@@ -11,7 +11,7 @@ import { createViewCache, viewCacheKey } from "./view-cache.js";
 
 const elements = Object.fromEntries([
   "package-mode-button", "package-switcher", "package-files-button", "summary-task-button", "app-info-button", "resources-button", "package-panel", "refresh-button", "theme-button", "export-button", "tasks-button", "diagnostics-button", "desktop-menu-button", "desktop-import-application-button", "desktop-new-project-button", "desktop-open-project-button", "desktop-delete-project-button", "summary-status", "summary-title",
-  "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list",
+  "summary-subtitle", "summary-metrics", "function-search", "function-count", "function-list", "add-packages-button",
   "tree-mode-button", "search-mode-button", "navigator-heading", "function-title", "function-meta",
   "xref-button", "copy-button", "download-button", "view-tabs", "content-area",
   "mapping-panel", "mapping-precision", "mapping-status", "mapping-detail", "mapping-position",
@@ -221,6 +221,7 @@ function bindEvents() {
   elements["diagnostic-history"].addEventListener("change", () => { void loadDiagnostics(false); });
   elements["diagnostic-more-button"].addEventListener("click", () => { void loadDiagnostics(true); });
   elements["task-start-button"].addEventListener("click", () => { void startTask(); });
+  elements["add-packages-button"]?.addEventListener("click", () => { void addPackagesToProject(); });
   elements["task-refresh-button"].addEventListener("click", () => { void loadTasks(); });
   elements["task-input-path"].addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); void startTask(); }
@@ -313,13 +314,32 @@ function bindDesktop() {
   return consumeImport;
 }
 
-async function selectDesktopImport(path, startImmediately) {
-  elements["task-input-path"].value = path;
+async function selectDesktopImport(pending, startImmediately) {
   if (!state.capabilities.taskControl) await loadCapabilities();
   if (!state.capabilities.taskControl) {
     elements["connection-status"].textContent = "请先新建或打开一个项目，再导入应用";
     return;
   }
+  if (Array.isArray(pending)) {
+    if (pending.length === 0) return;
+    elements["task-input-path"].value = pending[0];
+    await openTasksPanel();
+    if (startImmediately) {
+      setTaskBusy(true);
+      setTaskMessage(`正在导入 ${pending.length} 个包并建立跨包链接…`, false);
+      try {
+        const task = (await mutationApi("/api/tasks/import", { inputPaths: pending, append: true })).task;
+        setTaskMessage(`任务已创建：${task.inputName}`, false);
+        await loadTasks();
+      } catch (error) { setTaskMessage(`创建失败：${error.message}`, true); }
+      finally { setTaskBusy(false); }
+    } else {
+      setTaskMessage(`已选择 ${pending.length} 个包，可点击开始分析`, false);
+    }
+    return;
+  }
+  const path = pending;
+  elements["task-input-path"].value = path;
   await openTasksPanel();
   if (startImmediately) await startTask();
   else setTaskMessage(`已选择：${path.split(/[\\/]/).pop() ?? path}，可调整选项后开始分析`, false);
@@ -331,6 +351,7 @@ async function loadCapabilities() {
     annotationControl: false, mutationToken: null }; }
   elements["search-mode-button"].disabled = !state.capabilities.projectQueries;
   elements["tasks-button"].disabled = !state.capabilities.taskControl && !state.capabilities.projectQueries;
+  if (elements["add-packages-button"]) elements["add-packages-button"].hidden = !state.capabilities.taskControl;
   elements["task-runs-button"].disabled = !state.capabilities.taskControl;
   elements["task-history-button"].disabled = !state.capabilities.projectQueries;
   if (state.capabilities.taskControl) void loadTasks();
@@ -466,10 +487,60 @@ async function openTasksPanel() {
 
 async function loadTasks() {
   if (!state.capabilities.taskControl || state.taskLoading) return;
+  const previousActiveTaskId = state.taskPage?.activeTaskId ?? null;
   state.taskLoading = true;
-  try { state.taskPage = await api("/api/tasks"); renderTasks(); }
+  try {
+    state.taskPage = await api("/api/tasks");
+    renderTasks();
+    const nowActiveTaskId = state.taskPage?.activeTaskId ?? null;
+    if (previousActiveTaskId !== null && nowActiveTaskId === null) {
+      const finished = (state.taskPage?.tasks ?? []).find(item => item.pipelineId === previousActiveTaskId);
+      if (finished?.state === "completed") {
+        viewCache.clear();
+        const prevFileId = state.selectedFile?.id ?? null;
+        await loadProjects(true);
+        if (prevFileId && state.tree) {
+          const reopened = state.tree.files.find(item => item.id === prevFileId);
+          if (reopened) void selectFile(reopened, false, state.view);
+        }
+      }
+    }
+  }
   catch (error) { setTaskMessage(`任务读取失败：${error.message}`, true); }
   finally { state.taskLoading = false; scheduleTaskPoll(); }
+}
+
+async function addPackagesToProject() {
+  if (!state.capabilities.taskControl) return;
+  const desktop = window.arkreverseDesktop;
+  if (!desktop?.chooseImportFiles) {
+    await openTasksPanel();
+    return;
+  }
+  try {
+    const paths = await desktop.chooseImportFiles();
+    if (!Array.isArray(paths) || paths.length === 0) return;
+    elements["connection-status"].textContent = `正在添加 ${paths.length} 个包并建立跨包链接…`;
+    const result = await mutationApi("/api/tasks/import", { inputPaths: paths, append: true });
+    elements["connection-status"].textContent = `已加入队列：${result.task.inputName}`;
+    await loadTasks();
+  } catch (error) {
+    elements["connection-status"].textContent = `添加包失败：${error.message}`;
+  }
+}
+
+async function removePackageFromProject(pkg) {
+  if (!state.capabilities.taskControl) return;
+  if (!window.confirm(`确定从当前项目中移除“${pkg.name}”吗？\n移除后将重新计算跨包链接，原磁盘文件不受影响。`)) return;
+  elements["connection-status"].textContent = `正在移除 ${pkg.name} 并重链…`;
+  try {
+    await mutationApi("/api/project/packages/remove", { rootArtifactId: pkg.id });
+    viewCache.clear();
+    await loadProjects(true);
+    elements["connection-status"].textContent = `已移除 ${pkg.name}`;
+  } catch (error) {
+    elements["connection-status"].textContent = `移除失败：${error.message}`;
+  }
 }
 
 function scheduleTaskPoll() {
@@ -1197,7 +1268,7 @@ function stageName(value) { return ({ import: "导入", decode: "解码", semant
   print: "源码输出", validation: "验证", export: "导出", inspect: "检查", profile: "版本识别",
   raw: "原始字节码", "raw-graph": "原始字节码", cfg: "控制流", "application-cfg": "全应用控制流", sir: "中间表示",
   "module-bindings": "模块绑定", "recovery-context": "恢复上下文", source: "源码生成", catalog: "源码目录",
-  ready: "目录可用", complete: "完成", index: "索引", process: "分析进程", preparation: "准备" })[value] ?? value; }
+  ready: "目录可用", complete: "完成", index: "索引", link: "跨包链接", process: "分析进程", preparation: "准备" })[value] ?? value; }
 function pipelineStateName(value) { return ({ pending: "等待中", running: "分析中", cancelling: "取消中",
   completed: "已完成", failed: "失败", cancelled: "已取消" })[value] ?? value; }
 function taskStateName(task) {
@@ -1297,17 +1368,88 @@ function renderSourceTree() {
   if (state.navMode !== "tree") return renderSearchResults();
   const container = elements["function-list"]; container.replaceChildren(); state.visibleFunctions = [];
   if (state.tree === null) { elements["function-count"].textContent = "0"; return; }
-  elements["function-count"].textContent = state.tree.lazyFiles ?
-    `${state.tree.files.length} 文件 · 类和方法按需加载` :
-    `${state.tree.files.length} 文件 · ${state.tree.classCount} 类`;
+  const packages = Array.isArray(state.tree.packages) ? state.tree.packages : [];
+  const multiPackage = packages.length >= 2;
+  elements["function-count"].textContent = multiPackage
+    ? `${packages.length} 包 · ${state.tree.files.length} 文件`
+    : state.tree.lazyFiles
+      ? `${state.tree.files.length} 文件 · 类和方法按需加载`
+      : `${state.tree.files.length} 文件 · ${state.tree.classCount} 类`;
+  const singleMissing = packages.length === 1 ? (packages[0].missingDependencies ?? []) : [];
+  elements["function-count"].title = singleMissing.length > 0
+    ? `当前包的 module.json 声明了未导入依赖：${singleMissing.map(d => d.moduleName).join(", ")}`
+    : "";
   const filteredFiles = state.tree.files.filter(fileMatchesQuery);
   if (filteredFiles.length === 0) {
     const empty = document.createElement("div"); empty.className = "list-empty";
     empty.textContent = state.query ? "没有匹配的文件、类或方法" : "该单元没有可归属的源码";
     container.append(empty); return;
   }
-  const root = buildDirectoryTree(filteredFiles);
-  renderDirectoryChildren(container, root, 0, "");
+  if (!multiPackage) {
+    const root = buildDirectoryTree(filteredFiles);
+    renderDirectoryChildren(container, root, 0, "");
+    return;
+  }
+  const filesByPkg = new Map();
+  for (const file of filteredFiles) {
+    const key = file.packageId ?? "__other__";
+    const list = filesByPkg.get(key);
+    if (list) list.push(file);
+    else filesByPkg.set(key, [file]);
+  }
+  for (const [pkgIndex, pkg] of packages.entries()) {
+    const pkgFiles = filesByPkg.get(pkg.id) ?? [];
+    if (state.query && pkgFiles.length === 0) continue;
+    const containsSelected = state.selectedFile?.packageId === pkg.id;
+    const details = document.createElement("details");
+    details.className = `tree-group package-root${containsSelected ? " selected-branch" : ""}`;
+    details.open = state.query.length > 0 || containsSelected || (state.selectedFile === null && pkgIndex === 0);
+    const summary = document.createElement("summary");
+    summary.className = "tree-row package-summary";
+    const kindBadge = document.createElement("span");
+    kindBadge.className = `pkg-badge pkg-kind-${pkg.kind}`;
+    kindBadge.textContent = String(pkg.kind || "pkg").toUpperCase();
+    const label = document.createElement("span");
+    label.className = "tree-label";
+    label.textContent = pkg.name;
+    const metaParts = [pkg.bundleName, pkg.moduleName && pkg.name !== `${pkg.moduleName}.${pkg.kind}` ? `模块 ${pkg.moduleName}` : null, `${pkg.fileCount} 文件`]
+      .filter(Boolean);
+    summary.title = metaParts.join(" · ");
+    const trailing = document.createElement("span");
+    trailing.className = "pkg-trailing";
+    if (pkg.missingDependencies?.length > 0) {
+      const miss = document.createElement("span");
+      miss.className = "pkg-missing-badge";
+      miss.textContent = `缺 ${pkg.missingDependencies.length}`;
+      miss.title = `未导入的依赖模块：${pkg.missingDependencies.map(d => d.bundleName ? `${d.bundleName}/${d.moduleName}` : d.moduleName).join(", ")}`;
+      trailing.append(miss);
+    }
+    const count = document.createElement("span");
+    count.className = "tree-count";
+    count.textContent = String(pkgFiles.length);
+    trailing.append(count);
+    if (state.capabilities.taskControl && packages.length > 1) {
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "pkg-remove-button";
+      removeBtn.textContent = "×";
+      removeBtn.title = `从项目移除 ${pkg.name}`;
+      removeBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void removePackageFromProject(pkg);
+      });
+      trailing.append(removeBtn);
+    }
+    summary.append(kindBadge, label, trailing);
+    details.append(summary);
+    const body = document.createElement("div");
+    body.className = "tree-children";
+    const pkgRoot = buildDirectoryTree(pkgFiles);
+    renderDirectoryChildren(body, pkgRoot, 1, "");
+    details.append(body);
+    container.append(details);
+  }
 }
 
 function buildDirectoryTree(files) {
@@ -1463,8 +1605,11 @@ async function loadFileDetails(file) {
   try {
     const detail = await api(`/api/projects/${enc(projectId)}/units/${enc(unitId)}/files/${enc(file.id)}`);
     if (state.project?.id !== projectId || state.unit?.id !== unitId || state.tree === null) return;
-    detail.functionScopes??=state.tree.files.find(item=>item.id===detail.id)?.functionScopes;
-    detail.classNames??=state.tree.files.find(item=>item.id===detail.id)?.classNames;
+    const existingFile = state.tree.files.find(item => item.id === detail.id);
+    detail.functionScopes ??= existingFile?.functionScopes;
+    detail.classNames ??= existingFile?.classNames;
+    detail.packageId ??= existingFile?.packageId;
+    detail.packageName ??= existingFile?.packageName;
     const index = state.tree.files.findIndex((item) => item.id === detail.id);
     if (index >= 0) state.tree.files[index] = detail;
     if (state.selectedFile?.id === detail.id) state.selectedFile = detail;
@@ -1557,12 +1702,14 @@ function renderSelectionHeader() {
   const file = state.selectedFile, fn = state.selectedFunction; elements["function-meta"].replaceChildren();
   if (fn !== null) {
     elements["function-title"].textContent = fn.qualifiedName;
-    appendMeta(`${fn.sourcePath}${fn.sourceLine === null ? "" : `:${fn.sourceLine}`}`, `${fn.blocks ?? "?"} 个块`,
+    appendMeta(...(state.tree?.packages?.length > 1 && file?.packageName ? [`包 ${file.packageName}`] : []),
+      `${fn.sourcePath}${fn.sourceLine === null ? "" : `:${fn.sourceLine}`}`, `${fn.blocks ?? "?"} 个块`,
       `${fn.instructions ?? "?"} 条指令`, `${fn.operations ?? "?"} 个操作`,
       fn.opaqueOperations ? `${fn.opaqueOperations} 个未知操作` : "按需生成，以源码结果为准");
   } else if (file !== null) {
     elements["function-title"].textContent = file.path;
-    appendMeta(`${file.functionCount} 个函数`, `${file.classes.length} 个类`,
+    appendMeta(...(state.tree?.packages?.length > 1 && file.packageName ? [`包 ${file.packageName}`] : []),
+      `${file.functionCount} 个函数`, `${file.classes.length} 个类`,
       file.pathEvidence === "debug" ? "路径来自调试信息" : file.pathEvidence === "module" ? "路径来自模块记录" : "临时归属路径");
   } else elements["function-title"].textContent = "选择源码文件或函数";
   elements["xref-button"].disabled = fn === null || !state.capabilities.projectQueries;
