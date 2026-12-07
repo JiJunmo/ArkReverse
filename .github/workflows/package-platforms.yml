@@ -14,6 +14,10 @@ on:
       - "**/*.md"
   workflow_dispatch:
     inputs:
+      publish_release_tag:
+        description: "将四端发行包直接上传到指定 GitHub Release 标签（例如 v0.4.0，不消耗 Artifact 配额）"
+        default: ""
+        type: string
       windows_native_release_tag:
         description: "Windows 原生后端所在的 Release 标签"
         default: "v0.3.3"
@@ -22,17 +26,13 @@ on:
         description: "Windows 原生后端资产名匹配规则（可选）"
         default: ""
         type: string
-      windows_publish_release_tag:
-        description: "将 Windows 包上传到已有 Release 的标签（可选）"
-        default: ""
-        type: string
       upload_artifacts:
-        description: "上传构建产物 Artifact（默认手动触发开启，普通 push 关闭以节省存储配额）"
-        default: true
+        description: "额外上传 Actions Artifact（普通 push 默认关闭；直接发布到 Release 时无需开启）"
+        default: false
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: package-platforms-${{ github.ref }}
@@ -45,6 +45,7 @@ jobs:
     uses: ./.github/workflows/package-macos.yml
     with:
       upload_artifacts: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_artifacts }}
+      publish_release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release_tag || '' }}
 
   windows:
     name: Windows
@@ -53,7 +54,8 @@ jobs:
     with:
       native_release_tag: ${{ inputs.windows_native_release_tag || 'v0.3.3' }}
       native_asset_pattern: ${{ inputs.windows_native_asset_pattern || '' }}
-      upload_artifacts: ${{ github.event_name == 'workflow_dispatch' && (inputs.upload_artifacts || inputs.windows_publish_release_tag != '') }}
+      upload_artifacts: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_artifacts }}
+      publish_release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release_tag || '' }}
 
   linux:
     name: Linux
@@ -61,25 +63,36 @@ jobs:
     uses: ./.github/workflows/linux-headless.yml
     with:
       upload_artifacts: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.upload_artifacts) }}
+      publish_release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release_tag || '' }}
 
-  publish-windows:
-    name: Publish Windows archive
-    if: github.event_name == 'workflow_dispatch' && inputs.windows_publish_release_tag != ''
-    needs: windows
+  publish-release-checksums:
+    name: Publish SHA256SUMS.txt to Release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release_tag != ''
+    needs: [macos, windows, linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ArkReverse-win32-x64
-          path: release-assets
-      - name: Upload Windows archive
-        working-directory: release-assets
+      - name: Generate and upload SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH_TAG: ${{ inputs.windows_publish_release_tag }}
-        run: gh release upload "$PUBLISH_TAG" ./*-windows-x64.zip ./*-windows-x64.sha256 ./*-windows-x64.json --repo "$GITHUB_REPOSITORY" --clobber
+          PUBLISH_RELEASE_TAG: ${{ inputs.publish_release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PUBLISH_RELEASE_TAG" > release.json
+          node --input-type=module -e '
+            import { readFile, writeFile } from "node:fs/promises";
+            const { assets = [] } = JSON.parse(await readFile("release.json", "utf8"));
+            const lines = assets
+              .filter(a => /\.(zip|tar\.gz)$/.test(a.name) && typeof a.digest === "string" && a.digest.startsWith("sha256:"))
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map(a => `${a.digest.slice("sha256:".length)}  ${a.name}`);
+            if (lines.length === 0) throw new Error("No release archive digests found");
+            await writeFile("SHA256SUMS.txt", `${lines.join("\n")}\n`, "utf8");
+            console.log(lines.join("\n"));
+          '
+          gh release upload "$PUBLISH_RELEASE_TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
 
   publish-linux:
     name: Publish Linux preview

@@ -12,9 +12,12 @@ on:
       upload_artifacts:
         default: false
         type: boolean
+      publish_release_tag:
+        default: ""
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package-windows:
@@ -174,16 +177,21 @@ jobs:
 
       - name: Smoke check packaged Windows app and create release archive
         id: archive
+        env:
+          PUBLISH_RELEASE_TAG: ${{ inputs.publish_release_tag }}
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
           $shortSha = ($env:GITHUB_SHA).Substring(0, 7)
-          $env:ARKREVERSE_RELEASE_LABEL = "ci-$shortSha"
+          $isRelease = -not [string]::IsNullOrWhiteSpace($env:PUBLISH_RELEASE_TAG)
+          if (-not $isRelease) {
+            $env:ARKREVERSE_RELEASE_LABEL = "ci-$shortSha"
+          }
           node scripts/package-release-windows.mjs
 
           $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
           $version = $pkg.version
-          $baseName = "ArkReverse-$version-ci-$shortSha-windows-x64"
+          $baseName = if ($isRelease) { "ArkReverse-$version-windows-x64" } else { "ArkReverse-$version-ci-$shortSha-windows-x64" }
           $releaseDir = Join-Path (Get-Location) "packages\desktop\out\releases"
           $zipPath = Join-Path $releaseDir "$baseName.zip"
           $shaPath = Join-Path $releaseDir "$baseName.sha256"
@@ -195,6 +203,21 @@ jobs:
           "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
           "sha_path=$shaPath" >> $env:GITHUB_OUTPUT
           "manifest_path=$manifestPath" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows release asset to GitHub Release
+        if: inputs.publish_release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_RELEASE_TAG: ${{ inputs.publish_release_tag }}
+          ZIP_PATH: ${{ steps.archive.outputs.zip_path }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            gh release upload $env:PUBLISH_RELEASE_TAG $env:ZIP_PATH --repo "${{ github.repository }}" --clobber
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          throw "Failed to upload Windows release asset to $env:PUBLISH_RELEASE_TAG"
 
       - name: Upload Windows release artifact
         if: inputs.upload_artifacts
