@@ -1,6 +1,6 @@
 {
   "id": "arkreverse.security-agent",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "hostApi": { "major": 1, "minMinor": 0 },
   "backend": "dist/src/entry/plugin-main.js",
   "frontend": "web/entry.js",

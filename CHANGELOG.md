@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.4.0（2026-12-07）
+
+- **多 HAP / HSP 联动逆向**：同一 `.arkr` 项目支持显式多选导入、侧栏「`+ 添加包`」追加以及单包移除重链；桌面端目录树按包分组展示 HAP/HSP 徽标、文件数和基于 `module.json` 的只读未导入依赖提示。
+- **跨包解析与增量链接（`SCHEMA_V10`）**：支持 `@normalized:N&<mod>&<bundle>&<path>&<ver>`、`@bundle:`、HSP `Index` 入口与重导出解析；新增 `workspace_links` 跨包索引表，在不失效已有单包基线与反编译缓存的前提下，打通跨 HAP ↔ HSP 的定义跳转（Go-to-Definition）、交叉引用（`findReferences`）与调用图（`callGraph`）。
+- **全平台 CLI 与 MCP 多包能力**：CLI 新增多包 `import --append`、`packages`、`remove-package`；MCP `arkreverse_artifact_import` 支持多包/追加导入并新增 `arkreverse_list_packages`。
+- **MCP 鸿蒙专用范围收紧**：强化 `server.instructions`、`arkreverse_server_info` 及全量工具描述的 HarmonyOS/OpenHarmony 边界声明，显式拦截 Android（`.apk`/`.aab`/`.dex`/`.smali`）与 iOS（`.ipa`）文件，避免大模型误调用。
+- **CI 产物策略优化**：普通 `push` / PR 仅执行全四端构建、单测与 Smoke 校验，仅在手动触发或打标签时上传 Artifact（保留 3 天）。
+- 同步应用、插件、CLI、MCP 和原生后端版本为 0.4.0。
+
 ## 0.3.4（2026-12-01）
 
 - 将 macOS Apple Silicon、Windows x64 桌面端和 Linux x64、ARM64 无头版合入同一主线。统一 CI 并行构建四个产物，Linux 包内置 CLI 和本机、共享 MCP 启动器。

@@ -1,6 +1,6 @@
 {
   "id": "arkreverse.api-assets",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "hostApi": { "major": 1, "minMinor": 0 },
   "backend": "dist/src/index.js",
   "frontend": "web/entry.js",
